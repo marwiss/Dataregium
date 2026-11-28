@@ -55,7 +55,6 @@ CROSSINGS: dict[str, set[str]] = {
         "opencde.repos.git",
         "opencde.repos.migrate",
     },
-    "opencde.deps": {"opencde.repos.git"},
     "opencde.graph.schema": {"opencde.store.jobs.conversions"},
     "opencde.seed": {
         "opencde.bcf.schemas",

@@ -18,8 +18,9 @@ from fastapi import APIRouter, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from opencde.auth.dependencies import DocumentsPrincipal
-from opencde.deps import GitDep, SettingsDep
+from opencde.deps import SettingsDep
 from opencde.ids import is_uuid, normalize_guid
+from opencde.repos.deps import GitDep
 from opencde.repos.git import Git, Logged
 from opencde.repos.writer import trailers, tree_path
 from opencde.store.documents.versions import DocumentsDep, VersionRecord

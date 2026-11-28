@@ -47,7 +47,7 @@ from opencde.accounts.roles import Role, at_least
 from opencde.bcf.binary import file_response
 from opencde.bcf.schemas import CommentPOST, Component, Components, TopicPUT, ViewpointPOST, Visibility
 from opencde.bcf.topic_access import TopicCtx, TopicsDep
-from opencde.deps import GitDep, ProjectsDep, SettingsDep, StorageDep, UsersDep
+from opencde.deps import ProjectsDep, SettingsDep, StorageDep, UsersDep
 from opencde.documents import three_way
 from opencde.documents.links import api_base
 from opencde.documents.routes_clash import camera_looking_at
@@ -59,6 +59,7 @@ from opencde.ids import new_id
 from opencde.ifcgraph.parts import owning_objects
 from opencde.ifcgraph.service import KIND_FILE, STATE_CLEAN, IfcGraphDep, IfcGraphService
 from opencde.logging import get_logger
+from opencde.repos.deps import GitDep
 from opencde.repos.git import Git, GitError, proposal_ref
 from opencde.repos.writer import prepare, propose
 from opencde.storage import LocalStorage, make_key

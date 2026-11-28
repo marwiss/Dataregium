@@ -26,9 +26,10 @@ from pydantic import BaseModel, Field
 from opencde.accounts.roles import Role, at_least
 from opencde.auth.dependencies import DocumentsPrincipal
 from opencde.bcf.binary import file_response
-from opencde.deps import GitDep, SettingsDep, StorageDep, UsersDep, client_ip
+from opencde.deps import SettingsDep, StorageDep, UsersDep, client_ip
 from opencde.documents.links import api_base, publication_url
 from opencde.ids import is_uuid, new_id, normalize_guid
+from opencde.repos.deps import GitDep
 from opencde.repos.reading import restore_record
 from opencde.storage import LocalStorage, make_key
 from opencde.store.documents.versions import DocumentsDep, VersionRecord

@@ -20,7 +20,7 @@ from fastapi.responses import RedirectResponse, Response
 from opencde.accounts.roles import may_upload
 from opencde.auth.forms import FormTokenError
 from opencde.bcf.binary import file_response, sanitize_filename
-from opencde.deps import GitDep, ProjectsDep, SettingsDep, StorageDep, UsersDep
+from opencde.deps import ProjectsDep, SettingsDep, StorageDep, UsersDep
 from opencde.documents.assembly import store_stream
 from opencde.documents.links import api_base, with_query
 from opencde.documents.schemas import MAX_TITLE, MAX_VERSION_NUMBER
@@ -29,6 +29,7 @@ from opencde.documents.validation import report as validation_report
 from opencde.errors import CODE_UPLOAD_TOO_LARGE, ApiError
 from opencde.ids import is_uuid, new_id, normalize_guid
 from opencde.ifcgraph.service import IfcGraphDep
+from opencde.repos.deps import GitDep
 from opencde.repos.reading import restore_record
 from opencde.repos.writer import prepare
 from opencde.storage import TooLargeError, make_key

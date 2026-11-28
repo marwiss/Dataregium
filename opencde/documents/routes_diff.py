@@ -22,9 +22,10 @@ from fastapi import APIRouter, HTTPException, Path, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from opencde.auth.dependencies import DocumentsPrincipal
-from opencde.deps import GitDep, SettingsDep
+from opencde.deps import SettingsDep
 from opencde.ids import is_uuid, normalize_guid
 from opencde.ifcgraph.service import IfcGraphDep, IfcGraphService
+from opencde.repos.deps import GitDep
 from opencde.repos.git import Git
 from opencde.repos.reading import restore_record
 from opencde.repos.writer import tree_path

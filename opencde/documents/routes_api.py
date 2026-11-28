@@ -33,16 +33,7 @@ from opencde import audit
 from opencde.accounts.roles import may_upload
 from opencde.auth.dependencies import DocumentsPrincipal
 from opencde.bcf.binary import file_response, receive_upload
-from opencde.deps import (
-    AuditLogDep,
-    ClientsDep,
-    GitDep,
-    ProjectsDep,
-    SettingsDep,
-    StorageDep,
-    UsersDep,
-    client_ip,
-)
+from opencde.deps import AuditLogDep, ClientsDep, ProjectsDep, SettingsDep, StorageDep, UsersDep, client_ip
 from opencde.documents import three_way
 from opencde.documents.assembly import AssemblyError, assemble
 from opencde.documents.links import api_base, part_ranges, precheck_url, publication_url, validation_report_url
@@ -77,6 +68,7 @@ from opencde.etag import etag_for, matches
 from opencde.ids import is_uuid, new_id, normalize_guid
 from opencde.ifcgraph.service import IfcGraphDep, IfcGraphService
 from opencde.ratelimit import RATE_UPLOAD, limiter
+from opencde.repos.deps import GitDep
 from opencde.repos.git import Git
 from opencde.repos.reading import restore_record
 from opencde.repos.writer import keep_conflict, prepare
