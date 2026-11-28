@@ -33,7 +33,7 @@ def geometry(x: float, y: float, srs_id: int = 3006, envelope: bool = False) -> 
     return header + struct.pack("<BIdd", 1, 1, x, y)
 
 
-def make_gpkg(path: Path) -> Path:
+def make_gpkg(path: Path, points: tuple[tuple[int, float, float, str, str], ...] = POINTS) -> Path:
     connection = sqlite3.connect(path)
     try:
         connection.executescript(SCHEMA)
@@ -51,7 +51,7 @@ def make_gpkg(path: Path) -> Path:
             (LAYER,),
         )
         connection.execute("INSERT INTO gpkg_geometry_columns VALUES (?, 'geom', 'POINT', 3006, 0, 0)", (LAYER,))
-        for fid, x, y, name, section in POINTS:
+        for fid, x, y, name, section in points:
             connection.execute(
                 f"INSERT INTO {quoted} VALUES (?, ?, ?, ?, ?)",  # noqa: S608  # the test's own table
                 (fid, geometry(x, y, envelope=fid == 2), name, section, b"\x89PNG"),

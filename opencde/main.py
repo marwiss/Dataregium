@@ -224,7 +224,7 @@ def create_app(settings: Settings | None = None, *, startup_wait_seconds: float 
     app.add_middleware(PathRateLimitMiddleware, api_limit=settings.rate_limit_api)
     app.add_middleware(ForeignWorkerMiddleware)
     app.add_middleware(SecurityHeadersMiddleware)
-    app.add_middleware(ETagMiddleware)
+    app.add_middleware(ETagMiddleware, prefixes=_unique(*(module.api_prefixes for module in modules)))
     app.add_middleware(
         ApiCORSMiddleware,
         include_prefixes=_unique(

@@ -416,8 +416,16 @@ lager som OGC API - Features - Part 1, bara för läsning, med en token med scop
 | `GET …/collections/{collection}/items` | Dess objekt som GeoJSON i CRS84: `limit` (1–10000, 1000), `bbox`, nästa sida genom `rel="next"` |
 | `GET …/collections/{collection}/items/{fid}` | Ett objekt |
 
-En frågeparameter som API:et inte definierar, som `filter`, ger 400, och ett
-projekt som anroparen inte är medlem i 404.
+Varje version av ett dokument som modulen har läst in finns kvar: `?version=` på
+en samling, dess objekt eller ett objekt läser den versionen (Documents API:s
+`version_index`), och utan den visas den senaste. En samling ger
+`version_index`, `versions` (nyast först), länkarna `predecessor-version`,
+`successor-version` och `latest-version`, och `describedby` till dokumentets
+version i Documents API; ett svar på `?version=` får sparas en timme.
+`fid_stable` säger om ett objekts `id` är filens egen nyckel, som det behåller
+från version till version så länge verktyget som skriver filen gör det, eller
+ett radnummer. En frågeparameter som API:et inte definierar, som `filter`, ger
+400, och ett projekt som anroparen inte är medlem i 404.
 
 ## 5. Korrelera din logg med serverns
 

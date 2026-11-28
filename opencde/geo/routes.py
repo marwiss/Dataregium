@@ -4,7 +4,9 @@
 ``/geo/1.0/projects/{project_id}/`` is a project's landing page, with its conformance, its API definition and its
 collections: one for each layer of the latest version the module has read of each geodata document, with the id
 ``{document_id}.{layer}``. Items are GeoJSON in CRS84, ``limit`` (1-10000, 1000 unless given), ``offset`` through the
-``next`` link and ``bbox``; a query parameter the API does not define answers 400. Every query starts at the caller's
+``next`` link and ``bbox``; ``?version=`` on a collection, its items and an item reads an earlier version that the
+module has read (F219 a), and a collection names the versions and links its predecessor. A query parameter the API
+does not define answers 400. Every query starts at the caller's
 membership of the project, with a token of the Documents scope, as the Documents API's do (B-85); a project the caller
 is no member of is 404.
 """
@@ -36,14 +38,16 @@ CONFORMANCE = (
 DEFAULT_LIMIT = 1000
 MAX_LIMIT = 10_000
 #: The query parameters each kind of answer defines; any other is 400 (Part 1, /req/core/query-param-unknown).
-ITEMS_PARAMETERS = frozenset({"limit", "offset", "bbox", "datetime", "f"})
+ITEMS_PARAMETERS = frozenset({"limit", "offset", "bbox", "datetime", "f", "version"})
 OTHER_PARAMETERS = frozenset({"f"})
+ONE_PARAMETERS = frozenset({"f", "version"})
 FORMATS = frozenset({"json", "geojson"})
 _COLLECTION = re.compile(r"^(?P<document>[0-9a-fA-F-]{36})\.(?P<layer>.+)$")
 
 #: The layers of the latest version the module has read of each document of the project, if the caller is a member.
 LAYERS = """
 SELECT l.id, l.document_id, l.version_index, l.name, l.title, l.srid, l.geometry_type, l.bbox, l.feature_count,
+       l.fid_key,
        d.title AS document_title
 FROM memberships m
 JOIN geo.layers l ON l.project_id = m.project_id
@@ -53,6 +57,24 @@ WHERE m.user_id = $1 AND m.project_id = $2
 ORDER BY d.title, l.document_id, l.name
 """
 MEMBER = "SELECT 1 FROM memberships WHERE user_id = $1 AND project_id = $2"
+#: One layer of one document, of a version or of the latest version read, if the caller is a member of its project.
+LAYER = """
+SELECT l.id, l.document_id, l.version_index, l.name, l.title, l.srid, l.geometry_type, l.bbox, l.feature_count,
+       l.fid_key,
+       d.title AS document_title
+FROM memberships m
+JOIN geo.layers l ON l.project_id = m.project_id
+JOIN documents d ON d.document_id = l.document_id
+WHERE m.user_id = $1 AND m.project_id = $2 AND l.document_id = $3 AND l.name = $4
+  AND l.version_index = coalesce($5::integer,
+      (SELECT max(o.version_index) FROM geo.layers o WHERE o.document_id = l.document_id))
+"""
+#: The versions read of a document that have the layer, newest first.
+VERSIONS = """
+SELECT version_index, created_at FROM geo.layers
+WHERE project_id = $1 AND document_id = $2 AND name = $3
+ORDER BY version_index DESC
+"""
 COUNT = """
 SELECT count(*) AS n FROM geo.features
 WHERE layer_id = $1 AND ($2::double precision[] IS NULL
@@ -67,6 +89,8 @@ ORDER BY fid OFFSET $3 LIMIT $4
 ITEM = "SELECT fid, properties, ST_AsGeoJSON(geom, 9) AS geometry FROM geo.features WHERE layer_id = $1 AND fid = $2"
 
 Limit = Annotated[int, Query(ge=1, le=MAX_LIMIT)]
+#: A version of the document that the module has read; the latest when none is given (F219 a).
+Version = Annotated[int | None, Query(ge=1)]
 Offset = Annotated[int, Query(ge=0)]
 
 
@@ -106,32 +130,93 @@ def _collection_id(layer: dict[str, Any]) -> str:
     return f"{layer['document_id']}.{layer['name']}"
 
 
-def _collection(base: str, layer: dict[str, Any]) -> dict[str, Any]:
+def _kept(version: int | None) -> dict[str, str]:
+    """A version asked for by its number stays as it was read: private, since it is a member's, for an hour."""
+    return {"Cache-Control": "private, max-age=3600"} if version is not None else {}
+
+
+def _version(version: int | None) -> str:
+    """The query that keeps an asked version in a link, or nothing for the latest."""
+    return f"version={version}" if version is not None else ""
+
+
+def _with(href: str, *parts: str) -> str:
+    query = "&".join(part for part in parts if part)
+    return f"{href}?{query}" if query else href
+
+
+def _collection(base: str, layer: dict[str, Any], asked: int | None = None) -> dict[str, Any]:
     cid = _collection_id(layer)
     href = f"{base}/collections/{cid}"
     bbox = layer["bbox"]
-    return {
+    links = [
+        {"rel": "self", "type": "application/json", "href": _with(href, _version(asked)), "title": "This collection"},
+        {"rel": "items", "type": GEOJSON, "href": _with(f"{href}/items", _version(asked)), "title": "Its objects"},
+    ]
+    links.append(_document_link(base, layer["document_id"], layer["version_index"]))
+    versions = layer.get("versions")
+    key = layer.get("fid_key")
+    document: dict[str, Any] = {
         "id": cid,
         "title": layer["title"] or layer["name"],
         "description": f"{layer['document_title']}, version {layer['version_index']}",
         "itemType": "feature",
         "crs": [CRS84],
         "extent": {"spatial": {"bbox": [list(bbox)] if bbox else [], "crs": CRS84}},
-        "links": [
-            {"rel": "self", "type": "application/json", "href": href, "title": "This collection"},
-            {"rel": "items", "type": GEOJSON, "href": f"{href}/items", "title": "Its objects"},
-        ],
+        "version_index": layer["version_index"],  # the Documents API's version of the document
+        # fid is the file's own integer primary key, which the objects keep while the tool that writes the file keeps
+        # it, or else a row number, which a client does not match across versions (SA-141).
+        "fid_key": key,
+        "fid_stable": key is not None and key != "rowid",
+        "links": links,
+    }
+    if versions is not None:
+        document["versions"] = [
+            {**v, "links": [_document_link(base, layer["document_id"], v["version_index"])]} for v in versions
+        ]
+        shown = layer["version_index"]
+        earlier = [v["version_index"] for v in versions if v["version_index"] < shown]
+        later = [v["version_index"] for v in versions if v["version_index"] > shown]
+        newest = versions[0]["version_index"] if versions else shown
+        for rel, index, kept in (
+            ("predecessor-version", earlier[0] if earlier else None, True),
+            ("successor-version", later[-1] if later else None, later[-1] != newest if later else True),
+            ("latest-version", newest if newest != shown else None, False),
+        ):
+            if index is not None:
+                target = _with(href, _version(index)) if kept else href
+                links.append({"rel": rel, "type": "application/json", "href": target, "title": f"Version {index}"})
+    return document
+
+
+def _document_link(base: str, document_id: str, version_index: int) -> dict[str, Any]:
+    """The document version in the Documents API that the layer was read from (SA-141)."""
+    public = base.split("/geo/1.0/", 1)[0]
+    return {
+        "rel": "describedby",
+        "type": "application/json",
+        "href": f"{public}/documents/1.0/documents/{document_id}/versions/{version_index}",
+        "title": f"The document's version {version_index}",
     }
 
 
-async def _layer(postgres: Postgres | None, user_id: str, project_id: str, collection_id: str) -> dict[str, Any]:
+async def _layer(
+    postgres: Postgres | None, user_id: str, project_id: str, collection_id: str, version: int | None = None
+) -> dict[str, Any]:
+    """The layer the collection names, of the version asked or of the latest read, with the versions that have it."""
     found = _COLLECTION.match(collection_id)
-    layers = await _layers(postgres, user_id, project_id)
-    if found is not None:
-        for layer in layers:
-            if _collection_id(layer) == collection_id:
-                return layer
-    raise HTTPException(404, "Collection not found")
+    database = _database(postgres)
+    if not await database.one(MEMBER, user_id, project_id):
+        raise HTTPException(404, "Project not found")
+    layer = (
+        await database.one(LAYER, user_id, project_id, normalize_guid(found["document"]), found["layer"], version)
+        if found is not None
+        else None
+    )
+    if layer is None:
+        raise HTTPException(404, "Collection not found")
+    rows = await database.run(VERSIONS, project_id, layer["document_id"], layer["name"])
+    return {**layer, "versions": [{"version_index": r["version_index"], "created_at": r["created_at"]} for r in rows]}
 
 
 def _feature(row: dict[str, Any]) -> dict[str, Any]:
@@ -229,11 +314,12 @@ async def collection(
     principal: DocumentsPrincipal,
     postgres: PostgresDep,
     settings: SettingsDep,
+    version: Version = None,
 ) -> JSONResponse:
-    _checked(request, OTHER_PARAMETERS)
+    _checked(request, ONE_PARAMETERS)
     project_id = _project(project_id)
-    layer = await _layer(postgres, principal.user_id, project_id, collection_id)
-    return JSONResponse(_collection(_base(settings, project_id), layer))
+    layer = await _layer(postgres, principal.user_id, project_id, collection_id, version)
+    return JSONResponse(_collection(_base(settings, project_id), layer, version), headers=_kept(version))
 
 
 @router.get("/collections/{collection_id}/items", summary="Geodata (extension): a layer's objects (GeoJSON)")
@@ -247,21 +333,25 @@ async def items(
     limit: Limit = DEFAULT_LIMIT,
     offset: Offset = 0,
     bbox: str | None = None,
+    version: Version = None,
 ) -> JSONResponse:
     _checked(request, ITEMS_PARAMETERS)
     project_id = _project(project_id)
-    layer = await _layer(postgres, principal.user_id, project_id, collection_id)
+    layer = await _layer(postgres, principal.user_id, project_id, collection_id, version)
     box = _bbox(bbox)
     database = _database(postgres)
     matched = await database.one(COUNT, layer["id"], box)
     rows = await database.run(ITEMS, layer["id"], box, offset, limit)
     total = int(matched["n"]) if matched else 0
     href = f"{_base(settings, project_id)}/collections/{_collection_id(layer)}/items"
-    kept = f"&bbox={bbox}" if bbox else ""
-    links = [{"rel": "self", "type": GEOJSON, "href": f"{href}?limit={limit}&offset={offset}{kept}"}]
+    kept = [f"bbox={bbox}" if bbox else "", _version(version)]
+    links = [{"rel": "self", "type": GEOJSON, "href": _with(href, f"limit={limit}", f"offset={offset}", *kept)}]
     if offset + len(rows) < total:
-        links.append({"rel": "next", "type": GEOJSON, "href": f"{href}?limit={limit}&offset={offset + limit}{kept}"})
-    links.append({"rel": "collection", "type": "application/json", "href": href.removesuffix("/items")})
+        following = _with(href, f"limit={limit}", f"offset={offset + limit}", *kept)
+        links.append({"rel": "next", "type": GEOJSON, "href": following})
+    links.append(
+        {"rel": "collection", "type": "application/json", "href": _with(href.removesuffix("/items"), _version(version))}
+    )
     return JSONResponse(
         {
             "type": "FeatureCollection",
@@ -272,6 +362,7 @@ async def items(
             "links": links,
         },
         media_type=GEOJSON,
+        headers=_kept(version),
     )
 
 
@@ -284,10 +375,11 @@ async def item(
     principal: DocumentsPrincipal,
     postgres: PostgresDep,
     settings: SettingsDep,
+    version: Version = None,
 ) -> JSONResponse:
-    _checked(request, OTHER_PARAMETERS)
+    _checked(request, ONE_PARAMETERS)
     project_id = _project(project_id)
-    layer = await _layer(postgres, principal.user_id, project_id, collection_id)
+    layer = await _layer(postgres, principal.user_id, project_id, collection_id, version)
     if not feature_id.isdigit():
         raise HTTPException(404, "Feature not found")
     row = await _database(postgres).one(ITEM, layer["id"], int(feature_id))
@@ -296,7 +388,7 @@ async def item(
     href = f"{_base(settings, project_id)}/collections/{_collection_id(layer)}"
     feature = _feature(row)
     feature["links"] = [
-        {"rel": "self", "type": GEOJSON, "href": f"{href}/items/{feature_id}"},
-        {"rel": "collection", "type": "application/json", "href": href},
+        {"rel": "self", "type": GEOJSON, "href": _with(f"{href}/items/{feature_id}", _version(version))},
+        {"rel": "collection", "type": "application/json", "href": _with(href, _version(version))},
     ]
-    return JSONResponse(feature, media_type=GEOJSON)
+    return JSONResponse(feature, media_type=GEOJSON, headers=_kept(version))

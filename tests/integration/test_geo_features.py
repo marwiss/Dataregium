@@ -28,7 +28,7 @@ from opencde.storage import LocalStorage, make_key
 from opencde.store.documents.postgres import PostgresDocumentRepository
 from opencde.store.documents.versions import default_metadata
 from tests.conftest import test_settings
-from tests.geo_support import LAYER, make_gpkg
+from tests.geo_support import LAYER, POINTS, make_gpkg
 from tests.integration.conftest import EMPTY_POSTGRES, NO_GRAPH, PostgresTarget
 from tests.integration.conftest_accounts import World, build_world, login_as
 
@@ -47,8 +47,9 @@ async def _emptied(target: PostgresTarget) -> None:
         await postgres.close()
 
 
-async def _read(settings: Settings, world: World, data: bytes) -> str:
-    """A version of a GeoPackage document in the world's project, read by the module; returns the document's id."""
+async def _read(settings: Settings, world: World, data: bytes, document_id: str | None = None) -> str:
+    """A version of a GeoPackage document in the world's project, a new document or the next version of
+    ``document_id``, read by the module; returns the document's id."""
     postgres = Postgres(
         settings.store_url or "", settings.store_password.get_secret_value(), connect_timeout_seconds=10
     )
@@ -58,7 +59,7 @@ async def _read(settings: Settings, world: World, data: bytes) -> str:
         storage.write_bytes(key, data)
         version = await PostgresDocumentRepository(postgres).create_version(
             project_id=world.project_id,
-            document_id=None,
+            document_id=document_id,
             title="Plankarta",
             version_number="1",
             file_name="plankarta.gpkg",
@@ -164,3 +165,45 @@ def test_the_api_refuses_what_it_does_not_define_and_shows_no_one_elses_project(
     assert client.get(f"{base}/collections", headers=outsider).status_code == 404
     assert client.get(f"{base}/collections/{cid}/items", headers=outsider).status_code == 404
     assert client.get("/geo/1.0/projects/not-a-project/collections", headers=viewer).status_code == 404
+
+
+def test_an_earlier_version_is_read_by_its_number_and_the_versions_link_both_ways(
+    geodata: tuple[TestClient, World, str], tmp_path: Path
+) -> None:
+    """F219 a, SA-141: the second version of the plan adds an object; the collection shows the latest, ?version=1 the
+    first with its own extent, and the links walk between them and to the Documents API's versions."""
+    client, world, document_id = geodata
+    settings = client.app.state.settings  # type: ignore[attr-defined]
+    third = (3, 380000.0, 6200000.0, "Landskrona", "hamn")
+    second = make_gpkg(tmp_path / "plankarta-2.gpkg", (*POINTS, third)).read_bytes()
+    assert asyncio.run(_read(settings, world, second, document_id)) == document_id
+    headers = login_as(client, world, "viewer").headers
+    cid = f"{document_id}.{LAYER}"
+    base = f"/geo/1.0/projects/{world.project_id}/collections/{cid}"
+
+    latest = client.get(base, headers=headers).json()
+    assert latest["version_index"] == 2 and [v["version_index"] for v in latest["versions"]] == [2, 1]
+    assert latest["fid_stable"] and latest["fid_key"] == "fid"
+    rels = {link["rel"]: link["href"] for link in latest["links"]}
+    assert rels["predecessor-version"].endswith(f"{cid}?version=1") and "successor-version" not in rels
+    assert rels["describedby"].endswith(f"/documents/1.0/documents/{document_id}/versions/2")
+    assert client.get(base, headers=headers).headers["cache-control"] == "no-store", "the latest may change"
+
+    first = client.get(base, params={"version": 1}, headers=headers)
+    assert first.headers["cache-control"] == "private, max-age=3600"
+    body = first.json()
+    rels = {link["rel"]: link["href"] for link in body["links"]}
+    assert body["version_index"] == 1 and "predecessor-version" not in rels
+    assert rels["successor-version"].endswith(cid) and rels["latest-version"].endswith(cid)
+    assert body["extent"]["spatial"]["bbox"][0][3] < latest["extent"]["spatial"]["bbox"][0][3], "its own extent"
+    assert body["versions"][1]["links"][0]["href"].endswith("/versions/1")
+
+    old = client.get(f"{base}/items", params={"version": 1}, headers=headers).json()
+    new = client.get(f"{base}/items", headers=headers).json()
+    assert (old["numberMatched"], new["numberMatched"]) == (2, 3)
+    assert all("version=1" in link["href"] for link in old["links"] if link["rel"] in ("self", "collection"))
+    assert client.get(f"{base}/items/3", params={"version": 1}, headers=headers).status_code == 404
+    assert client.get(f"{base}/items/3", headers=headers).json()["properties"]["namn"] == "Landskrona"
+    assert client.get(base, params={"version": 9}, headers=headers).status_code == 404
+    collections = f"/geo/1.0/projects/{world.project_id}/collections"
+    assert client.get(collections, params={"version": 1}, headers=headers).status_code == 400

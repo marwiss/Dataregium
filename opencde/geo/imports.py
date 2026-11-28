@@ -57,8 +57,8 @@ UPDATE geo.imports SET state = 'done', layers = $2, features = $3, error = NULL,
 LEFT = "DELETE FROM geo.imports WHERE state = 'running'"
 LAYER = """
 INSERT INTO geo.layers (id, project_id, version_id, document_id, version_index, name, title, srid, geometry_type,
-                        fields, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11)
+                        fields, created_at, fid_key)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12)
 """
 FEATURES = """
 INSERT INTO geo.features (layer_id, fid, properties, geom)
@@ -190,6 +190,7 @@ async def _load(tx: Tx, version: dict[str, Any], records: Path) -> tuple[int, in
                 facts.get("geometry_type"),
                 json.dumps(facts.get("fields") or [], ensure_ascii=False),
                 now_iso(),
+                facts.get("key"),
             )
         elif "f" in record and layer is not None:
             batch.append(record["f"])

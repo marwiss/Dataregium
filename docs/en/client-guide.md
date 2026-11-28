@@ -408,8 +408,16 @@ its layers as OGC API - Features - Part 1, read-only, with a token of the
 | `GET …/collections/{collection}/items` | Its objects as GeoJSON in CRS84: `limit` (1–10000, 1000), `bbox`, the next page through `rel="next"` |
 | `GET …/collections/{collection}/items/{fid}` | One object |
 
-A query parameter the API does not define, such as `filter`, answers 400, and a
-project the caller is no member of 404.
+Each version of a document that the module has read stays: `?version=` on a
+collection, its items or an item reads that version (the Documents API's
+`version_index`), and without it the latest is shown. A collection gives
+`version_index`, `versions` (newest first), the links `predecessor-version`,
+`successor-version` and `latest-version`, and `describedby` to the document's
+version in the Documents API; an answer to `?version=` may be kept for an hour.
+`fid_stable` says whether an object's `id` is the file's own key, which it keeps
+from version to version while the tool that writes the file does, or a row
+number. A query parameter the API does not define, such as `filter`, answers
+400, and a project the caller is no member of 404.
 
 ## 5. Correlating your log with the server's
 
