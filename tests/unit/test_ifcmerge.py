@@ -223,7 +223,7 @@ def test_a_placement_both_sides_moved_is_a_conflict_ifcmerge_would_settle_by_its
     """F201 b: main and the upload each give the wall another placement; ifcmerge keeps main's without a word, and
     the server reports it. A name both renamed is ifcmerge's own conflict, and an owner history its own choice."""
     pytest.importorskip("numpy", reason="the ifc-db extra, which the merge needs, is not installed")
-    from opencde.repos.merge import placements_moved_twice, split_attributes
+    from opencde.repos.merge import changed_twice, split_attributes
 
     assert split_attributes(b"IFCWALL('a,b',$,(#1,#2),'it''s',#5)") == [b"'a,b'", b"$", b"(#1,#2)", b"'it''s'", b"#5"]
     lines = (
@@ -241,7 +241,7 @@ def test_a_placement_both_sides_moved_is_a_conflict_ifcmerge_would_settle_by_its
     ours.write_bytes(
         model(*lines, "#5=IFCWALL('2O2Fr$t4X7Zf8NOew3FLOH',#2,'Mine',$,$,#21,$,$,$);", "#21=IFCLOCALPLACEMENT($,$);")
     )
-    found = placements_moved_twice(base, theirs, ours)
+    found = changed_twice(base, theirs, ours)
     assert found == [
         {
             "type": "placement_conflict",
@@ -253,7 +253,35 @@ def test_a_placement_both_sides_moved_is_a_conflict_ifcmerge_would_settle_by_its
             "remote_value": "#21",
         }
     ]
-    assert placements_moved_twice(base, theirs, theirs) == [], "one side's change alone is no conflict"
+    assert changed_twice(base, theirs, theirs) == [], "one side's change alone is no conflict"
+
+
+#: A rational B-spline, written as IFC writes a complex instance: its partial records in one pair of parentheses.
+CURVE = (
+    "#40=(IFCBOUNDEDCURVE()IFCBSPLINECURVE(2,(#41,#42,#43),.UNSPECIFIED.,.F.,.F.)"
+    "IFCBSPLINECURVEWITHKNOTS((3,3),(0.,1.),.UNSPECIFIED.)IFCCURVE()IFCGEOMETRICREPRESENTATIONITEM()"
+    "IFCRATIONALBSPLINECURVEWITHKNOTS(({weights}))IFCREPRESENTATIONITEM());"
+)
+
+
+def test_a_complex_instance_both_sides_changed_or_one_left_empty_is_never_merged(tmp_path: Path) -> None:
+    """ifcmerge has been seen to exit 0 with a complex instance both sides changed written as ``#40=();`` (IfcMerge's
+    case 28, L-192): the server refuses both before the merge and after it, rather than keep such a version."""
+    pytest.importorskip("numpy", reason="the ifc-db extra, which the merge needs, is not installed")
+    from opencde.repos.merge import Unmergeable, changed_twice, emptied
+
+    points = ("#41=IFCCARTESIANPOINT((0.,0.));", "#42=IFCCARTESIANPOINT((1.,1.));", "#43=IFCCARTESIANPOINT((2.,0.));")
+    files = {}
+    for name, weights in (("base", "1.,0.7,1."), ("theirs", "1.,0.5,1."), ("ours", "1.,0.9,1.")):
+        files[name] = tmp_path / f"{name}.ifc"
+        files[name].write_bytes(model(*points, CURVE.format(weights=weights)))
+    with pytest.raises(Unmergeable, match="complex instance"):
+        changed_twice(files["base"], files["theirs"], files["ours"])
+    assert changed_twice(files["base"], files["theirs"], files["base"]) == [], "one side's change is ifcmerge's"
+    assert not emptied(files["ours"])
+    left = tmp_path / "merged.ifc"
+    left.write_bytes(model(*points, "#40=();"))
+    assert emptied(left)
 
 
 def test_the_doctor_tries_a_merge_of_its_own(tmp_path: Path) -> None:

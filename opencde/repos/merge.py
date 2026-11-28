@@ -46,6 +46,11 @@ class MergeError(RuntimeError):
     """A merge that could not run, or whose answer could not be read; the message never holds a file's text."""
 
 
+class Unmergeable(ValueError):
+    """Files that ifcmerge cannot merge as text, found by the server before or after it runs; the reason is the
+    server's own words."""
+
+
 @dataclass
 class Merged:
     """What ifcmerge answered: the merged file, or the conflicts it found."""
@@ -274,10 +279,12 @@ def collapse_identities(merged: Path, theirs: Path) -> dict[int, int]:
     return mapping
 
 
-# -- moved placements, which ifcmerge settles by itself (F201 b) ------------------------------------------------------
+# -- what ifcmerge settles by itself: moved placements (F201 b) and complex instances ---------------------------------
 
 _PLACEMENT = re.compile(rb"^IFC(LOCAL|LINEAR|GRID)PLACEMENT\b")
 _REFERENCE = re.compile(rb"^#([0-9]+)$")
+#: An instance with no partial records at all, ``#80=();``, which no valid file has.
+_EMPTIED = re.compile(rb"^\s*#[0-9]+\s*=\s*\(\s*\)\s*;")
 
 
 def split_attributes(body: bytes) -> list[bytes]:
@@ -319,10 +326,13 @@ def _lines(path: Path, wanted: set[int]) -> dict[int, bytes]:
     return found
 
 
-def placements_moved_twice(base: Path, theirs: Path, ours: Path) -> list[dict[str, Any]]:
-    """An attribute that both sides changed to different references to a placement, which ifcmerge settles for main
-    without a word: F201 b counts it as a conflict, in the form of ifcmerge's own (``type`` ``placement_conflict``).
-    The files are compared instance by instance first, so that only the few changed on both sides are read."""
+def changed_twice(base: Path, theirs: Path, ours: Path) -> list[dict[str, Any]]:
+    """What both sides changed that ifcmerge would settle without a word. An attribute both changed to different
+    references to a placement is a conflict for F201 b, in the form of ifcmerge's own (``type``
+    ``placement_conflict``). A complex instance (``#80=(IFCBOUNDEDCURVE()IFCBSPLINECURVE(...)...)``, as a rational
+    B-spline is written) both changed is :class:`Unmergeable`, since ifcmerge has been seen to empty one, exit 0 and
+    say nothing. The files are compared instance by instance first, so that only the few changed on both sides are
+    read."""
     import numpy as np
 
     from opencde.documents.step import fingerprints
@@ -344,6 +354,8 @@ def placements_moved_twice(base: Path, theirs: Path, ours: Path) -> list[dict[st
     if not both:
         return []
     then, main, upload = _lines(base, both), _lines(theirs, both), _lines(ours, both)
+    if any(body.lstrip().startswith(b"(") for lines in (then, main, upload) for body in lines.values()):
+        raise Unmergeable("both sides changed a complex instance, which ifcmerge cannot merge")
     candidates: list[tuple[int, int, bytes, bytes, bytes]] = []
     for step_id in sorted(both):
         old, mine, yours = (split_attributes(lines.get(step_id, b"")) for lines in (then, main, upload))
@@ -367,3 +379,10 @@ def placements_moved_twice(base: Path, theirs: Path, ours: Path) -> list[dict[st
                 }
             )
     return conflicts
+
+
+def emptied(path: Path) -> bool:
+    """Whether a merged file has an instance with no partial records left (``_EMPTIED``), which the server refuses
+    rather than keep as a version. Blocking: run it in a thread."""
+    with path.open("rb") as stream:
+        return any(_EMPTIED.match(line) for line in iter(lambda: stream.readline(MAX_LINE), b""))

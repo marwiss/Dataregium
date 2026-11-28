@@ -769,7 +769,8 @@ what the latest version holds (`theirs`) and what the trial's file holds
 (`version_index`), and `change_index`, the place in `changes` of the change
 that reaches the same instance and attribute in the base, or `null` for a
 conflict that only the operations made; the STEP ids are the base's, which an
-instance that collides keeps in every version. Files that cannot be merged as text, and a server without
+instance that collides keeps in every version. Files that cannot be merged as text (a complex instance both sides
+changed among them), and a server without
 ifcmerge or without the repositories, give `["*"]`: the client proposes the
 change set again on the latest version. A client that cannot cut one change
 out of its operations sends them again with the keys it gives up in

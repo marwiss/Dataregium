@@ -267,6 +267,59 @@ def test_an_upload_on_an_older_base_is_merged_with_the_versions_since(settings: 
         assert body["merge"] == {"base_version_index": 1, "latest_version_index": 3}
 
 
+def test_an_upload_that_changes_a_complex_instance_main_changed_too_is_never_merged(
+    settings: Settings, clean_database: None
+) -> None:
+    """ifcmerge has been seen to empty a complex instance both sides changed and exit 0 (L-192): the server refuses
+    the upload with ``["*"]`` before the merge runs, so no version ever holds the empty instance."""
+    import sys
+
+    pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
+    from tests.conftest import FIXTURES_DIR
+    from tests.integration.conftest import bim_settings
+
+    on = bim_settings(settings, ifcgraph_validate_uploads=False).model_copy(
+        update={
+            "git_enabled": True,
+            "ifcmerge_path": str(FIXTURES_DIR / "ifcmerge_stand_in.py"),
+            "perl_path": sys.executable,
+        }
+    )
+    curve = (
+        b"#498=IFCCARTESIANPOINT((0.,0.));\n#499=IFCCARTESIANPOINT((1.,1.));\n#500=IFCCARTESIANPOINT((2.,0.));\n"
+        b"#501=(IFCBOUNDEDCURVE()IFCBSPLINECURVE(2,(#498,#499,#500),.UNSPECIFIED.,.F.,.F.)"
+        b"IFCBSPLINECURVEWITHKNOTS((3,3),(0.,1.),.UNSPECIFIED.)IFCCURVE()IFCGEOMETRICREPRESENTATIONITEM()"
+        b"IFCRATIONALBSPLINECURVEWITHKNOTS((1.,0.7,1.))IFCREPRESENTATIONITEM());\n"
+    )
+    plain = (FIXTURES_DIR / "three_walls_gtin.ifc").read_bytes()
+    at = plain.index(b"ENDSEC;", plain.index(b"DATA;"))
+    data = plain[:at] + curve + plain[at:]
+    world = build_world(on)
+    with TestClient(create_app(on, startup_wait_seconds=30)) as client:
+        editor = login_as(client, world, "editor")
+        web_sign_in(client, world, "editor")
+        first = _upload(client, world, editor, {"file_name": "model.ifc"}, data, "1")
+        on_first = {"file_name": "model.ifc", "document_id": first["document_id"], "base_version_index": 1}
+        _upload(client, world, editor, on_first, data.replace(b"(1.,0.7,1.)", b"(1.,0.5,1.)"), "2")
+        mine = data.replace(b"(1.,0.7,1.)", b"(1.,0.9,1.)")
+        started = start_upload(client, editor, [{"session_file_id": "f", **on_first}])
+        instructions = save_metadata(
+            client, started["upload_ui_url"], world.project_id, {"title_0": "Plan", "version_0": "3"}
+        )
+        plan = client.post(
+            instructions,
+            json={"files": [{"session_file_id": "f", "size_in_bytes": len(mine)}]},
+            headers=editor.headers,
+        ).json()["documents_to_upload"][0]
+        for part in plan["upload_file_parts"]:
+            chunk = mine[part["content_range_start"] : part["content_range_end"] + 1]
+            assert client.put(part["url"], content=chunk, headers=editor.headers).status_code == 200
+        refused = client.post(plan["upload_completion"]["url"], headers=editor.headers)
+        assert refused.status_code == 412, refused.text
+        body = refused.json()
+        assert body["conflicts"] == ["*"] and "complex instance" in body["message"], body
+
+
 @pytest.mark.skipif(not os.environ.get("OPENCDE_TEST_IFCMERGE"), reason="OPENCDE_TEST_IFCMERGE names no ifcmerge")
 def test_the_real_ifcmerge_merges_two_walls_renamed_apart(settings: Settings, clean_database: None) -> None:
     """The real ifcmerge, where CI fetches it: main renames one wall and an upload on version 1 another, and version 3

@@ -321,7 +321,9 @@ version_conflict` in the form of an approval's: `conflicts` as `#<step>.<attribu
 (or `#<step>` for an instance deleted on one side or of another class),
 `conflict_details` with `base`, `theirs` and `ours`, and `merge` with the base and
 the latest version; a file whose lines are not one instance each, of another
-schema or re-exported with other STEP ids gets `conflicts: ["*"]`. A change set
+schema or re-exported with other STEP ids gets `conflicts: ["*"]`, as does a
+complex instance (a rational B-spline, say) that both sides changed, since the
+server never keeps a merge that could empty one. A change set
 approved on an older base is merged the same way ([ifc-db.md](ifc-db.md)). An
 upload that did not merge is kept a day as a commit of its own: the 412 gives it
 as `conflict_commit` with `conflict_expires_at`, for the client to compare it

@@ -328,7 +328,9 @@ version_conflict` i ett godkännandes form: `conflicts` som `#<step>.<attribut>`
 (eller `#<step>` för en instans som tagits bort på ena sidan eller fått en annan
 klass), `conflict_details` med `base`, `theirs` och `ours`, och `merge` med basen
 och den senaste versionen; en fil vars rader inte är en instans var, av ett annat
-schema eller omexporterad med andra STEP-id får `conflicts: ["*"]`. Ett
+schema eller omexporterad med andra STEP-id får `conflicts: ["*"]`, liksom en
+komplex instans (till exempel en rationell B-spline) som båda sidor ändrat,
+eftersom servern aldrig behåller en sammanfogning som kan tömma en sådan. Ett
 ändringsset som godkänns på en äldre bas sammanfogas på samma sätt
 ([ifc-db.md](ifc-db.md)). En uppladdning som inte gick ihop sparas ett dygn som
 en egen commit: 412 ger den som `conflict_commit` med `conflict_expires_at`, så

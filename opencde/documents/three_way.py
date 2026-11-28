@@ -4,7 +4,9 @@ and a change set approved on one (fas 5.4) go the same way.
 
 ``merged`` gives the merged file, or 412 ``version_conflict`` with ifcmerge's conflicts in the approval's form and the
 placements both sides moved (F201 b), or with ``["*"]`` when the files cannot be merged as text; the body has
-``conflicts``, ``conflict_details`` and ``merge`` at its top level. ifcmerge moves the other side's new instances up
+``conflicts``, ``conflict_details`` and ``merge`` at its top level. A complex instance both sides changed, and a
+merged file with an instance left empty, are ``["*"]`` too, since ifcmerge has been seen to empty a complex instance
+without a word. ifcmerge moves the other side's new instances up
 past main's highest id (``--prioritise-local``), the actors both sides made alike stand once
 (``collapse_identities``), and ``renumbering`` says where each one went, with what the safety net moved after it, so
 that a client can follow its new elements (SA-99).
@@ -25,10 +27,12 @@ from opencde.logging import get_logger
 from opencde.repos.conflicts import details as conflict_details
 from opencde.repos.merge import (
     MergeError,
+    Unmergeable,
+    changed_twice,
     collapse_identities,
+    emptied,
     inputs,
     merge,
-    placements_moved_twice,
     shape,
     why_not,
 )
@@ -76,17 +80,24 @@ async def merged(
     paths = (storage.path(based.storage_key), storage.path(latest.storage_key), storage.path(ours[0]))
     shapes = [await anyio.to_thread.run_sync(shape, path) for path in paths]
     where = {"base_version_index": based.version_index, "latest_version_index": latest.version_index}
-    if (reason := why_not(*shapes)) is not None:
-        raise ApiError(
+
+    def not_as_text(reason: str) -> ApiError:
+        return ApiError(
             412,
             f"{what} builds on version {based.version_index}, and the document's latest version is "
             f"{latest.version_index}: {reason}, so it cannot be merged",
             code=CODE_VERSION_CONFLICT,
             details={"conflicts": [EVERYTHING], "conflict_details": [], "merge": where},
         )
+
+    if (reason := why_not(*shapes)) is not None:
+        raise not_as_text(reason)
     settings = ifcgraph.settings
     given = await anyio.to_thread.run_sync(inputs, folder, *paths)
-    moved = await anyio.to_thread.run_sync(placements_moved_twice, *given.paths)
+    try:
+        moved = await anyio.to_thread.run_sync(changed_twice, *given.paths)
+    except Unmergeable as exc:
+        raise not_as_text(str(exc)) from None
     try:
         done = await merge(
             perl=settings.perl_path,
@@ -119,6 +130,9 @@ async def merged(
             code=CODE_VERSION_CONFLICT,
             details={"conflicts": keys or [EVERYTHING], "conflict_details": listed, "merge": where},
         )
+    if await anyio.to_thread.run_sync(emptied, done.path):  # ifcmerge's exit 0 is not taken on trust
+        log.warning("ifcmerge_emptied_an_instance", project_id=project_id)
+        raise not_as_text("the merge left a complex instance empty")
     collapsed = await anyio.to_thread.run_sync(collapse_identities, done.path, given.paths[1])
     base, main, _ = given.highest
     return ThreeWay(path=done.path, above=base, offset=max(main - base, 0), collapsed=collapsed)

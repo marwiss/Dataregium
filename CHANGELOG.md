@@ -90,6 +90,9 @@ are in the commit history.
   made at the forge, and mirrors a commit with a file over the forge's limit without it (`Dataregium-Left-Out`).
   `GET` gives the status, `DELETE` ends it; `git.remote` in the capabilities. PostgreSQL migration 0011. The
   `postgres` extra now brings `cryptography`.
+- An upload or an approval on an older base where both sides changed a complex instance (a rational B-spline, say)
+  is `412 version_conflict` with `["*"]`, and a merged file with an instance left empty is refused the same way:
+  ifcmerge has been seen to empty such an instance without a conflict.
 - A change in a change set's `changes` on an attribute that a key of `keep_theirs` names is left out as given up,
   rather than failing on the latest version, so a client may send its changes as they were with the keys it gives up.
 - The guide's command for the backup that moves a server from the graph to PostgreSQL runs in a one-off container of

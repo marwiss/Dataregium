@@ -769,7 +769,8 @@ versionen håller (`theirs`) och vad prövningens fil håller (`ours`), i
 `change_index`, platsen i `changes` för den ändring som når samma instans och
 attribut i basen, eller `null` för en krock som bara operationerna gjort;
 STEP-id:na är basens, som en instans som krockar behåller i varje version. Filer
-som inte kan sammanfogas som text, och en server utan ifcmerge eller utan repona, ger
+som inte kan sammanfogas som text (bland dem en komplex instans som båda sidor ändrat), och en server utan
+ifcmerge eller utan repona, ger
 `["*"]`: klienten föreslår då ändringssetet igen på den senaste versionen. En
 klient som inte kan skära ut en enda ändring ur sina operationer skickar dem
 igen med de nycklar den ger upp i `keep_theirs`: servern prövar då ändringssetet
