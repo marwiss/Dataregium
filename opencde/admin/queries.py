@@ -4,21 +4,22 @@
 These are the one place that does not start at a user: they serve only
 administrators, who see the whole server. Each area answers for its own
 figures (the users, the projects and every membership, the clients and the
-live refresh tokens, the topics, documents, BCF documents and models of each
-project, the request log's entries); :class:`Figures` puts them together for
-the admin pages and ``/admin/api``.
+live refresh tokens, the request log's entries, and from the OpenCDE module the
+topics, documents, BCF documents and models of each project, ADR 0033);
+:class:`Figures` puts them together for the admin pages and ``/admin/api``.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import Depends
 
 from opencde.deps import GraphDep, PostgresDep, RequestLogDep, SettingsDep
 from opencde.graph.driver import ping_within
 from opencde.graph.graph import Graph
+from opencde.modules import installed
 from opencde.postgres.database import Postgres
 from opencde.settings import Settings
 from opencde.store.protocols import (
@@ -102,24 +103,33 @@ class Figures:
         return counts
 
 
+class _None:
+    """The figures of a module that is not installed: nothing in any project."""
+
+    async def counts_per_project(self) -> dict[str, int]:
+        return {}
+
+
 def figures(graph: GraphDep, postgres: PostgresDep, settings: SettingsDep, request_log: RequestLogDep) -> Figures:
-    """The figures from the stores of their areas, which the dependencies of the routes choose likewise."""
+    """The figures from the stores of their areas, which the dependencies of the routes choose likewise; the
+    topics, documents, BCF documents and models are the OpenCDE module's, when it is installed (ADR 0033)."""
     # The areas' modules import the routes' dependencies, which import this module.
     from opencde.store.accounts.postgres import project_store, user_store
-    from opencde.store.bcf.postgres import bcf_document_store, topic_store
-    from opencde.store.documents.postgres import document_store
-    from opencde.store.jobs.postgres import conversion_store
     from opencde.store.oauth2.postgres import client_store, token_store
 
+    parts: dict[str, Any] = {}
+    for module in installed(settings):
+        if module.figures is not None:
+            parts.update(module.figures(graph, postgres, settings))
     return Figures(
         users=user_store(graph, postgres),
         projects=project_store(graph, postgres),
         clients=client_store(graph, postgres, settings),
         tokens=token_store(graph, postgres, settings),
-        topics=topic_store(graph, postgres, id_prefix=settings.server_assigned_id_prefix),
-        documents=document_store(graph, postgres),
-        bcf_documents=bcf_document_store(graph, postgres),
-        conversions=conversion_store(graph, postgres),
+        topics=parts.get("topics", _None()),
+        documents=parts.get("documents", _None()),
+        bcf_documents=parts.get("bcf_documents", _None()),
+        conversions=parts.get("conversions", _None()),
         request_log=request_log,
     )
 

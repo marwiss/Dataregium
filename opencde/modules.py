@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from fastapi import APIRouter
 
     from opencde.admin.doctor import Check
+    from opencde.graph.graph import Graph
     from opencde.postgres.database import Postgres
     from opencde.settings import Settings
     from opencde.store.protocols import ProjectStore
@@ -53,6 +54,8 @@ class Module:
     each_round: Hook | None = None
     #: What it owns in a project that the rows' foreign keys do not take: files, repositories, another database.
     deleting_project: ProjectDeletion | None = None
+    #: Its stores of the administration's figures, by the name the figures give them (``topics``, ``documents``, …).
+    figures: Callable[[Graph, Postgres | None, Settings], dict[str, Any]] | None = None
     #: Its rows of the doctor, given the settings and the server's PostgreSQL when it has one.
     doctor: Callable[[Settings, Postgres | None], Awaitable[list[Check]]] | None = None
 

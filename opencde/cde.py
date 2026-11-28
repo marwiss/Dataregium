@@ -41,12 +41,16 @@ from opencde.repos.reading import prune
 from opencde.repos.remote import push_round
 from opencde.repos.upkeep import upkeep
 from opencde.store.accounts.remotes import PostgresRemotes
-from opencde.store.documents.postgres import prunable_versions
+from opencde.store.bcf.postgres import bcf_document_store, topic_store
+from opencde.store.documents.postgres import document_store, prunable_versions
+from opencde.store.jobs.postgres import conversion_store
 from opencde.store.logbook.postgres import audit_log_store
 
 if TYPE_CHECKING:
     from fastapi import APIRouter
 
+    from opencde.graph.graph import Graph
+    from opencde.postgres.database import Postgres
     from opencde.settings import Settings
 
 
@@ -140,6 +144,16 @@ async def each_round(state: Any, settings: Settings) -> None:
         )
 
 
+def figures(graph: Graph, postgres: Postgres | None, settings: Settings) -> dict[str, Any]:
+    """The module's stores of the administration's figures: the topics, documents, BCF documents and models."""
+    return {
+        "topics": topic_store(graph, postgres, id_prefix=settings.server_assigned_id_prefix),
+        "documents": document_store(graph, postgres),
+        "bcf_documents": bcf_document_store(graph, postgres),
+        "conversions": conversion_store(graph, postgres),
+    }
+
+
 async def stop(state: Any, settings: Settings) -> None:
     if state.pushing is not None:
         state.pushing.cancel()
@@ -159,4 +173,5 @@ module = Module(
     each_round=each_round,
     deleting_project=deleting_project,
     doctor=doctor.checks,
+    figures=figures,
 )
