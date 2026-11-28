@@ -162,6 +162,12 @@ async def stop(state: Any, settings: Settings) -> None:
         await state.ifcgraph.shutdown()
 
 
+def _repositories(settings: Settings) -> Any:
+    from opencde.cde import cli
+
+    return cli.repositories(settings)
+
+
 module = Module(
     name="cde",
     routers=routers,
@@ -176,4 +182,5 @@ module = Module(
     doctor=doctor.checks,
     figures=figures,
     capabilities=capabilities,
+    repositories=_repositories,
 )

@@ -15,6 +15,7 @@ from importlib.metadata import entry_points
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    import typer
     from fastapi import APIRouter
 
     from opencde.admin.doctor import Check
@@ -26,6 +27,9 @@ if TYPE_CHECKING:
 GROUP = "dataregium.modules"
 #: The modules in this repository, by the object their entry point names.
 SHIPPED = {"cde": "opencde.cde:module"}
+#: The modules' commands, named by entry points of their own, so that the command line loads no routes.
+COMMANDS = "dataregium.commands"
+SHIPPED_COMMANDS = {"cde": "opencde.cde.cli:register"}
 
 #: Called with the application's state and the settings.
 Hook = Callable[[Any, "Settings"], Awaitable[None]]
@@ -58,6 +62,8 @@ class Module:
     figures: Callable[[Graph, Postgres | None, Settings], dict[str, Any]] | None = None
     #: Its part of the capabilities document: ``apis``, ``bcf_versions`` and ``extensions``, merged into the core's.
     capabilities: Callable[[Settings], dict[str, Any]] | None = None
+    #: The projects' repositories it keeps, for the backup, if any.
+    repositories: Callable[[Settings], Any] | None = None
     #: Its rows of the doctor, given the settings and the server's PostgreSQL when it has one.
     doctor: Callable[[Settings, Postgres | None], Awaitable[list[Check]]] | None = None
 
@@ -73,6 +79,17 @@ def load(name: str) -> Module:
     if not isinstance(module, Module) or module.name != name:
         raise LookupError(f"{target} is not the module {name!r}")
     return module
+
+
+def commands() -> list[Callable[[typer.Typer], None]]:
+    """What adds each module's commands to ``opencde``'s, installed or not: the entry points in
+    ``dataregium.commands`` and the ones shipped here, which load the commands alone, not the module's routes."""
+    targets = {**SHIPPED_COMMANDS, **{point.name: point.value for point in entry_points(group=COMMANDS)}}
+    found = []
+    for target in targets.values():
+        path, _, attribute = target.partition(":")
+        found.append(getattr(importlib.import_module(path), attribute))
+    return found
 
 
 def installed(settings: Settings) -> list[Module]:

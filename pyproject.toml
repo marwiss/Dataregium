@@ -71,6 +71,10 @@ opencde = "opencde.cli:app"
 [project.entry-points."dataregium.modules"]
 cde = "opencde.cde:module"
 
+# Their commands, apart, so that the command line starts without the modules' routes.
+[project.entry-points."dataregium.commands"]
+cde = "opencde.cde.cli:register"
+
 [project.urls]
 Source = "https://github.com/marwiss/Dataregium"
 Issues = "https://github.com/marwiss/Dataregium/issues"
@@ -160,6 +164,7 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Path", "f
 "tests/**" = ["S101", "S105", "S106", "S108", "T20"] # asserts, test secrets, tmp paths, prints
 "client/tests/**" = ["S101", "S105", "S106", "S108", "T20"]
 "opencde/cli.py" = ["T20"]                        # the CLI talks to a terminal
+"opencde/cde/cli.py" = ["T20"]                    # and so do the OpenCDE module's commands
 "client/opencde_client/__main__.py" = ["T20"]     # so does the client's command line
 "docs/examples/**" = ["T20"]                      # examples print their results
 "tests/security/zap/*.py" = ["T20"]                           # they hand their results to the job through standard output

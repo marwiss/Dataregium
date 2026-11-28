@@ -20,7 +20,7 @@ import secrets
 import sys
 from collections.abc import Awaitable, Callable, Coroutine
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Any, TypeVar
+from typing import Annotated, Any, TypeVar
 from urllib.parse import urlsplit
 
 import typer
@@ -28,23 +28,13 @@ import typer
 from opencde import __version__
 from opencde.settings import LOOPBACK_HOSTS, Settings, Tier, in_a_container
 
-if TYPE_CHECKING:
-    from opencde.repos.git import Git
-
 app = typer.Typer(no_args_is_help=True, help="Dataregium OpenCDE server.", rich_markup_mode="markdown")
 user_app = typer.Typer(no_args_is_help=True, help="Manage users and their project roles.")
 project_app = typer.Typer(no_args_is_help=True, help="Manage projects, members and BCF extensions.")
 client_app = typer.Typer(no_args_is_help=True, help="Manage OAuth2 clients.")
-ifcgraph_app = typer.Typer(no_args_is_help=True, help="Inspect and prune the imported IFC models.")
 app.add_typer(user_app, name="user")
 app.add_typer(project_app, name="project")
 app.add_typer(client_app, name="client")
-app.add_typer(ifcgraph_app, name="ifc-db")
-git_app = typer.Typer(no_args_is_help=True, help="The projects' git repositories (ADR 0030).")
-app.add_typer(git_app, name="git")
-# Its old names, so that scripts keep working.
-app.add_typer(ifcgraph_app, name="ifc-lpg", hidden=True)
-app.add_typer(ifcgraph_app, name="ifcgraph", hidden=True)
 
 T = TypeVar("T")
 
@@ -443,36 +433,14 @@ def cleanup() -> None:
     print(f"OK      deleted {deleted} expired {what}")
 
 
-def _git(settings: Settings) -> Git | None:
-    """The projects' repositories (ADR 0030), when the server keeps them."""
-    from opencde.repos.git import Git
+def _repositories(settings: Settings) -> Any:
+    """The projects' repositories for the backup (ADR 0030), when an installed module keeps them (ADR 0033)."""
+    from opencde.modules import installed
 
-    return Git(settings.data_dir / "git", settings.git_path, settings.git_timeout_seconds) if settings.git_on else None
-
-
-@git_app.command("migrate")
-def git_migrate(
-    project: Annotated[
-        str | None, typer.Option("--project", help="The project's id; every project without one.")
-    ] = None,
-) -> None:
-    """Build the history of the versions from before the repositories: each project without a repository gets its
-    main from its versions of text files, in the order of their creation. Can be run again."""
-    from opencde.bootstrap import make_storage
-    from opencde.repos.migrate import migrate
-
-    async def work(store, settings):
-        git = _git(settings)
-        if git is None or store.postgres is None:
-            raise _fail("the repositories need OPENCDE_GIT_ENABLED and the server's own data in PostgreSQL")
-        return await migrate(git, store.postgres, make_storage(settings), project)
-
-    for done in _run(work):
-        if done.skipped:
-            print(f"SKIP    {done.project_id}: {done.skipped}")
-        else:
-            passed = f", {done.passed_over} versions passed over" if done.passed_over else ""
-            print(f"OK      {done.project_id}: {done.commits} commits, main {done.head}{passed}")
+    for module in installed(settings):
+        if module.repositories is not None and (found := module.repositories(settings)) is not None:
+            return found
+    return None
 
 
 @app.command()
@@ -494,7 +462,7 @@ def backup(
             folder,
             store=graphs.store,
             postgres=graphs.postgres,
-            git=_git(settings),
+            git=_repositories(settings),
         )
 
     try:
@@ -548,7 +516,7 @@ def restore(
             source,
             store=graphs.store,
             postgres=graphs.postgres,
-            git=_git(settings),
+            git=_repositories(settings),
         )
 
     try:
@@ -892,108 +860,16 @@ def client_prune(
     print(f"OK      deleted {_run(work)} self-registered client(s)")
 
 
-# --------------------------------------------------------------------------- IFC-graph
+def _commands_of_the_modules() -> None:
+    """Each module's commands, as ``opencde git`` and ``opencde ifc-db`` are the OpenCDE module's (ADR 0033); last,
+    so that the helpers above are there when a module's commands import them."""
+    from opencde.modules import commands
+
+    for register in commands():
+        register(app)
 
 
-@ifcgraph_app.command("list")
-def ifcgraph_list(project_id: Annotated[str | None, typer.Option("--project")] = None) -> None:
-    """List imported models with their state."""
-    from opencde.ifcgraph.maintenance import list_models
-
-    async def work(store, _settings):  # the server's records of the models
-        return await list_models(store.graph, project_id=project_id, postgres=store.postgres)
-
-    for model in _run(work):
-        document = model.get("document_id") or model.get("bcf_document_guid") or "-"
-        version = model.get("version_index")
-        moment = model.get("done_at") or model.get("failed_at") or model.get("created_at") or ""
-        print(
-            f"{model['id']}  {model['state']:8} {model.get('file_name', ''):32} project {model['project_id']}  "
-            f"document {document}{f' v{version}' if version is not None else ''}  {moment}"
-        )
-
-
-@ifcgraph_app.command("prune")
-def ifcgraph_prune(
-    project_id: Annotated[str | None, typer.Option("--project")] = None,
-    everything: Annotated[
-        bool, typer.Option("--all", help="Delete every model of the project (needs --project).")
-    ] = False,
-) -> None:
-    """Delete failed models and finished models superseded by a newer version of the same document.
-    Queued and running models and the documents themselves stay."""
-    from opencde.bootstrap import make_storage
-    from opencde.ifcgraph.maintenance import prune_models
-
-    if everything and not project_id:
-        raise _fail("--all needs --project")
-    _needs_models()
-    result = _run_both(
-        lambda graphs, settings: prune_models(
-            graphs.graph,
-            store=graphs.store,
-            project_id=project_id,
-            everything=everything,
-            storage=make_storage(settings),
-            postgres=graphs.postgres,
-        ),
-        models=True,
-    )
-    print(f"OK      deleted {result['models']} model(s) and {result['entities']} entities")
-
-
-@ifcgraph_app.command("export")
-def ifcgraph_export(
-    model_id: str,
-    target: Annotated[Path, typer.Argument(help="The file to write.")],
-    validate: Annotated[
-        bool, typer.Option("--validate/--no-validate", help="Check the file against the IFC standard.")
-    ] = True,
-    verify: Annotated[bool, typer.Option("--verify", help="Compare the file with the one that was uploaded.")] = False,
-    geometry: Annotated[
-        bool, typer.Option("--geometry", help="With --verify, also build and compare the meshes.")
-    ] = False,
-) -> None:
-    """Write a model back as an IFC file from what the graph holds, and validate it. Only a model converted with
-    OPENCDE_IFC_DB_LOSSLESS can be."""
-    from ifc_db.exporter import NotExportable
-
-    from opencde.bootstrap import make_storage
-    from opencde.ifcgraph.service import IfcGraphService
-
-    _needs_models()
-
-    async def work(graphs, settings):
-        service = IfcGraphService(
-            graphs.graph, make_storage(settings), settings, store=graphs.store, postgres=graphs.postgres
-        )
-        instances = await service.export(model_id, target)
-        found = await service.validate_against_upload(model_id, target) if validate else None
-        answer = await service.compare_with_upload(model_id, target, geometry=geometry) if verify else None
-        return instances, found, answer
-
-    try:
-        instances, found, answer = _run_both(work, models=True)
-    except typer.Exit:
-        raise
-    except (NotExportable, RuntimeError, ValueError, OSError) as exc:
-        raise _fail(str(exc)[:500]) from exc
-    print(f"OK      wrote {target}: {instances} instances")
-    if answer is not None:
-        for check in answer["checks"]:
-            word = {True: "OK", False: "DIFFERS", None: "UNKNOWN"}[check["passed"]]
-            print(f"{word:7} {check['name']}{': ' + check['detail'] if check['detail'] else ''}")
-    if found is not None:
-        word = "INVALID" if found["new_count"] else "OK"
-        print(f"{word:7} validation: {found['new_count']} issues the upload does not have, {found['issues']} in all")
-        for issue in found["new"]:
-            at = f"#{issue['instance']} " if issue["instance"] is not None else ""
-            print(f"        {at}{' '.join(issue['message'].split())[:400]}")  # the rule can come many lines in
-    if answer is not None and not answer["same_model"]:
-        raise _fail("the file does not hold the same model as the upload")
-    if found is not None and found["new_count"]:
-        raise _fail("the file breaks the IFC standard in ways the upload does not")
-
+_commands_of_the_modules()
 
 if __name__ == "__main__":
     app()

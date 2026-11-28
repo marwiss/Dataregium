@@ -33,12 +33,6 @@ MODULES = {
 
 #: The core's imports of a module's package that are still there (file → imported modules).
 CROSSINGS: dict[str, set[str]] = {
-    "opencde.cli": {
-        "opencde.ifcgraph.maintenance",
-        "opencde.ifcgraph.service",
-        "opencde.repos.git",
-        "opencde.repos.migrate",
-    },
     "opencde.graph.schema": {"opencde.store.jobs.conversions"},
     "opencde.seed": {
         "opencde.bcf.schemas",
