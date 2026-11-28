@@ -392,6 +392,25 @@ the archive.
 A building of another model comes into a model of the project as its next version with `ifc_merge`, with a
 report first and a choice for each object that differs. See [ifc-db.md](ifc-db.md#a-building-into-another-model).
 
+### Geodata (extension)
+
+When the server has the geodata module, the capabilities say so in
+`extensions.geo`; without it the key is absent. The module reads each version of
+a GeoPackage document (`.gpkg`) a few minutes after it is uploaded, and serves
+its layers as OGC API - Features - Part 1, read-only, with a token of the
+`documents` scope, to the members of the project:
+
+| Address | What it gives |
+|---|---|
+| `GET /geo/1.0/projects/{project_id}/` | The landing page, with the links to the API's definition, the conformance and the collections |
+| `GET …/conformance` | Core, GeoJSON and OpenAPI 3.0 |
+| `GET …/collections` | A collection for each layer of the latest version read of each GeoPackage document: `{document_id}.{layer}` |
+| `GET …/collections/{collection}/items` | Its objects as GeoJSON in CRS84: `limit` (1–10000, 1000), `bbox`, the next page through `rel="next"` |
+| `GET …/collections/{collection}/items/{fid}` | One object |
+
+A query parameter the API does not define, such as `filter`, answers 400, and a
+project the caller is no member of 404.
+
 ## 5. Correlating your log with the server's
 
 Send an `X-Request-ID` header (1–128 characters of `A-Za-z0-9._-`) with every

@@ -1,0 +1,302 @@
+# This file was generated with the assistance of an AI coding tool.
+"""OGC API - Features - Part 1: Core, read-only, over the layers the geodata module has read (F211 a; step 8.1 part 3).
+
+``/geo/1.0/projects/{project_id}/`` is a project's landing page, with its conformance, its API definition and its
+collections: one for each layer of the latest version the module has read of each geodata document, with the id
+``{document_id}.{layer}``. Items are GeoJSON in CRS84, ``limit`` (1-10000, 1000 unless given), ``offset`` through the
+``next`` link and ``bbox``; a query parameter the API does not define answers 400. Every query starts at the caller's
+membership of the project, with a token of the Documents scope, as the Documents API's do (B-85); a project the caller
+is no member of is 404.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import Annotated, Any
+
+from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
+
+from opencde.auth.dependencies import DocumentsPrincipal
+from opencde.deps import PostgresDep, SettingsDep
+from opencde.ids import is_uuid, normalize_guid
+from opencde.postgres.database import Postgres
+from opencde.timeutil import now_iso
+
+router = APIRouter(prefix="/geo/1.0/projects/{project_id}", tags=["Geodata (extension)"])
+
+GEOJSON = "application/geo+json"
+CRS84 = "http://www.opengis.net/def/crs/OGC/1.3/CRS84"
+CONFORMANCE = (
+    "http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/core",
+    "http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/geojson",
+    "http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/oas30",
+)
+DEFAULT_LIMIT = 1000
+MAX_LIMIT = 10_000
+#: The query parameters each kind of answer defines; any other is 400 (Part 1, /req/core/query-param-unknown).
+ITEMS_PARAMETERS = frozenset({"limit", "offset", "bbox", "datetime", "f"})
+OTHER_PARAMETERS = frozenset({"f"})
+FORMATS = frozenset({"json", "geojson"})
+_COLLECTION = re.compile(r"^(?P<document>[0-9a-fA-F-]{36})\.(?P<layer>.+)$")
+
+#: The layers of the latest version the module has read of each document of the project, if the caller is a member.
+LAYERS = """
+SELECT l.id, l.document_id, l.version_index, l.name, l.title, l.srid, l.geometry_type, l.bbox, l.feature_count,
+       d.title AS document_title
+FROM memberships m
+JOIN geo.layers l ON l.project_id = m.project_id
+JOIN documents d ON d.document_id = l.document_id
+WHERE m.user_id = $1 AND m.project_id = $2
+  AND l.version_index = (SELECT max(o.version_index) FROM geo.layers o WHERE o.document_id = l.document_id)
+ORDER BY d.title, l.document_id, l.name
+"""
+MEMBER = "SELECT 1 FROM memberships WHERE user_id = $1 AND project_id = $2"
+COUNT = """
+SELECT count(*) AS n FROM geo.features
+WHERE layer_id = $1 AND ($2::double precision[] IS NULL
+      OR geom && ST_MakeEnvelope($2[1], $2[2], $2[3], $2[4], 4326) AND ST_Intersects(geom, ST_MakeEnvelope($2[1], $2[2], $2[3], $2[4], 4326)))
+"""
+ITEMS = """
+SELECT fid, properties, ST_AsGeoJSON(geom, 9) AS geometry FROM geo.features
+WHERE layer_id = $1 AND ($2::double precision[] IS NULL
+      OR geom && ST_MakeEnvelope($2[1], $2[2], $2[3], $2[4], 4326) AND ST_Intersects(geom, ST_MakeEnvelope($2[1], $2[2], $2[3], $2[4], 4326)))
+ORDER BY fid OFFSET $3 LIMIT $4
+"""
+ITEM = "SELECT fid, properties, ST_AsGeoJSON(geom, 9) AS geometry FROM geo.features WHERE layer_id = $1 AND fid = $2"
+
+Limit = Annotated[int, Query(ge=1, le=MAX_LIMIT)]
+Offset = Annotated[int, Query(ge=0)]
+
+
+def _checked(request: Request, allowed: frozenset[str]) -> None:
+    unknown = sorted(set(request.query_params) - allowed)
+    if unknown:
+        raise HTTPException(400, f"Unknown query parameter: {', '.join(unknown)}")
+    if request.query_params.get("f", "json") not in FORMATS:
+        raise HTTPException(400, "Only f=json is offered")
+
+
+def _project(project_id: str) -> str:
+    if not is_uuid(project_id):
+        raise HTTPException(404, "Project not found")
+    return normalize_guid(project_id)
+
+
+def _base(settings: Any, project_id: str) -> str:
+    return f"{settings.public_url.rstrip('/')}/geo/1.0/projects/{project_id}"
+
+
+def _database(postgres: Postgres | None) -> Postgres:
+    """The server's PostgreSQL, which the module has whenever it is installed (``OPENCDE_MODULES`` wants it)."""
+    if postgres is None:
+        raise HTTPException(404, "Geodata are not served here")
+    return postgres
+
+
+async def _layers(postgres: Postgres | None, user_id: str, project_id: str) -> list[dict[str, Any]]:
+    postgres = _database(postgres)
+    if not await postgres.one(MEMBER, user_id, project_id):
+        raise HTTPException(404, "Project not found")
+    return await postgres.run(LAYERS, user_id, project_id)
+
+
+def _collection_id(layer: dict[str, Any]) -> str:
+    return f"{layer['document_id']}.{layer['name']}"
+
+
+def _collection(base: str, layer: dict[str, Any]) -> dict[str, Any]:
+    cid = _collection_id(layer)
+    href = f"{base}/collections/{cid}"
+    bbox = layer["bbox"]
+    return {
+        "id": cid,
+        "title": layer["title"] or layer["name"],
+        "description": f"{layer['document_title']}, version {layer['version_index']}",
+        "itemType": "feature",
+        "crs": [CRS84],
+        "extent": {"spatial": {"bbox": [list(bbox)] if bbox else [], "crs": CRS84}},
+        "links": [
+            {"rel": "self", "type": "application/json", "href": href, "title": "This collection"},
+            {"rel": "items", "type": GEOJSON, "href": f"{href}/items", "title": "Its objects"},
+        ],
+    }
+
+
+async def _layer(postgres: Postgres | None, user_id: str, project_id: str, collection_id: str) -> dict[str, Any]:
+    found = _COLLECTION.match(collection_id)
+    layers = await _layers(postgres, user_id, project_id)
+    if found is not None:
+        for layer in layers:
+            if _collection_id(layer) == collection_id:
+                return layer
+    raise HTTPException(404, "Collection not found")
+
+
+def _feature(row: dict[str, Any]) -> dict[str, Any]:
+    properties = row["properties"]
+    if isinstance(properties, str):
+        properties = json.loads(properties)
+    return {
+        "type": "Feature",
+        "id": row["fid"],
+        "geometry": json.loads(row["geometry"]) if row["geometry"] else None,
+        "properties": properties,
+    }
+
+
+def _bbox(text: str | None) -> list[float] | None:
+    if text is None:
+        return None
+    try:
+        values = [float(part) for part in text.split(",")]
+    except ValueError:
+        raise HTTPException(400, "bbox is four numbers: west,south,east,north in CRS84") from None
+    if len(values) != 4 or not (-180 <= values[0] <= values[2] <= 180 and -90 <= values[1] <= values[3] <= 90):
+        raise HTTPException(400, "bbox is four numbers: west,south,east,north in CRS84")
+    return values
+
+
+@router.get("/", summary="Geodata (extension): a project's landing page (OGC API - Features)")
+async def landing(
+    request: Request, project_id: str, principal: DocumentsPrincipal, postgres: PostgresDep, settings: SettingsDep
+) -> JSONResponse:
+    _checked(request, OTHER_PARAMETERS)
+    project_id = _project(project_id)
+    await _layers(postgres, principal.user_id, project_id)
+    base = _base(settings, project_id)
+    return JSONResponse(
+        {
+            "title": "Dataregium geodata",
+            "description": "The project's geodata layers, read from its GeoPackage documents.",
+            "links": [
+                {"rel": "self", "type": "application/json", "href": f"{base}/", "title": "This page"},
+                {
+                    "rel": "service-desc",
+                    "type": "application/vnd.oai.openapi+json;version=3.0",
+                    "href": f"{base}/api",
+                    "title": "The API's definition",
+                },
+                {"rel": "conformance", "type": "application/json", "href": f"{base}/conformance"},
+                {"rel": "data", "type": "application/json", "href": f"{base}/collections"},
+            ],
+        }
+    )
+
+
+@router.get("/api", summary="Geodata (extension): the API's definition (OpenAPI)")
+async def api_definition(
+    request: Request, project_id: str, principal: DocumentsPrincipal, postgres: PostgresDep
+) -> JSONResponse:
+    _checked(request, OTHER_PARAMETERS)
+    await _layers(postgres, principal.user_id, _project(project_id))
+    document = request.app.openapi()
+    paths = {path: item for path, item in document.get("paths", {}).items() if path.startswith("/geo/")}
+    return JSONResponse({**document, "paths": paths}, media_type="application/vnd.oai.openapi+json;version=3.0")
+
+
+@router.get("/conformance", summary="Geodata (extension): the conformance classes")
+async def conformance(
+    request: Request, project_id: str, principal: DocumentsPrincipal, postgres: PostgresDep
+) -> JSONResponse:
+    _checked(request, OTHER_PARAMETERS)
+    await _layers(postgres, principal.user_id, _project(project_id))
+    return JSONResponse({"conformsTo": list(CONFORMANCE)})
+
+
+@router.get("/collections", summary="Geodata (extension): the layers")
+async def collections(
+    request: Request, project_id: str, principal: DocumentsPrincipal, postgres: PostgresDep, settings: SettingsDep
+) -> JSONResponse:
+    _checked(request, OTHER_PARAMETERS)
+    project_id = _project(project_id)
+    layers = await _layers(postgres, principal.user_id, project_id)
+    base = _base(settings, project_id)
+    return JSONResponse(
+        {
+            "links": [{"rel": "self", "type": "application/json", "href": f"{base}/collections"}],
+            "collections": [_collection(base, layer) for layer in layers if "/" not in layer["name"]],
+        }
+    )
+
+
+@router.get("/collections/{collection_id}", summary="Geodata (extension): a layer")
+async def collection(
+    request: Request,
+    project_id: str,
+    collection_id: str,
+    principal: DocumentsPrincipal,
+    postgres: PostgresDep,
+    settings: SettingsDep,
+) -> JSONResponse:
+    _checked(request, OTHER_PARAMETERS)
+    project_id = _project(project_id)
+    layer = await _layer(postgres, principal.user_id, project_id, collection_id)
+    return JSONResponse(_collection(_base(settings, project_id), layer))
+
+
+@router.get("/collections/{collection_id}/items", summary="Geodata (extension): a layer's objects (GeoJSON)")
+async def items(
+    request: Request,
+    project_id: str,
+    collection_id: str,
+    principal: DocumentsPrincipal,
+    postgres: PostgresDep,
+    settings: SettingsDep,
+    limit: Limit = DEFAULT_LIMIT,
+    offset: Offset = 0,
+    bbox: str | None = None,
+) -> JSONResponse:
+    _checked(request, ITEMS_PARAMETERS)
+    project_id = _project(project_id)
+    layer = await _layer(postgres, principal.user_id, project_id, collection_id)
+    box = _bbox(bbox)
+    database = _database(postgres)
+    matched = await database.one(COUNT, layer["id"], box)
+    rows = await database.run(ITEMS, layer["id"], box, offset, limit)
+    total = int(matched["n"]) if matched else 0
+    href = f"{_base(settings, project_id)}/collections/{_collection_id(layer)}/items"
+    kept = f"&bbox={bbox}" if bbox else ""
+    links = [{"rel": "self", "type": GEOJSON, "href": f"{href}?limit={limit}&offset={offset}{kept}"}]
+    if offset + len(rows) < total:
+        links.append({"rel": "next", "type": GEOJSON, "href": f"{href}?limit={limit}&offset={offset + limit}{kept}"})
+    links.append({"rel": "collection", "type": "application/json", "href": href.removesuffix("/items")})
+    return JSONResponse(
+        {
+            "type": "FeatureCollection",
+            "features": [_feature(row) for row in rows],
+            "numberMatched": total,
+            "numberReturned": len(rows),
+            "timeStamp": now_iso(),
+            "links": links,
+        },
+        media_type=GEOJSON,
+    )
+
+
+@router.get("/collections/{collection_id}/items/{feature_id}", summary="Geodata (extension): one object (GeoJSON)")
+async def item(
+    request: Request,
+    project_id: str,
+    collection_id: str,
+    feature_id: str,
+    principal: DocumentsPrincipal,
+    postgres: PostgresDep,
+    settings: SettingsDep,
+) -> JSONResponse:
+    _checked(request, OTHER_PARAMETERS)
+    project_id = _project(project_id)
+    layer = await _layer(postgres, principal.user_id, project_id, collection_id)
+    if not feature_id.isdigit():
+        raise HTTPException(404, "Feature not found")
+    row = await _database(postgres).one(ITEM, layer["id"], int(feature_id))
+    if row is None:
+        raise HTTPException(404, "Feature not found")
+    href = f"{_base(settings, project_id)}/collections/{_collection_id(layer)}"
+    feature = _feature(row)
+    feature["links"] = [
+        {"rel": "self", "type": GEOJSON, "href": f"{href}/items/{feature_id}"},
+        {"rel": "collection", "type": "application/json", "href": href},
+    ]
+    return JSONResponse(feature, media_type=GEOJSON)

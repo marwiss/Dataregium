@@ -8,9 +8,13 @@ missing dependency nobody notices (OWASP API2, API5).
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+
+from opencde.main import create_app
+from tests.conftest import test_settings as make_settings  # aliased so pytest does not collect it as a test
 
 pytestmark = pytest.mark.security
 
@@ -95,3 +99,15 @@ def test_a_method_the_api_does_not_have_answers_405(client: TestClient) -> None:
                 others.append(f"{method} {path}: {response.status_code}")
     assert not others, others
     assert checked > 100, "the loop reached the API"
+
+
+def test_the_geodata_modules_operations_want_a_token_too(tmp_path: Path) -> None:
+    """The geodata module is off by default, so the walk above does not see it (ADR 0033, F211 a): installed, each
+    of its operations asks for a token as well, and none is public."""
+    settings = make_settings(tmp_path, modules=["cde", "geo"], store_url="postgresql://cde@127.0.0.1:9/cde")
+    with TestClient(create_app(settings, startup_wait_seconds=0)) as client:
+        geo = [(m, p, op) for m, p, op in _operations(client) if p.startswith("/geo/")]
+        assert len(geo) == 7 and all(operation.get("security") for _m, _p, operation in geo)
+        for method, path, _operation in geo:
+            response = client.request(method, _filled(path))
+            assert response.status_code == 401 and response.json()["code"] == "unauthenticated", (method, path)

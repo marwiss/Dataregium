@@ -25,8 +25,32 @@ if TYPE_CHECKING:
 
 
 def routers(settings: Settings) -> list[APIRouter]:
-    """None yet: Features Part 1 comes in step 8.1's third part."""
-    return []
+    """OGC API - Features - Part 1, read-only, under ``/geo/1.0/projects/{project_id}/``."""
+    from opencde.geo import routes
+
+    return [routes.router]
+
+
+def capabilities(settings: Settings) -> dict[str, Any]:
+    """The module's part of the capabilities document (agreed with Dataspatium before it reached main)."""
+    from opencde.geo import routes
+
+    return {
+        "extensions": {
+            "geo": {
+                "enabled": True,
+                "url": "/geo/1.0/projects/{project_id}/",
+                "collections_url": "/geo/1.0/projects/{project_id}/collections",
+                "conformance": list(routes.CONFORMANCE),
+                "crs": [routes.CRS84],
+                "default_limit": routes.DEFAULT_LIMIT,
+                "max_limit": routes.MAX_LIMIT,
+                "formats": ["gpkg"],
+                "scope": "documents",
+                "tiles": False,
+            }
+        }
+    }
 
 
 async def prepared(state: Any, settings: Settings) -> None:
@@ -65,4 +89,5 @@ module = Module(
     prepared=prepared,
     each_round=each_round,
     doctor=checks,
+    capabilities=capabilities,
 )

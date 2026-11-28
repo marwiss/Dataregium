@@ -400,6 +400,25 @@ kontrollen har hittat fel. `GET …/publication` visar varje medlem vem som publ
 En byggnad ur en annan modell kommer in i en modell i projektet som dess nästa version med `ifc_merge`, med
 en rapport först och ett val för varje objekt som skiljer sig. Se [ifc-db.md](ifc-db.md#en-byggnad-in-i-en-annan-modell).
 
+### Geodata (tillägg)
+
+När servern har geodatamodulen säger kapabiliteterna det i `extensions.geo`;
+utan den saknas nyckeln. Modulen läser in varje version av ett
+GeoPackage-dokument (`.gpkg`) några minuter efter uppladdningen, och visar dess
+lager som OGC API - Features - Part 1, bara för läsning, med en token med scope
+`documents`, för projektets medlemmar:
+
+| Adress | Vad den ger |
+|---|---|
+| `GET /geo/1.0/projects/{project_id}/` | Landningssidan, med länkarna till API:ets definition, konformansen och samlingarna |
+| `GET …/conformance` | Core, GeoJSON och OpenAPI 3.0 |
+| `GET …/collections` | En samling för varje lager i den senast inlästa versionen av varje GeoPackage-dokument: `{document_id}.{lager}` |
+| `GET …/collections/{collection}/items` | Dess objekt som GeoJSON i CRS84: `limit` (1–10000, 1000), `bbox`, nästa sida genom `rel="next"` |
+| `GET …/collections/{collection}/items/{fid}` | Ett objekt |
+
+En frågeparameter som API:et inte definierar, som `filter`, ger 400, och ett
+projekt som anroparen inte är medlem i 404.
+
 ## 5. Korrelera din logg med serverns
 
 Skicka ett `X-Request-ID`-huvud (1–128 tecken ur `A-Za-z0-9._-`) med varje
