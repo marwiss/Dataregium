@@ -362,6 +362,17 @@ author, time and message and the trailers `Dataregium-Left-Out` and
 `error`, `pushed_at`, the branches `pushed` and the files `left_out`; `DELETE`
 ends the mirror. A server without it answers `404`.
 
+When `git.remote.github_app` is `true`, the server has a GitHub App
+(`OPENCDE_GIT_GITHUB_APP_ID` and `OPENCDE_GIT_GITHUB_APP_KEY_FILE`), and an
+administrator, signed in within the last ten minutes with the `admin` scope, can
+connect a project to a repository the app is installed on instead:
+`PUT /manage/1.0/projects/{id}/remote/github-app` with `url`, `expires_at`,
+`max_file_bytes` and `acknowledged: true`, but no token. Each push then asks
+GitHub for a token of the app's installation for that repository alone, which
+lasts an hour and is never kept. Only an administrator does this, since the app
+may write to every repository it is installed on; `GET` shows `auth` as
+`github-app` or `token`.
+
 A version that holds an IFC model can also be asked named queries, such as its
 storeys, the areas of its spaces or the value of a property: an extension that
 answers to the same token, and that the capabilities document announces in
@@ -418,6 +429,16 @@ version in the Documents API; an answer to `?version=` may be kept for an hour.
 from version to version while the tool that writes the file does, or a row
 number. A query parameter the API does not define, such as `filter`, answers
 400, and a project the caller is no member of 404.
+
+Each collection also has vector tiles, OGC API - Tiles in WebMercatorQuad:
+`…/collections/{collection}/tiles/WebMercatorQuad` is the tileset's metadata,
+with TileJSON's `minzoom`, `maxzoom`, `bounds` and `vector_layers`, and
+`…/WebMercatorQuad/{tileMatrix}/{tileRow}/{tileCol}` a tile as MVT (levels 0–22,
+an empty tile 204), its layer named as the collection's layer, `fid` as the id
+and the properties as in the items. A tile holds at most 20,000 objects and says
+`OGC-Tile-Thinned: true` when there were more. A tile of the latest version may
+be kept by the browser and asked again by its ETag; the tiles have their own
+rate limit, `OPENCDE_RATE_LIMIT_TILES` (3000 a minute and address).
 
 ## 5. Correlating your log with the server's
 

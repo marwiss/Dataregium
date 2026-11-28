@@ -369,6 +369,17 @@ lämnats som den är, eller `error`), `error`, `pushed_at`, grenarna `pushed` oc
 filerna `left_out`; `DELETE` avslutar speglingen. En server utan den svarar
 `404`.
 
+När `git.remote.github_app` är `true` har servern en GitHub App
+(`OPENCDE_GIT_GITHUB_APP_ID` och `OPENCDE_GIT_GITHUB_APP_KEY_FILE`), och en
+administratör, inloggad de senaste tio minuterna med scopet `admin`, kan i
+stället koppla ett projekt till ett repo där appen är installerad:
+`PUT /manage/1.0/projects/{id}/remote/github-app` med `url`, `expires_at`,
+`max_file_bytes` och `acknowledged: true`, men ingen token. Varje push ber då
+GitHub om en token för appens installation för bara det repot, som gäller en
+timme och aldrig sparas. Bara en administratör gör det, eftersom appen kan skriva
+i varje repo den är installerad på; `GET` visar `auth` som `github-app` eller
+`token`.
+
 En version som rymmer en IFC-modell kan också få namngivna frågor, som dess
 våningar, rummens area eller en egenskaps värde. Det är ett tillägg som svarar
 på samma token och som kapabilitetsdokumentet annonserar i `ifc_queries`. Se
@@ -426,6 +437,16 @@ version i Documents API; ett svar på `?version=` får sparas en timme.
 från version till version så länge verktyget som skriver filen gör det, eller
 ett radnummer. En frågeparameter som API:et inte definierar, som `filter`, ger
 400, och ett projekt som anroparen inte är medlem i 404.
+
+Varje samling har också vektorplattor, OGC API - Tiles i WebMercatorQuad:
+`…/collections/{collection}/tiles/WebMercatorQuad` är plattsetets metadata, med
+TileJSON:s `minzoom`, `maxzoom`, `bounds` och `vector_layers`, och
+`…/WebMercatorQuad/{tileMatrix}/{tileRow}/{tileCol}` en platta som MVT (nivå
+0–22, en tom platta 204), med lagret namngivet som samlingens lager, `fid` som id
+och egenskaperna som i objekten. En platta har högst 20 000 objekt och säger
+`OGC-Tile-Thinned: true` när de var fler. En platta av den senaste versionen får
+sparas av webbläsaren och frågas om med sin ETag; plattorna har en egen gräns,
+`OPENCDE_RATE_LIMIT_TILES` (3000 per minut och adress).
 
 ## 5. Korrelera din logg med serverns
 

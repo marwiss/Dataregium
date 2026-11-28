@@ -70,7 +70,12 @@ def test_a_manager_mirrors_the_projects_repository_to_a_forge(
     editor = login_as(client, world, "editor")
     web_sign_in(client, world, "editor")  # the upload page is the web's
     capabilities = client.get("/.well-known/dataregium").json()["extensions"]["git"]["remote"]
-    assert capabilities == {"enabled": True, "url": "/manage/1.0/projects/{project_id}/remote", "hosts": ["github.com"]}
+    assert capabilities == {
+        "enabled": True,
+        "url": "/manage/1.0/projects/{project_id}/remote",
+        "hosts": ["github.com"],
+        "github_app": False,
+    }
     assert client.get(address, headers=manager.headers).status_code == 404, "not connected yet"
 
     body = {"url": URL, "token": TOKEN, "acknowledged": True}
@@ -143,3 +148,71 @@ def test_the_mirror_is_off_by_default(settings: Settings, clean_database: None) 
         assert client.get(address, headers=manager.headers).status_code == 404
         put = client.put(address, json={"url": URL, "token": TOKEN, "acknowledged": True}, headers=manager.headers)
         assert put.status_code == 404
+
+
+def test_an_administrator_mirrors_a_project_through_the_github_app(
+    mirroring: tuple[TestClient, World, Settings], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """F206 c: only an administrator connects a project through the server's GitHub App, without a token; each push
+    asks for the installation's token of that repository and keeps none of it."""
+    client, world, settings = mirroring
+    key = tmp_path / "app.pem"
+    key.write_bytes(b"the token below is the test's own, so this key is never read")
+    app = settings.model_copy(update={"git_github_app_id": 5970423, "git_github_app_key_file": key})
+    monkeypatch.setattr(client.app.state, "settings", app)  # type: ignore[attr-defined]
+    address = f"/manage/1.0/projects/{world.project_id}/remote"
+    body = {"url": URL, "acknowledged": True}
+    assert client.get("/.well-known/dataregium").json()["extensions"]["git"]["remote"]["github_app"]
+
+    manager = login_with_scope(client, world, "manager", "profile bcf documents project")
+    assert client.put(f"{address}/github-app", json=body, headers=manager.headers).status_code == 403, "never a manager"
+    admin = login_with_scope(client, world, "admin", "profile admin")
+    assert (
+        client.put(
+            f"{address}/github-app", json={**body, "url": "https://gitlab.com/o/r"}, headers=admin.headers
+        ).status_code
+        == 400
+    )
+
+    forge = tmp_path / "forge.git"
+    subprocess.run([str(GIT), "init", "--bare", "--quiet", str(forge)], check=True)  # noqa: S603
+    monkeypatch.setattr(routes_remote, "check_url", lambda url, hosts: url)
+    monkeypatch.setattr(remote, "check_url", lambda url, hosts: url)
+    monkeypatch.setattr(remote, "PROTOCOLS", ("file",))
+    connected = client.put(f"{address}/github-app", json=body, headers=admin.headers)
+    assert connected.status_code == 200 and connected.json()["auth"] == "github-app", connected.text
+    assert client.get(address, headers=manager.headers).json()["auth"] == "github-app", "the manager sees it"
+
+    asked: list[tuple[int, Path, str]] = []
+
+    async def token(app_id: int, key_file: Path, url: str) -> str:
+        asked.append((app_id, key_file, url))
+        return "ghs_the-installations-token"
+
+    monkeypatch.setattr(remote, "installation_token", token)
+    # the test's forge is a folder: the row's address is turned into it for the push alone
+    real_push = remote.push
+
+    async def push(git, repository, url, *rest):  # type: ignore[no-untyped-def]
+        return await real_push(git, repository, forge.as_posix(), *rest)
+
+    monkeypatch.setattr(remote, "push", push)
+    editor = login_as(client, world, "editor")
+    web_sign_in(client, world, "editor")
+    _upload(client, world, editor, {"file_name": "model.ifc"}, DATA, "1")
+    state: Any = client.app.state  # type: ignore[attr-defined]
+    pushed = client.portal.call(  # type: ignore[union-attr]
+        remote.push_round,
+        state.git,
+        PostgresRemotes(state.postgres),
+        settings.secret_key.get_secret_value(),
+        audit_log_store(state.store, state.postgres),
+        settings.git_remote_hosts,
+        (5970423, key),
+    )
+    assert pushed == 1 and asked == [(5970423, key, URL)]
+    assert client.get(address, headers=manager.headers).json()["status"] == "pushed"
+    row = client.portal.call(  # type: ignore[union-attr]
+        state.postgres.one, "SELECT token, auth FROM project_remotes WHERE project_id = $1", world.project_id
+    )
+    assert row == {"token": "", "auth": "github-app"}, "no token kept"

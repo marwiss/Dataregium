@@ -21,8 +21,10 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from opencde.accounts.routes_manage import IdPath, ProjectPrincipal, _managed, _record
+from opencde.auth.dependencies import FreshAdminPrincipal
 from opencde.deps import AuditLogDep, PostgresDep, SettingsDep, UsersDep
 from opencde.errors import CODE_VALIDATION, ApiError
+from opencde.repos.github_app import AppRefused, repository_of
 from opencde.repos.remote import RemoteRefused, check_url, seal
 from opencde.settings import Settings
 from opencde.store.accounts.remotes import PostgresRemotes
@@ -76,6 +78,7 @@ def _remotes(settings: Settings, postgres: PostgresDep) -> PostgresRemotes:
 def _status(row: dict[str, Any]) -> dict[str, Any]:
     return {
         "url": row["url"],
+        "auth": row.get("auth") or "token",
         "max_file_bytes": row["max_file_bytes"],
         "connected_at": row["connected_at"],
         "expires_at": row["expires_at"],
@@ -152,6 +155,62 @@ async def set_project_remote(
     await _record(request, audit_log, principal, "remote.set", project_id=project_id, url=url, expires_at=expires_at)
     row = await remotes.get(project_id)
     if row is None:  # gone again at once: deleted by another manager
+        raise HTTPException(404, "The project is not mirrored to a forge")
+    return _status(row)
+
+
+class AppRemoteSettings(BaseModel):
+    """Mirror a project through the server's GitHub App (F206 c): no token, since the server asks GitHub for one at each
+    push, for this repository alone."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    url: str = Field(max_length=500, description="https://github.com/<owner>/<repository>, where the app is installed.")
+    expires_at: str | None = Field(None, description=f"When the connection ends; at most {MOST_DAYS} days ahead.")
+    max_file_bytes: int = Field(100 * MIB, ge=MIB, le=5 * 1024 * MIB, description="GitHub's limit for a file.")
+    acknowledged: Literal[True] = Field(
+        description="That the project's files, with the personal data they may hold, leave the server for GitHub."
+    )
+
+
+@router.put(
+    "/projects/{project_id}/remote/github-app",
+    summary="Project administration (extension): mirror the project through the server's GitHub App (administrators)",
+)
+async def set_project_app_remote(
+    request: Request,
+    principal: FreshAdminPrincipal,
+    project_id: IdPath,
+    body: AppRemoteSettings,
+    settings: SettingsDep,
+    postgres: PostgresDep,
+    audit_log: AuditLogDep,
+) -> dict[str, Any]:
+    """Only an administrator, signed in within the last ten minutes with the admin scope, connects a project through
+    the app: the app may write to every repository it is installed on, so a project's manager never chooses one."""
+    if not settings.github_app_on:
+        raise HTTPException(404, "This server has no GitHub App for its mirrors")
+    remotes = _remotes(settings, postgres)
+    expires_at = _expires_at(body.expires_at)
+    try:
+        url = await asyncio.to_thread(check_url, body.url, settings.git_remote_hosts)
+        repository_of(url)
+    except (RemoteRefused, AppRefused) as exc:
+        raise ApiError(400, str(exc), code=CODE_VALIDATION) from None
+    made = await remotes.set(
+        project_id,
+        url=url,
+        sealed="",
+        max_file_bytes=body.max_file_bytes,
+        user_id=principal.user_id,
+        expires_at=expires_at,
+        auth="github-app",
+    )
+    if not made:
+        raise HTTPException(404, "No such project")
+    await _record(request, audit_log, principal, "remote.set", project_id=project_id, url=url, auth="github-app")
+    row = await remotes.get(project_id)
+    if row is None:
         raise HTTPException(404, "The project is not mirrored to a forge")
     return _status(row)
 

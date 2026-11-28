@@ -22,7 +22,7 @@
 	# overlay OPENCDE_CDE_UPSTREAM is unset, and one process serves every role.
 	@cde {
 		path /foundation/* /bcf/* /documents/* /mcp /mcp/* /.well-known/oauth-protected-resource/mcp
-		path /manage/1.0/projects/*/teams /manage/1.0/projects/*/teams/* /manage/1.0/projects/*/remote
+		path /manage/1.0/projects/*/teams /manage/1.0/projects/*/teams/* /manage/1.0/projects/*/remote /manage/1.0/projects/*/remote/*
 		not path /foundation/oauth2/*
 	}
 	# The geodata module's API to its process (compose.geo.yaml); without it OPENCDE_GEO_UPSTREAM is unset.

@@ -29,6 +29,7 @@ from urllib.parse import urlsplit
 from opencde import audit
 from opencde.logging import get_logger
 from opencde.repos.git import MAIN, PROPOSALS, SHA, Git, GitError
+from opencde.repos.github_app import AppRefused, installation_token
 from opencde.repos.writer import trailers
 from opencde.timeutil import later_iso, now_iso
 
@@ -297,11 +298,17 @@ async def push(
 
 
 async def push_round(
-    git: Git, remotes: PostgresRemotes, secret: str, audit_log: AuditLogStore, hosts: list[str]
+    git: Git,
+    remotes: PostgresRemotes,
+    secret: str,
+    audit_log: AuditLogStore,
+    hosts: list[str],
+    app: tuple[int, Path] | None = None,
 ) -> int:
     """One attempt for each connection that is due and whose server refs moved since its last push; returns how
     many were pushed. The address is checked again, as its host may resolve elsewhere now, and the hosts may have
-    changed. An error waits ``RETRY_SECONDS`` before the next attempt."""
+    changed. An error waits ``RETRY_SECONDS`` before the next attempt. A connection through the GitHub App gets a
+    token of the app's installation for that repository at each push, ``app`` being its id and key file (F206 c)."""
     pushed = 0
     slow = Git(git.root, git.executable, max(git.timeout, PUSH_SECONDS))  # for the forge, beyond the server
     for row in await remotes.due(MOST_PER_ROUND):
@@ -314,11 +321,17 @@ async def push_round(
             continue
         try:
             await asyncio.to_thread(check_url, url, hosts)
-            token = unseal(secret, row["token"])
+            if row.get("auth") == "github-app":
+                if app is None:
+                    raise RemoteRefused("the server's GitHub App is not configured")
+                token = await installation_token(app[0], app[1], url)
+            else:
+                token = unseal(secret, row["token"])
             mirrored = await mirror(git, repository, now, int(row["max_file_bytes"]))
             after, changed = await push(slow, repository, url, token, mirrored, row["pushed"] or {})
         except Exception as exc:  # one project's failure is its own; the round goes on
-            text = str(exc)[:300] if isinstance(exc, GitError | RemoteRefused) else f"{type(exc).__name__}"
+            known = GitError | RemoteRefused | AppRefused
+            text = str(exc)[:300] if isinstance(exc, known) else f"{type(exc).__name__}"
             await remotes.done(project_id, url, status="error", error=text, attempt_at=later_iso(RETRY_SECONDS))
             await audit.record(audit_log, "git.remote.failed", details={"project_id": project_id, "error": text})
             log.warning("git_remote_failed", project_id=project_id)

@@ -91,6 +91,8 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                             "enabled": True,
                             "url": "/manage/1.0/projects/{project_id}/remote",
                             "hosts": settings.git_remote_hosts,
+                            # the server's GitHub App, through which an administrator connects a project (F206 c)
+                            "github_app": settings.github_app_on,
                         }
                         if settings.git_remotes_on
                         else {"enabled": False}

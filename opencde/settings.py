@@ -458,6 +458,17 @@ class Settings(BaseSettings):
         description='The hosts of the forges a project may be mirrored to, as ["github.com"]; an address to another '
         "host, or to one on a private network, is refused.",
     )
+    git_github_app_id: int | None = Field(
+        None,
+        ge=1,
+        description="A GitHub App that pushes the mirrors to github.com (F206 c): its App ID. With "
+        "OPENCDE_GIT_GITHUB_APP_KEY_FILE an administrator can connect a project to a repository the app is installed "
+        "on, and each push gets a token for that repository alone, for an hour.",
+    )
+    git_github_app_key_file: Path | None = Field(
+        None,
+        description="The GitHub App's private key (.pem), read when a push needs a token; never logged or shown.",
+    )
     ifcmerge_path: str | None = Field(
         None,
         description="ifcmerge, which merges an upload on an older base with the versions since (ADR 0030): "
@@ -840,6 +851,17 @@ class Settings(BaseSettings):
     def git_remotes_on(self) -> bool:
         """Whether a project's repository may be mirrored to a forge (ADR 0032): with the repositories and a host."""
         return self.git_remotes_enabled and self.git_on and bool(self.git_remote_hosts)
+
+    @property
+    def github_app_on(self) -> bool:
+        """Whether the mirrors may push with the GitHub App (F206 c): with the mirrors, github.com among the hosts, and
+        the app's id and key."""
+        return (
+            self.git_remotes_on
+            and "github.com" in self.git_remote_hosts
+            and self.git_github_app_id is not None
+            and self.git_github_app_key_file is not None
+        )
 
     @property
     def ifcmerge_on(self) -> bool:

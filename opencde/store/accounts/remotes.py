@@ -17,16 +17,17 @@ MAX_LEFT_OUT = 100  # the files a status names as left out
 
 REMOTE_GET = """
 SELECT project_id, url, max_file_bytes, connected_by, connected_at, expires_at, pushed, sources, pushed_at,
-       attempt_at, status, error, left_out
+       attempt_at, status, error, left_out, auth
 FROM project_remotes WHERE project_id = $1 AND expires_at > $2
 """
 #: A new address starts the mirror over; the same address with a new token goes on from what was pushed.
 REMOTE_SET = """
 INSERT INTO project_remotes (project_id, url, token, max_file_bytes, connected_by, connected_at, expires_at,
-                             attempt_at, status)
-SELECT p.project_id, $2, $3, $4, $5, $6, $7, $6, 'waiting' FROM projects p WHERE p.project_id = $1
+                             attempt_at, status, auth)
+SELECT p.project_id, $2, $3, $4, $5, $6, $7, $6, 'waiting', $8 FROM projects p WHERE p.project_id = $1
 ON CONFLICT (project_id) DO UPDATE SET
-    token = EXCLUDED.token, max_file_bytes = EXCLUDED.max_file_bytes, connected_by = EXCLUDED.connected_by,
+    token = EXCLUDED.token, auth = EXCLUDED.auth, max_file_bytes = EXCLUDED.max_file_bytes,
+    connected_by = EXCLUDED.connected_by,
     connected_at = EXCLUDED.connected_at, expires_at = EXCLUDED.expires_at, attempt_at = EXCLUDED.attempt_at,
     status = 'waiting', error = NULL, sources = '{}',
     pushed = CASE WHEN project_remotes.url = EXCLUDED.url THEN project_remotes.pushed ELSE '{}' END,
@@ -37,7 +38,7 @@ RETURNING project_id
 REMOTE_DELETE = "DELETE FROM project_remotes WHERE project_id = $1 RETURNING url"
 #: The connections whose next attempt is due, the longest waiting first, with their sealed tokens.
 REMOTE_DUE = """
-SELECT project_id, url, token, max_file_bytes, pushed, sources, status, left_out
+SELECT project_id, url, token, auth, max_file_bytes, pushed, sources, status, left_out
 FROM project_remotes WHERE attempt_at <= $1 AND expires_at > $1
 ORDER BY attempt_at LIMIT $2
 """
@@ -60,11 +61,20 @@ class PostgresRemotes:
         return await self.postgres.one(REMOTE_GET, project_id, now_iso())
 
     async def set(
-        self, project_id: str, *, url: str, sealed: str, max_file_bytes: int, user_id: str, expires_at: str
+        self,
+        project_id: str,
+        *,
+        url: str,
+        sealed: str,
+        max_file_bytes: int,
+        user_id: str,
+        expires_at: str,
+        auth: str = "token",
     ) -> bool:
-        """Connect the project, or connect it again; False for no such project."""
+        """Connect the project, or connect it again; False for no such project. ``auth`` is ``token`` with a sealed
+        token, or ``github-app`` with none, for the server's GitHub App (F206 c)."""
         made = await self.postgres.one(
-            REMOTE_SET, project_id, url, sealed, max_file_bytes, user_id, now_iso(), expires_at
+            REMOTE_SET, project_id, url, sealed, max_file_bytes, user_id, now_iso(), expires_at, auth
         )
         return made is not None
 

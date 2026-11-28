@@ -138,7 +138,7 @@ async def test_on_postgresql_a_backup_restores_the_same_rows(
     assert {"conversions", "validations", "teams", "team_members", "web_sessions", "bcf_events"} <= set(before)
 
     manifest = await backups.export(None, storage, tmp_path / "backup", postgres=pg)
-    assert (manifest.store_dialect, manifest.store_migration, manifest.nodes) == ("postgres", 11, 0)
+    assert (manifest.store_dialect, manifest.store_migration, manifest.nodes) == ("postgres", 12, 0)
     assert manifest.rows == sum(len(rows) for rows in before.values())
 
     await tables.wipe(pg)
@@ -284,9 +284,7 @@ def test_on_postgresql_the_command_line_runs_with_no_graph(
     run("ifc-db", "list")
     doctor = run("doctor")
     assert "OK      Graph database: not used" in doctor
-    assert (
-        "OK      Schema of the server's own data: 11 of 11 migrations applied, the last 0011_project_remotes" in doctor
-    )
+    assert "OK      Schema of the server's own data: 12 of 12 migrations applied, the last 0012_remote_auth" in doctor
 
     backed = run("backup", str(tmp_path / "backups"))
     (folder,) = (tmp_path / "backups").iterdir()

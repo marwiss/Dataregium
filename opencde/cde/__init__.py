@@ -9,6 +9,7 @@ names :data:`module`.
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from opencde.bcf import router as bcf_router
@@ -150,6 +151,7 @@ async def each_round(state: Any, settings: Settings) -> None:
                 settings.secret_key.get_secret_value(),
                 audit_log_store(state.store, postgres),
                 settings.git_remote_hosts,
+                _app(settings),
             )
         )
 
@@ -162,6 +164,13 @@ def figures(graph: Graph, postgres: Postgres | None, settings: Settings) -> dict
         "bcf_documents": bcf_document_store(graph, postgres),
         "conversions": conversion_store(graph, postgres),
     }
+
+
+def _app(settings: Settings) -> tuple[int, Path] | None:
+    """The server's GitHub App for the mirrors, when it is configured (F206 c)."""
+    if not settings.github_app_on or settings.git_github_app_id is None or settings.git_github_app_key_file is None:
+        return None
+    return settings.git_github_app_id, settings.git_github_app_key_file
 
 
 async def stop(state: Any, settings: Settings) -> None:
