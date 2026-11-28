@@ -16,6 +16,7 @@ limit is not multiplied by their number.
 from __future__ import annotations
 
 import math
+import re
 from datetime import UTC, datetime
 
 from fastapi import FastAPI, Request, Response
@@ -94,9 +95,11 @@ class PathRateLimitMiddleware:
 
     EXEMPT = ("/healthz", "/readyz", "/static/")  # the orchestrator's checks, and files browsers cache anyway
 
-    def __init__(self, app: ASGIApp, api_limit: str) -> None:
+    def __init__(self, app: ASGIApp, api_limit: str, patterns: tuple[tuple[str, str], ...] = ()) -> None:
         self.app = app
         self.rules = (("/admin", parse(RATE_ADMIN)), ("", parse(api_limit)))
+        # A module's paths with a bucket of their own, as the map's tiles (ADR 0033): (pattern, limit).
+        self.patterns = tuple((re.compile(pattern), parse(limit)) for pattern, limit in patterns)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         exceeded = self._exceeded(scope) if scope["type"] == "http" and limiter.enabled else None
@@ -111,7 +114,8 @@ class PathRateLimitMiddleware:
         path = scope["path"]
         if path.startswith(self.EXEMPT):
             return None
-        prefix, rule = next(candidate for candidate in self.rules if path.startswith(candidate[0]))
+        own = next(((pattern.pattern, rule) for pattern, rule in self.patterns if pattern.match(path)), None)
+        prefix, rule = own or next(candidate for candidate in self.rules if path.startswith(candidate[0]))
         client = scope.get("client")
         allowed = limiter.limiter.hit(rule, "path", prefix, client[0] if client else "unknown")
         return None if allowed else rule

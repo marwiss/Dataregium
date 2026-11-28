@@ -369,6 +369,11 @@ class Settings(BaseSettings):
     geo_import_memory_mb: int = Field(
         2048, ge=256, description="Address-space limit of the worker that reads a geodata file (POSIX)."
     )
+    rate_limit_tiles: str = Field(
+        "3000/minute",
+        description="Requests per address for the geodata module's vector tiles, a bucket of their own, since a map "
+        "that pans and zooms asks for tens of tiles a view (SA-145).",
+    )
     geo_max_features: int = Field(
         1_000_000, ge=1, description="Refuse a geodata file with more objects than this in all its layers."
     )
@@ -562,7 +567,7 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     log_json: bool = Field(True, description="JSON logs for production; set false for readable console logs.")
 
-    @field_validator("rate_limit_api", "rate_limit_sign_in")
+    @field_validator("rate_limit_api", "rate_limit_sign_in", "rate_limit_tiles")
     @classmethod
     def _check_rate_limit(cls, value: str, info: ValidationInfo) -> str:
         try:

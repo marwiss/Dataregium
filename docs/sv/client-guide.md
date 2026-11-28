@@ -438,6 +438,16 @@ När operatören har slagit på begärandeloggen (`OPENCDE_REQUEST_LOG_ENABLED`,
 ett tillägg utanför specifikationerna) kan en administratör se serversidan av
 varje anrop på `/admin/requests`, och en administrationsklient kan läsa samma
 poster som JSON:
+Varje samling har också vektorplattor, OGC API - Tiles i WebMercatorQuad:
+`…/collections/{collection}/tiles/WebMercatorQuad` är plattsetets metadata, med
+TileJSON:s `minzoom`, `maxzoom`, `bounds` och `vector_layers`, och
+`…/WebMercatorQuad/{tileMatrix}/{tileRow}/{tileCol}` en platta som MVT (nivå
+0–22, en tom platta 204), med lagret namngivet som samlingens lager, `fid` som id
+och egenskaperna som i objekten. En platta har högst 20 000 objekt och säger
+`OGC-Tile-Thinned: true` när de var fler. En platta av den senaste versionen får
+sparas av webbläsaren och frågas om med sin ETag; plattorna har en egen gräns,
+`OPENCDE_RATE_LIMIT_TILES` (3000 per minut och adress).
+
 
 ```http
 GET /admin/api/requests?client_id=<your client id>&since=2026-11-05T10:00:00Z&limit=200

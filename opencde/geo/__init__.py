@@ -26,14 +26,19 @@ if TYPE_CHECKING:
 
 def routers(settings: Settings) -> list[APIRouter]:
     """OGC API - Features - Part 1, read-only, under ``/geo/1.0/projects/{project_id}/``."""
-    from opencde.geo import routes
+    from opencde.geo import routes, tiles
 
-    return [routes.router]
+    return [routes.router, tiles.router]
+
+
+def rate_limits(settings: Settings) -> tuple[tuple[str, str], ...]:
+    """The vector tiles' bucket of their own (SA-145)."""
+    return ((r"^/geo/1\.0/projects/[^/]+/collections/[^/]+/tiles/", settings.rate_limit_tiles),)
 
 
 def capabilities(settings: Settings) -> dict[str, Any]:
     """The module's part of the capabilities document (agreed with Dataspatium before it reached main)."""
-    from opencde.geo import routes
+    from opencde.geo import routes, tiles
 
     return {
         "extensions": {
@@ -41,13 +46,19 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                 "enabled": True,
                 "url": "/geo/1.0/projects/{project_id}/",
                 "collections_url": "/geo/1.0/projects/{project_id}/collections",
-                "conformance": list(routes.CONFORMANCE),
+                "conformance": [*routes.CONFORMANCE, *tiles.CONFORMANCE],
                 "crs": [routes.CRS84],
                 "default_limit": routes.DEFAULT_LIMIT,
                 "max_limit": routes.MAX_LIMIT,
                 "formats": ["gpkg"],
                 "scope": "documents",
-                "tiles": False,
+                "tiles": {
+                    "enabled": True,
+                    "tile_matrix_sets": ["WebMercatorQuad"],
+                    "format": "mvt",
+                    "max_zoom": tiles.MAX_ZOOM,
+                    "max_features": tiles.MAX_TILE_FEATURES,
+                },
             }
         }
     }
@@ -90,4 +101,6 @@ module = Module(
     each_round=each_round,
     doctor=checks,
     capabilities=capabilities,
+    exposed_headers=("OGC-Tile-Thinned",),
+    rate_limits=rate_limits,
 )

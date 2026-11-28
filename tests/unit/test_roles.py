@@ -72,3 +72,15 @@ def test_the_geodata_module_is_off_until_installed_and_wants_postgresql(tmp_path
     assert both.serves("geo") and [module.name for module in served(both)] == ["cde", "geo"]
     assert load("geo").api_prefixes == ("/geo/",)
     assert found(tmp_path, modules=["cde", "geo"], roles=["geo"], store_url=STORE) == {HEALTH}
+
+
+def test_the_tiles_have_a_rate_limit_of_their_own(tmp_path: Path) -> None:
+    """SA-145: a map asks for tens of tiles a view, so the geodata module's tiles count in a bucket of their own."""
+    from opencde.ratelimit import PathRateLimitMiddleware
+
+    settings = make_settings(tmp_path, modules=["cde", "geo"], store_url=STORE)
+    (pattern, limit) = load("geo").rate_limits(settings)[0]  # type: ignore[misc]
+    middleware = PathRateLimitMiddleware(None, api_limit="600/minute", patterns=((pattern, limit),))  # type: ignore[arg-type]
+    tile = "/geo/1.0/projects/p/collections/d.l/tiles/WebMercatorQuad/0/0/0"
+    assert middleware.patterns[0][0].match(tile) and limit == "3000/minute"
+    assert not middleware.patterns[0][0].match("/geo/1.0/projects/p/collections/d.l/items")

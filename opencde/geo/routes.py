@@ -30,7 +30,7 @@ router = APIRouter(prefix="/geo/1.0/projects/{project_id}", tags=["Geodata (exte
 
 GEOJSON = "application/geo+json"
 CRS84 = "http://www.opengis.net/def/crs/OGC/1.3/CRS84"
-CONFORMANCE = (
+CONFORMANCE = (  # the Features API's; the tiles' are opencde.geo.tiles.CONFORMANCE
     "http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/core",
     "http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/geojson",
     "http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/oas30",
@@ -287,7 +287,9 @@ async def conformance(
 ) -> JSONResponse:
     _checked(request, OTHER_PARAMETERS)
     await _layers(postgres, principal.user_id, _project(project_id))
-    return JSONResponse({"conformsTo": list(CONFORMANCE)})
+    from opencde.geo.tiles import CONFORMANCE as TILES
+
+    return JSONResponse({"conformsTo": [*CONFORMANCE, *TILES]})
 
 
 @router.get("/collections", summary="Geodata (extension): the layers")

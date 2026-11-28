@@ -221,7 +221,11 @@ def create_app(settings: Settings | None = None, *, startup_wait_seconds: float 
     # Middleware runs outermost-last: request id first, then size limit, CORS, ETag, headers on the way out.
     # Unhandled errors are turned into the spec 500 innermost, so CORS and the security headers still apply.
     app.add_middleware(UnhandledErrorMiddleware)
-    app.add_middleware(PathRateLimitMiddleware, api_limit=settings.rate_limit_api)
+    app.add_middleware(
+        PathRateLimitMiddleware,
+        api_limit=settings.rate_limit_api,
+        patterns=tuple(rule for module in modules if module.rate_limits for rule in module.rate_limits(settings)),
+    )
     app.add_middleware(ForeignWorkerMiddleware)
     app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(ETagMiddleware, prefixes=_unique(*(module.api_prefixes for module in modules)))
@@ -244,7 +248,12 @@ def create_app(settings: Settings | None = None, *, startup_wait_seconds: float 
             "If-None-Match",
             "X-Request-ID",
         ],
-        expose_headers=["ETag", "Location", "Content-Disposition", "X-Request-ID", "X-Total-Count", "Link"],
+        expose_headers=[
+            *_unique(
+                ("ETag", "Location", "Content-Disposition", "X-Request-ID", "X-Total-Count", "Link"),
+                *(module.exposed_headers for module in modules),
+            )
+        ],
         max_age=600,
     )
     if settings.is_local:

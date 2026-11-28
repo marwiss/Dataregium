@@ -430,6 +430,16 @@ When the operator has turned on the request log (`OPENCDE_REQUEST_LOG_ENABLED`,
 an extension outside the specifications), an administrator can see the server
 side of every call at `/admin/requests`, and an administration client can read
 the same entries as JSON:
+Each collection also has vector tiles, OGC API - Tiles in WebMercatorQuad:
+`…/collections/{collection}/tiles/WebMercatorQuad` is the tileset's metadata,
+with TileJSON's `minzoom`, `maxzoom`, `bounds` and `vector_layers`, and
+`…/WebMercatorQuad/{tileMatrix}/{tileRow}/{tileCol}` a tile as MVT (levels 0–22,
+an empty tile 204), its layer named as the collection's layer, `fid` as the id
+and the properties as in the items. A tile holds at most 20,000 objects and says
+`OGC-Tile-Thinned: true` when there were more. A tile of the latest version may
+be kept by the browser and asked again by its ETag; the tiles have their own
+rate limit, `OPENCDE_RATE_LIMIT_TILES` (3000 a minute and address).
+
 
 ```http
 GET /admin/api/requests?client_id=<your client id>&since=2026-11-05T10:00:00Z&limit=200
