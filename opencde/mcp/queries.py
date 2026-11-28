@@ -36,8 +36,8 @@ from opencde.mcp.registry import (
     member_version,
     refusing,
 )
+from opencde.store.cde import DocumentStore
 from opencde.store.documents.postgres import document_store
-from opencde.store.protocols import DocumentStore
 
 #: The rows an answer holds, as Dataspatium's tool gives them (its ``MAX_LIMIT``); the query itself holds the server's.
 MAX_ANSWER_ROWS = 500

@@ -21,7 +21,8 @@ from opencde.documents.changes import SCHEMA_PATH, SNIPPET_TYPE
 from opencde.ifcgraph.service import IfcGraphService
 from opencde.storage import LocalStorage, snippet_key
 from opencde.store.bcf.topics import validate_against_extensions
-from opencde.store.protocols import ProjectStore, TopicLinkStore, TopicStore
+from opencde.store.cde import TopicLinkStore, TopicStore
+from opencde.store.protocols import ProjectStore
 
 MAX_TITLE = 200  # a topic's title as the server proposes it
 

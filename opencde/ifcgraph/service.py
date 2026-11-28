@@ -66,6 +66,15 @@ from opencde.settings import Settings
 from opencde.storage import LocalStorage, make_key
 from opencde.store.accounts.postgres import team_store, user_store
 from opencde.store.bcf.postgres import topic_store, viewpoint_store
+from opencde.store.cde import (
+    ClashStore,
+    ConversionStore,
+    DocumentStore,
+    MergeStore,
+    ProposalStore,
+    ValidationStore,
+    ViewpointStore,
+)
 from opencde.store.documents.postgres import document_store
 from opencde.store.jobs.conversions import FACTS, SPATIAL_FACTS, STATE_DONE, STATE_FAILED, STATE_QUEUED, STATE_RUNNING
 from opencde.store.jobs.postgres import (
@@ -74,15 +83,6 @@ from opencde.store.jobs.postgres import (
     merge_store,
     proposal_store,
     validation_store,
-)
-from opencde.store.protocols import (
-    ClashStore,
-    ConversionStore,
-    DocumentStore,
-    MergeStore,
-    ProposalStore,
-    ValidationStore,
-    ViewpointStore,
 )
 from opencde.timeutil import later_iso, now_iso
 

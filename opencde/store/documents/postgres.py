@@ -2,7 +2,7 @@
 """The Documents area in PostgreSQL (ADR 0029): documents with their versions, publications, and the upload and
 selection sessions.
 
-The same protocols as the graph's repositories (``opencde.store.protocols``), over the tables of
+The same protocols as the graph's repositories (``opencde.store.cde``), over the tables of
 ``opencde/postgres/migrations/0003_documents.sql``, with the same rules and answers. Every read for a member joins
 ``memberships`` on the user's id, as the graph's statements start at the user and follow ``MEMBER_OF``; a document
 in a project the caller is not a member of does not exist. Every statement is one string literal with numbered
@@ -49,7 +49,7 @@ if TYPE_CHECKING:
     from opencde.graph.graph import Graph
     from opencde.postgres.database import Postgres, Tx
     from opencde.settings import Settings
-    from opencde.store.protocols import CommitHook, DocumentStore, SelectionSessionStore, UploadSessionStore
+    from opencde.store.cde import CommitHook, DocumentStore, SelectionSessionStore, UploadSessionStore
 
 MAX_TOKEN_LENGTH = 128  # longer is no token the server gave
 

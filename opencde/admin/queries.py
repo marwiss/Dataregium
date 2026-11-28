@@ -12,7 +12,7 @@ topics, documents, BCF documents and models of each project, ADR 0033);
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Annotated, Any
+from typing import Annotated, Any, Protocol
 
 from fastapi import Depends
 
@@ -22,17 +22,13 @@ from opencde.graph.graph import Graph
 from opencde.modules import installed
 from opencde.postgres.database import Postgres
 from opencde.settings import Settings
-from opencde.store.protocols import (
-    BcfDocumentStore,
-    ClientStore,
-    ConversionStore,
-    DocumentStore,
-    ProjectStore,
-    RequestLogStore,
-    TokenStore,
-    TopicStore,
-    UserStore,
-)
+from opencde.store.protocols import ClientStore, ProjectStore, RequestLogStore, TokenStore, UserStore
+
+
+class Counted(Protocol):
+    """A module's store, as the figures count it: how many of its things each project has (ADR 0033)."""
+
+    async def counts_per_project(self) -> dict[str, int]: ...
 
 
 @dataclass(frozen=True)
@@ -41,10 +37,10 @@ class Figures:
     projects: ProjectStore
     clients: ClientStore
     tokens: TokenStore
-    topics: TopicStore
-    documents: DocumentStore
-    bcf_documents: BcfDocumentStore
-    conversions: ConversionStore
+    topics: Counted
+    documents: Counted
+    bcf_documents: Counted
+    conversions: Counted
     request_log: RequestLogStore
 
     async def counts(self) -> dict[str, int]:

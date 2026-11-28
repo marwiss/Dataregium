@@ -15,7 +15,7 @@ from fastapi import Depends, HTTPException
 from opencde.bcf.schemas import DocumentGET, FileRef, ProjectFileDisplayInformation, ProjectFileInformation
 from opencde.deps import GraphDep, PostgresDep
 from opencde.graph.graph import Graph, Tx
-from opencde.store.protocols import BcfDocumentStore
+from opencde.store.cde import BcfDocumentStore
 from opencde.timeutil import now_iso
 
 _SCOPE = (

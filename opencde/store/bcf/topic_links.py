@@ -22,7 +22,7 @@ from opencde.bcf.topic_access import TopicsDep
 from opencde.deps import GraphDep, PostgresDep
 from opencde.graph.graph import Graph, Tx
 from opencde.ids import is_uuid, new_id, normalize_guid
-from opencde.store.protocols import TopicLinkStore, TopicStore
+from opencde.store.cde import TopicLinkStore, TopicStore
 from opencde.timeutil import now_iso
 
 _TOPIC = "MATCH (:User {id: $user_id})-[:MEMBER_OF]->(:Project {project_id: $project_id})-[:HAS_TOPIC]->(t:Topic {guid: $topic_guid})"

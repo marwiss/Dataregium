@@ -26,8 +26,8 @@ from opencde.documents.validation import Validation, with_graph_findings
 from opencde.errors import CODE_VERSION_CONFLICT, ApiError
 from opencde.graph.graph import Graph, Tx
 from opencde.ids import new_id
+from opencde.store.cde import CommitHook, DocumentStore
 from opencde.store.jobs.conversions import STATE_DONE
-from opencde.store.protocols import CommitHook, DocumentStore
 from opencde.timeutil import now_iso
 
 

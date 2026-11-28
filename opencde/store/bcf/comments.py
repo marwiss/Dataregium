@@ -23,7 +23,7 @@ from opencde.deps import GraphDep, PostgresDep
 from opencde.graph.graph import Graph, Tx
 from opencde.ids import is_uuid, new_id, normalize_guid
 from opencde.odata import Compiled, Field
-from opencde.store.protocols import CommentStore, TopicStore
+from opencde.store.cde import CommentStore, TopicStore
 from opencde.timeutil import now_iso
 
 COMMENT_FIELDS = {"author": Field("c.author", "string"), "date": Field("c.date", "datetime")}

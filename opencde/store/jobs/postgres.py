@@ -2,7 +2,7 @@
 """The jobs area in PostgreSQL (ADR 0029): conversions, checks and prechecks, trials of change sets, clash checks,
 merges, and the MCP endpoint's open change sets.
 
-The same protocols as the graph's repositories (``opencde.store.protocols``), over the tables of
+The same protocols as the graph's repositories (``opencde.store.cde``), over the tables of
 ``opencde/postgres/migrations/0005_jobs.sql``, with the same rules and answers. A job's identity, owner, state and the
 times its queries ask for are columns; what the job writes as it goes (the facts of a conversion, the report of a
 check, the result of a trial) is the row's ``fields``, a ``jsonb`` document of values, as the node's properties are in
@@ -51,7 +51,7 @@ if TYPE_CHECKING:
     from opencde.graph.graph import Graph
     from opencde.odata import Compiled
     from opencde.postgres.database import Postgres, Tx
-    from opencde.store.protocols import (
+    from opencde.store.cde import (
         ChangeSetDraftStore,
         ClashStore,
         ConversionStore,

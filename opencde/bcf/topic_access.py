@@ -12,7 +12,7 @@ from opencde.accounts.roles import Role
 from opencde.bcf.access import ProjectContext, ProjectCtx, parse_guid
 from opencde.bcf.schemas import TopicGET
 from opencde.deps import GraphDep, PostgresDep, SettingsDep
-from opencde.store.protocols import TopicStore
+from opencde.store.cde import TopicStore
 
 TopicId = Annotated[str, Path(alias="topic_id", max_length=64)]
 

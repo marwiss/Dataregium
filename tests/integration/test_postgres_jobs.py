@@ -33,6 +33,14 @@ from opencde.storage import LocalStorage
 from opencde.store.accounts.postgres import PostgresProjectRepository, PostgresUserRepository
 from opencde.store.accounts.projects import Project, ProjectRepository
 from opencde.store.accounts.users import User, UserRepository
+from opencde.store.cde import (
+    ChangeSetDraftStore,
+    ClashStore,
+    ConversionStore,
+    MergeStore,
+    ProposalStore,
+    ValidationStore,
+)
 from opencde.store.jobs import postgres as jobs_postgres
 from opencde.store.jobs.clashes import ClashRepository
 from opencde.store.jobs.conversions import ConversionRepository
@@ -48,16 +56,7 @@ from opencde.store.jobs.postgres import (
 )
 from opencde.store.jobs.proposals import DEFAULT_ORDER, ProposalRepository
 from opencde.store.jobs.validations import ValidationRepository
-from opencde.store.protocols import (
-    ChangeSetDraftStore,
-    ClashStore,
-    ConversionStore,
-    MergeStore,
-    ProjectStore,
-    ProposalStore,
-    UserStore,
-    ValidationStore,
-)
+from opencde.store.protocols import ProjectStore, UserStore
 from opencde.timeutil import later_iso, now_iso
 
 pytestmark = pytest.mark.integration

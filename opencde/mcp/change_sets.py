@@ -42,10 +42,10 @@ from opencde.store.accounts.postgres import project_store
 from opencde.store.bcf.postgres import PostgresTopicLinkRepository, PostgresTopicRepository
 from opencde.store.bcf.topic_links import TopicLinkRepository
 from opencde.store.bcf.topics import TopicRepository
+from opencde.store.cde import ChangeSetDraftStore, TopicLinkStore, TopicStore
 from opencde.store.documents.postgres import document_store
 from opencde.store.jobs.drafts import MAX_OPEN, MAX_STEPS, ChangeSetDraft, DraftRefused
 from opencde.store.jobs.postgres import change_set_draft_store
-from opencde.store.protocols import ChangeSetDraftStore, TopicLinkStore, TopicStore
 from opencde.timeutil import now_iso
 
 UNKNOWN = (

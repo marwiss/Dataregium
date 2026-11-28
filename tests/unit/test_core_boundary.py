@@ -28,6 +28,7 @@ MODULES = {
         "opencde.store.documents",
         "opencde.store.bcf",
         "opencde.store.jobs",
+        "opencde.store.cde",
     ),
 }
 
@@ -41,15 +42,6 @@ CROSSINGS: dict[str, set[str]] = {
         "opencde.store.bcf.postgres",
         "opencde.store.documents.postgres",
         "opencde.store.documents.versions",
-    },
-    "opencde.store.protocols": {
-        "opencde.bcf.schemas",
-        "opencde.documents.schemas",
-        "opencde.documents.validation",
-        "opencde.store.bcf.viewpoints",
-        "opencde.store.documents.sessions",
-        "opencde.store.documents.versions",
-        "opencde.store.jobs.drafts",
     },
 }
 

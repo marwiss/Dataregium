@@ -18,7 +18,7 @@ from opencde.bcf.topic_access import TopicContext, TopicCtx
 from opencde.odata import Compiled
 from opencde.store.bcf.comments import CommentsDep
 from opencde.store.bcf.events import EventsDep
-from opencde.store.protocols import BcfEventStore, CommentStore
+from opencde.store.cde import BcfEventStore, CommentStore
 
 router = APIRouter(prefix="/projects/{project_id}", tags=["BCF API"])
 

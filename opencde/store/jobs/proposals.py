@@ -20,7 +20,7 @@ from fastapi import Depends
 from opencde.deps import GraphDep, PostgresDep
 from opencde.graph.graph import Graph, Tx
 from opencde.odata import Compiled, Field
-from opencde.store.protocols import ProposalStore
+from opencde.store.cde import ProposalStore
 from opencde.timeutil import now_iso
 
 STATE_QUEUED = "queued"

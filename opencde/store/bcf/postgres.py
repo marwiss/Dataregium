@@ -1,7 +1,7 @@
 # This file was generated with the assistance of an AI coding tool.
 """The BCF area in PostgreSQL (ADR 0029): topics and their links, comments, viewpoints, BCF documents and events.
 
-The same protocols as the graph's repositories (``opencde.store.protocols``), over the tables of
+The same protocols as the graph's repositories (``opencde.store.cde``), over the tables of
 ``opencde/postgres/migrations/0004_bcf.sql``, with the same rules, answers and events. A member's read joins
 ``memberships`` on the user's id, as the graph's statements start at the user and follow ``MEMBER_OF``; a write is
 made for a project the route has already let the caller into, as in the graph. Foreign keys delete what a topic, a
@@ -70,7 +70,7 @@ if TYPE_CHECKING:
     from opencde.graph.graph import Graph
     from opencde.odata import Compiled
     from opencde.postgres.database import Postgres, Tx
-    from opencde.store.protocols import (
+    from opencde.store.cde import (
         BcfDocumentStore,
         BcfEventStore,
         CommentStore,

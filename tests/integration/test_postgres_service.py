@@ -41,21 +41,14 @@ from opencde.store.accounts.users import UserRepository
 from opencde.store.bcf.postgres import PostgresTopicRepository, PostgresViewpointRepository
 from opencde.store.bcf.topics import TopicRepository
 from opencde.store.bcf.viewpoints import ViewpointRepository
+from opencde.store.cde import ConversionStore, DocumentStore, TopicStore, ValidationStore, ViewpointStore
 from opencde.store.documents.postgres import PostgresDocumentRepository
 from opencde.store.documents.versions import DocumentRepository, default_metadata
 from opencde.store.jobs.conversions import ConversionRepository
 from opencde.store.jobs.postgres import PostgresConversionRepository, PostgresValidationRepository
 from opencde.store.jobs.validations import ValidationRepository
 from opencde.store.oauth2.tokens import Principal
-from opencde.store.protocols import (
-    ConversionStore,
-    DocumentStore,
-    ProjectStore,
-    TopicStore,
-    UserStore,
-    ValidationStore,
-    ViewpointStore,
-)
+from opencde.store.protocols import ProjectStore, UserStore
 from tests.conftest import test_settings as make_settings
 
 pytestmark = pytest.mark.integration

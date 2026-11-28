@@ -35,7 +35,7 @@ from opencde.ids import is_uuid
 if TYPE_CHECKING:
     from opencde.ifcgraph.service import IfcGraphService
     from opencde.settings import Settings
-    from opencde.store.protocols import DocumentStore
+    from opencde.store.cde import DocumentStore
 
 #: The query on what changed since a version, answered from the versions' change sets, not from the graph; listed and
 #: announced with the others.

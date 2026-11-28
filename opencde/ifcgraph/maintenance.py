@@ -31,7 +31,8 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
     from opencde.postgres.database import Postgres
-    from opencde.store.protocols import ConversionStore, ProjectStore
+    from opencde.store.cde import ConversionStore
+    from opencde.store.protocols import ProjectStore
 
 log = get_logger(__name__)
 

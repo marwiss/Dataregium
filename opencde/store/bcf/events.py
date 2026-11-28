@@ -15,7 +15,7 @@ from opencde.bcf import events
 from opencde.deps import GraphDep, PostgresDep
 from opencde.graph.graph import Graph
 from opencde.odata import Compiled
-from opencde.store.protocols import BcfEventStore
+from opencde.store.cde import BcfEventStore
 
 
 class BcfEventRepository:

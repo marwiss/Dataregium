@@ -37,6 +37,7 @@ from opencde.store.accounts.postgres import PostgresProjectRepository, PostgresT
 from opencde.store.accounts.projects import ProjectRepository
 from opencde.store.accounts.teams import TeamRepository
 from opencde.store.accounts.users import UserRepository
+from opencde.store.cde import DocumentStore, SelectionSessionStore, UploadSessionStore
 from opencde.store.documents.postgres import (
     PostgresDocumentRepository,
     PostgresSelectionSessionRepository,
@@ -44,14 +45,7 @@ from opencde.store.documents.postgres import (
 )
 from opencde.store.documents.sessions import SelectionSessionRepository, UploadSessionRepository
 from opencde.store.documents.versions import DocumentRepository, default_metadata
-from opencde.store.protocols import (
-    DocumentStore,
-    ProjectStore,
-    SelectionSessionStore,
-    TeamStore,
-    UploadSessionStore,
-    UserStore,
-)
+from opencde.store.protocols import ProjectStore, TeamStore, UserStore
 from tests.integration.conftest import GraphTarget, PostgresTarget, emptied_postgres
 from tests.integration.test_web_signin import form_token
 

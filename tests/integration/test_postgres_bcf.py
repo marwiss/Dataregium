@@ -53,17 +53,9 @@ from opencde.store.bcf.postgres import (
 from opencde.store.bcf.topic_links import TopicLinkRepository
 from opencde.store.bcf.topics import TOPIC_DEFAULT_ORDER, TOPIC_FIELDS, TOPIC_ORDERABLE, TopicRepository
 from opencde.store.bcf.viewpoints import ViewpointRepository
+from opencde.store.cde import BcfDocumentStore, BcfEventStore, CommentStore, TopicLinkStore, TopicStore, ViewpointStore
 from opencde.store.documents.postgres import PostgresDocumentRepository
-from opencde.store.protocols import (
-    BcfDocumentStore,
-    BcfEventStore,
-    CommentStore,
-    ProjectStore,
-    TopicLinkStore,
-    TopicStore,
-    UserStore,
-    ViewpointStore,
-)
+from opencde.store.protocols import ProjectStore, UserStore
 from tests.integration.test_postgres_accounts import PASSWORD
 
 pytestmark = pytest.mark.integration

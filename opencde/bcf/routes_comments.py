@@ -17,7 +17,7 @@ from opencde.store.bcf.comments import (
     COMMENT_ORDERABLE,
     CommentsDep,
 )
-from opencde.store.protocols import CommentStore
+from opencde.store.cde import CommentStore
 
 router = APIRouter(prefix="/projects/{project_id}/topics/{topic_id}/comments", tags=["BCF API"])
 

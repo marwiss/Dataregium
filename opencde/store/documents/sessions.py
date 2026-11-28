@@ -20,7 +20,7 @@ from fastapi import Depends
 from opencde.deps import GraphDep, PostgresDep, SettingsDep
 from opencde.graph.graph import Graph
 from opencde.ids import hash_secret, new_id, new_secret
-from opencde.store.protocols import SelectionSessionStore, UploadSessionStore
+from opencde.store.cde import SelectionSessionStore, UploadSessionStore
 from opencde.timeutil import later_iso, now_iso
 
 STATE_NEW = "new"  # waiting for the user to fill in metadata or select

@@ -13,7 +13,7 @@ from pydantic import ValidationError
 
 from opencde.bootstrap import make_store
 from opencde.graph.dialect import GraphDialect
-from opencde.store import protocols
+from opencde.store import cde, protocols
 from opencde.store.accounts.postgres import (
     PostgresProjectRepository,
     PostgresTeamRepository,
@@ -152,7 +152,8 @@ def test_production_wants_the_stores_password_too(tmp_path: Path) -> None:
 def test_a_protocol_names_every_public_method_of_its_repository_as_it_is(repository: type) -> None:
     """The protocols are generated from the repositories; a method added, renamed or given another parameter shows
     up here until the protocol is made anew."""
-    protocol = getattr(protocols, repository.__name__.removeprefix("Postgres").replace("Repository", "Store"))
+    name = repository.__name__.removeprefix("Postgres").replace("Repository", "Store")
+    protocol = getattr(protocols, name, None) or getattr(cde, name)  # the core's, or the OpenCDE module's (ADR 0033)
     public = {name: fn for name, fn in vars(repository).items() if not name.startswith("_") and inspect.isfunction(fn)}
     declared = {name: fn for name, fn in vars(protocol).items() if not name.startswith("_") and inspect.isfunction(fn)}
     assert set(declared) == set(public), "the same methods"

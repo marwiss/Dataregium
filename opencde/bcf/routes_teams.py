@@ -21,9 +21,10 @@ from opencde.accounts.routes_manage import IdPath, ProjectPrincipal, _managed, _
 from opencde.deps import AuditLogDep, ProjectsDep, UsersDep
 from opencde.ids import is_uuid, normalize_guid
 from opencde.store.accounts.teams import MAX_MEMBERS, MAX_TEAMS, TeamsDep
+from opencde.store.cde import DocumentStore
 from opencde.store.documents.versions import DocumentsDep
 from opencde.store.oauth2.tokens import Principal
-from opencde.store.protocols import DocumentStore, ProjectStore
+from opencde.store.protocols import ProjectStore
 
 router = APIRouter(prefix="/manage/1.0", tags=["Project administration (extension)"])
 

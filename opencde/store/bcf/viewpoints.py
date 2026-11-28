@@ -39,7 +39,7 @@ from opencde.deps import GraphDep, PostgresDep, SettingsDep, StorageDep
 from opencde.graph.graph import Graph, Tx
 from opencde.ids import is_uuid, new_id, normalize_guid
 from opencde.storage import LocalStorage, make_key
-from opencde.store.protocols import TopicStore, ViewpointStore
+from opencde.store.cde import TopicStore, ViewpointStore
 from opencde.timeutil import now_iso
 
 ROLE_SELECTION = "selection"
