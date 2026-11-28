@@ -177,7 +177,11 @@ to it. Its first start makes PostGIS and the schema `geo`, which holds the
 module's tables apart from the server's. It then reads each version of a
 GeoPackage (`.gpkg`) or GeoJSON (`.geojson`) document into its layers, a few in each round of its
 cleaner, in a worker with a time and memory limit (`OPENCDE_GEO_IMPORT_*`); a
-file it cannot read is marked failed and not read again. To leave the module, run
+file it cannot read is marked failed and not read again. The worker is shut in
+with Landlock (Linux 5.13 and later) to the one file it reads, and in production
+a system without Landlock leaves the files unread until
+`OPENCDE_GEO_ALLOW_UNCONFINED=true`: `opencde doctor` names the module's
+confinement. To leave the module, run
 `docker compose exec api opencde geo drop --with-postgis`, then take the
 overlay and `geo` out again; the files the layers were read from stay.
 

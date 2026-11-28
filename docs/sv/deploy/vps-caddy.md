@@ -184,7 +184,11 @@ dit. Vid första starten gör den PostGIS och schemat `geo`, som håller modulen
 tabeller skilda från serverns. Sedan läser den in varje version av ett
 GeoPackage- (`.gpkg`) eller GeoJSON-dokument (`.geojson`) till sina lager, några i varje runda, i en
 arbetsprocess med tids- och minnesgräns (`OPENCDE_GEO_IMPORT_*`); en fil den inte
-kan läsa markeras som misslyckad och läses inte igen. För att lämna modulen kör du
+kan läsa markeras som misslyckad och läses inte igen. Arbetsprocessen spärras in
+med Landlock (Linux 5.13 och senare) till den enda fil den läser, och i
+produktion lämnar ett system utan Landlock filerna olästa tills
+`OPENCDE_GEO_ALLOW_UNCONFINED=true`: `opencde doctor` visar modulens
+inspärrning. För att lämna modulen kör du
 `docker compose exec api opencde geo drop --with-postgis` och tar sedan bort
 överlagringen och `geo` igen; filerna som lagren lästes ur finns kvar.
 

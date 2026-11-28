@@ -7,6 +7,7 @@ import asyncio
 import json
 import sqlite3
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -68,7 +69,12 @@ def test_the_worker_writes_the_records_and_answers_on_its_last_line(
 ) -> None:
     source, target = make_gpkg(tmp_path / "plankarta.gpkg"), tmp_path / "records.jsonl"
     assert worker.main([str(source), str(target)]) == 0
-    assert json.loads(capsys.readouterr().out.strip().splitlines()[-1]) == {"ok": True, "layers": 1, "features": 2}
+    assert json.loads(capsys.readouterr().out.strip().splitlines()[-1]) == {
+        "ok": True,
+        "layers": 1,
+        "features": 2,
+        "confined": 0,
+    }
     records = [json.loads(line) for line in target.read_text(encoding="utf-8").splitlines()]
     assert records[0]["layer"]["name"] == LAYER and [r["f"][0] for r in records[1:]] == [1, 2]
     assert worker.main([str(source), str(target), "--max-features", "1"]) == 2
@@ -135,7 +141,12 @@ def test_the_worker_reads_a_geojson_file_when_told_so(tmp_path: Path, capsys: py
 
     source, target = make_geojson(tmp_path / "plankarta.geojson"), tmp_path / "records.jsonl"
     assert worker.main([str(source), str(target), "--format", "geojson", "--name", "plankarta"]) == 0
-    assert json.loads(capsys.readouterr().out.strip().splitlines()[-1]) == {"ok": True, "layers": 1, "features": 2}
+    assert json.loads(capsys.readouterr().out.strip().splitlines()[-1]) == {
+        "ok": True,
+        "layers": 1,
+        "features": 2,
+        "confined": 0,
+    }
     records = [json.loads(line) for line in target.read_text(encoding="utf-8").splitlines()]
     assert records[0]["layer"]["srid"] == 3006 and [r["g"][0] for r in records[1:]] == [1, 2]
 
@@ -159,3 +170,62 @@ def test_a_geojson_file_with_what_jsonb_cannot_hold_or_too_many_fields_is_refuse
         (tmp_path / "w.geojson").write_bytes(content)
         with pytest.raises(gpkg.NotAGeoPackage, match=words):
             geojson.read(tmp_path / "w.geojson", "w")
+
+
+#: A worker that confines itself and then tries the file it was given and another; prints what it could open.
+TRY_TO_LEAVE = """
+import sys
+from pathlib import Path
+from typing import Any
+from opencde.geo.worker import confine
+abi = confine(Path(sys.argv[1]))
+opened = []
+for name in sys.argv[1:]:
+    try:
+        open(name, "rb").close()
+        opened.append(name)
+    except PermissionError:
+        pass
+print(abi, len(opened), opened[0] == sys.argv[1] if opened else False)
+"""
+
+
+def test_the_confined_worker_opens_its_one_file_and_nothing_else(tmp_path: Path) -> None:
+    """The security review's M3: under Landlock the worker that reads one project's file cannot open another's, nor
+    the GitHub App's key. Where the system has no Landlock (Windows, where the suite runs, or an older kernel) the
+    worker reads as before and says so."""
+    import subprocess
+    import sys
+
+    source, target = make_gpkg(tmp_path / "plankarta.gpkg"), tmp_path / "records.jsonl"
+    other = tmp_path / "another-projects.gpkg"
+    other.write_bytes(source.read_bytes())
+    command = [sys.executable, "-m", "opencde.geo.worker", str(source), str(target), "--confine"]
+    ran = subprocess.run(command, capture_output=True, text=True, check=True)  # noqa: S603  # the test's own command
+    answer = json.loads(ran.stdout.splitlines()[-1])
+    assert answer["ok"] and answer["features"] == 2, answer
+    assert answer["confined"] == worker.landlock_abi()
+    if not answer["confined"]:
+        pytest.skip("this system has no Landlock: the worker reads unconfined")
+    trying = [sys.executable, "-c", TRY_TO_LEAVE, str(source), str(other)]
+    tried = subprocess.run(trying, capture_output=True, text=True, check=True)  # noqa: S603  # the test's own command
+    abi, opened, own = tried.stdout.split()
+    assert int(abi) > 0 and opened == "1" and own == "True", tried.stdout
+
+
+def test_in_production_the_files_wait_unread_where_the_worker_cannot_be_confined(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Security first: a production server on a system without Landlock leaves the files unread rather than read them
+    unconfined, until ``OPENCDE_GEO_ALLOW_UNCONFINED`` says otherwise; development reads them as before."""
+    from types import SimpleNamespace
+
+    def settings(production: bool, allowed: bool) -> Any:
+        return SimpleNamespace(is_production=production, geo_allow_unconfined=allowed)
+
+    monkeypatch.setattr(imports, "confinement", lambda: 0)
+    assert not imports.may_read(settings(True, False))
+    assert imports.may_read(settings(True, True)) and imports.may_read(settings(False, False))
+    assert asyncio.run(imports.each_round(None, None, settings(True, False))) == 0, "the database is not even asked"  # type: ignore[arg-type]
+    monkeypatch.setattr(imports, "confinement", lambda: 6)
+    assert imports.may_read(settings(True, False))

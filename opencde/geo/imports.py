@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import functools
 import json
 import os
 import sys
@@ -88,8 +89,25 @@ async def forget_left(postgres: Postgres) -> int:
     return await postgres.execute(LEFT)
 
 
+def may_read(settings: Settings) -> bool:
+    """Whether the worker may read the files here: confined by Landlock, or unconfined outside production or where
+    ``OPENCDE_GEO_ALLOW_UNCONFINED`` says so. In production without it the files wait, unread, and the doctor says
+    why (the security review's M3)."""
+    return confinement() > 0 or not settings.is_production or settings.geo_allow_unconfined
+
+
+@functools.cache
+def confinement() -> int:
+    """Landlock's ABI version on this system, asked once a process."""
+    from opencde.geo.worker import landlock_abi
+
+    return landlock_abi()
+
+
 async def each_round(postgres: Postgres, storage: LocalStorage, settings: Settings) -> int:
     """Read the versions not read yet, a few a round; returns how many were read."""
+    if not may_read(settings):
+        return 0
     done = 0
     for version in await postgres.run(PENDING, PER_ROUND):
         if await read_version(postgres, storage, settings, version):
@@ -137,6 +155,7 @@ async def _worker(source: Path, target: Path, settings: Settings, file_name: str
         str(settings.geo_import_memory_mb),
         "--max-features",
         str(settings.geo_max_features),
+        "--confine",
         *(["--format=geojson", f"--name={Path(file_name).stem[:200] or 'features'}"] if geojson else []),
     ]
     process = await asyncio.create_subprocess_exec(

@@ -89,9 +89,15 @@ async def checks(settings: Settings, postgres: Postgres | None) -> list[Check]:
         version = await schema.postgis_version(postgres) if done else ""
     except PostgresUnavailable:  # the store's own check says what is wrong with the database
         return [Check("geo", True, "geo_unknown")]
+    abi = imports.confinement()
+    if abi:
+        confined = Check("geo_confinement", True, "geo_confined", {"abi": abi})
+    else:
+        allowed = imports.may_read(settings)
+        confined = Check("geo_confinement", allowed, "geo_unconfined" if allowed else "geo_unconfined_refused")
     if len(done) < len(shipped):
-        return [Check("geo", False, "geo_short", {"done": len(done), "shipped": len(shipped)})]
-    return [Check("geo", True, "geo_ok", {"postgis": version, "done": len(done)})]
+        return [Check("geo", False, "geo_short", {"done": len(done), "shipped": len(shipped)}), confined]
+    return [Check("geo", True, "geo_ok", {"postgis": version, "done": len(done)}), confined]
 
 
 module = Module(

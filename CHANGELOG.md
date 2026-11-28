@@ -76,6 +76,9 @@ are in the commit history.
   `OPENCDE_GIT_GITHUB_APP_KEY_FILE`): an administrator who manages the project connects it, and each push gets a
   token for that repository alone, given back once the push is done. A process that serves the geodata module refuses
   to start where it could read the app's key.
+- The worker that reads a geodata file shuts itself in with Landlock (Linux 5.13 and later) to that one file, with no
+  TCP, before it reads a byte of it; in production a system without Landlock leaves the files unread unless
+  `OPENCDE_GEO_ALLOW_UNCONFINED` is true, and `opencde doctor` shows the geodata reader's confinement.
 - A whole IFC file can be proposed on a base version as a topic's snippet of the type `DataregiumIfcFile`, with the
   base and what made it in the upload's query; it is checked as it is, given back at `…/ifc-proposal/file`, compared
   by its `commit`, and approved as a change set is. The capabilities' `ifc_changes` names it.

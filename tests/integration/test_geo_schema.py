@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from opencde.geo import checks, schema
+from opencde.geo import checks, imports, schema
 from opencde.postgres import tables
 from opencde.postgres.database import Postgres
 from opencde.postgres.schema import migrate
@@ -88,7 +88,10 @@ async def test_the_migrations_make_postgis_and_the_layers_in_a_schema_of_their_o
     assert (await schema.postgis_version(postgis)).startswith("3.")
     assert await tables.unknown(postgis) == [], "the server's backup knows every table of its own schema"
     found = await checks(test_settings(tmp_path, store_url=STORE), postgis)
-    assert [(check.key, check.ok, check.detail_key) for check in found] == [("geo", True, "geo_ok")]
+    assert (found[0].key, found[0].ok, found[0].detail_key) == ("geo", True, "geo_ok")
+    confined = found[1]
+    assert confined.key == "geo_confinement" and confined.ok, "the suite runs outside production"
+    assert confined.detail_key == ("geo_confined" if imports.confinement() else "geo_unconfined")
 
 
 async def test_a_deleted_project_takes_its_layers_and_the_wipe_takes_them_all(postgis: Postgres) -> None:
@@ -113,5 +116,5 @@ async def test_drop_takes_the_schema_away_and_the_next_start_makes_it_anew(postg
     assert present is not None and not present["present"]
     assert await schema.applied(postgis) == {}
     found = await checks(test_settings(tmp_path, store_url=STORE), postgis)
-    assert [(check.ok, check.detail_key) for check in found] == [(False, "geo_short")]
+    assert (found[0].ok, found[0].detail_key) == (False, "geo_short")
     assert await schema.migrate(postgis) == SHIPPED

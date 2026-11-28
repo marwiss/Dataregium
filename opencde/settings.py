@@ -377,6 +377,11 @@ class Settings(BaseSettings):
     geo_max_features: int = Field(
         1_000_000, ge=1, description="Refuse a geodata file with more objects than this in all its layers."
     )
+    geo_allow_unconfined: bool = Field(
+        False,
+        description="Let the geodata worker read files in production on a system without Landlock, where it cannot "
+        "be shut in to the one file it reads. Off: such a server leaves the files unread and the doctor says why.",
+    )
     allow_localhost_redirects: bool = Field(
         False,
         description="Accept http://localhost redirect URIs besides the loopback IPs RFC 8252 allows. Development only.",

@@ -58,6 +58,7 @@ def connect(path: Path) -> sqlite3.Connection:
     """The file, read-only and immutable, and nothing in it trusted."""
     connection = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro&immutable=1", uri=True)
     connection.execute("PRAGMA trusted_schema = OFF")
+    connection.execute("PRAGMA temp_store = MEMORY")  # no file of its own: the confined worker opens none
     return connection
 
 
