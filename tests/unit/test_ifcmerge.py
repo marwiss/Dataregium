@@ -328,3 +328,30 @@ def test_ifcmerges_conflicts_are_named_by_the_schemas_attributes() -> None:
     gone = _change({"type": "entity_deleted_and_modified", "entity_id": 7}, "IFC4")
     assert (gone["key"], gone["op"]) == ("#7", "delete")
     assert _change({"type": "class_changed", "entity_id": 8}, "IFC4")["op"] == "class"
+
+
+def test_ifcmerge_runs_shut_in_to_its_folder_where_the_system_has_landlock(tmp_path: Path) -> None:
+    """The program the merge runs (Perl and ifcmerge) writes in the merge's folder and reads the system's folders, and
+    opens no other file: not another project's, not a key. Linux with Landlock alone; the image and CI have it."""
+    import subprocess
+
+    from opencde.confine import landlock_abi
+
+    pytest.importorskip("ifc_db", reason="the ifc-db extra, which the wrapper's memory limit needs, is not installed")
+    perl = shutil.which("perl")
+    if not landlock_abi() or perl is None:
+        pytest.skip("Landlock and Perl are needed")
+    folder, secret = tmp_path / "merge", tmp_path / "another-projects.ifc"
+    folder.mkdir()
+    secret.write_text("not for the merge")
+    wrapper = [sys.executable, "-m", "opencde.repos.limited", "512", f"--within={folder}", perl, "-e"]
+    wrote = subprocess.run(  # noqa: S603  # the test's own command
+        [*wrapper, f'open(my $f, ">", "{folder / "merged.ifc"}") or die "no: $!"; print "ok"'],
+        capture_output=True,
+        text=True,
+    )
+    assert wrote.returncode == 0 and wrote.stdout == "ok", wrote.stderr
+    read = subprocess.run(  # noqa: S603  # the test's own command
+        [*wrapper, f'open(my $f, "<", "{secret}") or die "denied: $!"; print "read it"'], capture_output=True, text=True
+    )
+    assert read.returncode != 0 and "denied" in read.stderr and "read it" not in read.stdout

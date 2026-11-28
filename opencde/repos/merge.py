@@ -5,9 +5,10 @@ The server runs Bruno Postle's ifcmerge (GPL-3.0-or-later) as a program of its o
 ``perl ifcmerge --prioritise-local base.ifc theirs.ifc ours.ifc merged.ifc``, where *theirs* is the document's latest
 version (main) and *ours* the upload, so that main's STEP ids are never rewritten and the upload's additions move up.
 The four files have the server's own names in a folder of their own; Perl gets ``PATH``, ``TZ=UTC`` and ``LC_ALL=C``
-alone (never ``PERL5LIB`` or ``PERL5OPT``, which load modules), a time limit, an address-space limit on POSIX, and one
-merge runs at a time. Exit 0 with ``Success!`` is a merge, exit 1 with a JSON report on stdout its conflicts, and
-anything else an error whose words never hold the files' text.
+alone (never ``PERL5LIB`` or ``PERL5OPT``, which load modules), a time limit, an address-space limit on POSIX,
+Landlock where Linux has it (``opencde.repos.limited``: the merge's folder and the system's own folders, nothing
+else), and one merge runs at a time. Exit 0 with ``Success!`` is a merge, exit 1 with a JSON report on stdout its
+conflicts, and anything else an error whose words never hold the files' text.
 
 ifcmerge reads a line ``#id=...;`` as an instance and everything else as the header, so a file is merged only when
 every line of its data is one whole instance (``ready``), the three have one schema, and none is a re-export, whose
@@ -160,12 +161,12 @@ def environment() -> dict[str, str]:
 
 def command(perl: str, ifcmerge: str, folder: Path, memory_mb: int) -> list[str]:
     """The merge's command line: the three files and the result in ``folder``, under an address-space limit where the
-    system has one."""
+    system has one, and shut in with Landlock to ``folder`` and the system's own folders where it has that."""
     files = [str(folder / name) for name in (*NAMES, "merged.ifc")]
     run = [perl, ifcmerge, "--prioritise-local", *files]
     if sys.platform == "win32":
         return run
-    return [sys.executable, "-I", "-m", "opencde.repos.limited", str(memory_mb), *run]
+    return [sys.executable, "-I", "-m", "opencde.repos.limited", str(memory_mb), f"--within={folder}", *run]
 
 
 async def merge(

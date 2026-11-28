@@ -177,8 +177,8 @@ TRY_TO_LEAVE = """
 import sys
 from pathlib import Path
 from typing import Any
-from opencde.geo.worker import confine
-abi = confine(Path(sys.argv[1]))
+from opencde.confine import confine
+abi = confine(read=[Path(sys.argv[1])])
 opened = []
 for name in sys.argv[1:]:
     try:
@@ -204,7 +204,9 @@ def test_the_confined_worker_opens_its_one_file_and_nothing_else(tmp_path: Path)
     ran = subprocess.run(command, capture_output=True, text=True, check=True)  # noqa: S603  # the test's own command
     answer = json.loads(ran.stdout.splitlines()[-1])
     assert answer["ok"] and answer["features"] == 2, answer
-    assert answer["confined"] == worker.landlock_abi()
+    from opencde.confine import landlock_abi
+
+    assert answer["confined"] == landlock_abi()
     if not answer["confined"]:
         pytest.skip("this system has no Landlock: the worker reads unconfined")
     trying = [sys.executable, "-c", TRY_TO_LEAVE, str(source), str(other)]

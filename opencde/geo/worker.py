@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 from typing import IO, Any
 
+from opencde.confine import confine
 from opencde.geo import geojson, gpkg
 
 
@@ -34,64 +35,6 @@ def limit_memory(megabytes: int) -> None:
     if hard != resource.RLIM_INFINITY:
         limit = min(limit, hard)
     resource.setrlimit(resource.RLIMIT_AS, (limit, hard))
-
-
-#: Landlock (Linux 5.13 and later): the system calls, the same number on every architecture, and the rights.
-_CREATE_RULESET, _ADD_RULE, _RESTRICT_SELF = 444, 445, 446
-_RULE_PATH_BENEATH = 1
-_READ_FILE = 1 << 2
-_NO_NEW_PRIVS = 38
-
-
-def landlock_abi() -> int:
-    """Landlock's ABI version on this system, 0 where it has none (not Linux, an older kernel, a container's seccomp
-    that refuses the call)."""
-    if sys.platform != "linux":
-        return 0
-    import ctypes
-
-    libc = ctypes.CDLL(None, use_errno=True)
-    libc.syscall.restype = ctypes.c_long
-    return max(int(libc.syscall(_CREATE_RULESET, None, ctypes.c_size_t(0), ctypes.c_uint32(1))), 0)
-
-
-def confine(source: Path) -> int:
-    """Shut the worker in before it reads a byte of the file, so that a reader taken over can open nothing but the
-    file it was given: no other project's files, no key and no TCP connection (the security review's M3). The records'
-    file is open already, and the modules are imported. Returns Landlock's ABI version, or 0 where the system has no
-    Landlock (Windows, macOS, an older kernel), when the worker reads unconfined as before."""
-    abi = landlock_abi()
-    if sys.platform != "linux" or abi < 1:
-        return 0
-    import ctypes
-    import os
-    import struct
-
-    libc = ctypes.CDLL(None, use_errno=True)
-    libc.syscall.restype = ctypes.c_long
-    rights = (1 << {1: 13, 2: 14, 3: 15, 4: 15}.get(abi, 16)) - 1  # every right on files this ABI knows
-    fields = [rights]
-    if abi >= 4:
-        fields.append(0b11)  # binding and connecting TCP, with no rule that allows either
-    if abi >= 6:
-        fields.append(0b11)  # abstract Unix sockets and signals outside the worker
-    packed = struct.pack(f"={len(fields)}Q", *fields)  # struct landlock_ruleset_attr, as far as this ABI knows it
-    attributes = ctypes.create_string_buffer(packed, len(packed))
-    ruleset = int(libc.syscall(_CREATE_RULESET, attributes, ctypes.c_size_t(len(packed)), ctypes.c_uint32(0)))
-    if ruleset < 0:
-        raise OSError(ctypes.get_errno(), "Landlock refused the worker's rules")
-    handle = os.open(source, os.O_PATH | os.O_CLOEXEC)
-    try:
-        packed = struct.pack("=Qi", _READ_FILE, handle)  # struct landlock_path_beneath_attr, packed
-        rule = ctypes.create_string_buffer(packed, len(packed))
-        if libc.syscall(_ADD_RULE, ruleset, _RULE_PATH_BENEATH, rule, ctypes.c_uint32(0)) != 0:
-            raise OSError(ctypes.get_errno(), "Landlock refused the file's rule")
-        if libc.prctl(_NO_NEW_PRIVS, 1, 0, 0, 0) != 0 or libc.syscall(_RESTRICT_SELF, ruleset, ctypes.c_uint32(0)):
-            raise OSError(ctypes.get_errno(), "the worker could not be confined")
-    finally:
-        os.close(handle)
-        os.close(ruleset)
-    return abi
 
 
 def read_geojson(source: Path, out: IO[str], max_features: int, name: str) -> dict[str, int]:
@@ -142,7 +85,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         with args.target.open("w", encoding="utf-8") as out:
             if args.confine:
-                confined = confine(args.source)
+                confined = confine(read=[args.source])  # before a byte of it is read (review M3)
             if args.format == "geojson":
                 counted = read_geojson(args.source, out, args.max_features, args.name)
             else:

@@ -78,7 +78,8 @@ are in the commit history.
   to start where it could read the app's key.
 - The worker that reads a geodata file shuts itself in with Landlock (Linux 5.13 and later) to that one file, with no
   TCP, before it reads a byte of it; in production a system without Landlock leaves the files unread unless
-  `OPENCDE_GEO_ALLOW_UNCONFINED` is true, and `opencde doctor` shows the geodata reader's confinement.
+  `OPENCDE_GEO_ALLOW_UNCONFINED` is true, and `opencde doctor` shows the geodata reader's confinement. ifcmerge runs
+  shut in the same way, to the merge's folder and the system's own folders.
 - A whole IFC file can be proposed on a base version as a topic's snippet of the type `DataregiumIfcFile`, with the
   base and what made it in the upload's query; it is checked as it is, given back at `…/ifc-proposal/file`, compared
   by its `commit`, and approved as a change set is. The capabilities' `ifc_changes` names it.

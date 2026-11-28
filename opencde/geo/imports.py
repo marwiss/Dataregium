@@ -99,7 +99,7 @@ def may_read(settings: Settings) -> bool:
 @functools.cache
 def confinement() -> int:
     """Landlock's ABI version on this system, asked once a process."""
-    from opencde.geo.worker import landlock_abi
+    from opencde.confine import landlock_abi
 
     return landlock_abi()
 
