@@ -12,7 +12,7 @@ from fastapi import HTTPException
 
 from opencde.accounts.roles import Role
 from opencde.accounts.routes_manage import _managed
-from opencde.accounts.routes_teams import TeamIn, _checked
+from opencde.bcf.routes_teams import TeamIn, _checked
 from opencde.store.oauth2.tokens import Principal
 
 PROJECT = "6f3c2b5e-8d1a-4c2e-9f7b-1a2b3c4d5e6f"

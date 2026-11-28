@@ -11,8 +11,8 @@ from __future__ import annotations
 import asyncio
 from typing import TYPE_CHECKING, Any
 
-from opencde.accounts import routes_remote
 from opencde.bcf import router as bcf_router
+from opencde.bcf import routes_teams
 from opencde.documents import routes_ai_policy as documents_ai_policy
 from opencde.documents import routes_api as documents_api
 from opencde.documents import routes_changes as documents_changes
@@ -34,6 +34,7 @@ from opencde.ifcgraph.service import IfcGraphService
 from opencde.mcp import auth as mcp_auth
 from opencde.mcp import routes as mcp_routes
 from opencde.modules import Module
+from opencde.repos import routes as routes_remote
 from opencde.repos.git import Git
 from opencde.repos.reading import prune
 from opencde.repos.remote import push_round
@@ -81,7 +82,9 @@ def routers(settings: Settings) -> list[APIRouter]:
             documents_ai_policy.router,
             documents_ui.router,
         ]
-    mounted.append(routes_remote.router)  # a project's mirror at a forge (ADR 0032), 404 while it is off
+    # The teams, whose IDS documents say who approves a change set, and a project's mirror at a forge (ADR 0032),
+    # 404 while it is off: under the core's /manage, and the module's.
+    mounted += [routes_teams.router, routes_remote.router]
     return mounted
 
 
