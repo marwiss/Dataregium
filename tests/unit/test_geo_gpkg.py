@@ -3,13 +3,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import sqlite3
 from pathlib import Path
 
 import pytest
 
-from opencde.geo import gpkg, worker
+from opencde.geo import gpkg, imports, worker
 from tests.geo_support import LAYER, POINTS, geometry, make_gpkg
 
 
@@ -74,3 +75,29 @@ def test_the_worker_writes_the_records_and_answers_on_its_last_line(
     assert "more than 1 objects" in json.loads(capsys.readouterr().out.strip())["error"]
     (tmp_path / "not.gpkg").write_bytes(b"not a database at all" * 20)
     assert worker.main([str(tmp_path / "not.gpkg"), str(target)]) == 2
+
+
+def test_the_worker_gets_none_of_the_servers_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A file made to take over the reader finds no setting of the server in the worker's environment."""
+    for name, value in {
+        "OPENCDE_SECRET_KEY": "k" * 40,
+        "OPENCDE_STORE_PASSWORD": "a-password",
+        "OPENCDE_STORE_URL": "postgresql://opencde@store:5432/opencde",
+        "AWS_SECRET_ACCESS_KEY": "x",
+    }.items():
+        monkeypatch.setenv(name, value)
+    environment = imports.worker_environment()
+    assert not [name for name in environment if name.startswith(("OPENCDE_", "AWS_"))]
+    assert set(environment) <= {*imports.KEPT, "MALLOC_ARENA_MAX"}
+
+
+def test_the_worker_runs_in_its_own_process_with_that_environment(tmp_path: Path) -> None:
+    from tests.conftest import test_settings
+
+    settings = test_settings(tmp_path, store_url="postgresql://x@127.0.0.1:9/x", modules=["cde", "geo"])
+    source, target = make_gpkg(tmp_path / "plankarta.gpkg"), tmp_path / "records.jsonl"
+    asyncio.run(imports._worker(source, target, settings))
+    assert len(target.read_text(encoding="utf-8").splitlines()) == 3, "a layer and its two objects"
+    (tmp_path / "not.gpkg").write_bytes(b"not a database at all" * 20)
+    with pytest.raises(RuntimeError, match="not a database"):
+        asyncio.run(imports._worker(tmp_path / "not.gpkg", target, settings))

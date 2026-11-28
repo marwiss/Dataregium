@@ -64,6 +64,10 @@ are in the commit history.
 - The core (users, projects, sign-in, administration) and the OpenCDE server are roles of a process: `opencde serve
   --role core` or `--role cde` (`OPENCDE_ROLES`) serves one of them, with the server's own data in PostgreSQL, so
   that they can run in processes of their own against one database; without a role a process serves both, as before.
+- The geodata module, off until `OPENCDE_MODULES` names `geo` (PostgreSQL with PostGIS, `docker/compose.geo.yaml`):
+  it reads each version of a GeoPackage document into its layers and serves them as OGC API - Features - Part 1,
+  read-only, under `/geo/1.0/projects/{project_id}/`, with a token of the Documents scope; the capabilities name it in
+  `extensions.geo`.
 - A whole IFC file can be proposed on a base version as a topic's snippet of the type `DataregiumIfcFile`, with the
   base and what made it in the upload's query; it is checked as it is, given back at `…/ifc-proposal/file`, compared
   by its `commit`, and approved as a change set is. The capabilities' `ifc_changes` names it.

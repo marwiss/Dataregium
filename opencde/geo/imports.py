@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import os
 import sys
 import tempfile
 from collections.abc import Iterator
@@ -29,6 +30,10 @@ if TYPE_CHECKING:
 
 log = get_logger(__name__)
 
+#: The variables of the server's environment a worker keeps: the system's own, never the server's settings, so that a
+#: file made to take over the reader finds no password, key or address of the database in its process (Martin:
+#: security first, also for the geodata server).
+KEPT = ("PATH", "SYSTEMROOT", "TEMP", "TMP", "TMPDIR", "LANG", "LC_ALL")
 BATCH = 1000
 #: Versions in a round, so that a round ends in good time.
 PER_ROUND = 5
@@ -118,7 +123,7 @@ async def _worker(source: Path, target: Path, settings: Settings) -> None:
         str(settings.geo_max_features),
     ]
     process = await asyncio.create_subprocess_exec(
-        *command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL
+        *command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, env=worker_environment()
     )
     try:
         stdout, _ = await asyncio.wait_for(process.communicate(), timeout=settings.geo_import_timeout_seconds)
@@ -133,6 +138,14 @@ async def _worker(source: Path, target: Path, settings: Settings) -> None:
         answer = json.loads(lines[-1])
     if process.returncode != 0 or not answer.get("ok"):
         raise RuntimeError(answer.get("error") or f"the reader ended with exit code {process.returncode}")
+
+
+def worker_environment() -> dict[str, str]:
+    """The worker's environment: the system's variables alone, with glibc's malloc on two arenas, since every arena
+    reserves address space that the memory limit counts."""
+    environment = {name: os.environ[name] for name in KEPT if name in os.environ}
+    environment["MALLOC_ARENA_MAX"] = "2"
+    return environment
 
 
 def _records(path: Path) -> Iterator[dict[str, Any]]:
