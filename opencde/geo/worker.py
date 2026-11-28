@@ -1,0 +1,75 @@
+# This file was generated with the assistance of an AI coding tool.
+"""The worker that reads one geodata file (F213 a): ``python -m opencde.geo.worker <file> <records> --memory-mb N``.
+
+It runs in a process of its own with a memory limit and the server's time limit, so that a file made to hurt the
+reader hurts the worker alone. It writes the records as JSON lines, a layer and then its objects, ``{"layer": {...}}``
+and ``{"f": [fid, properties, wkb_hex]}``, and answers on its last line of standard output: ``{"ok": true, ...}`` or
+``{"error": "..."}`` with exit code 2. It never touches the server's database.
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+from opencde.geo import gpkg
+
+
+def limit_memory(megabytes: int) -> None:
+    """The worker's address space (POSIX), as IFC-DB's workers limit theirs, without the module needing IFC-DB;
+    nothing on Windows, where the tests run it."""
+    try:
+        resource: Any = importlib.import_module("resource")  # POSIX only
+    except ImportError:  # Windows
+        return
+    limit = megabytes * 1024 * 1024
+    _soft, hard = resource.getrlimit(resource.RLIMIT_AS)
+    if hard != resource.RLIM_INFINITY:
+        limit = min(limit, hard)
+    resource.setrlimit(resource.RLIMIT_AS, (limit, hard))
+
+
+def read(source: Path, target: Path, max_features: int) -> dict[str, int]:
+    """Write the GeoPackage's layers and objects to ``target``; returns how many of each."""
+    connection = gpkg.connect(source)
+    counted = {"layers": 0, "features": 0}
+    try:
+        with target.open("w", encoding="utf-8") as out:
+            for layer in gpkg.layers(connection):
+                counted["layers"] += 1
+                out.write(json.dumps({"layer": layer.__dict__}, ensure_ascii=False) + "\n")
+                for fid, properties, wkb in gpkg.features(connection, layer):
+                    counted["features"] += 1
+                    if counted["features"] > max_features:
+                        raise gpkg.NotAGeoPackage(f"the file has more than {max_features} objects")
+                    row = [fid, properties, wkb.hex() if wkb is not None else None]
+                    out.write(json.dumps({"f": row}, ensure_ascii=False, default=str) + "\n")
+    finally:
+        connection.close()
+    return counted
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="opencde.geo.worker")
+    parser.add_argument("source", type=Path)
+    parser.add_argument("target", type=Path)
+    parser.add_argument("--memory-mb", type=int, default=0)
+    parser.add_argument("--max-features", type=int, default=1_000_000)
+    args = parser.parse_args(argv)
+    if args.memory_mb:
+        limit_memory(args.memory_mb)
+    try:
+        counted = read(args.source, args.target, args.max_features)
+    except (gpkg.NotAGeoPackage, gpkg.sqlite3.DatabaseError, OSError) as exc:
+        print(json.dumps({"error": str(exc)[:500]}))  # noqa: T201  # the answer to the server
+        return 2
+    print(json.dumps({"ok": True, **counted}))  # noqa: T201
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

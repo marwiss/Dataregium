@@ -26,7 +26,10 @@ from tests.integration.conftest import EMPTY_POSTGRES, PostgresTarget
 pytestmark = pytest.mark.integration
 
 PASSWORD = "a-password-of-this-test"  # nosec B105: the test's own
-STORE = "postgresql://x@127.0.0.1:9/x"  # the settings' own; the checks are given the database
+STORE = "postgresql://x@127.0.0.1:9/x"
+SHIPPED = len(
+    schema.migrations(schema.MIGRATIONS_DIR)
+)  # the module's series, as many as it ships  # the settings' own; the checks are given the database
 
 LAYER = """
 INSERT INTO geo.layers (id, project_id, version_id, document_id, version_index, name, srid, created_at)
@@ -79,7 +82,7 @@ async def test_the_migrations_make_postgis_and_the_layers_in_a_schema_of_their_o
     postgis: Postgres, tmp_path: Path
 ) -> None:
     assert await schema.applied(postgis) == {}
-    assert await schema.migrate(postgis) == 1
+    assert await schema.migrate(postgis) == SHIPPED
     assert await schema.migrate(postgis) == 0, "run again, nothing is left to do"
     assert (await schema.applied(postgis))[1] == "0001_layers"
     assert (await schema.postgis_version(postgis)).startswith("3.")
@@ -111,4 +114,4 @@ async def test_drop_takes_the_schema_away_and_the_next_start_makes_it_anew(postg
     assert await schema.applied(postgis) == {}
     found = await checks(test_settings(tmp_path, store_url=STORE), postgis)
     assert [(check.ok, check.detail_key) for check in found] == [(False, "geo_short")]
-    assert await schema.migrate(postgis) == 1
+    assert await schema.migrate(postgis) == SHIPPED

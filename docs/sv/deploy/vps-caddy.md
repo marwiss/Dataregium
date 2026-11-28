@@ -181,7 +181,10 @@ finns, och sätt `OPENCDE_MODULES=["cde","geo"]` i `.env`. Överlagringen ger
 PostgreSQL PostGIS-avbilden av samma huvudversion och kör modulen i tjänsten
 `geo`, som läser de lagrade filerna utan att skriva dem; Caddy skickar `/geo/`
 dit. Vid första starten gör den PostGIS och schemat `geo`, som håller modulens
-tabeller skilda från serverns. För att lämna modulen kör du
+tabeller skilda från serverns. Sedan läser den in varje version av ett
+GeoPackage-dokument (`.gpkg`) till sina lager, några i varje runda, i en
+arbetsprocess med tids- och minnesgräns (`OPENCDE_GEO_IMPORT_*`); en fil den inte
+kan läsa markeras som misslyckad och läses inte igen. För att lämna modulen kör du
 `docker compose exec api opencde geo drop --with-postgis` och tar sedan bort
 överlagringen och `geo` igen; filerna som lagren lästes ur finns kvar.
 

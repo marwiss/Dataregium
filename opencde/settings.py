@@ -363,6 +363,15 @@ class Settings(BaseSettings):
     ifcmcp_resident_mb: int = Field(
         50, ge=0, description="The size from which a working copy's model is held between the calls (F210 c)."
     )
+    geo_import_timeout_seconds: int = Field(
+        900, ge=10, le=7200, description="Kill the reading of a geodata file that takes longer (F213 a)."
+    )
+    geo_import_memory_mb: int = Field(
+        2048, ge=256, description="Address-space limit of the worker that reads a geodata file (POSIX)."
+    )
+    geo_max_features: int = Field(
+        1_000_000, ge=1, description="Refuse a geodata file with more objects than this in all its layers."
+    )
     allow_localhost_redirects: bool = Field(
         False,
         description="Accept http://localhost redirect URIs besides the loopback IPs RFC 8252 allows. Development only.",

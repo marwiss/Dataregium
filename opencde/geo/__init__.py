@@ -13,7 +13,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from opencde.admin.doctor import Check
-from opencde.geo import schema
+from opencde.geo import imports, schema
 from opencde.modules import Module
 from opencde.postgres.database import PostgresUnavailable
 
@@ -30,9 +30,17 @@ def routers(settings: Settings) -> list[APIRouter]:
 
 
 async def prepared(state: Any, settings: Settings) -> None:
-    """The module's own migrations, after the server's, in the server's PostgreSQL."""
+    """The module's own migrations, after the server's, in the server's PostgreSQL, and the claims on files that a
+    stopped process was reading, so that they are read again."""
     if state.postgres is not None:
         await schema.migrate(state.postgres)
+        await imports.forget_left(state.postgres)
+
+
+async def each_round(state: Any, settings: Settings) -> None:
+    """The versions of geodata documents not read yet, a few a round (B-91)."""
+    if state.postgres is not None:
+        await imports.each_round(state.postgres, state.storage, settings)
 
 
 async def checks(settings: Settings, postgres: Postgres | None) -> list[Check]:
@@ -55,5 +63,6 @@ module = Module(
     routers=routers,
     api_prefixes=("/geo/",),
     prepared=prepared,
+    each_round=each_round,
     doctor=checks,
 )
