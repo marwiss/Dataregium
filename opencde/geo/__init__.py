@@ -50,7 +50,7 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                 "crs": [routes.CRS84],
                 "default_limit": routes.DEFAULT_LIMIT,
                 "max_limit": routes.MAX_LIMIT,
-                "formats": ["gpkg"],
+                "formats": ["gpkg", "geojson"],
                 "scope": "documents",
                 "tiles": {
                     "enabled": True,

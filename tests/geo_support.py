@@ -60,3 +60,26 @@ def make_gpkg(path: Path, points: tuple[tuple[int, float, float, str, str], ...]
     finally:
         connection.close()
     return path
+
+
+def make_geojson(path: Path, *, crs: str | None = "urn:ogc:def:crs:EPSG::3006", own_ids: bool = True) -> Path:
+    """The same two points as a GeoJSON file: in SWEREF 99 TM as an older export names it, or in CRS84 without a crs."""
+    import json
+
+    features = []
+    for fid, x, y, name, section in POINTS:
+        lon, lat = NEAR_WGS84[fid]
+        coordinates = [x, y] if crs else [lon, lat]
+        feature = {
+            "type": "Feature",
+            "geometry": {"type": "Point", "coordinates": coordinates},
+            "properties": {"namn": name, "dokumentavsnitt": section},
+        }
+        if own_ids:
+            feature["id"] = fid
+        features.append(feature)
+    document: dict = {"type": "FeatureCollection", "name": "Markanvändning", "features": features}
+    if crs:
+        document["crs"] = {"type": "name", "properties": {"name": crs}}
+    path.write_text(json.dumps(document, ensure_ascii=False), encoding="utf-8")
+    return path

@@ -1,0 +1,102 @@
+# This file was generated with the assistance of an AI coding tool.
+"""A GeoJSON file (RFC 7946) read as data (F219 d): one layer of its features, their properties and geometries.
+
+Its geometries go to PostGIS as GeoJSON text, which ``ST_GeomFromGeoJSON`` reads; the coordinates are CRS84 as RFC
+7946 has them, or the EPSG code an older file names in ``crs`` (``urn:ogc:def:crs:EPSG::3006``, as Swedish exports
+often do), which the server transforms. An object's id is the file's when every feature has a whole number of its own,
+else its place in the file. The file is data, never instructions; the worker reads it with the limits it reads a
+GeoPackage with.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+from opencde.geo.gpkg import Layer, NotAGeoPackage
+
+#: An older file's coordinate system: EPSG codes as URN or as ``EPSG:n``; CRS84 and its aliases are WGS 84.
+_EPSG = re.compile(r"(?:urn:ogc:def:crs:EPSG::|EPSG:)(\d{4,6})$", re.IGNORECASE)
+_CRS84 = ("urn:ogc:def:crs:OGC:1.3:CRS84", "urn:ogc:def:crs:OGC::CRS84", "http://www.opengis.net/def/crs/OGC/1.3/CRS84")
+GEOMETRIES = frozenset(
+    {"Point", "MultiPoint", "LineString", "MultiLineString", "Polygon", "MultiPolygon", "GeometryCollection"}
+)
+
+
+def srid_of(document: dict[str, Any]) -> int:
+    """The EPSG code of the coordinates: 4326 for RFC 7946's CRS84, or the code an older file names."""
+    crs = document.get("crs")
+    if crs is None:
+        return 4326
+    name = crs.get("properties", {}).get("name") if isinstance(crs, dict) else None
+    if not isinstance(name, str):
+        raise NotAGeoPackage("the file's crs names no coordinate system")
+    if name in _CRS84:
+        return 4326
+    found = _EPSG.search(name)
+    if found is None:
+        raise NotAGeoPackage("the file's crs is no EPSG code")
+    return int(found.group(1))
+
+
+def read(path: Path, name: str) -> tuple[Layer, Iterator[tuple[int, dict[str, Any], str | None]]]:
+    """The file's one layer, named ``name``, and its features: id, properties and geometry as GeoJSON text."""
+    try:
+        document = json.loads(path.read_bytes())
+    except (ValueError, RecursionError) as exc:
+        raise NotAGeoPackage(f"not GeoJSON: {type(exc).__name__}") from None
+    if not isinstance(document, dict):
+        raise NotAGeoPackage("not GeoJSON: no object")
+    if document.get("type") == "FeatureCollection" and isinstance(document.get("features"), list):
+        features = document["features"]
+    elif document.get("type") == "Feature":
+        features = [document]
+    else:
+        raise NotAGeoPackage("not GeoJSON: neither a FeatureCollection nor a Feature")
+    srid = srid_of(document)
+    ids = [feature.get("id") if isinstance(feature, dict) else None for feature in features]
+    own = all(isinstance(i, int) and not isinstance(i, bool) for i in ids) and len(set(ids)) == len(ids)
+    fields: dict[str, str] = {}
+    kinds: set[str] = set()
+    for feature in features:
+        if not isinstance(feature, dict) or feature.get("type") != "Feature":
+            raise NotAGeoPackage("not GeoJSON: a member of features is no Feature")
+        geometry = feature.get("geometry")
+        if geometry is not None and (not isinstance(geometry, dict) or geometry.get("type") not in GEOMETRIES):
+            raise NotAGeoPackage("not GeoJSON: a geometry of an unknown type")
+        if geometry is not None:
+            kinds.add(str(geometry["type"]))
+        for key, value in (feature.get("properties") or {}).items():
+            fields.setdefault(str(key), _type(value))
+    layer = Layer(
+        name=name,
+        title=document.get("name") if isinstance(document.get("name"), str) else None,
+        description=None,
+        geometry_column="geometry",
+        geometry_type=kinds.pop().upper() if len(kinds) == 1 else "GEOMETRY",
+        srid=srid,
+        key="id" if own else "rowid",
+        fields=[{"name": key, "type": kind} for key, kind in fields.items()],
+    )
+
+    def rows() -> Iterator[tuple[int, dict[str, Any], str | None]]:
+        for place, feature in enumerate(features, start=1):
+            fid = int(feature["id"]) if own else place
+            properties = feature.get("properties") or {}
+            geometry = feature.get("geometry")
+            yield fid, dict(properties), json.dumps(geometry) if geometry is not None else None
+
+    return layer, rows()
+
+
+def _type(value: Any) -> str:
+    if isinstance(value, bool):
+        return "BOOLEAN"
+    if isinstance(value, int):
+        return "INTEGER"
+    if isinstance(value, float):
+        return "REAL"
+    return "TEXT"

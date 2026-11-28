@@ -101,3 +101,40 @@ def test_the_worker_runs_in_its_own_process_with_that_environment(tmp_path: Path
     (tmp_path / "not.gpkg").write_bytes(b"not a database at all" * 20)
     with pytest.raises(RuntimeError, match="not a database"):
         asyncio.run(imports._worker(tmp_path / "not.gpkg", target, settings))
+
+
+def test_a_geojson_file_is_one_layer_in_its_coordinate_system(tmp_path: Path) -> None:
+    from opencde.geo import geojson
+    from tests.geo_support import make_geojson
+
+    layer, rows = geojson.read(make_geojson(tmp_path / "plankarta.geojson"), "plankarta")
+    assert (layer.name, layer.title, layer.srid, layer.geometry_type, layer.key) == (
+        "plankarta",
+        "Markanvändning",
+        3006,
+        "POINT",
+        "id",
+    )
+    assert [f["name"] for f in layer.fields] == ["namn", "dokumentavsnitt"]
+    found = list(rows)
+    assert [(fid, props["namn"]) for fid, props, _ in found] == [(1, "Malmö"), (2, "Lund")]
+    assert json.loads(found[0][2]) == {"type": "Point", "coordinates": [374500.0, 6164800.0]}
+    plain, rows = geojson.read(make_geojson(tmp_path / "b.geojson", crs=None, own_ids=False), "b")
+    assert plain.srid == 4326 and plain.key == "rowid" and [fid for fid, *_ in rows] == [1, 2]
+    for wrong in (b"[]", b'{"type": "Topology"}', b"not json", b'{"type":"Feature","geometry":{"type":"Circle"}}'):
+        (tmp_path / "w.geojson").write_bytes(wrong)
+        with pytest.raises(gpkg.NotAGeoPackage):
+            layer, rows = geojson.read(tmp_path / "w.geojson", "w")
+            list(rows)
+    with pytest.raises(gpkg.NotAGeoPackage, match="no EPSG"):
+        geojson.srid_of({"crs": {"type": "name", "properties": {"name": "local grid"}}})
+
+
+def test_the_worker_reads_a_geojson_file_when_told_so(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from tests.geo_support import make_geojson
+
+    source, target = make_geojson(tmp_path / "plankarta.geojson"), tmp_path / "records.jsonl"
+    assert worker.main([str(source), str(target), "--format", "geojson", "--name", "plankarta"]) == 0
+    assert json.loads(capsys.readouterr().out.strip().splitlines()[-1]) == {"ok": True, "layers": 1, "features": 2}
+    records = [json.loads(line) for line in target.read_text(encoding="utf-8").splitlines()]
+    assert records[0]["layer"]["srid"] == 3006 and [r["g"][0] for r in records[1:]] == [1, 2]

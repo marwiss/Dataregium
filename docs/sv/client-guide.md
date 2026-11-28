@@ -415,7 +415,7 @@ en rapport först och ett val för varje objekt som skiljer sig. Se [ifc-db.md](
 
 När servern har geodatamodulen säger kapabiliteterna det i `extensions.geo`;
 utan den saknas nyckeln. Modulen läser in varje version av ett
-GeoPackage-dokument (`.gpkg`) några minuter efter uppladdningen, och visar dess
+GeoPackage- (`.gpkg`) eller GeoJSON-dokument (`.geojson`) några minuter efter uppladdningen, och visar dess
 lager som OGC API - Features - Part 1, bara för läsning, med en token med scope
 `documents`, för projektets medlemmar:
 

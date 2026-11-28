@@ -40,7 +40,7 @@ PER_ROUND = 5
 PENDING = r"""
 SELECT v.id, d.project_id, v.document_id, v.version_index, v.storage_key, v.file_name
 FROM document_versions v JOIN documents d ON d.document_id = v.document_id
-WHERE lower(v.file_name) LIKE '%.gpkg' AND v.storage_key IS NOT NULL
+WHERE (lower(v.file_name) LIKE '%.gpkg' OR lower(v.file_name) LIKE '%.geojson') AND v.storage_key IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM geo.imports i WHERE i.version_id = v.id)
 ORDER BY v.creation_date, v.id
 LIMIT $1
@@ -65,6 +65,14 @@ INSERT INTO geo.features (layer_id, fid, properties, geom)
 SELECT $1, f.fid, f.properties::jsonb,
        CASE WHEN f.wkb IS NULL THEN NULL ELSE ST_Transform(ST_SetSRID(ST_GeomFromWKB(f.wkb), $2), 4326) END
 FROM unnest($3::bigint[], $4::text[], $5::bytea[]) AS f(fid, properties, wkb)
+"""
+#: A GeoJSON file's objects: their geometries as GeoJSON text, in CRS84 or the code the file names (F219 d).
+FEATURES_GEOJSON = """
+INSERT INTO geo.features (layer_id, fid, properties, geom)
+SELECT $1, f.fid, f.properties::jsonb,
+       CASE WHEN f.geometry IS NULL THEN NULL
+            ELSE ST_Transform(ST_SetSRID(ST_GeomFromGeoJSON(f.geometry), $2), 4326) END
+FROM unnest($3::bigint[], $4::text[], $5::text[]) AS f(fid, properties, geometry)
 """
 SUMMARY = """
 UPDATE geo.layers l SET feature_count = s.n, bbox = ARRAY[s.xmin, s.ymin, s.xmax, s.ymax]
@@ -99,7 +107,7 @@ async def read_version(postgres: Postgres, storage: LocalStorage, settings: Sett
             path = storage.path(version["storage_key"])
             if not path.is_file():
                 raise RuntimeError("the version's file is not in the storage")
-            await _worker(path, records, settings)
+            await _worker(path, records, settings, version["file_name"])
             layers, features = await postgres.write(lambda tx: _load(tx, version, records))
         except (RuntimeError, ValueError, OSError) as exc:
             await postgres.execute(FAILED, version["id"], str(exc)[:500], now_iso())
@@ -110,7 +118,8 @@ async def read_version(postgres: Postgres, storage: LocalStorage, settings: Sett
     return True
 
 
-async def _worker(source: Path, target: Path, settings: Settings) -> None:
+async def _worker(source: Path, target: Path, settings: Settings, file_name: str = "") -> None:
+    geojson = file_name.lower().endswith(".geojson")
     command = [
         sys.executable,
         "-m",
@@ -121,6 +130,7 @@ async def _worker(source: Path, target: Path, settings: Settings) -> None:
         str(settings.geo_import_memory_mb),
         "--max-features",
         str(settings.geo_max_features),
+        *(["--format", "geojson", "--name", Path(file_name).stem[:200] or "features"] if geojson else []),
     ]
     process = await asyncio.create_subprocess_exec(
         *command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, env=worker_environment()
@@ -159,6 +169,7 @@ async def _load(tx: Tx, version: dict[str, Any], records: Path) -> tuple[int, in
     layer: dict[str, Any] | None = None
     made: list[str] = []
     batch: list[list[Any]] = []
+    texts = False  # the batch holds GeoJSON's geometries as text, not WKB
     features = 0
 
     async def flush() -> None:
@@ -167,8 +178,11 @@ async def _load(tx: Tx, version: dict[str, Any], records: Path) -> tuple[int, in
             return
         fids = [row[0] for row in batch]
         properties = [json.dumps(row[1], ensure_ascii=False) for row in batch]
-        wkbs = [bytes.fromhex(row[2]) if row[2] is not None else None for row in batch]
-        await tx.execute(FEATURES, layer["id"], layer["srid"], fids, properties, wkbs)
+        if texts:
+            await tx.execute(FEATURES_GEOJSON, layer["id"], layer["srid"], fids, properties, [r[2] for r in batch])
+        else:
+            wkbs = [bytes.fromhex(row[2]) if row[2] is not None else None for row in batch]
+            await tx.execute(FEATURES, layer["id"], layer["srid"], fids, properties, wkbs)
         batch = []
 
     for record in _records(records):
@@ -192,8 +206,11 @@ async def _load(tx: Tx, version: dict[str, Any], records: Path) -> tuple[int, in
                 now_iso(),
                 facts.get("key"),
             )
-        elif "f" in record and layer is not None:
-            batch.append(record["f"])
+        elif ("f" in record or "g" in record) and layer is not None:
+            if texts != ("g" in record):
+                await flush()
+                texts = "g" in record
+            batch.append(record["g"] if texts else record["f"])
             features += 1
             if len(batch) >= BATCH:
                 await flush()

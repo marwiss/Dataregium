@@ -118,3 +118,22 @@ async def test_a_claim_left_by_a_stopped_process_is_read_again(postgis: Postgres
     assert await imports.each_round(postgis, storage, settings) == 0, "claimed: another process has it"
     assert await imports.forget_left(postgis) == 1
     assert await imports.each_round(postgis, storage, settings) == 1
+
+
+async def test_a_geojson_file_in_sweref_99_tm_becomes_a_layer_in_wgs_84(postgis: Postgres, tmp_path: Path) -> None:
+    """F219 d: a GeoJSON file that names EPSG:3006 in crs, as older Swedish exports do, is read and transformed."""
+    from tests.geo_support import make_geojson
+
+    storage = LocalStorage(tmp_path / "data")
+    settings = test_settings(tmp_path, store_url=STORE, modules=["cde", "geo"])
+    data = make_geojson(tmp_path / "plankarta.geojson").read_bytes()
+    _project_id, version_id = await _version(postgis, storage, data, "plankarta.geojson")
+    assert await imports.each_round(postgis, storage, settings) == 1
+    layer = await postgis.one("SELECT * FROM geo.layers WHERE version_id = $1", version_id)
+    assert layer is not None and (layer["name"], layer["srid"], layer["fid_key"]) == ("plankarta", 3006, "id")
+    rows = await postgis.run(
+        "SELECT fid, ST_X(geom) AS x, ST_Y(geom) AS y FROM geo.features WHERE layer_id = $1 ORDER BY fid", layer["id"]
+    )
+    for row in rows:
+        lon, lat = NEAR_WGS84[row["fid"]]
+        assert abs(row["x"] - lon) < 0.1 and abs(row["y"] - lat) < 0.1, row

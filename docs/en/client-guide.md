@@ -407,7 +407,7 @@ report first and a choice for each object that differs. See [ifc-db.md](ifc-db.m
 
 When the server has the geodata module, the capabilities say so in
 `extensions.geo`; without it the key is absent. The module reads each version of
-a GeoPackage document (`.gpkg`) a few minutes after it is uploaded, and serves
+a GeoPackage (`.gpkg`) or GeoJSON (`.geojson`) document a few minutes after it is uploaded, and serves
 its layers as OGC API - Features - Part 1, read-only, with a token of the
 `documents` scope, to the members of the project:
 

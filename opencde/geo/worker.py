@@ -3,7 +3,8 @@
 
 It runs in a process of its own with a memory limit and the server's time limit, so that a file made to hurt the
 reader hurts the worker alone. It writes the records as JSON lines, a layer and then its objects, ``{"layer": {...}}``
-and ``{"f": [fid, properties, wkb_hex]}``, and answers on its last line of standard output: ``{"ok": true, ...}`` or
+and ``{"f": [fid, properties, wkb_hex]}`` (a GeoPackage's) or ``{"g": [fid, properties, geojson]}`` (a GeoJSON
+file's, F219 d), and answers on its last line of standard output: ``{"ok": true, ...}`` or
 ``{"error": "..."}`` with exit code 2. It never touches the server's database.
 """
 
@@ -16,7 +17,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from opencde.geo import gpkg
+from opencde.geo import geojson, gpkg
 
 
 def limit_memory(megabytes: int) -> None:
@@ -31,6 +32,20 @@ def limit_memory(megabytes: int) -> None:
     if hard != resource.RLIM_INFINITY:
         limit = min(limit, hard)
     resource.setrlimit(resource.RLIMIT_AS, (limit, hard))
+
+
+def read_geojson(source: Path, target: Path, max_features: int, name: str) -> dict[str, int]:
+    """Write a GeoJSON file's one layer and its objects to ``target``; returns how many of each."""
+    layer, rows = geojson.read(source, name)
+    counted = {"layers": 1, "features": 0}
+    with target.open("w", encoding="utf-8") as out:
+        out.write(json.dumps({"layer": layer.__dict__}, ensure_ascii=False) + "\n")
+        for fid, properties, geometry in rows:
+            counted["features"] += 1
+            if counted["features"] > max_features:
+                raise gpkg.NotAGeoPackage(f"the file has more than {max_features} objects")
+            out.write(json.dumps({"g": [fid, properties, geometry]}, ensure_ascii=False, default=str) + "\n")
+    return counted
 
 
 def read(source: Path, target: Path, max_features: int) -> dict[str, int]:
@@ -59,11 +74,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("target", type=Path)
     parser.add_argument("--memory-mb", type=int, default=0)
     parser.add_argument("--max-features", type=int, default=1_000_000)
+    parser.add_argument("--format", choices=("gpkg", "geojson"), default="gpkg")
+    parser.add_argument("--name", default="features", help="A GeoJSON file's layer: the name of its file")
     args = parser.parse_args(argv)
     if args.memory_mb:
         limit_memory(args.memory_mb)
     try:
-        counted = read(args.source, args.target, args.max_features)
+        if args.format == "geojson":
+            counted = read_geojson(args.source, args.target, args.max_features, args.name)
+        else:
+            counted = read(args.source, args.target, args.max_features)
     except (gpkg.NotAGeoPackage, gpkg.sqlite3.DatabaseError, OSError) as exc:
         print(json.dumps({"error": str(exc)[:500]}))  # noqa: T201  # the answer to the server
         return 2

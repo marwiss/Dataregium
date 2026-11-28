@@ -175,7 +175,7 @@ PostGIS image of the same major version, and runs the module in the service
 `geo`, which reads the stored files without writing them; Caddy sends `/geo/`
 to it. Its first start makes PostGIS and the schema `geo`, which holds the
 module's tables apart from the server's. It then reads each version of a
-GeoPackage document (`.gpkg`) into its layers, a few in each round of its
+GeoPackage (`.gpkg`) or GeoJSON (`.geojson`) document into its layers, a few in each round of its
 cleaner, in a worker with a time and memory limit (`OPENCDE_GEO_IMPORT_*`); a
 file it cannot read is marked failed and not read again. To leave the module, run
 `docker compose exec api opencde geo drop --with-postgis`, then take the
