@@ -41,10 +41,13 @@ flowchart LR
 
 Kärnan är användarna, projekten och deras medlemmar, inloggningen,
 administrationen och loggarna, och den finns alltid. Bredvid den finns moduler,
-som `OPENCDE_MODULES` namnger: i dag `cde`, OpenCDE-servern med de officiella
-API:erna och tilläggen bredvid dem (`opencde/cde/`). En modul ger kärnan sina
+som `OPENCDE_MODULES` namnger: `cde`, OpenCDE-servern med de officiella API:erna
+och tilläggen bredvid dem (`opencde/cde/`), och `geo`, geodataservern
+(`opencde/geo/`), som är av tills den namnges och har sina tabeller i ett eget
+schema, `geo`, med PostGIS i serverns PostgreSQL. En modul ger kärnan sina
 rutter och sin del av processens liv genom `opencde/modules.py`, och kärnan
-importerar aldrig en moduls kod; ett enhetsprov vaktar den gränsen.
+och ingen annan modul importerar en moduls kod; ett enhetsprov vaktar den
+gränsen.
 
 En process kör kärnan och varje installerad modul om inte
 `opencde serve --role` eller `OPENCDE_ROLES` namnger några, som `--role core`

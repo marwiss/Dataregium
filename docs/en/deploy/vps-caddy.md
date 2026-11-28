@@ -164,3 +164,22 @@ memory of its own; at rest each takes about 140 MiB.
 # .env: COMPOSE_FILE=docker/compose.yaml:docker/compose.prod.yaml:docker/compose.roles.yaml
 docker compose up -d
 ```
+
+## The geodata module
+
+The geodata module is off until `OPENCDE_MODULES` names it. To turn it on, in
+tiers 1 and 2, add `docker/compose.geo.yaml` after `docker/compose.prod.yaml`,
+and before `docker/compose.roles.yaml` if that is there too, and set
+`OPENCDE_MODULES=["cde","geo"]` in `.env`. The overlay gives PostgreSQL the
+PostGIS image of the same major version, and runs the module in the service
+`geo`, which reads the stored files without writing them; Caddy sends `/geo/`
+to it. Its first start makes PostGIS and the schema `geo`, which holds the
+module's tables apart from the server's. To leave the module, run
+`docker compose exec api opencde geo drop --with-postgis`, then take the
+overlay and `geo` out again; the files the layers were read from stay.
+
+```sh
+# .env: COMPOSE_FILE=docker/compose.yaml:docker/compose.prod.yaml:docker/compose.geo.yaml
+# .env: OPENCDE_MODULES=["cde","geo"]
+docker compose up -d
+```

@@ -25,6 +25,10 @@
 		path /manage/1.0/projects/*/teams /manage/1.0/projects/*/teams/* /manage/1.0/projects/*/remote
 		not path /foundation/oauth2/*
 	}
+	# The geodata module's API to its process (compose.geo.yaml); without it OPENCDE_GEO_UPSTREAM is unset.
+	handle /geo/* {
+		reverse_proxy {$OPENCDE_GEO_UPSTREAM:api:8000}
+	}
 	handle @cde {
 		reverse_proxy {$OPENCDE_CDE_UPSTREAM:api:8000} {
 			transport http {

@@ -146,3 +146,28 @@ def test_the_roles_run_in_services_of_their_own_behind_one_proxy(tmp_path: Path)
     assert services["proxy"]["environment"]["OPENCDE_CDE_UPSTREAM"] == "cde:8000"
     caddyfile = (ROOT / "docker" / "Caddyfile").read_text(encoding="utf-8")
     assert "{$OPENCDE_CDE_UPSTREAM:api:8000}" in caddyfile, "without the overlay one process serves every path"
+
+
+def test_the_geodata_module_gets_postgis_and_a_service_of_its_own(tmp_path: Path) -> None:
+    """ADR 0033, F212 a: compose.geo.yaml gives the store PostGIS on the same major version and Alpine, and runs the
+    module in `geo`, reading the files unwritten; before compose.roles.yaml the core ends alone in `api`."""
+    services = _config(tmp_path / "geo", "compose.prod.yaml", "compose.geo.yaml")
+    assert (
+        services["store"]["image"].startswith("docker.io/postgis/postgis:17-")
+        and "alpine" in services["store"]["image"]
+    )
+    assert services["geo"]["command"][-2:] == ["--role", "geo"] and "ports" not in services["geo"]
+    assert services["api"]["command"][-2:] == ["--role", "core,cde"]
+    assert (
+        services["geo"]["volumes"][0]["read_only"]
+        and services["proxy"]["environment"]["OPENCDE_GEO_UPSTREAM"] == "geo:8000"
+    )
+    both = _config(tmp_path / "both", "compose.prod.yaml", "compose.geo.yaml", "compose.roles.yaml")
+    assert both["api"]["command"][-2:] == ["--role", "core"] and both["cde"]["command"][-2:] == ["--role", "cde"]
+    assert both["proxy"]["environment"] == {
+        **both["proxy"]["environment"],
+        "OPENCDE_GEO_UPSTREAM": "geo:8000",
+        "OPENCDE_CDE_UPSTREAM": "cde:8000",
+    }
+    store = (ROOT / "docker" / "compose.yaml").read_text(encoding="utf-8")
+    assert "postgres:17." in store, "the store without the module keeps the same major version"

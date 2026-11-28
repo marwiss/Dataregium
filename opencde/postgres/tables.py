@@ -200,8 +200,15 @@ TRUNCATE users, projects, memberships, teams, team_members, web_sessions, oauth_
          components, bitmaps, bcf_documents, bcf_events, conversions, validations, proposals, clashes, merges,
          change_set_drafts, audit_events, request_log_entries, sign_in_throttles, project_repos, ifc_copies,
          project_remotes
+CASCADE
 """
-PRESENT = "SELECT tablename FROM pg_tables WHERE schemaname = current_schema()"
+#: The tables of the database's own schema, but those an extension owns (PostGIS's spatial_ref_sys, ADR 0033).
+PRESENT = """
+SELECT c.relname AS tablename
+FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = current_schema() AND c.relkind IN ('r', 'p')
+  AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype = 'e')
+"""
 COLUMNS = """
 SELECT table_name, column_name, is_nullable = 'NO' AS required
 FROM information_schema.columns
@@ -240,7 +247,8 @@ async def is_empty(postgres: Postgres) -> bool:
 
 
 async def wipe(postgres: Postgres) -> None:
-    """Empty every table; the caller has migrated the database, so that it has them all."""
+    """Empty every table; the caller has migrated the database, so that it has them all. A module's tables in a
+    schema of its own that refer to them go too (ADR 0033)."""
     await postgres.execute(WIPE)
 
 

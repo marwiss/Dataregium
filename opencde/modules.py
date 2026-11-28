@@ -26,10 +26,10 @@ if TYPE_CHECKING:
 
 GROUP = "dataregium.modules"
 #: The modules in this repository, by the object their entry point names.
-SHIPPED = {"cde": "opencde.cde:module"}
+SHIPPED = {"cde": "opencde.cde:module", "geo": "opencde.geo:module"}
 #: The modules' commands, named by entry points of their own, so that the command line loads no routes.
 COMMANDS = "dataregium.commands"
-SHIPPED_COMMANDS = {"cde": "opencde.cde.cli:register"}
+SHIPPED_COMMANDS = {"cde": "opencde.cde.cli:register", "geo": "opencde.geo.cli:register"}
 
 #: Called with the application's state and the settings.
 Hook = Callable[[Any, "Settings"], Awaitable[None]]

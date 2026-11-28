@@ -42,10 +42,13 @@ flowchart LR
 
 The core is the users, the projects and their members, the sign-in, the
 administration and the logs, and it is always there. Beside it are modules,
-named in `OPENCDE_MODULES`: today `cde`, the OpenCDE server with the official
-APIs and the extensions beside them (`opencde/cde/`). A module gives the core
+named in `OPENCDE_MODULES`: `cde`, the OpenCDE server with the official APIs
+and the extensions beside them (`opencde/cde/`), and `geo`, the geodata server
+(`opencde/geo/`), which is off until it is named and keeps its tables in a
+schema of its own, `geo`, with PostGIS in the server's PostgreSQL. A module gives the core
 its routes and its part of the process's life through `opencde/modules.py`, and
-the core never imports a module's code; a unit test keeps that boundary.
+neither the core nor another module imports a module's code; a unit test
+keeps that boundary.
 
 A process serves the core and every installed module unless
 `opencde serve --role` or `OPENCDE_ROLES` names some, as `--role core` or

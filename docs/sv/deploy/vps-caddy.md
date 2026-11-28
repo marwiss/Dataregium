@@ -171,3 +171,22 @@ MiB.
 # .env: COMPOSE_FILE=docker/compose.yaml:docker/compose.prod.yaml:docker/compose.roles.yaml
 docker compose up -d
 ```
+
+## Geodatamodulen
+
+Geodatamodulen är av tills `OPENCDE_MODULES` namnger den. För att slå på den, i
+nivå 1 och 2, lägg till `docker/compose.geo.yaml` efter
+`docker/compose.prod.yaml`, och före `docker/compose.roles.yaml` om den också
+finns, och sätt `OPENCDE_MODULES=["cde","geo"]` i `.env`. Överlagringen ger
+PostgreSQL PostGIS-avbilden av samma huvudversion och kör modulen i tjänsten
+`geo`, som läser de lagrade filerna utan att skriva dem; Caddy skickar `/geo/`
+dit. Vid första starten gör den PostGIS och schemat `geo`, som håller modulens
+tabeller skilda från serverns. För att lämna modulen kör du
+`docker compose exec api opencde geo drop --with-postgis` och tar sedan bort
+överlagringen och `geo` igen; filerna som lagren lästes ur finns kvar.
+
+```sh
+# .env: COMPOSE_FILE=docker/compose.yaml:docker/compose.prod.yaml:docker/compose.geo.yaml
+# .env: OPENCDE_MODULES=["cde","geo"]
+docker compose up -d
+```

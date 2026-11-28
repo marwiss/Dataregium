@@ -398,13 +398,13 @@ class Settings(BaseSettings):
         description="The APIs the server offers. The Foundation API comes with BCF API 3.0 and the Documents API, which "
         'need it. ["bcf-2.1"] makes a server for BCF API 2.1 alone, ["documents"] a document server.',
     )
-    modules: list[Literal["cde"]] = Field(
+    modules: list[Literal["cde", "geo"]] = Field(
         ["cde"],
         description="The modules installed beside the core (ADR 0033, F215 b): cde is the OpenCDE server, with the "
-        "official APIs and the extensions beside them. The core (users, projects, sign-in, administration) is always "
-        "there.",
+        "official APIs and the extensions beside them, and geo the geodata server (F211 a), with PostGIS in the "
+        "server's PostgreSQL. The core (users, projects, sign-in, administration) is always there.",
     )
-    roles: list[Literal["core", "cde"]] | None = Field(
+    roles: list[Literal["core", "cde", "geo"]] | None = Field(
         None,
         description="What this process serves (ADR 0033, F217 c): the core, or one or more installed modules. Unset, "
         "it serves the core and every installed module, as one process; `opencde serve --role` sets it.",
@@ -635,6 +635,13 @@ class Settings(BaseSettings):
             raise ValueError(f"OPENCDE_ROLES names {', '.join(missing)}, which OPENCDE_MODULES does not install")
         if self.store_url is None and set(self.roles) != {"core", *self.modules}:
             raise ValueError("the roles run in processes of their own only with the server's own data in PostgreSQL")
+        return self
+
+    @model_validator(mode="after")
+    def _geo_in_postgresql(self) -> Self:
+        """The geodata module keeps its layers in the server's PostgreSQL, with PostGIS (F212 a)."""
+        if "geo" in self.modules and self.store_url is None:
+            raise ValueError("OPENCDE_MODULES names geo, which keeps its layers in PostgreSQL: set OPENCDE_STORE_URL")
         return self
 
     @model_validator(mode="after")

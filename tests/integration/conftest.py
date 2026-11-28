@@ -52,13 +52,20 @@ NEO4J_IMAGE = "neo4j:5.26.32-community"
 MEMGRAPH_IMAGE = "memgraph/memgraph:3.14.0"
 NEO4J_PASSWORD = "integration-test-password"
 POSTGRES_IMAGE = "postgres:17.6-alpine"
+#: PostgreSQL with PostGIS, for the geodata module (F212 a): the same major version as the server's.
+POSTGIS_IMAGE = "postgis/postgis:17-3.5-alpine"
 #: Every table of the store but the ledger of the migrations, whichever areas have theirs, emptied at once.
 EMPTY_POSTGRES = """
 DO $$
 DECLARE tables text;
 BEGIN
     SELECT string_agg(format('%I', tablename), ', ') INTO tables
-    FROM pg_tables WHERE schemaname = current_schema() AND tablename <> 'schema_migrations';
+    FROM pg_tables t WHERE schemaname = current_schema() AND tablename <> 'schema_migrations'
+      AND NOT EXISTS (  -- an extension's own table, as PostGIS's spatial_ref_sys, stays as it is
+          SELECT 1 FROM pg_depend d
+          WHERE d.classid = 'pg_class'::regclass AND d.deptype = 'e'
+            AND d.objid = format('%I.%I', t.schemaname, t.tablename)::regclass
+      );
     IF tables IS NOT NULL THEN
         EXECUTE 'TRUNCATE ' || tables || ' CASCADE';
     END IF;
@@ -242,6 +249,14 @@ class PostgresTarget:
 @pytest.fixture(scope="session")
 def postgres_target() -> Iterator[PostgresTarget]:
     with PostgresContainer(POSTGRES_IMAGE, driver=None) as container:
+        host, port = _host(container), container.get_exposed_port(5432)
+        yield PostgresTarget(f"postgresql://{container.username}@{host}:{port}/{container.dbname}", container.password)
+
+
+@pytest.fixture(scope="session")
+def postgis_target() -> Iterator[PostgresTarget]:
+    """A PostgreSQL with PostGIS of its own, for the geodata module's tests (ADR 0033)."""
+    with PostgresContainer(POSTGIS_IMAGE, driver=None) as container:
         host, port = _host(container), container.get_exposed_port(5432)
         yield PostgresTarget(f"postgresql://{container.username}@{host}:{port}/{container.dbname}", container.password)
 

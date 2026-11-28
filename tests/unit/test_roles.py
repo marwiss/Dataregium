@@ -60,3 +60,15 @@ def test_a_role_must_be_installed_and_split_only_with_postgresql(tmp_path: Path)
     with pytest.raises(ValidationError, match="only with the server's own data in PostgreSQL"):
         make_settings(tmp_path, roles=["core"])
     assert make_settings(tmp_path, roles=["core", "cde"]).serves("cde")  # every role in one process
+
+
+def test_the_geodata_module_is_off_until_installed_and_wants_postgresql(tmp_path: Path) -> None:
+    """F211 a, ADR 0033: geo is installed only when OPENCDE_MODULES names it, and only with PostgreSQL; its process
+    has none of the core's or the OpenCDE module's routes."""
+    assert not make_settings(tmp_path).serves("geo")
+    with pytest.raises(ValidationError, match="OPENCDE_MODULES names geo"):
+        make_settings(tmp_path, modules=["cde", "geo"])
+    both = make_settings(tmp_path, modules=["cde", "geo"], store_url=STORE)
+    assert both.serves("geo") and [module.name for module in served(both)] == ["cde", "geo"]
+    assert load("geo").api_prefixes == ("/geo/",)
+    assert found(tmp_path, modules=["cde", "geo"], roles=["geo"], store_url=STORE) == {HEALTH}

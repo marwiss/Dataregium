@@ -72,7 +72,9 @@ def test_the_tables_are_those_of_the_migrations_parents_first() -> None:
     assert [(t.since, t.name) for t in tables.TABLES] == [(version, table) for version, table, _ in made], (
         "every table, with the migration that makes it, in their order"
     )
-    assert set(re.findall(r"\w+", tables.WIPE.replace("TRUNCATE", ""))) == {t.name for t in tables.TABLES}
+    assert set(re.findall(r"\w+", tables.WIPE.replace("TRUNCATE", "").replace("CASCADE", ""))) == {
+        t.name for t in tables.TABLES
+    }
     order = [t.name for t in tables.TABLES]
     for _, table, body in made:
         for parent in re.findall(r"REFERENCES (\w+)", body):

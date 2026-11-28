@@ -30,6 +30,7 @@ MODULES = {
         "opencde.store.jobs",
         "opencde.store.cde",
     ),
+    "geo": ("opencde.geo",),
 }
 
 #: The core's imports of a module's package that are still there (file → imported modules).
@@ -90,3 +91,26 @@ def test_a_module_package_exists() -> None:
         for package in packages:
             path = ROOT.parent.joinpath(*package.split("."))
             assert path.is_dir() or path.with_suffix(".py").is_file(), package
+
+
+def test_no_module_imports_another_modules_package() -> None:
+    """Each module stands on the core alone (ADR 0033, F216 c): the OpenCDE module never imports the geodata module's
+    package, nor it the OpenCDE module's, so that either can be left out or moved to a repository of its own."""
+    found: dict[str, list[str]] = {}
+    for name, packages in MODULES.items():
+        others = [package for other, group in MODULES.items() if other != name for package in group]
+        for path in sorted(ROOT.rglob("*.py")):
+            here = _dotted(path)
+            if not any(here == package or here.startswith(f"{package}.") for package in packages):
+                continue
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                if isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+                    names = [node.module, *(f"{node.module}.{alias.name}" for alias in node.names)]
+                elif isinstance(node, ast.Import):
+                    names = [alias.name for alias in node.names]
+                else:
+                    continue
+                hits = [n for n in names if any(n == p or n.startswith(f"{p}.") for p in others)]
+                if hits:
+                    found.setdefault(here, []).extend(hits)
+    assert not found, f"a module imports another module's package: {found}"
