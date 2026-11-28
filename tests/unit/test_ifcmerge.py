@@ -259,7 +259,7 @@ def test_a_placement_both_sides_moved_is_a_conflict_ifcmerge_would_settle_by_its
 def test_the_doctor_tries_a_merge_of_its_own(tmp_path: Path) -> None:
     from pydantic import SecretStr
 
-    from opencde.admin.doctor import ifcmerge_check
+    from opencde.repos.doctor import ifcmerge_check
     from tests.conftest import test_settings
 
     common = {"ifcmerge_path": str(STAND_IN), "perl_path": sys.executable, "data_dir": tmp_path}

@@ -34,6 +34,7 @@ from opencde.ifcgraph.service import IfcGraphService
 from opencde.mcp import auth as mcp_auth
 from opencde.mcp import routes as mcp_routes
 from opencde.modules import Module
+from opencde.repos import doctor
 from opencde.repos import routes as routes_remote
 from opencde.repos.git import Git
 from opencde.repos.reading import prune
@@ -157,4 +158,5 @@ module = Module(
     stop=stop,
     each_round=each_round,
     deleting_project=deleting_project,
+    doctor=doctor.checks,
 )

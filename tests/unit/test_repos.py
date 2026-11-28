@@ -135,7 +135,7 @@ def test_a_version_commit_is_made_on_the_head_and_sets_main_back_after_a_lost_tr
 def test_the_doctor_says_why_no_repositories_are_written(tmp_path: Path) -> None:
     from pydantic import SecretStr
 
-    from opencde.admin.doctor import git_check
+    from opencde.repos.doctor import git_check
     from tests.conftest import test_settings
 
     graph = test_settings(tmp_path, git_enabled=True)

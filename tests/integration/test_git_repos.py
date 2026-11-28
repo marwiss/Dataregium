@@ -152,8 +152,8 @@ def test_a_backup_holds_the_repositories_and_restores_them(
 def test_the_versions_from_before_the_repositories_get_their_history(settings: Settings, clean_database: None) -> None:
     """``opencde git migrate`` builds main from a project's versions of text files in the order they were made, and
     the next upload goes on from it; a second run leaves the project as it is."""
-    from opencde.admin.doctor import git_history_check
     from opencde.bootstrap import make_postgres, make_storage
+    from opencde.repos.doctor import git_history_check
     from opencde.repos.git import Git
     from opencde.repos.migrate import migrate
 

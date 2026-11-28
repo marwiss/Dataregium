@@ -14,11 +14,11 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.admin.doctor import git_remotes_check
 from opencde.main import create_app
 from opencde.postgres.cleanup import delete_expired
 from opencde.repos import remote
 from opencde.repos import routes as routes_remote
+from opencde.repos.doctor import git_remotes_check
 from opencde.settings import Settings
 from opencde.store.accounts.remotes import PostgresRemotes
 from opencde.store.logbook.postgres import audit_log_store
