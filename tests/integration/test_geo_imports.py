@@ -137,3 +137,19 @@ async def test_a_geojson_file_in_sweref_99_tm_becomes_a_layer_in_wgs_84(postgis:
     for row in rows:
         lon, lat = NEAR_WGS84[row["fid"]]
         assert abs(row["x"] - lon) < 0.1 and abs(row["y"] - lat) < 0.1, row
+
+
+async def test_a_file_whose_content_the_database_refuses_fails_with_its_code_alone(
+    postgis: Postgres, tmp_path: Path
+) -> None:
+    """The security review's M1: a geometry PostGIS cannot read fails the version, with the database's code and none of
+    its words, rather than leaving the claim running until the process stops."""
+    storage = LocalStorage(tmp_path / "data")
+    settings = test_settings(tmp_path, store_url=STORE, modules=["cde", "geo"])
+    data = b'{"type":"Feature","geometry":{"type":"Point","coordinates":"x"},"properties":{"namn":"x"}}'
+    _project_id, version_id = await _version(postgis, storage, data, "broken.geojson")
+    assert await imports.each_round(postgis, storage, settings) == 0
+    failed = await postgis.one("SELECT state, error FROM geo.imports WHERE version_id = $1", version_id)
+    assert failed is not None and failed["state"] == "failed", failed
+    assert failed["error"].startswith("the database refused the file's content ("), failed["error"]
+    assert await imports.each_round(postgis, storage, settings) == 0, "not read again"
