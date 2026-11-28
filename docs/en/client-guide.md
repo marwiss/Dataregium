@@ -454,6 +454,31 @@ and the properties as in the items. A tile holds at most 20,000 objects and says
 be kept by the browser and asked again by its ETag; the tiles have their own
 rate limit, `OPENCDE_RATE_LIMIT_TILES` (3000 a minute and address).
 
+A server without the OpenCDE module has no Documents API, and the geodata files
+come in through the module's own way in; `extensions.geo.files.enabled` says
+which. An editor or a manager of the project sends a file as the body of one
+request, as `application/geopackage+sqlite3` or `application/geo+json`, which
+its first bytes must be (415 otherwise), at most
+`extensions.geo.files.max_size_in_bytes` (413):
+
+| Address | What it does |
+|---|---|
+| `POST …/files?name=plankarta.gpkg` | A new file, its first version: 201 with `file_id`, `version_index`, `sha256`, `size_in_bytes`, `content_type`, `created_at`, `etag` and `state` `waiting`, the file at `Location` |
+| `POST …/files/{file_id}/versions` | Its next version, of the same type |
+| `GET …/files` | The files, each with its latest version |
+| `GET …/files/{file_id}` | A file and its versions, newest first |
+| `DELETE …/files/{file_id}` | The file, its versions and their layers: 204 |
+
+A version's `state` is `waiting`, `running`, `done` or `failed` with `error`;
+once read it gives its `bbox` in CRS84 and its `layers`, each with
+`source_epsg`, `features` and its collection. `Content-Digest: sha-256=:…:`
+(RFC 9530) or `?sha256=` makes a body with another digest 400, and an
+`Idempotency-Key` gives the first 201 again for the same key and body within a
+day, or 422 for another body. `DELETE` with `If-Match` (the file's `etag` or
+the ETag of its `GET`) answers 412 when the file has changed. A collection's
+`describedby` is then the file. Where the OpenCDE module is installed these
+addresses answer 404, and the Documents API is the way in.
+
 ## 5. Correlating your log with the server's
 
 Send an `X-Request-ID` header (1–128 characters of `A-Za-z0-9._-`) with every

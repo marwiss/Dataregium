@@ -173,3 +173,8 @@ def test_the_geodata_module_gets_postgis_and_a_service_of_its_own(tmp_path: Path
     }
     store = (ROOT / "docker" / "compose.yaml").read_text(encoding="utf-8")
     assert "postgres:17." in store, "the store without the module keeps the same major version"
+    alone = _config(tmp_path / "alone", "compose.prod.yaml", "compose.geo.yaml", "compose.geo-only.yaml")
+    assert alone["api"]["command"][-2:] == ["--role", "core"], "F219 e: no OpenCDE server"
+    (data,) = alone["geo"]["volumes"]
+    assert data["target"] == "/data" and not data.get("read_only"), "the geodata service stores the files it is sent"
+    assert list(alone["geo"]["networks"]) == ["geo"]

@@ -462,6 +462,31 @@ och egenskaperna som i objekten. En platta har högst 20 000 objekt och säger
 sparas av webbläsaren och frågas om med sin ETag; plattorna har en egen gräns,
 `OPENCDE_RATE_LIMIT_TILES` (3000 per minut och adress).
 
+En server utan OpenCDE-modulen har inget Documents API, och geodatafilerna
+kommer in genom modulens egen väg; `extensions.geo.files.enabled` säger vilket.
+En editor eller förvaltare i projektet skickar en fil som kroppen i ett enda
+anrop, som `application/geopackage+sqlite3` eller `application/geo+json`, vilket
+dess första byte måste vara (annars 415), högst
+`extensions.geo.files.max_size_in_bytes` (413):
+
+| Adress | Vad den gör |
+|---|---|
+| `POST …/files?name=plankarta.gpkg` | En ny fil, dess första version: 201 med `file_id`, `version_index`, `sha256`, `size_in_bytes`, `content_type`, `created_at`, `etag` och `state` `waiting`, filen i `Location` |
+| `POST …/files/{file_id}/versions` | Dess nästa version, av samma typ |
+| `GET …/files` | Filerna, var och en med sin senaste version |
+| `GET …/files/{file_id}` | En fil och dess versioner, nyast först |
+| `DELETE …/files/{file_id}` | Filen, dess versioner och deras lager: 204 |
+
+En versions `state` är `waiting`, `running`, `done` eller `failed` med `error`;
+när den är inläst ger den sin `bbox` i CRS84 och sina `layers`, vart och ett med
+`source_epsg`, `features` och sin samling. `Content-Digest: sha-256=:…:`
+(RFC 9530) eller `?sha256=` gör en kropp med en annan kontrollsumma till 400, och
+en `Idempotency-Key` ger samma 201 igen för samma nyckel och kropp inom ett dygn,
+eller 422 för en annan kropp. `DELETE` med `If-Match` (filens `etag` eller
+ETag:en för dess `GET`) svarar 412 när filen har ändrats. En samlings
+`describedby` är då filen. Där OpenCDE-modulen är installerad svarar adresserna
+404, och Documents API är vägen in.
+
 ## 5. Korrelera din logg med serverns
 
 Skicka ett `X-Request-ID`-huvud (1–128 tecken ur `A-Za-z0-9._-`) med varje

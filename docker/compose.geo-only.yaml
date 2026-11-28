@@ -1,0 +1,14 @@
+# This file was generated with the assistance of an AI coding tool.
+#
+# A server without the OpenCDE module (F215 b, F219 e): the core and the geodata module alone, after compose.geo.yaml:
+#   COMPOSE_FILE=docker/compose.yaml:docker/compose.prod.yaml:docker/compose.geo.yaml:docker/compose.geo-only.yaml
+#   .env: OPENCDE_MODULES=["geo"]
+# The files come in through the module's own way in (/geo/1.0/projects/{id}/files), so its service stores them; the
+# workers that read each one are shut in with Landlock to that file.
+services:
+  api:
+    command: ["serve", "--host", "0.0.0.0", "--port", "8000", "--role", "core"]
+
+  geo:
+    volumes:
+      - api-data:/data  # it stores the files that come in through /geo/, as the OpenCDE server would

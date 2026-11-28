@@ -377,6 +377,12 @@ class Settings(BaseSettings):
     geo_max_features: int = Field(
         1_000_000, ge=1, description="Refuse a geodata file with more objects than this in all its layers."
     )
+    geo_max_file_bytes: int = Field(
+        1 << 30,
+        ge=1,
+        description="The largest geodata file the module's own way in takes, on a server without the OpenCDE module "
+        "(F219 e); a larger body is 413.",
+    )
     geo_allow_unconfined: bool = Field(
         False,
         description="Let the geodata worker read files in production on a system without Landlock, where it cannot "

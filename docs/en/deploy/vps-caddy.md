@@ -181,7 +181,11 @@ file it cannot read is marked failed and not read again. The worker is shut in
 with Landlock (Linux 5.13 and later) to the one file it reads, and in production
 a system without Landlock leaves the files unread until
 `OPENCDE_GEO_ALLOW_UNCONFINED=true`: `opencde doctor` names the module's
-confinement. To leave the module, run
+confinement. A server without the OpenCDE module adds
+`docker/compose.geo-only.yaml` after `docker/compose.geo.yaml` and sets
+`OPENCDE_MODULES=["geo"]`: the core runs alone in `api`, and `geo` stores the
+files that come in through `/geo/1.0/projects/{id}/files`
+(`OPENCDE_GEO_MAX_FILE_BYTES`, 1 GiB). To leave the module, run
 `docker compose exec api opencde geo drop --with-postgis`, then take the
 overlay and `geo` out again; the files the layers were read from stay.
 

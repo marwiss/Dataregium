@@ -48,9 +48,10 @@ class Module:
     #: Prefixes of its APIs, which CORS covers, and the patterns of its HTML pages under them, which it does not.
     api_prefixes: tuple[str, ...] = ()
     page_patterns: tuple[str, ...] = ()
-    #: Headers of its answers that CORS exposes to a browser client, and paths with a rate limit of their own,
-    #: given the settings as (pattern, limit).
+    #: Headers of its answers that CORS exposes to a browser client, headers of its requests that CORS lets one send,
+    #: and paths with a rate limit of their own, given the settings as (pattern, limit).
     exposed_headers: tuple[str, ...] = ()
+    allowed_headers: tuple[str, ...] = ()
     rate_limits: Callable[[Settings], tuple[tuple[str, str], ...]] | None = None
     #: Prefixes and patterns of its uploads, which the size limit of a JSON body leaves to their own limits.
     upload_prefixes: tuple[str, ...] = ()

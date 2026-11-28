@@ -176,7 +176,7 @@ def _with(href: str, *parts: str) -> str:
     return f"{href}?{query}" if query else href
 
 
-def _collection(base: str, layer: dict[str, Any], asked: int | None = None) -> dict[str, Any]:
+def _collection(base: str, layer: dict[str, Any], asked: int | None = None, files: bool = False) -> dict[str, Any]:
     cid = _collection_id(layer)
     href = f"{base}/collections/{cid}"
     bbox = layer["bbox"]
@@ -190,7 +190,7 @@ def _collection(base: str, layer: dict[str, Any], asked: int | None = None) -> d
             "title": "What a filter may name",
         },
     ]
-    links.append(_document_link(base, layer["document_id"], layer["version_index"]))
+    links.append(_document_link(base, layer["document_id"], layer["version_index"], files))
     versions = layer.get("versions")
     key = layer.get("fid_key")
     document: dict[str, Any] = {
@@ -209,7 +209,7 @@ def _collection(base: str, layer: dict[str, Any], asked: int | None = None) -> d
     }
     if versions is not None:
         document["versions"] = [
-            {**v, "links": [_document_link(base, layer["document_id"], v["version_index"])]} for v in versions
+            {**v, "links": [_document_link(base, layer["document_id"], v["version_index"], files)]} for v in versions
         ]
         shown = layer["version_index"]
         earlier = [v["version_index"] for v in versions if v["version_index"] < shown]
@@ -226,8 +226,16 @@ def _collection(base: str, layer: dict[str, Any], asked: int | None = None) -> d
     return document
 
 
-def _document_link(base: str, document_id: str, version_index: int) -> dict[str, Any]:
-    """The document version in the Documents API that the layer was read from (SA-141)."""
+def _document_link(base: str, document_id: str, version_index: int, files: bool = False) -> dict[str, Any]:
+    """The document version in the Documents API that the layer was read from (SA-141), or the module's own file
+    where the server has no Documents API (F219 e)."""
+    if files:
+        return {
+            "rel": "describedby",
+            "type": "application/json",
+            "href": f"{base}/files/{document_id}",
+            "title": f"The file, whose version {version_index} this is",
+        }
     public = base.split("/geo/1.0/", 1)[0]
     return {
         "rel": "describedby",
@@ -340,7 +348,11 @@ async def collections(
     return JSONResponse(
         {
             "links": [{"rel": "self", "type": "application/json", "href": f"{base}/collections"}],
-            "collections": [_collection(base, layer) for layer in layers if "/" not in layer["name"]],
+            "collections": [
+                _collection(base, layer, files="cde" not in settings.modules)
+                for layer in layers
+                if "/" not in layer["name"]
+            ],
         }
     )
 
@@ -358,7 +370,8 @@ async def collection(
     _checked(request, ONE_PARAMETERS)
     project_id = _project(project_id)
     layer = await _layer(postgres, principal.user_id, project_id, collection_id, version)
-    return JSONResponse(_collection(_base(settings, project_id), layer, version), headers=_kept(version))
+    files = "cde" not in settings.modules
+    return JSONResponse(_collection(_base(settings, project_id), layer, version, files), headers=_kept(version))
 
 
 @router.get("/collections/{collection_id}/items", summary="Geodata (extension): a layer's objects (GeoJSON)")

@@ -188,7 +188,11 @@ kan läsa markeras som misslyckad och läses inte igen. Arbetsprocessen spärras
 med Landlock (Linux 5.13 och senare) till den enda fil den läser, och i
 produktion lämnar ett system utan Landlock filerna olästa tills
 `OPENCDE_GEO_ALLOW_UNCONFINED=true`: `opencde doctor` visar modulens
-inspärrning. För att lämna modulen kör du
+inspärrning. En server utan OpenCDE-modulen lägger till
+`docker/compose.geo-only.yaml` efter `docker/compose.geo.yaml` och sätter
+`OPENCDE_MODULES=["geo"]`: kärnan kör ensam i `api`, och `geo` sparar filerna
+som kommer in genom `/geo/1.0/projects/{id}/files` (`OPENCDE_GEO_MAX_FILE_BYTES`,
+1 GiB). För att lämna modulen kör du
 `docker compose exec api opencde geo drop --with-postgis` och tar sedan bort
 överlagringen och `geo` igen; filerna som lagren lästes ur finns kvar.
 

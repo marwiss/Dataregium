@@ -80,6 +80,11 @@ are in the commit history.
   TCP, before it reads a byte of it; in production a system without Landlock leaves the files unread unless
   `OPENCDE_GEO_ALLOW_UNCONFINED` is true, and `opencde doctor` shows the geodata reader's confinement. ifcmerge runs
   shut in the same way, to the merge's folder and the system's own folders.
+- A server without the OpenCDE module takes its geodata files through the module's own way in: `POST
+  /geo/1.0/projects/{id}/files` (and `…/files/{file_id}/versions`) with the file as the body, checked by its first bytes
+  and an optional `Content-Digest` or `?sha256=`, with `Idempotency-Key`; `GET` lists the files and their versions with
+  what was read of them, and `DELETE` follows `If-Match`. `extensions.geo.files` in the capabilities,
+  `OPENCDE_GEO_MAX_FILE_BYTES` and `docker/compose.geo-only.yaml`.
 - A whole IFC file can be proposed on a base version as a topic's snippet of the type `DataregiumIfcFile`, with the
   base and what made it in the upload's query; it is checked as it is, given back at `…/ifc-proposal/file`, compared
   by its `commit`, and approved as a change set is. The capabilities' `ifc_changes` names it.

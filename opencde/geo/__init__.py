@@ -25,10 +25,11 @@ if TYPE_CHECKING:
 
 
 def routers(settings: Settings) -> list[APIRouter]:
-    """OGC API - Features - Part 1, read-only, under ``/geo/1.0/projects/{project_id}/``."""
-    from opencde.geo import routes, tiles
+    """OGC API - Features and Tiles, read-only, under ``/geo/1.0/projects/{project_id}/``, and the files' own way in
+    on a server without the OpenCDE module."""
+    from opencde.geo import files, routes, tiles
 
-    return [routes.router, tiles.router]
+    return [routes.router, tiles.router, files.router]
 
 
 def rate_limits(settings: Settings) -> tuple[tuple[str, str], ...]:
@@ -38,7 +39,7 @@ def rate_limits(settings: Settings) -> tuple[tuple[str, str], ...]:
 
 def capabilities(settings: Settings) -> dict[str, Any]:
     """The module's part of the capabilities document (agreed with Dataspatium before it reached main)."""
-    from opencde.geo import routes, tiles
+    from opencde.geo import files, routes, tiles
 
     return {
         "extensions": {
@@ -53,6 +54,12 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                 "max_limit": routes.MAX_LIMIT,
                 "formats": ["gpkg", "geojson"],
                 "scope": "documents",
+                # The files' own way in (F219 e, SA-189), where the OpenCDE module's Documents API is not.
+                "files": {
+                    "enabled": files.here(settings),
+                    "url": "/geo/1.0/projects/{project_id}/files",
+                    "max_size_in_bytes": settings.geo_max_file_bytes,
+                },
                 "tiles": {
                     "enabled": True,
                     "tile_matrix_sets": ["WebMercatorQuad"],
@@ -76,7 +83,10 @@ async def prepared(state: Any, settings: Settings) -> None:
 async def each_round(state: Any, settings: Settings) -> None:
     """The versions of geodata documents not read yet, a few a round (B-91)."""
     if state.postgres is not None:
+        from opencde.geo import files
+
         await imports.each_round(state.postgres, state.storage, settings)
+        await files.forget_expired(state.postgres)
 
 
 async def checks(settings: Settings, postgres: Postgres | None) -> list[Check]:
@@ -109,5 +119,7 @@ module = Module(
     doctor=checks,
     capabilities=capabilities,
     exposed_headers=("OGC-Tile-Thinned",),
+    allowed_headers=("If-Match", "Content-Digest", "Idempotency-Key"),
+    upload_patterns=(r"^/geo/1\.0/projects/[^/]+/files$", r"^/geo/1\.0/projects/[^/]+/files/[^/]+/versions$"),
     rate_limits=rate_limits,
 )
