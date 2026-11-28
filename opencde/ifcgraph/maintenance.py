@@ -7,23 +7,29 @@ and again) accumulates graphs nobody queries. ``prune_models`` removes the
 models that failed and the finished models superseded by a newer finished one
 of the same document; queued and running models are never touched, and the
 documents and their files stay. ``everything`` empties a whole project.
-``delete_project`` deletes a project's models in the IFC graph, and then the
-project with what it owns in the store (ADR 0027). The conversions are the
+``deleting_project`` is the OpenCDE module's part when a project is deleted (ADR
+0033): its models in the IFC graph, and after the project its stored files, its
+models' geometry and its repository (ADR 0027, ADR 0030). The conversions are the
 store's: in PostgreSQL when a ``postgres`` is given (ADR 0029), else in the graph.
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from typing import TYPE_CHECKING, Any
 
 from ifc_db.importer import delete_model
 
 from opencde.graph.graph import FREE_MEMORY_INTERVAL, DatabaseFull, Graph
+from opencde.ids import is_uuid
 from opencde.logging import get_logger
+from opencde.repos.git import remove_repository
 from opencde.storage import LocalStorage
 
 if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
+
     from opencde.postgres.database import Postgres
     from opencde.store.protocols import ConversionStore, ProjectStore
 
@@ -116,21 +122,39 @@ async def prune_models(
     return {"models": len(ids), "entities": entities}
 
 
-async def delete_project(projects: ProjectStore, graph: Graph | None, project_id: str, storage: LocalStorage) -> bool:
-    """A project's models in the IFC graph ``graph``, in batches of their own (the entities of a model reach far beyond
-    what the store's deletion follows, and they live in the other graph), and then the project, what it owns and its
-    stored files in the store behind ``projects``. Returns whether the project was there. ``graph`` is None on a
-    server that uses no graph (tiers 1 and 2, F58 a): its records of models made before go with the project.
+async def deleting_project(state: Any, projects: ProjectStore, project_id: str) -> Callable[[bool], Awaitable[None]]:
+    """The OpenCDE module's part when a project is deleted (ADR 0033): what to do before its row goes, returning
+    what to do after. Its models leave the IFC graph in batches of their own (the entities of a model reach far beyond
+    what the store's deletion follows, and they live in the other graph); a server that uses no graph (tiers 1 and 2,
+    F58 a) has none there, and its records of models made before go with the project.
 
     The models are taken out once more after the project: a job still running may import between the two, and
     once the records are gone the job takes out what it imports itself (``IfcGraphService._gone``,
-    ``merging._prepare``). A model already gone is nothing to delete."""
-    if graph is None:
-        return await projects.delete_with_files(project_id, storage)
+    ``merging._prepare``). A model already gone is nothing to delete. Then the stored files the project owned, its
+    models' geometry and its repository go, so that deleting it frees the disk too."""
+    graph: Graph | None = state.graph if state.settings.uses_graph else None
+    storage: LocalStorage = state.storage
+    keys = await projects.storage_keys(project_id)
     model_ids = await projects.model_ids(project_id)
-    for model_id in model_ids:
-        await delete_model(graph, model_id)
-    deleted = await projects.delete_with_files(project_id, storage)
-    for model_id in model_ids:
-        await delete_model(graph, model_id)
-    return deleted
+    if graph is not None:
+        for model_id in model_ids:
+            await delete_model(graph, model_id)
+
+    async def afterwards(deleted: bool) -> None:
+        if graph is not None:
+            for model_id in model_ids:
+                await delete_model(graph, model_id)
+        for model_id in model_ids:
+            with contextlib.suppress(OSError):
+                delete_geometry(storage, model_id)
+        for key in keys:
+            try:
+                storage.delete(key)
+            except (ValueError, OSError) as exc:
+                # A key the storage refuses was never one it wrote, and a file a worker holds open (Windows) stays.
+                # The project is gone by now, so the others still go, and the log names what stays.
+                log.warning("project_file_left", project_id=project_id, storage_key=key, error_type=type(exc).__name__)
+        if deleted and is_uuid(project_id) and not remove_repository(storage.root / "git", project_id):
+            log.warning("project_repo_left", project_id=project_id)
+
+    return afterwards

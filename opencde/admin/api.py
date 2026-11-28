@@ -27,7 +27,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel, Field
 
-from opencde import __version__, audit
+from opencde import __version__, audit, modules
 from opencde.accounts.roles import Role
 from opencde.admin import queries
 from opencde.admin.doctor import run_checks
@@ -46,7 +46,6 @@ from opencde.deps import (
     UsersDep,
     client_ip,
 )
-from opencde.ifcgraph import maintenance
 from opencde.settings import Settings, env_name
 from opencde.store.accounts.projects import AiPolicy, Project
 from opencde.store.accounts.sessions import WebSessionsDep
@@ -627,15 +626,13 @@ async def delete_project(
     project_id: IdPath,
     projects: ProjectsDep,
     audit_log: AuditLogDep,
-    models: ModelGraphDep,
-    storage: StorageDep,
 ) -> Response:
-    """The project, what it owns, its models and its stored files. Its members stay, and so do their other projects."""
+    """The project, what it owns, and what each module owns in it (ADR 0033): for the OpenCDE module its models and its
+    stored files. Its members stay, and so do their other projects."""
     project = await projects.get(project_id)
     if project is None:
         raise HTTPException(404, "No such project")
-    in_use = request.app.state.settings.uses_graph
-    await maintenance.delete_project(projects, models if in_use else None, project.project_id, storage)
+    await modules.delete_project(request.app.state, projects, project.project_id)
     await _record(request, audit_log, principal, "project.delete", project_id=project.project_id, name=project.name)
     return NO_CONTENT
 

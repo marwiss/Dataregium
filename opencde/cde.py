@@ -29,6 +29,7 @@ from opencde.documents import routes_ui as documents_ui
 from opencde.documents import routes_unreachable as documents_unreachable
 from opencde.documents import routes_validation as documents_validation
 from opencde.foundation import routes as foundation_routes
+from opencde.ifcgraph.maintenance import deleting_project
 from opencde.ifcgraph.service import IfcGraphService
 from opencde.mcp import auth as mcp_auth
 from opencde.mcp import routes as mcp_routes
@@ -152,4 +153,5 @@ module = Module(
     start=start,
     stop=stop,
     each_round=each_round,
+    deleting_project=deleting_project,
 )

@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from fastapi import APIRouter
 
     from opencde.settings import Settings
+    from opencde.store.protocols import ProjectStore
 
 GROUP = "dataregium.modules"
 #: The modules in this repository, by the object their entry point names.
@@ -25,6 +26,10 @@ SHIPPED = {"cde": "opencde.cde:module"}
 
 #: Called with the application's state and the settings.
 Hook = Callable[[Any, "Settings"], Awaitable[None]]
+#: What is left to do once the project's row is deleted, told whether it was there.
+Afterwards = Callable[[bool], Awaitable[None]]
+#: Called with the state, the projects' store and the project's id before its row goes.
+ProjectDeletion = Callable[[Any, "ProjectStore", str], Awaitable[Afterwards]]
 
 
 @dataclass(frozen=True)
@@ -44,6 +49,8 @@ class Module:
     stop: Hook | None = None
     #: Its part of each round of the cleaner.
     each_round: Hook | None = None
+    #: What it owns in a project that the rows' foreign keys do not take: files, repositories, another database.
+    deleting_project: ProjectDeletion | None = None
 
 
 def load(name: str) -> Module:
@@ -59,6 +66,26 @@ def load(name: str) -> Module:
     return module
 
 
+def installed(settings: Settings) -> list[Module]:
+    """The installed modules, served here or not, in the order OPENCDE_MODULES names them."""
+    return [load(name) for name in settings.modules]
+
+
 def served(settings: Settings) -> list[Module]:
     """The installed modules this process serves, in the order OPENCDE_MODULES names them."""
-    return [load(name) for name in settings.modules if settings.serves(name)]
+    return [module for module in installed(settings) if settings.serves(module.name)]
+
+
+async def delete_project(state: Any, projects: ProjectStore, project_id: str) -> bool:
+    """Delete a project with what every installed module owns in it: each module does what must come before the
+    row goes, then the row goes with what its foreign keys own, then each module does the rest. Returns whether the
+    project was there. It runs in the process that deletes, which shares the storage with the modules' processes."""
+    afterwards = [
+        await module.deleting_project(state, projects, project_id)
+        for module in installed(state.settings)
+        if module.deleting_project is not None
+    ]
+    deleted = await projects.delete(project_id)
+    for after in afterwards:
+        await after(deleted)
+    return deleted

@@ -7,6 +7,7 @@ import asyncio
 import json
 import re
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from ifc_db.convert import write_jsonl
@@ -22,8 +23,8 @@ from opencde.bootstrap import make_graph, make_storage
 from opencde.cli import app
 from opencde.graph.graph import Graph
 from opencde.graph.schema import apply_schema
-from opencde.ifcgraph.maintenance import delete_project
 from opencde.ifcgraph.service import IfcGraphService
+from opencde.modules import delete_project
 from opencde.settings import Settings
 from opencde.store.accounts.projects import ProjectRepository
 from tests import conftest
@@ -342,7 +343,8 @@ def test_deleting_a_project_leaves_nothing_of_its_models(
             loaded = await seeding.seed(graph, storage=storage)
             await seeding.build_sample_graph(graph, storage, settings, loaded)
             checks = await graph.run("MATCH (r:Validation) RETURN r.state AS state")
-            await delete_project(ProjectRepository(graph), graph, loaded.projects["Building permit"], storage)
+            state = SimpleNamespace(settings=settings, graph=graph, storage=storage)
+            await delete_project(state, ProjectRepository(graph), loaded.projects["Building permit"])
             rows = await graph.run(
                 """
                 MATCH (n) WHERE n:Entity OR n:Model OR n:StepBlock OR n:Validation

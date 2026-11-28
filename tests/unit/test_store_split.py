@@ -18,10 +18,11 @@ from ifc_db.validation import pack_report
 
 from opencde.graph.schema import EXPIRING_LABELS, UNIQUE
 from opencde.ids import new_id
-from opencde.ifcgraph import merging
+from opencde.ifcgraph import maintenance, merging
 from opencde.ifcgraph import service as service_module
-from opencde.ifcgraph.maintenance import delete_geometry, delete_project, prune_models
+from opencde.ifcgraph.maintenance import delete_geometry, prune_models
 from opencde.ifcgraph.service import IfcGraphService
+from opencde.modules import delete_project
 from opencde.storage import LocalStorage, make_key
 from opencde.store.accounts.postgres import PostgresProjectRepository
 from opencde.store.accounts.projects import ProjectRepository
@@ -425,7 +426,8 @@ async def test_a_project_goes_with_its_models_from_the_ifc_graph_and_the_rest_fr
     store = Recording("store", [("RETURN c.model_id AS id", [{"id": "model-1"}, {"id": "model-2"}])])
     projects = ProjectRepository(store)  # type: ignore[arg-type]
 
-    assert await delete_project(projects, ifc, "project-1", LocalStorage(tmp_path))  # type: ignore[arg-type]
+    state = SimpleNamespace(settings=make_settings(tmp_path), graph=ifc, storage=LocalStorage(tmp_path))
+    assert await delete_project(state, projects, "project-1")
 
     removed = [s for s in ifc.statements if s.startswith("MATCH (m:Model") and "DETACH DELETE m" in s]
     assert len(removed) == 4, "both models leave the IFC graph, and again after the project for what a job made"
@@ -460,7 +462,7 @@ async def test_the_project_repository_never_asks_the_ifc_graph(tmp_path: Path) -
     store = Recording("store", [("RETURN c.model_id AS id", [{"id": "model-1"}])])
     projects = ProjectRepository(store)  # type: ignore[arg-type]
     assert await projects.model_ids("project-1") == ["model-1"]
-    assert await projects.delete_with_files("project-1", LocalStorage(tmp_path))
+    assert await projects.delete("project-1")
     assert not store.labels() & LIBRARY_LABELS, "the models are the caller's, in the other graph"
 
 
@@ -525,9 +527,10 @@ async def test_a_file_held_open_stays_and_the_projects_other_files_go(
     monkeypatch.setattr(projects, "model_ids", _answering([]))
     monkeypatch.setattr(projects, "delete", _answering(True))
     log = _Log()
-    monkeypatch.setattr(f"{repository.__module__}.log", log)
+    monkeypatch.setattr(maintenance, "log", log)  # the OpenCDE module's part of the deletion (ADR 0033)
     _holding(storage, held, monkeypatch)
-    assert await projects.delete_with_files("project-1", storage)
+    state = SimpleNamespace(settings=make_settings(tmp_path), graph=None, storage=storage)
+    assert await delete_project(state, projects, "project-1")
     assert storage.exists(held) and not storage.exists(other)
     assert log.events == [
         ("project_file_left", {"project_id": "project-1", "storage_key": held, "error_type": "PermissionError"})

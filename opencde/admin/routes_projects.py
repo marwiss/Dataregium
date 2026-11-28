@@ -20,9 +20,9 @@ from opencde.admin.access import (
     text,
 )
 from opencde.admin.queries import FiguresDep
-from opencde.deps import AuditLogDep, ModelGraphDep, ProjectsDep, StorageDep, UsersDep
+from opencde.deps import AuditLogDep, ProjectsDep, UsersDep
 from opencde.ids import is_uuid, normalize_guid
-from opencde.ifcgraph.maintenance import delete_project
+from opencde.modules import delete_project
 from opencde.store.accounts.projects import AI_POLICIES, EXTENSION_LISTS, PRAXI_STATUSES, AccountError, Project
 from opencde.store.protocols import ProjectStore
 from opencde.ui.i18n import tr_error
@@ -125,8 +125,6 @@ async def project_action(
     projects: ProjectsDep,
     users: UsersDep,
     audit_log: AuditLogDep,
-    models: ModelGraphDep,
-    storage: StorageDep,
 ) -> Response:
     project = await projects.get(normalize_guid(project_id)) if is_uuid(project_id) else None
     if project is None:
@@ -191,8 +189,7 @@ async def project_action(
         if action == "delete":
             if not await password_confirmed(users, admin, data.get("confirm_password")):
                 return redirect_with_notice(page, "wrong_password")
-            in_use = request.app.state.settings.uses_graph
-            await delete_project(projects, models if in_use else None, project.project_id, storage)
+            await delete_project(request.app.state, projects, project.project_id)
             await form.record(audit_log, "project.delete", project_id=project.project_id, name=project.name)
             return redirect_with_notice("/admin/projects", "deleted")
     except AccountError as exc:

@@ -35,14 +35,12 @@ MODULES = {
 CROSSINGS: dict[str, set[str]] = {
     "opencde.accounts.routes_remote": {"opencde.repos.remote"},
     "opencde.accounts.routes_teams": {"opencde.store.documents.versions"},
-    "opencde.admin.api": {"opencde.ifcgraph"},
     "opencde.admin.doctor": {"opencde.repos.git", "opencde.repos.merge"},
     "opencde.admin.queries": {
         "opencde.store.bcf.postgres",
         "opencde.store.documents.postgres",
         "opencde.store.jobs.postgres",
     },
-    "opencde.admin.routes_projects": {"opencde.ifcgraph.maintenance"},
     "opencde.backup": {"opencde.repos.git"},
     "opencde.bootstrap": {"opencde.store.jobs.postgres"},
     "opencde.capabilities": {
@@ -69,8 +67,6 @@ CROSSINGS: dict[str, set[str]] = {
         "opencde.store.documents.postgres",
         "opencde.store.documents.versions",
     },
-    "opencde.store.accounts.postgres": {"opencde.ifcgraph.maintenance", "opencde.repos.git"},
-    "opencde.store.accounts.projects": {"opencde.ifcgraph.maintenance"},
     "opencde.store.protocols": {
         "opencde.bcf.schemas",
         "opencde.documents.schemas",

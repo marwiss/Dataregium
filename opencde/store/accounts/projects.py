@@ -9,16 +9,13 @@ not stored: it is the project's members at the time of the request.
 
 from __future__ import annotations
 
-import contextlib
 from dataclasses import dataclass
 from typing import Any, Literal, get_args
 
 from opencde.accounts.roles import Role
 from opencde.graph.graph import Graph
 from opencde.ids import is_uuid, new_id, normalize_guid
-from opencde.ifcgraph.maintenance import delete_geometry
 from opencde.logging import get_logger
-from opencde.storage import LocalStorage
 from opencde.store.accounts.users import PUBLIC_FIELDS, AccountError, User, _user
 from opencde.timeutil import now_iso
 
@@ -224,7 +221,7 @@ class ProjectRepository:
     async def model_ids(self, project_id: str) -> list[str]:
         """The ids of the project's IFC models, by its conversions and its merges (a preparation's copy stays a day).
         The models live in the IFC graph, apart from the store (ADR 0027), so the caller that has both deletes them
-        first (``ifcgraph.maintenance.delete_project``)."""
+        first (``ifcgraph.maintenance.deleting_project``)."""
         rows = await self.graph.run(
             "MATCH (:Project {project_id: $id})-[:HAS_CONVERSION|HAS_MERGE]->(c) WHERE c.model_id IS NOT NULL "
             "RETURN c.model_id AS id",
@@ -254,23 +251,6 @@ class ProjectRepository:
             return counters.nodes_deleted
 
         return await self.graph.write(work) > 0
-
-    async def delete_with_files(self, project_id: str, storage: LocalStorage) -> bool:
-        """``delete``, and the stored files the project owned, so that deleting it frees the disk too."""
-        keys = await self.storage_keys(project_id)
-        models = await self.model_ids(project_id)
-        deleted = await self.delete(project_id)
-        for model_id in models:
-            with contextlib.suppress(OSError):
-                delete_geometry(storage, model_id)
-        for key in keys:
-            try:
-                storage.delete(key)
-            except (ValueError, OSError) as exc:
-                # A key the storage refuses was never one it wrote, and a file a worker holds open (Windows) stays.
-                # The project is gone by now, so the others still go, and the log names what stays.
-                log.warning("project_file_left", project_id=project_id, storage_key=key, error_type=type(exc).__name__)
-        return deleted
 
     async def storage_keys(self, project_id: str) -> list[str]:
         """Every stored file the project owns, so that deleting the project frees the disk too."""
