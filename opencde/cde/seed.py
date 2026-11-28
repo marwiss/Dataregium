@@ -1,5 +1,5 @@
 # This file was generated with the assistance of an AI coding tool.
-"""Demonstration data.
+"""Demonstration data, the OpenCDE module's (ADR 0033).
 
 The seed tells the story the server was built for: a municipality's building
 permit with the people around it. Five users named after their roles in a
@@ -37,6 +37,7 @@ from opencde.bcf.schemas import (
     Visibility,
 )
 from opencde.documents.assembly import store_stream
+from opencde.graph.cleanup import is_empty
 from opencde.graph.graph import Graph
 from opencde.ids import new_id
 from opencde.ifcgraph.service import IfcGraphService
@@ -86,7 +87,7 @@ SEED_COMMENT_GUID = "6f5d3b2a-0000-4000-8000-000000000004"
 
 # The sample model: an IFC2X3 Archicad export with three walls that carry property set Reuse / GTIN.
 # tests/fixtures/three_walls_gtin.ifc is the same file; a test keeps the two identical.
-SAMPLE_MODEL = Path(__file__).with_name("seed_data") / "three_walls_gtin.ifc"
+SAMPLE_MODEL = Path(__file__).resolve().parents[1] / "seed_data" / "three_walls_gtin.ifc"
 SAMPLE_MODEL_FILE_NAME = "three_walls_gtin.ifc"
 SAMPLE_MODEL_WALLS: dict[str, int] = {  # IfcWallStandardCase GlobalId -> GTIN
     "1Xezbq735AdBO_4DerG66G": 3,
@@ -113,19 +114,6 @@ class SeedResult:
 
 class SeedError(RuntimeError):
     pass
-
-
-async def is_empty(graph: Graph) -> bool:
-    row = await graph.one("MATCH (n) RETURN count(n) AS n")
-    return not row or int(row["n"]) == 0
-
-
-async def wipe(graph: Graph) -> None:
-    """Delete every node and relationship, in batches. Only for development and tests."""
-    while True:
-        rows = await graph.run("MATCH (n) WITH n LIMIT 2000 DETACH DELETE n RETURN count(*) AS n")
-        if not rows or int(rows[0]["n"]) == 0:
-            break
 
 
 async def seed(

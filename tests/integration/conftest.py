@@ -39,12 +39,12 @@ from testcontainers.core.container import DockerContainer
 from testcontainers.core.wait_strategies import LogMessageWaitStrategy
 
 from opencde.bootstrap import make_graph
+from opencde.graph.cleanup import wipe
 from opencde.graph.graph import Graph
 from opencde.graph.schema import apply_schema
 from opencde.main import create_app
 from opencde.postgres.database import Postgres
 from opencde.postgres.schema import migrate
-from opencde.seed import wipe
 from opencde.settings import GraphDialect, Settings
 from tests.conftest import test_settings
 

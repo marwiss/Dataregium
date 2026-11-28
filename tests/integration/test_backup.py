@@ -12,8 +12,8 @@ import pytest
 from opencde import backup
 from opencde.accounts.roles import Role
 from opencde.bcf.schemas import TopicPOST
+from opencde.graph.cleanup import is_empty, wipe
 from opencde.graph.graph import Graph
-from opencde.seed import is_empty, wipe
 from opencde.storage import LocalStorage, make_key
 from opencde.store.accounts.projects import ProjectRepository
 from opencde.store.accounts.users import UserRepository

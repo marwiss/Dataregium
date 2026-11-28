@@ -13,8 +13,8 @@ import pytest
 from typer.testing import CliRunner
 
 from opencde import bootstrap
-from opencde import seed as seeding
 from opencde.admin import doctor
+from opencde.cde import seed as seeding
 from opencde.cli import app
 from opencde.postgres import cleanup, schema, tables
 from opencde.store.accounts import postgres as accounts

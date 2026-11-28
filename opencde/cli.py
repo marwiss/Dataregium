@@ -489,9 +489,9 @@ def restore(
     restore into a graph."""
     from opencde import backup as backups
     from opencde.bootstrap import make_storage
+    from opencde.graph.cleanup import is_empty, wipe
     from opencde.postgres import tables
     from opencde.postgres.schema import migrate
-    from opencde.seed import is_empty, wipe
 
     try:
         manifest = backups.read_manifest(source)
@@ -552,74 +552,6 @@ def revoke(
 
     deleted = _run(work)
     print(f"OK      revoked {deleted} tokens and sessions")
-
-
-@app.command()
-def seed(
-    password: Annotated[
-        str | None, typer.Option(help="Use this password for every demo user instead of random ones.")
-    ] = None,
-    reset: Annotated[bool, typer.Option(help="DELETE EVERYTHING in the database first. Development only.")] = False,
-    yes: Annotated[bool, typer.Option("--yes", help="Confirm --reset without a prompt.")] = False,
-) -> None:
-    """Load demonstration users, projects, clients, the sample model and a topic into an empty database."""
-    from opencde import seed as seeding
-    from opencde.postgres import tables
-    from opencde.storage import LocalStorage
-
-    async def work(graphs, settings):
-        if reset:
-            if settings.is_production:
-                raise _fail("--reset is not available in production")
-            if not yes and not typer.confirm("This deletes ALL data in the database. Continue?"):
-                raise typer.Exit(code=1)
-            for graph in graphs.distinct():
-                await seeding.wipe(graph)
-            if graphs.postgres is not None:
-                await tables.wipe(graphs.postgres)
-        elif graphs.postgres is not None and graphs.models and not await seeding.is_empty(graphs.graph):
-            raise _fail("the IFC graph is not empty; seeding only runs into empty databases")
-        storage = LocalStorage(settings.data_dir)
-        try:
-            loaded = await seeding.seed(
-                graphs.store,
-                storage=storage,
-                shared_password=password,
-                public_redirects=["http://127.0.0.1/callback", "http://127.0.0.1:8080/callback"]
-                if settings.allow_localhost_redirects
-                else None,
-                allow_localhost_redirects=settings.allow_localhost_redirects,
-                id_prefix=settings.server_assigned_id_prefix,
-                max_image_bytes=settings.max_image_bytes,
-                postgres=graphs.postgres,
-            )
-        except seeding.SeedError as exc:
-            raise _fail(str(exc)) from None
-        model = (
-            await seeding.build_sample_graph(
-                graphs.graph, storage, settings, loaded, store=graphs.store, postgres=graphs.postgres
-            )
-            if settings.ifcgraph_enabled
-            else None
-        )
-        return loaded, model
-
-    result, model = _run_both(work)
-    typer.secho("Demonstration data loaded. Passwords are shown once; store them now.", fg=typer.colors.GREEN)
-    for username, pw in result.passwords.items():
-        print(f"  user      {username:20} password {pw}")
-    for name, project_id in result.projects.items():
-        print(f"  project   {name:20} {project_id}")
-    print(f"  client    public               {result.public_client_id}")
-    print(
-        f"  client    confidential         {result.confidential_client_id}  secret {result.confidential_client_secret}"
-    )
-    print(f"  document  {seeding.SAMPLE_MODEL_FILE_NAME:20} {result.document_id}  (Building permit, version 1)")
-    print(f"  topic     {'ISSUE-0001':20} {result.topic_guid}  viewpoint {result.viewpoint_guid}")
-    print(f"  comment   {'':20} {result.comment_guid}")
-    if model is not None:
-        ending = f"{model.get('entities')} entities" if model["state"] == "done" else f"not built: {model.get('error')}"
-        print(f"  graph     {seeding.SAMPLE_MODEL_FILE_NAME:20} {ending}")
 
 
 # --------------------------------------------------------------------------- users

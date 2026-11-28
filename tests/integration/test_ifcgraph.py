@@ -11,8 +11,8 @@ import pytest
 from fastapi.testclient import TestClient
 from neo4j import GraphDatabase
 
-from opencde import seed as seeding
 from opencde.bootstrap import make_graph, make_storage
+from opencde.cde import seed as seeding
 from opencde.documents.assembly import store_stream
 from opencde.graph.schema import apply_schema
 from opencde.ids import new_id

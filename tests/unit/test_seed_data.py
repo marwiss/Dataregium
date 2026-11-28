@@ -3,7 +3,7 @@
 
 from pathlib import Path
 
-from opencde.seed import SAMPLE_MODEL, SAMPLE_MODEL_WALLS
+from opencde.cde.seed import SAMPLE_MODEL, SAMPLE_MODEL_WALLS
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "three_walls_gtin.ifc"
 

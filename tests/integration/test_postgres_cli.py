@@ -22,9 +22,9 @@ from pydantic import SecretStr
 from typer.testing import CliRunner
 
 from opencde import backup as backups
-from opencde import seed as seeding
 from opencde.accounts.roles import Role
 from opencde.auth import pkce
+from opencde.cde import seed as seeding
 from opencde.cli import app
 from opencde.graph.graph import Graph
 from opencde.postgres import tables

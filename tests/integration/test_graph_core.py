@@ -10,12 +10,7 @@ from neo4j.exceptions import ClientError as GraphClientError
 
 from opencde.accounts.roles import Role
 from opencde.admin.doctor import schema_check
-from opencde.graph.cleanup import delete_expired
-from opencde.graph.dialect import NEO4J
-from opencde.graph.graph import Graph
-from opencde.graph.schema import RENAMED_LABELS, apply_schema, drop_same_as, relabel_after_the_rename
-from opencde.ids import new_id
-from opencde.seed import (
+from opencde.cde.seed import (
     SAMPLE_MODEL,
     SEED_COMMENT_GUID,
     SEED_DOCUMENT_ID,
@@ -24,6 +19,11 @@ from opencde.seed import (
     SeedError,
     seed,
 )
+from opencde.graph.cleanup import delete_expired
+from opencde.graph.dialect import NEO4J
+from opencde.graph.graph import Graph
+from opencde.graph.schema import RENAMED_LABELS, apply_schema, drop_same_as, relabel_after_the_rename
+from opencde.ids import new_id
 from opencde.storage import LocalStorage
 from opencde.store.accounts.projects import ProjectRepository
 from opencde.store.accounts.users import AccountError, UserRepository

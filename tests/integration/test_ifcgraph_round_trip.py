@@ -18,8 +18,8 @@ from ifc_db.writer import write_records
 from typer.testing import CliRunner
 
 from opencde import backup
-from opencde import seed as seeding
 from opencde.bootstrap import make_graph, make_storage
+from opencde.cde import seed as seeding
 from opencde.cli import app
 from opencde.graph.graph import Graph
 from opencde.graph.schema import apply_schema

@@ -103,3 +103,17 @@ class ExpiryCleaner:
             raise
         except Exception:
             log.exception("expiry_cleanup_failed")
+
+
+async def is_empty(graph: Graph) -> bool:
+    """Whether the graph holds no node at all."""
+    row = await graph.one("MATCH (n) RETURN count(n) AS n")
+    return not row or int(row["n"]) == 0
+
+
+async def wipe(graph: Graph) -> None:
+    """Delete every node and relationship, in batches. Only for development and tests."""
+    while True:
+        rows = await graph.run("MATCH (n) WITH n LIMIT 2000 DETACH DELETE n RETURN count(*) AS n")
+        if not rows or int(rows[0]["n"]) == 0:
+            break

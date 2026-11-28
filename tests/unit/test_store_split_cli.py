@@ -17,8 +17,8 @@ from typer.testing import CliRunner
 
 from opencde import backup as backups
 from opencde import bootstrap, health
-from opencde import seed as seeding
 from opencde.admin import doctor
+from opencde.cde import seed as seeding
 from opencde.cli import app
 from opencde.graph.dialect import GraphDialect
 from opencde.ifcgraph import service as service_module
