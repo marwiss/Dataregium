@@ -33,7 +33,6 @@ MODULES = {
 
 #: The core's imports of a module's package that are still there (file → imported modules).
 CROSSINGS: dict[str, set[str]] = {
-    "opencde.bootstrap": {"opencde.store.jobs.postgres"},
     "opencde.capabilities": {
         "opencde.documents.changes",
         "opencde.foundation.routes",

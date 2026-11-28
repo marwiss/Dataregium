@@ -20,7 +20,6 @@ from opencde.postgres import cleanup, schema, tables
 from opencde.store.accounts import postgres as accounts
 from opencde.store.accounts.postgres import PostgresProjectRepository, PostgresUserRepository
 from opencde.store.jobs import postgres as jobs
-from opencde.store.jobs.postgres import PostgresConversionRepository
 from opencde.store.oauth2 import postgres as oauth2
 from opencde.store.oauth2.postgres import PostgresClientRepository, PostgresTokenRepository
 from tests.conftest import test_settings as make_settings
@@ -238,5 +237,4 @@ async def test_the_store_session_chooses_the_repositories_of_postgresql(world: W
         assert isinstance(store.projects, PostgresProjectRepository)
         assert isinstance(store.clients, PostgresClientRepository)
         assert isinstance(store.tokens, PostgresTokenRepository)
-        assert isinstance(store.conversions, PostgresConversionRepository)
     assert world.database.closed and world.ifc.closed and world.waited == []

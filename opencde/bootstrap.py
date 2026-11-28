@@ -23,7 +23,7 @@ from opencde.settings import Settings
 from opencde.storage import LocalStorage
 
 if TYPE_CHECKING:
-    from opencde.store.protocols import ClientStore, ConversionStore, ProjectStore, TokenStore, UserStore
+    from opencde.store.protocols import ClientStore, ProjectStore, TokenStore, UserStore
 
 log = get_logger(__name__)
 
@@ -119,12 +119,6 @@ class Store(NamedTuple):
         from opencde.store.oauth2.postgres import token_store
 
         return token_store(self.graph, self.postgres, self.settings)
-
-    @property
-    def conversions(self) -> ConversionStore:
-        from opencde.store.jobs.postgres import conversion_store
-
-        return conversion_store(self.graph, self.postgres)
 
 
 class Graphs(NamedTuple):
