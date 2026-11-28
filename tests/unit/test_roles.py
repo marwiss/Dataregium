@@ -84,3 +84,16 @@ def test_the_tiles_have_a_rate_limit_of_their_own(tmp_path: Path) -> None:
     tile = "/geo/1.0/projects/p/collections/d.l/tiles/WebMercatorQuad/0/0/0"
     assert middleware.patterns[0][0].match(tile) and limit == "3000/minute"
     assert not middleware.patterns[0][0].match("/geo/1.0/projects/p/collections/d.l/items")
+
+
+def test_a_process_that_reads_geodata_files_refuses_the_github_apps_key(tmp_path: Path) -> None:
+    """The security review's M3: the process of the geodata module, which reads users' files, must not be able to
+    read the key that writes to every repository the app is installed on."""
+    from opencde.main import create_app
+
+    key = tmp_path / "app.pem"
+    key.write_bytes(b"a key the test never reads")
+    both = {"modules": ["cde", "geo"], "store_url": STORE, "git_github_app_key_file": key, "git_github_app_id": 1}
+    with pytest.raises(RuntimeError, match="without the GitHub App's key"):
+        create_app(make_settings(tmp_path, **both), startup_wait_seconds=0)
+    create_app(make_settings(tmp_path, **both, roles=["core", "cde"]), startup_wait_seconds=0)  # apart, it starts

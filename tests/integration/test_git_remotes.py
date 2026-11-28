@@ -14,12 +14,14 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from opencde.accounts.roles import Role
 from opencde.main import create_app
 from opencde.postgres.cleanup import delete_expired
 from opencde.repos import remote
 from opencde.repos import routes as routes_remote
 from opencde.repos.doctor import git_remotes_check
 from opencde.settings import Settings
+from opencde.store.accounts.postgres import PostgresProjectRepository
 from opencde.store.accounts.remotes import PostgresRemotes
 from opencde.store.logbook.postgres import audit_log_store
 from tests.conftest import FIXTURES_DIR
@@ -167,6 +169,13 @@ def test_an_administrator_mirrors_a_project_through_the_github_app(
     manager = login_with_scope(client, world, "manager", "profile bcf documents project")
     assert client.put(f"{address}/github-app", json=body, headers=manager.headers).status_code == 403, "never a manager"
     admin = login_with_scope(client, world, "admin", "profile admin")
+    refused = client.put(f"{address}/github-app", json=body, headers=admin.headers)
+    assert refused.status_code == 404, "an administrator who is no member does not see the project (B-85)"
+    state0: Any = client.app.state  # type: ignore[attr-defined]
+    client.portal.call(  # type: ignore[union-attr]
+        PostgresProjectRepository(state0.postgres).set_member, world.project_id, world.users["admin"], Role.MANAGER
+    )
+    admin = login_with_scope(client, world, "admin", "profile admin")
     assert (
         client.put(
             f"{address}/github-app", json={**body, "url": "https://gitlab.com/o/r"}, headers=admin.headers
@@ -190,6 +199,12 @@ def test_an_administrator_mirrors_a_project_through_the_github_app(
         return "ghs_the-installations-token"
 
     monkeypatch.setattr(remote, "installation_token", token)
+    given_back: list[str] = []
+
+    async def revoke(token: str) -> None:
+        given_back.append(token)
+
+    monkeypatch.setattr(remote, "revoke", revoke)
     # the test's forge is a folder: the row's address is turned into it for the push alone
     real_push = remote.push
 
@@ -211,6 +226,7 @@ def test_an_administrator_mirrors_a_project_through_the_github_app(
         (5970423, key),
     )
     assert pushed == 1 and asked == [(5970423, key, URL)]
+    assert given_back == ["ghs_the-installations-token"], "the token went back after the push"
     assert client.get(address, headers=manager.headers).json()["status"] == "pushed"
     row = client.portal.call(  # type: ignore[union-attr]
         state.postgres.one, "SELECT token, auth FROM project_remotes WHERE project_id = $1", world.project_id

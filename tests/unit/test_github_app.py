@@ -13,7 +13,7 @@ import pytest
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
-from opencde.repos.github_app import AppRefused, installation_token, jwt, repository_of
+from opencde.repos.github_app import AppRefused, installation_token, jwt, repository_of, revoke
 from tests.conftest import test_settings as make_settings  # aliased so pytest does not collect it as a test
 
 APP_ID = 5970423  # the app's id is not a secret; its key is the test's own
@@ -101,3 +101,20 @@ def test_the_app_is_on_only_with_the_mirrors_github_and_its_id_and_key(tmp_path:
     assert not make_settings(tmp_path, **{**on, "git_github_app_key_file": None}).github_app_on
     assert not make_settings(tmp_path, **{**on, "git_remote_hosts": ["gitlab.com"]}).github_app_on
     assert not make_settings(tmp_path, **{**on, "git_remotes_enabled": False}).github_app_on
+
+
+def test_the_token_is_given_back_after_the_push_and_a_failure_is_no_stop() -> None:
+    """The security review's L5: the installation's token goes back at once rather than living out its hour."""
+    asked: list[tuple[str, str, str]] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append((request.method, request.url.path, request.headers["authorization"]))
+        return httpx.Response(204)
+
+    asyncio.run(revoke("ghs_the-installations-token", transport=httpx.MockTransport(answer)))
+    assert asked == [("DELETE", "/installation/token", "Bearer ghs_the-installations-token")]
+
+    def broken(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("no network")
+
+    asyncio.run(revoke("ghs_x", transport=httpx.MockTransport(broken)))  # no exception

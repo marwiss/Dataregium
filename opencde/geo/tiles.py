@@ -30,6 +30,7 @@ from opencde.geo.routes import (
     _project,
     _version,
     _with,
+    bounded,
 )
 
 router = APIRouter(prefix="/geo/1.0/projects/{project_id}", tags=["Geodata (extension)"])
@@ -257,8 +258,11 @@ async def tile(
     if tile_row >= 2**tile_matrix or tile_col >= 2**tile_matrix:
         raise HTTPException(404, "No such tile in WebMercatorQuad")
     layer = await _layer(postgres, principal.user_id, project_id, collection_id, version)
-    row = await _database(postgres).one(
-        TILE, layer["id"], tile_matrix, tile_col, tile_row, EXTENT, BUFFER, MAX_TILE_FEATURES, layer["name"]
+    (row,) = await bounded(
+        _database(postgres),
+        lambda tx: tx.one(
+            TILE, layer["id"], tile_matrix, tile_col, tile_row, EXTENT, BUFFER, MAX_TILE_FEATURES, layer["name"]
+        ),
     )
     data = bytes(row["tile"]) if row and row["tile"] is not None else b""
     headers = _revalidated(version)

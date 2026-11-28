@@ -21,6 +21,10 @@ from opencde.geo.gpkg import Layer, NotAGeoPackage
 #: An older file's coordinate system: EPSG codes as URN or as ``EPSG:n``; CRS84 and its aliases are WGS 84.
 _EPSG = re.compile(r"(?:urn:ogc:def:crs:EPSG::|EPSG:)(\d{4,6})$", re.IGNORECASE)
 _CRS84 = ("urn:ogc:def:crs:OGC:1.3:CRS84", "urn:ogc:def:crs:OGC::CRS84", "http://www.opengis.net/def/crs/OGC/1.3/CRS84")
+#: The fields a layer may have and the length of a name: a GeoPackage is held to SQLite's 2000 columns, a GeoJSON
+#: file to these, so that a file cannot make every request on the project parse a huge list (review M2).
+MAX_FIELDS = 1000
+MAX_NAME = 256
 GEOMETRIES = frozenset(
     {"Point", "MultiPoint", "LineString", "MultiLineString", "Polygon", "MultiPolygon", "GeometryCollection"}
 )
@@ -45,7 +49,9 @@ def srid_of(document: dict[str, Any]) -> int:
 def read(path: Path, name: str) -> tuple[Layer, Iterator[tuple[int, dict[str, Any], str | None]]]:
     """The file's one layer, named ``name``, and its features: id, properties and geometry as GeoJSON text."""
     try:
-        document = json.loads(path.read_bytes())
+        document = json.loads(path.read_bytes(), parse_constant=_no_constant)
+    except NotAGeoPackage:
+        raise
     except (ValueError, RecursionError) as exc:
         raise NotAGeoPackage(f"not GeoJSON: {type(exc).__name__}") from None
     if not isinstance(document, dict):
@@ -69,8 +75,16 @@ def read(path: Path, name: str) -> tuple[Layer, Iterator[tuple[int, dict[str, An
             raise NotAGeoPackage("not GeoJSON: a geometry of an unknown type")
         if geometry is not None:
             kinds.add(str(geometry["type"]))
-        for key, value in (feature.get("properties") or {}).items():
+        properties = feature.get("properties") or {}
+        if not isinstance(properties, dict):
+            raise NotAGeoPackage("not GeoJSON: a feature's properties are no object")
+        _no_nul(properties)
+        for key, value in properties.items():
+            if len(str(key)) > MAX_NAME:
+                raise NotAGeoPackage(f"a property's name is longer than {MAX_NAME} characters")
             fields.setdefault(str(key), _type(value))
+            if len(fields) > MAX_FIELDS:
+                raise NotAGeoPackage(f"the file has more than {MAX_FIELDS} fields")
     layer = Layer(
         name=name,
         title=document.get("name") if isinstance(document.get("name"), str) else None,
@@ -90,6 +104,27 @@ def read(path: Path, name: str) -> tuple[Layer, Iterator[tuple[int, dict[str, An
             yield fid, dict(properties), json.dumps(geometry) if geometry is not None else None
 
     return layer, rows()
+
+
+def _no_constant(name: str) -> Any:
+    """NaN and the infinities are no JSON (RFC 8259), and PostgreSQL's jsonb refuses them."""
+    raise NotAGeoPackage(f"not GeoJSON: {name} is no number")
+
+
+def _no_nul(value: Any, depth: int = 0) -> None:
+    """A NUL in a text, which jsonb cannot hold, is refused here rather than by the database."""
+    if depth > 64:
+        raise NotAGeoPackage("not GeoJSON: properties nest too deep")
+    if isinstance(value, str):
+        if "\x00" in value:
+            raise NotAGeoPackage("not GeoJSON: a text holds a NUL character")
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            _no_nul(key, depth + 1)
+            _no_nul(item, depth + 1)
+    elif isinstance(value, list):
+        for item in value:
+            _no_nul(item, depth + 1)
 
 
 def _type(value: Any) -> str:

@@ -130,6 +130,7 @@ def serve(
     """Start the HTTP server with uvicorn."""
     import uvicorn
 
+    _not_dumpable()
     if role is not None:  # the application reads it from the environment, as uvicorn imports it
         os.environ["OPENCDE_ROLES"] = json.dumps([part.strip() for part in role.split(",") if part.strip()])
     settings = _settings()  # fail fast on bad configuration, before the socket opens
@@ -159,6 +160,21 @@ def serve(
         server_header=False,
         log_config=None,
     )
+
+
+def _not_dumpable() -> None:
+    """On Linux, make the server's process not dumpable, so that a worker of the same user cannot read its memory or
+    its environment through /proc (its database password, its secret key), should a file made to take over a reader
+    succeed (the security review's M3). Nothing elsewhere."""
+    if not sys.platform.startswith("linux"):
+        return
+    import ctypes
+
+    try:
+        libc = ctypes.CDLL(None, use_errno=True)
+        libc.prctl(4, 0, 0, 0, 0)  # PR_SET_DUMPABLE = 4, 0: not dumpable
+    except (OSError, AttributeError):
+        typer.secho("NOTE    the server's process could not be made non-dumpable", err=True)
 
 
 def _interactive() -> bool:

@@ -12,6 +12,7 @@ the place it was found. Nothing of the text reaches SQL but the parameters: the 
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 from typing import Any
@@ -19,6 +20,7 @@ from typing import Any
 MAX_LENGTH = 4096
 MAX_TERMS = 200
 MAX_DEPTH = 16
+MAX_NUMBER = 40
 COMPARISONS = ("<>", "<=", ">=", "=", "<", ">")
 KEYWORDS = frozenset({"AND", "OR", "NOT", "IS", "NULL", "TRUE", "FALSE"})
 
@@ -105,6 +107,8 @@ class _Reader:
         return left
 
     def negation(self, depth: int) -> tuple:
+        if depth > MAX_DEPTH:
+            raise FilterError(f"the filter nests deeper than {MAX_DEPTH}")
         if self.keyword("NOT"):
             return ("not", self.negation(depth + 1))
         token = self.peek()
@@ -149,7 +153,11 @@ class _Reader:
         if token.kind == "string":
             return token.text[1:-1].replace("''", "'")
         if token.kind == "number":
+            if len(token.text) > MAX_NUMBER:
+                raise FilterError(f"a number longer than {MAX_NUMBER} characters at character {token.at + 1}")
             number = float(token.text)
+            if not math.isfinite(number):
+                raise FilterError(f"a number too large at character {token.at + 1}")
             return int(number) if number.is_integer() and re.fullmatch(r"-?\d+", token.text) else number
         if token.kind == "word" and token.text.upper() in ("TRUE", "FALSE"):
             return token.text.upper() == "TRUE"

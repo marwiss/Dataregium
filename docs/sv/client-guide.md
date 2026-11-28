@@ -371,14 +371,17 @@ filerna `left_out`; `DELETE` avslutar speglingen. En server utan den svarar
 
 När `git.remote.github_app` är `true` har servern en GitHub App
 (`OPENCDE_GIT_GITHUB_APP_ID` och `OPENCDE_GIT_GITHUB_APP_KEY_FILE`), och en
-administratör, inloggad de senaste tio minuterna med scopet `admin`, kan i
-stället koppla ett projekt till ett repo där appen är installerad:
+administratör som också förvaltar projektet, inloggad de senaste tio minuterna
+med scopet `admin`, kan i stället koppla det till ett repo där appen är
+installerad:
 `PUT /manage/1.0/projects/{id}/remote/github-app` med `url`, `expires_at`,
 `max_file_bytes` och `acknowledged: true`, men ingen token. Varje push ber då
-GitHub om en token för appens installation för bara det repot, som gäller en
-timme och aldrig sparas. Bara en administratör gör det, eftersom appen kan skriva
-i varje repo den är installerad på; `GET` visar `auth` som `github-app` eller
-`token`.
+GitHub om en token för appens installation för bara det repot, som aldrig
+sparas och lämnas tillbaka när pushen är klar. Bara en administratör gör det,
+eftersom appen kan skriva i varje repo den är installerad på; `GET` visar `auth`
+som `github-app` eller `token`. Nyckeln hör bara hemma i OpenCDE-serverns
+process: en process som kör geodatamodulen, som läser användarnas filer, vägrar
+starta där den kan läsa nyckeln.
 
 En version som rymmer en IFC-modell kan också få namngivna frågor, som dess
 våningar, rummens area eller en egenskaps värde. Det är ett tillägg som svarar

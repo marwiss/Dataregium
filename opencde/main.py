@@ -110,6 +110,11 @@ def create_app(settings: Settings | None = None, *, startup_wait_seconds: float 
     log = get_logger(__name__)
     core = settings.serves("core")
     modules = served(settings)
+    key = settings.git_github_app_key_file
+    if settings.serves("geo") and key is not None and key.exists():
+        # The geodata module reads users' files; the process that does must not be able to read the GitHub App's key,
+        # which may write to every repository the app is installed on (the security review's M3).
+        raise RuntimeError("the geodata module runs in a process without the GitHub App's key: OPENCDE_ROLES apart")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:

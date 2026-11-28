@@ -113,6 +113,13 @@ async def read_version(postgres: Postgres, storage: LocalStorage, settings: Sett
             await postgres.execute(FAILED, version["id"], str(exc)[:500], now_iso())
             log.warning("geo_import_failed", version_id=version["id"], error_type=type(exc).__name__)
             return False
+        except Exception as exc:  # the database refused the file's content: its code alone, never its words
+            code = getattr(exc, "sqlstate", None) or type(exc).__name__
+            await postgres.execute(
+                FAILED, version["id"], f"the database refused the file's content ({code})", now_iso()
+            )
+            log.warning("geo_import_refused", version_id=version["id"], error_type=type(exc).__name__)
+            return False
     await postgres.execute(DONE, version["id"], layers, features, now_iso())
     log.info("geo_imported", version_id=version["id"], layers=layers, features=features)
     return True
@@ -130,7 +137,7 @@ async def _worker(source: Path, target: Path, settings: Settings, file_name: str
         str(settings.geo_import_memory_mb),
         "--max-features",
         str(settings.geo_max_features),
-        *(["--format", "geojson", "--name", Path(file_name).stem[:200] or "features"] if geojson else []),
+        *(["--format=geojson", f"--name={Path(file_name).stem[:200] or 'features'}"] if geojson else []),
     ]
     process = await asyncio.create_subprocess_exec(
         *command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, env=worker_environment()

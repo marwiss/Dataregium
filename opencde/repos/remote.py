@@ -29,7 +29,7 @@ from urllib.parse import urlsplit
 from opencde import audit
 from opencde.logging import get_logger
 from opencde.repos.git import MAIN, PROPOSALS, SHA, Git, GitError
-from opencde.repos.github_app import AppRefused, installation_token
+from opencde.repos.github_app import AppRefused, installation_token, revoke
 from opencde.repos.writer import trailers
 from opencde.timeutil import later_iso, now_iso
 
@@ -321,14 +321,19 @@ async def push_round(
             continue
         try:
             await asyncio.to_thread(check_url, url, hosts)
-            if row.get("auth") == "github-app":
+            lent = row.get("auth") == "github-app"
+            if lent:
                 if app is None:
                     raise RemoteRefused("the server's GitHub App is not configured")
                 token = await installation_token(app[0], app[1], url)
             else:
                 token = unseal(secret, row["token"])
-            mirrored = await mirror(git, repository, now, int(row["max_file_bytes"]))
-            after, changed = await push(slow, repository, url, token, mirrored, row["pushed"] or {})
+            try:
+                mirrored = await mirror(git, repository, now, int(row["max_file_bytes"]))
+                after, changed = await push(slow, repository, url, token, mirrored, row["pushed"] or {})
+            finally:
+                if lent:  # the app's token goes back at once rather than living out its hour (review L5)
+                    await revoke(token)
         except Exception as exc:  # one project's failure is its own; the round goes on
             known = GitError | RemoteRefused | AppRefused
             text = str(exc)[:300] if isinstance(exc, known) else f"{type(exc).__name__}"

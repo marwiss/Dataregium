@@ -364,14 +364,17 @@ ends the mirror. A server without it answers `404`.
 
 When `git.remote.github_app` is `true`, the server has a GitHub App
 (`OPENCDE_GIT_GITHUB_APP_ID` and `OPENCDE_GIT_GITHUB_APP_KEY_FILE`), and an
-administrator, signed in within the last ten minutes with the `admin` scope, can
-connect a project to a repository the app is installed on instead:
+administrator who also manages the project, signed in within the last ten
+minutes with the `admin` scope, can connect it to a repository the app is
+installed on instead:
 `PUT /manage/1.0/projects/{id}/remote/github-app` with `url`, `expires_at`,
 `max_file_bytes` and `acknowledged: true`, but no token. Each push then asks
 GitHub for a token of the app's installation for that repository alone, which
-lasts an hour and is never kept. Only an administrator does this, since the app
-may write to every repository it is installed on; `GET` shows `auth` as
-`github-app` or `token`.
+is never kept and is given back once the push is done. Only an administrator
+does this, since the app may write to every repository it is installed on;
+`GET` shows `auth` as `github-app` or `token`. The key belongs only in the
+process of the OpenCDE server: a process that serves the geodata module, which
+reads users' files, refuses to start where it can read the key.
 
 A version that holds an IFC model can also be asked named queries, such as its
 storeys, the areas of its spaces or the value of a property: an extension that

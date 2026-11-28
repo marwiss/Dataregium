@@ -184,13 +184,17 @@ async def set_project_app_remote(
     body: AppRemoteSettings,
     settings: SettingsDep,
     postgres: PostgresDep,
+    users: UsersDep,
     audit_log: AuditLogDep,
 ) -> dict[str, Any]:
     """Only an administrator, signed in within the last ten minutes with the admin scope, connects a project through
-    the app: the app may write to every repository it is installed on, so a project's manager never chooses one."""
+    the app: the app may write to every repository it is installed on, so a project's manager never chooses one. The
+    administrator must manage the project too, since a server's administrator does not see its projects' content as
+    such (B-85): sending its history to GitHub is the project's decision."""
     if not settings.github_app_on:
         raise HTTPException(404, "This server has no GitHub App for its mirrors")
     remotes = _remotes(settings, postgres)
+    await _managed(users, principal, project_id)
     expires_at = _expires_at(body.expires_at)
     try:
         url = await asyncio.to_thread(check_url, body.url, settings.git_remote_hosts)

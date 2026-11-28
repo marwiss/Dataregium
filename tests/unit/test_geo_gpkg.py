@@ -138,3 +138,24 @@ def test_the_worker_reads_a_geojson_file_when_told_so(tmp_path: Path, capsys: py
     assert json.loads(capsys.readouterr().out.strip().splitlines()[-1]) == {"ok": True, "layers": 1, "features": 2}
     records = [json.loads(line) for line in target.read_text(encoding="utf-8").splitlines()]
     assert records[0]["layer"]["srid"] == 3006 and [r["g"][0] for r in records[1:]] == [1, 2]
+
+
+def test_a_geojson_file_with_what_jsonb_cannot_hold_or_too_many_fields_is_refused(tmp_path: Path) -> None:
+    """The security review's M1 and M2: NaN, a NUL in a text and a flood of fields are refused by the reader, before
+    the database or a request ever meets them."""
+    from opencde.geo import geojson
+
+    def feature(properties: str) -> bytes:
+        head = '{"type":"Feature","geometry":{"type":"Point","coordinates":[13,55]},"properties":'
+        return (head + properties + "}").encode()
+
+    many = "{" + ",".join(f'"f{n}": 1' for n in range(geojson.MAX_FIELDS + 1)) + "}"
+    for content, words in (
+        (feature('{"a": NaN}'), "NaN"),
+        (feature('{"a": "x\\u0000y"}'), "NUL"),
+        (feature(many), "fields"),
+        (feature('{"' + "n" * 300 + '": 1}'), "longer"),
+    ):
+        (tmp_path / "w.geojson").write_bytes(content)
+        with pytest.raises(gpkg.NotAGeoPackage, match=words):
+            geojson.read(tmp_path / "w.geojson", "w")

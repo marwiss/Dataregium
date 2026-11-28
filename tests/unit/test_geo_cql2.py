@@ -40,6 +40,9 @@ def test_comparisons_and_logic_become_parameters_and_jsonb() -> None:
         " OR ".join(["namn = 'x'"] * 300),
         "namn = '" + "x" * 5000 + "'",
         "namn = 'unterminated",
+        "NOT " * 40 + "namn = 'x'",
+        "antal = 1e999",
+        "antal = " + "9" * 50,
     ],
 )
 def test_anything_else_is_refused(text: str) -> None:

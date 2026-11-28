@@ -96,6 +96,19 @@ async def installation_token(
     return token
 
 
+async def revoke(token: str, *, transport: httpx.AsyncBaseTransport | None = None) -> None:
+    """Give an installation's token back once its push is done, so that it does not live out its hour. A failure
+    is nothing to stop for: the token ends within the hour anyway."""
+    headers = {"Authorization": f"Bearer {token}", **HEADERS}
+    try:
+        async with httpx.AsyncClient(
+            base_url=API, timeout=TIMEOUT, follow_redirects=False, transport=transport
+        ) as client:
+            await client.delete("/installation/token", headers=headers)
+    except httpx.HTTPError:
+        return
+
+
 def _number(body: Any, key: str) -> int:
     value = body.get(key) if isinstance(body, dict) else None
     if not isinstance(value, int):

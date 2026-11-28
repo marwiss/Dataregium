@@ -11,6 +11,9 @@
 services:
   store:
     image: docker.io/postgis/postgis:17-3.5-alpine@sha256:894f570c0cf0664ed5576a8fd5d5bfb8fb1b19d592885b686c3a88c8bd90c41f
+    networks:
+      - internal
+      - geo
 
   api:
     # The core and the OpenCDE server; compose.roles.yaml after this file gives it the core alone.
@@ -36,7 +39,7 @@ services:
     volumes:
       - api-data:/data:ro  # it reads the geodata files the OpenCDE server stored, and writes none
     networks:
-      - internal
+      - geo  # PostgreSQL and the proxy alone: a reader taken over has no way out (the security review's M3)
     expose:
       - "8000"
     read_only: true
@@ -53,3 +56,10 @@ services:
       - geo
     environment:
       OPENCDE_GEO_UPSTREAM: geo:8000
+    networks:
+      - internal
+      - geo
+
+networks:
+  geo:
+    internal: true

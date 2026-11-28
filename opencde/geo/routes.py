@@ -55,12 +55,14 @@ JSON_SCHEMA_TYPES = {"INTEGER": "integer", "INT": "integer", "BIGINT": "integer"
 OTHER_PARAMETERS = frozenset({"f"})
 ONE_PARAMETERS = frozenset({"f", "version"})
 FORMATS = frozenset({"json", "geojson"})
+#: A feature's id: an ASCII whole number within PostgreSQL's bigint.
+_FEATURE_ID = re.compile(r"[0-9]{1,18}")
 _COLLECTION = re.compile(r"^(?P<document>[0-9a-fA-F-]{36})\.(?P<layer>.+)$")
 
 #: The layers of the latest version the module has read of each document of the project, if the caller is a member.
 LAYERS = """
 SELECT l.id, l.document_id, l.version_index, l.name, l.title, l.srid, l.geometry_type, l.bbox, l.feature_count,
-       l.fid_key, l.fields,
+       l.fid_key,
        d.title AS document_title
 FROM memberships m
 JOIN geo.layers l ON l.project_id = m.project_id
@@ -124,6 +126,21 @@ def _project(project_id: str) -> str:
 
 def _base(settings: Any, project_id: str) -> str:
     return f"{settings.public_url.rstrip('/')}/geo/1.0/projects/{project_id}"
+
+
+#: A layer's heaviest questions (a page of a large layer, a count with a filter, a tile) end after this long, so
+#: that a member's requests cannot hold the database the core shares (review L3).
+STATEMENT_TIMEOUT = "SET LOCAL statement_timeout = '15s'"
+
+
+async def bounded(database: Postgres, *asked: Any) -> list[Any]:
+    """Each of ``asked`` (a function of the transaction) in one transaction under ``STATEMENT_TIMEOUT``."""
+
+    async def work(tx: Any) -> list[Any]:
+        await tx.execute(STATEMENT_TIMEOUT)
+        return [await ask(tx) for ask in asked]
+
+    return await database.write(work)
 
 
 def _database(postgres: Postgres | None) -> Postgres:
@@ -230,7 +247,7 @@ async def _layer(
         raise HTTPException(404, "Project not found")
     layer = (
         await database.one(LAYER, user_id, project_id, normalize_guid(found["document"]), found["layer"], version)
-        if found is not None
+        if found is not None and is_uuid(found["document"])
         else None
     )
     if layer is None:
@@ -376,8 +393,11 @@ async def items(
             condition_for_listing = " AND " + cql2.checked(cql2.to_sql(tree, listing))
         except cql2.FilterError as exc:
             raise HTTPException(400, f"filter: {exc}") from None
-    matched = await database.one(COUNT + condition, *counting)
-    rows = await database.run(ITEMS + condition_for_listing + " ORDER BY fid OFFSET $3 LIMIT $4", *listing)
+    matched, rows = await bounded(
+        database,
+        lambda tx: tx.one(COUNT + condition, *counting),
+        lambda tx: tx.run(ITEMS + condition_for_listing + " ORDER BY fid OFFSET $3 LIMIT $4", *listing),
+    )
     total = int(matched["n"]) if matched else 0
     href = f"{_base(settings, project_id)}/collections/{_collection_id(layer)}/items"
     kept = [f"bbox={bbox}" if bbox else "", _version(version)]
@@ -459,7 +479,7 @@ async def item(
     _checked(request, ONE_PARAMETERS)
     project_id = _project(project_id)
     layer = await _layer(postgres, principal.user_id, project_id, collection_id, version)
-    if not feature_id.isdigit():
+    if not _FEATURE_ID.fullmatch(feature_id):
         raise HTTPException(404, "Feature not found")
     row = await _database(postgres).one(ITEM, layer["id"], int(feature_id))
     if row is None:

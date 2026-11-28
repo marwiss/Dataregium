@@ -68,6 +68,14 @@ are in the commit history.
   it reads each version of a GeoPackage document into its layers and serves them as OGC API - Features - Part 1,
   read-only, under `/geo/1.0/projects/{project_id}/`, with a token of the Documents scope; the capabilities name it in
   `extensions.geo`.
+- The geodata module also reads GeoJSON files (in CRS84, or in the EPSG code an older file names), keeps every version
+  read (`?version=`, with links between the versions and to the Documents API), filters the items with Basic CQL2 on
+  the layer's queryables, and serves each layer as vector tiles (OGC API - Tiles, MVT in WebMercatorQuad) with a rate
+  limit of their own (`OPENCDE_RATE_LIMIT_TILES`).
+- A project's mirror can push through the server's GitHub App (`OPENCDE_GIT_GITHUB_APP_ID`,
+  `OPENCDE_GIT_GITHUB_APP_KEY_FILE`): an administrator who manages the project connects it, and each push gets a
+  token for that repository alone, given back once the push is done. A process that serves the geodata module refuses
+  to start where it could read the app's key.
 - A whole IFC file can be proposed on a base version as a topic's snippet of the type `DataregiumIfcFile`, with the
   base and what made it in the upload's query; it is checked as it is, given back at `…/ifc-proposal/file`, compared
   by its `commit`, and approved as a change set is. The capabilities' `ifc_changes` names it.

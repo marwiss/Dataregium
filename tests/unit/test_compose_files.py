@@ -162,6 +162,8 @@ def test_the_geodata_module_gets_postgis_and_a_service_of_its_own(tmp_path: Path
         services["geo"]["volumes"][0]["read_only"]
         and services["proxy"]["environment"]["OPENCDE_GEO_UPSTREAM"] == "geo:8000"
     )
+    assert list(services["geo"]["networks"]) == ["geo"], "PostgreSQL and the proxy alone, no way out"
+    assert {"geo", "internal"} <= set(services["store"]["networks"]) and "geo" in services["proxy"]["networks"]
     both = _config(tmp_path / "both", "compose.prod.yaml", "compose.geo.yaml", "compose.roles.yaml")
     assert both["api"]["command"][-2:] == ["--role", "core"] and both["cde"]["command"][-2:] == ["--role", "cde"]
     assert both["proxy"]["environment"] == {
