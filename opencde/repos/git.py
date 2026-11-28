@@ -100,6 +100,9 @@ class Logged:
 class Git:
     """The projects' repositories under ``root`` (``<data_dir>/git``), written with ``executable``."""
 
+    #: What a call raises, for the backup, which knows the repositories only by their protocol (ADR 0033).
+    error: type[Exception] = GitError
+
     def __init__(self, root: Path, executable: str = "git", timeout: float = 120.0) -> None:
         self.root = root
         self.executable = executable

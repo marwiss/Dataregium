@@ -34,7 +34,7 @@ import tarfile
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Protocol
 
 from ifc_db.graph import UNIQUE as LIBRARY_UNIQUE
 
@@ -47,7 +47,19 @@ from opencde.timeutil import now_iso
 if TYPE_CHECKING:
     from opencde.postgres.database import Postgres
     from opencde.postgres.from_graph import Gathered
-    from opencde.repos.git import Git
+
+
+class Repositories(Protocol):
+    """The projects' repositories as the backup takes and gives them, one bundle each (ADR 0030): the OpenCDE
+    module's ``opencde.repos.git.Git``, which the core only asks through this (ADR 0033)."""
+
+    #: What the repositories raise when one cannot be made from its bundle.
+    error: type[Exception]
+
+    def projects(self) -> list[str]: ...
+    async def bundle(self, project_id: str, target: Path) -> bool: ...
+    async def unbundle(self, project_id: str, source: Path) -> Path: ...
+
 
 FORMAT = 1
 BATCH = 1000
@@ -134,7 +146,7 @@ async def export(
     *,
     store: Graph | None = None,
     postgres: Postgres | None = None,
-    git: Git | None = None,
+    git: Repositories | None = None,
 ) -> Manifest:
     """Write ``nodes.jsonl.gz``, ``relationships.jsonl.gz``, ``storage.tar.gz`` and ``manifest.json``: from the IFC
     graph ``graph``, and from the ``store`` when it is another graph, IFC-DB's nodes from the one and the server's
@@ -320,7 +332,7 @@ async def restore(
     *,
     store: Graph | None = None,
     postgres: Postgres | None = None,
-    git: Git | None = None,
+    git: Repositories | None = None,
 ) -> Manifest:
     """Load a backup into an empty database and storage; the caller wipes first when needed. With a ``store`` apart
     from the IFC graph ``graph``, IFC-DB's nodes go to the IFC graph and every other node to the store, whichever
@@ -354,10 +366,8 @@ async def restore(
     return manifest
 
 
-async def _restore_repos(git: Git, postgres: Postgres, source_dir: Path, bundles: list[str]) -> None:
+async def _restore_repos(git: Repositories, postgres: Postgres, source_dir: Path, bundles: list[str]) -> None:
     """Each bundle back as its project's repository: a name that is a UUID, of a project among the restored rows."""
-    from opencde.repos.git import GitError
-
     known = {row["project_id"] for row in await postgres.run("SELECT project_id FROM projects")}
     for name in bundles:
         project_id = name.removeprefix(f"{REPOS}/").removesuffix(".bundle")
@@ -365,7 +375,7 @@ async def _restore_repos(git: Git, postgres: Postgres, source_dir: Path, bundles
             raise BackupError(f"unexpected repository in the backup: {name!r}")
         try:
             await git.unbundle(project_id, source_dir / name)
-        except GitError as exc:
+        except git.error as exc:
             raise BackupError(f"{name} could not be restored: {exc}") from None
 
 
