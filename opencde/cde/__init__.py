@@ -44,6 +44,7 @@ from opencde.repos.upkeep import upkeep
 from opencde.store.accounts.remotes import PostgresRemotes
 from opencde.store.bcf.postgres import bcf_document_store, topic_store
 from opencde.store.documents.postgres import document_store, prunable_versions
+from opencde.store.jobs.conversions import migrate_models
 from opencde.store.jobs.postgres import conversion_store
 from opencde.store.logbook.postgres import audit_log_store
 
@@ -116,6 +117,14 @@ async def start(state: Any, settings: Settings) -> None:
     state.pushing = None  # the mirrors' pushes to the forges (ADR 0032)
 
 
+async def prepared(state: Any, settings: Settings) -> None:
+    """The models of earlier releases get the server's record, a ``Conversion``, in each graph in use (IFC-DB's
+    F38 a): cheap once done."""
+    if state.uses_graph:
+        for graph in dict.fromkeys(g for g in (state.graph, state.store, state.workcopy) if g is not None):
+            await migrate_models(graph)
+
+
 async def each_round(state: Any, settings: Settings) -> None:
     """Interrupted jobs taken up again, and the repositories' leftovers, branches, old files and mirrors."""
     if state.ifcgraph is not None:
@@ -176,6 +185,7 @@ module = Module(
     upload_prefixes=("/documents/1.0/upload-part/",),
     upload_patterns=(*bcf_router.BINARY_UPLOAD_PATHS, *documents_ui.BROWSER_UPLOAD_PATHS),
     start=start,
+    prepared=prepared,
     stop=stop,
     each_round=each_round,
     deleting_project=deleting_project,

@@ -53,6 +53,8 @@ class Module:
     upload_patterns: tuple[str, ...] = ()
     #: Its services on the state, started before the first request and stopped after the last.
     start: Hook | None = None
+    #: What it does once the databases answer and have their schema and migrations, before the first request.
+    prepared: Hook | None = None
     stop: Hook | None = None
     #: Its part of each round of the cleaner.
     each_round: Hook | None = None

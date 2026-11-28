@@ -174,6 +174,9 @@ def create_app(settings: Settings | None = None, *, startup_wait_seconds: float 
             if app.state.postgres is not None:
                 await wait_for_postgres(app.state.postgres, startup_wait_seconds)
                 await migrate(app.state.postgres)
+            for module in modules:
+                if module.prepared is not None:
+                    await module.prepared(app.state, settings)
             cleaner.start()
         try:
             yield

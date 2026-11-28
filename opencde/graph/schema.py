@@ -15,7 +15,6 @@ from ifc_db.graph import ensure_schema
 
 from opencde.graph.graph import Graph
 from opencde.logging import get_logger
-from opencde.store.jobs.conversions import migrate_models
 
 log = get_logger(__name__)
 
@@ -198,5 +197,4 @@ async def apply_schema(graph: Graph) -> int:
     (log.info if changed else log.debug)("schema_applied", dialect=dialect.name.value, changed=changed)
     await relabel_after_the_rename(graph)
     await drop_same_as(graph)
-    await migrate_models(graph)
     return changed
