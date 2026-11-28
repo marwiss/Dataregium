@@ -435,8 +435,17 @@ en samling, dess objekt eller ett objekt läser den versionen (Documents API:s
 version i Documents API; ett svar på `?version=` får sparas en timme.
 `fid_stable` säger om ett objekts `id` är filens egen nyckel, som det behåller
 från version till version så länge verktyget som skriver filen gör det, eller
-ett radnummer. En frågeparameter som API:et inte definierar, som `filter`, ger
+ett radnummer. En frågeparameter som API:et inte definierar ger
 400, och ett projekt som anroparen inte är medlem i 404.
+
+`…/collections/{collection}/queryables` ger lagrets fält som JSON Schema, och
+objekten tar `filter`, ett villkor i Basic CQL2 som text
+(`filter-lang=cql2-text`) på dem: jämförelser (`=`, `<>`, `<`, `<=`, `>`, `>=`)
+med en sträng, ett tal, `TRUE` eller `FALSE`, `IS [NOT] NULL`, `AND`, `OR`, `NOT`
+och parenteser, som `dokumentavsnitt = 'natur' AND NOT (namn IS NULL)`. Ett namn
+som inte är en queryable, något utöver Basic CQL2, eller ett filter över 4096
+tecken, 200 termer eller 16 nivåer ger 400; servern gör om filtret till bara
+parametrar, aldrig till SQL-text.
 
 Varje samling har också vektorplattor, OGC API - Tiles i WebMercatorQuad:
 `…/collections/{collection}/tiles/WebMercatorQuad` är plattsetets metadata, med
@@ -459,16 +468,6 @@ När operatören har slagit på begärandeloggen (`OPENCDE_REQUEST_LOG_ENABLED`,
 ett tillägg utanför specifikationerna) kan en administratör se serversidan av
 varje anrop på `/admin/requests`, och en administrationsklient kan läsa samma
 poster som JSON:
-Varje samling har också vektorplattor, OGC API - Tiles i WebMercatorQuad:
-`…/collections/{collection}/tiles/WebMercatorQuad` är plattsetets metadata, med
-TileJSON:s `minzoom`, `maxzoom`, `bounds` och `vector_layers`, och
-`…/WebMercatorQuad/{tileMatrix}/{tileRow}/{tileCol}` en platta som MVT (nivå
-0–22, en tom platta 204), med lagret namngivet som samlingens lager, `fid` som id
-och egenskaperna som i objekten. En platta har högst 20 000 objekt och säger
-`OGC-Tile-Thinned: true` när de var fler. En platta av den senaste versionen får
-sparas av webbläsaren och frågas om med sin ETag; plattorna har en egen gräns,
-`OPENCDE_RATE_LIMIT_TILES` (3000 per minut och adress).
-
 
 ```http
 GET /admin/api/requests?client_id=<your client id>&since=2026-11-05T10:00:00Z&limit=200

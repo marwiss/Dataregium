@@ -427,8 +427,17 @@ collection, its items or an item reads that version (the Documents API's
 version in the Documents API; an answer to `?version=` may be kept for an hour.
 `fid_stable` says whether an object's `id` is the file's own key, which it keeps
 from version to version while the tool that writes the file does, or a row
-number. A query parameter the API does not define, such as `filter`, answers
+number. A query parameter the API does not define answers
 400, and a project the caller is no member of 404.
+
+`…/collections/{collection}/queryables` gives the layer's fields as a JSON
+Schema, and the items take `filter`, a Basic CQL2 condition in text
+(`filter-lang=cql2-text`) on them: comparisons (`=`, `<>`, `<`, `<=`, `>`, `>=`)
+with a string, a number, `TRUE` or `FALSE`, `IS [NOT] NULL`, `AND`, `OR`, `NOT`
+and parentheses, as `dokumentavsnitt = 'natur' AND NOT (namn IS NULL)`. A name
+that is no queryable, anything beyond Basic CQL2, or a filter over 4096
+characters, 200 terms or 16 levels answers 400; the server turns the filter into
+parameters alone, never into SQL text.
 
 Each collection also has vector tiles, OGC API - Tiles in WebMercatorQuad:
 `…/collections/{collection}/tiles/WebMercatorQuad` is the tileset's metadata,
@@ -451,16 +460,6 @@ When the operator has turned on the request log (`OPENCDE_REQUEST_LOG_ENABLED`,
 an extension outside the specifications), an administrator can see the server
 side of every call at `/admin/requests`, and an administration client can read
 the same entries as JSON:
-Each collection also has vector tiles, OGC API - Tiles in WebMercatorQuad:
-`…/collections/{collection}/tiles/WebMercatorQuad` is the tileset's metadata,
-with TileJSON's `minzoom`, `maxzoom`, `bounds` and `vector_layers`, and
-`…/WebMercatorQuad/{tileMatrix}/{tileRow}/{tileCol}` a tile as MVT (levels 0–22,
-an empty tile 204), its layer named as the collection's layer, `fid` as the id
-and the properties as in the items. A tile holds at most 20,000 objects and says
-`OGC-Tile-Thinned: true` when there were more. A tile of the latest version may
-be kept by the browser and asked again by its ETag; the tiles have their own
-rate limit, `OPENCDE_RATE_LIMIT_TILES` (3000 a minute and address).
-
 
 ```http
 GET /admin/api/requests?client_id=<your client id>&since=2026-11-05T10:00:00Z&limit=200

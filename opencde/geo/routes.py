@@ -16,12 +16,14 @@ from __future__ import annotations
 import json
 import re
 from typing import Annotated, Any
+from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
 from opencde.auth.dependencies import DocumentsPrincipal
 from opencde.deps import PostgresDep, SettingsDep
+from opencde.geo import cql2
 from opencde.ids import is_uuid, normalize_guid
 from opencde.postgres.database import Postgres
 from opencde.timeutil import now_iso
@@ -38,7 +40,18 @@ CONFORMANCE = (  # the Features API's; the tiles' are opencde.geo.tiles.CONFORMA
 DEFAULT_LIMIT = 1000
 MAX_LIMIT = 10_000
 #: The query parameters each kind of answer defines; any other is 400 (Part 1, /req/core/query-param-unknown).
-ITEMS_PARAMETERS = frozenset({"limit", "offset", "bbox", "datetime", "f", "version"})
+ITEMS_PARAMETERS = frozenset({"limit", "offset", "bbox", "datetime", "f", "version", "filter", "filter-lang"})
+#: Features Part 3 and Basic CQL2 in text (F219 c), which the items' ``filter`` reads.
+FILTER_CONFORMANCE = (
+    "http://www.opengis.net/spec/ogcapi-features-3/1.0/conf/queryables",
+    "http://www.opengis.net/spec/ogcapi-features-3/1.0/conf/filter",
+    "http://www.opengis.net/spec/ogcapi-features-3/1.0/conf/features-filter",
+    "http://www.opengis.net/spec/cql2/1.0/conf/basic-cql2",
+    "http://www.opengis.net/spec/cql2/1.0/conf/cql2-text",
+)
+JSON_SCHEMA_TYPES = {"INTEGER": "integer", "INT": "integer", "BIGINT": "integer", "SMALLINT": "integer",
+                     "MEDIUMINT": "integer", "TINYINT": "integer", "REAL": "number", "DOUBLE": "number",
+                     "FLOAT": "number", "BOOLEAN": "boolean"}  # fmt: skip
 OTHER_PARAMETERS = frozenset({"f"})
 ONE_PARAMETERS = frozenset({"f", "version"})
 FORMATS = frozenset({"json", "geojson"})
@@ -47,7 +60,7 @@ _COLLECTION = re.compile(r"^(?P<document>[0-9a-fA-F-]{36})\.(?P<layer>.+)$")
 #: The layers of the latest version the module has read of each document of the project, if the caller is a member.
 LAYERS = """
 SELECT l.id, l.document_id, l.version_index, l.name, l.title, l.srid, l.geometry_type, l.bbox, l.feature_count,
-       l.fid_key,
+       l.fid_key, l.fields,
        d.title AS document_title
 FROM memberships m
 JOIN geo.layers l ON l.project_id = m.project_id
@@ -60,7 +73,7 @@ MEMBER = "SELECT 1 FROM memberships WHERE user_id = $1 AND project_id = $2"
 #: One layer of one document, of a version or of the latest version read, if the caller is a member of its project.
 LAYER = """
 SELECT l.id, l.document_id, l.version_index, l.name, l.title, l.srid, l.geometry_type, l.bbox, l.feature_count,
-       l.fid_key,
+       l.fid_key, l.fields,
        d.title AS document_title
 FROM memberships m
 JOIN geo.layers l ON l.project_id = m.project_id
@@ -75,6 +88,8 @@ SELECT version_index, created_at FROM geo.layers
 WHERE project_id = $1 AND document_id = $2 AND name = $3
 ORDER BY version_index DESC
 """
+#: The objects of the layer ($1) within the box ($2); a filter adds its condition, whose names and values are the
+#: parameters after these: CQL2's tree written with numbers alone, never the filter's text (opencde.geo.cql2).
 COUNT = """
 SELECT count(*) AS n FROM geo.features
 WHERE layer_id = $1 AND ($2::double precision[] IS NULL
@@ -84,7 +99,6 @@ ITEMS = """
 SELECT fid, properties, ST_AsGeoJSON(geom, 9) AS geometry FROM geo.features
 WHERE layer_id = $1 AND ($2::double precision[] IS NULL
       OR geom && ST_MakeEnvelope($2[1], $2[2], $2[3], $2[4], 4326) AND ST_Intersects(geom, ST_MakeEnvelope($2[1], $2[2], $2[3], $2[4], 4326)))
-ORDER BY fid OFFSET $3 LIMIT $4
 """
 ITEM = "SELECT fid, properties, ST_AsGeoJSON(geom, 9) AS geometry FROM geo.features WHERE layer_id = $1 AND fid = $2"
 
@@ -152,6 +166,12 @@ def _collection(base: str, layer: dict[str, Any], asked: int | None = None) -> d
     links = [
         {"rel": "self", "type": "application/json", "href": _with(href, _version(asked)), "title": "This collection"},
         {"rel": "items", "type": GEOJSON, "href": _with(f"{href}/items", _version(asked)), "title": "Its objects"},
+        {
+            "rel": "http://www.opengis.net/def/rel/ogc/1.0/queryables",
+            "type": "application/schema+json",
+            "href": _with(f"{href}/queryables", _version(asked)),
+            "title": "What a filter may name",
+        },
     ]
     links.append(_document_link(base, layer["document_id"], layer["version_index"]))
     versions = layer.get("versions")
@@ -289,7 +309,7 @@ async def conformance(
     await _layers(postgres, principal.user_id, _project(project_id))
     from opencde.geo.tiles import CONFORMANCE as TILES
 
-    return JSONResponse({"conformsTo": [*CONFORMANCE, *TILES]})
+    return JSONResponse({"conformsTo": [*CONFORMANCE, *FILTER_CONFORMANCE, *TILES]})
 
 
 @router.get("/collections", summary="Geodata (extension): the layers")
@@ -336,17 +356,33 @@ async def items(
     offset: Offset = 0,
     bbox: str | None = None,
     version: Version = None,
+    filter_text: Annotated[str | None, Query(alias="filter")] = None,
+    filter_lang: Annotated[str | None, Query(alias="filter-lang")] = None,
 ) -> JSONResponse:
     _checked(request, ITEMS_PARAMETERS)
     project_id = _project(project_id)
     layer = await _layer(postgres, principal.user_id, project_id, collection_id, version)
     box = _bbox(bbox)
     database = _database(postgres)
-    matched = await database.one(COUNT, layer["id"], box)
-    rows = await database.run(ITEMS, layer["id"], box, offset, limit)
+    counting: list[Any] = [layer["id"], box]
+    listing: list[Any] = [layer["id"], box, offset, limit]
+    condition = condition_for_listing = ""
+    if filter_text is not None:
+        if (filter_lang or "cql2-text") != "cql2-text":
+            raise HTTPException(400, "Only filter-lang=cql2-text is offered")
+        try:
+            tree = cql2.parse(filter_text, _queryables(layer))
+            condition = " AND " + cql2.checked(cql2.to_sql(tree, counting))
+            condition_for_listing = " AND " + cql2.checked(cql2.to_sql(tree, listing))
+        except cql2.FilterError as exc:
+            raise HTTPException(400, f"filter: {exc}") from None
+    matched = await database.one(COUNT + condition, *counting)
+    rows = await database.run(ITEMS + condition_for_listing + " ORDER BY fid OFFSET $3 LIMIT $4", *listing)
     total = int(matched["n"]) if matched else 0
     href = f"{_base(settings, project_id)}/collections/{_collection_id(layer)}/items"
     kept = [f"bbox={bbox}" if bbox else "", _version(version)]
+    if filter_text is not None:
+        kept.append(f"filter={quote(filter_text, safe='')}")
     links = [{"rel": "self", "type": GEOJSON, "href": _with(href, f"limit={limit}", f"offset={offset}", *kept)}]
     if offset + len(rows) < total:
         following = _with(href, f"limit={limit}", f"offset={offset + limit}", *kept)
@@ -364,6 +400,47 @@ async def items(
             "links": links,
         },
         media_type=GEOJSON,
+        headers=_kept(version),
+    )
+
+
+def _queryables(layer: dict[str, Any]) -> dict[str, str]:
+    """The layer's fields by name, with their JSON Schema types (Features Part 3)."""
+    fields = layer.get("fields") or []
+    if isinstance(fields, str):
+        fields = json.loads(fields)
+    found: dict[str, str] = {}
+    for field in fields:
+        if isinstance(field, dict) and isinstance(field.get("name"), str):
+            kind = str(field.get("type") or "").upper().split("(")[0].strip()
+            found[field["name"]] = JSON_SCHEMA_TYPES.get(kind, "string")
+    return found
+
+
+@router.get("/collections/{collection_id}/queryables", summary="Geodata (extension): what a filter may name")
+async def queryables(
+    request: Request,
+    project_id: str,
+    collection_id: str,
+    principal: DocumentsPrincipal,
+    postgres: PostgresDep,
+    settings: SettingsDep,
+    version: Version = None,
+) -> JSONResponse:
+    _checked(request, ONE_PARAMETERS)
+    project_id = _project(project_id)
+    layer = await _layer(postgres, principal.user_id, project_id, collection_id, version)
+    href = f"{_base(settings, project_id)}/collections/{_collection_id(layer)}/queryables"
+    return JSONResponse(
+        {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": _with(href, _version(version)),
+            "type": "object",
+            "title": layer["title"] or layer["name"],
+            "properties": {name: {"type": kind} for name, kind in _queryables(layer).items()},
+            "additionalProperties": False,
+        },
+        media_type="application/schema+json",
         headers=_kept(version),
     )
 

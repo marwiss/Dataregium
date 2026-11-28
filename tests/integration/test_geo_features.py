@@ -154,10 +154,7 @@ def test_the_api_refuses_what_it_does_not_define_and_shows_no_one_elses_project(
     cid = f"{document_id}.{LAYER}"
     assert client.get(f"{base}/collections").status_code == 401, "a token, always"
     viewer = login_as(client, world, "viewer").headers
-    assert (
-        client.get(f"{base}/collections/{cid}/items", params={"filter": "namn='Lund'"}, headers=viewer).status_code
-        == 400
-    )
+    assert client.get(f"{base}/collections/{cid}/items", params={"sortby": "namn"}, headers=viewer).status_code == 400
     assert client.get(f"{base}/collections/{cid}/items", params={"bbox": "1,2,3"}, headers=viewer).status_code == 400
     assert client.get(f"{base}/collections/{cid}/items", params={"limit": 0}, headers=viewer).status_code in (400, 422)
     assert client.get(f"{base}/collections", params={"f": "html"}, headers=viewer).status_code == 400
@@ -207,3 +204,37 @@ def test_an_earlier_version_is_read_by_its_number_and_the_versions_link_both_way
     assert client.get(base, params={"version": 9}, headers=headers).status_code == 404
     collections = f"/geo/1.0/projects/{world.project_id}/collections"
     assert client.get(collections, params={"version": 1}, headers=headers).status_code == 400
+
+
+def test_a_filter_in_cql2_text_names_the_queryables_alone(geodata: tuple[TestClient, World, str]) -> None:
+    """F219 c: the queryables are the layer's fields; a Basic CQL2 filter selects on them, and anything else is 400."""
+    client, world, document_id = geodata
+    headers = login_as(client, world, "viewer").headers
+    base = f"/geo/1.0/projects/{world.project_id}/collections/{document_id}.{LAYER}"
+    schema = client.get(f"{base}/queryables", headers=headers)
+    assert schema.headers["content-type"].startswith("application/schema+json")
+    properties = schema.json()["properties"]
+    assert properties["namn"] == {"type": "string"} and "bild" in properties
+    nature = client.get(f"{base}/items", params={"filter": "dokumentavsnitt = 'natur'", "limit": 1}, headers=headers)
+    body = nature.json()
+    assert [f["properties"]["namn"] for f in body["features"]] == ["Lund"] and body["numberMatched"] == 1
+    assert all("filter=" in link["href"] for link in body["links"] if link["rel"] == "self")
+    either = client.get(
+        f"{base}/items",
+        params={"filter": "namn = 'Malmö' OR namn = 'Lund'", "filter-lang": "cql2-text"},
+        headers=headers,
+    )
+    assert either.json()["numberMatched"] == 2
+    none = client.get(f"{base}/items", params={"filter": "NOT (namn IS NOT NULL)"}, headers=headers)
+    assert none.json()["numberMatched"] == 0
+    for bad in ("okänd = 1", "namn = 1; DROP TABLE geo.features", "S_INTERSECTS(geom, POINT(13 55))"):
+        refused = client.get(f"{base}/items", params={"filter": bad}, headers=headers)
+        assert refused.status_code == 400 and refused.json()["message"].startswith("filter:"), bad
+    assert (
+        client.get(
+            f"{base}/items", params={"filter": "namn = 'x'", "filter-lang": "cql2-json"}, headers=headers
+        ).status_code
+        == 400
+    )
+    conforms = client.get(f"/geo/1.0/projects/{world.project_id}/conformance", headers=headers).json()["conformsTo"]
+    assert "http://www.opengis.net/spec/cql2/1.0/conf/basic-cql2" in conforms

@@ -107,7 +107,7 @@ def test_the_geodata_modules_operations_want_a_token_too(tmp_path: Path) -> None
     settings = make_settings(tmp_path, modules=["cde", "geo"], store_url="postgresql://cde@127.0.0.1:9/cde")
     with TestClient(create_app(settings, startup_wait_seconds=0)) as client:
         geo = [(m, p, op) for m, p, op in _operations(client) if p.startswith("/geo/")]
-        assert len(geo) == 12 and all(operation.get("security") for _m, _p, operation in geo)
+        assert len(geo) == 13 and all(operation.get("security") for _m, _p, operation in geo)
         for method, path, _operation in geo:
             response = client.request(method, _filled(path))
             assert response.status_code == 401 and response.json()["code"] == "unauthenticated", (method, path)
