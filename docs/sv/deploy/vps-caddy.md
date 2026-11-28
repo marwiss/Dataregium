@@ -155,3 +155,19 @@ Vad Memgraph gör vid sitt tak står i
 Memgraph: med Neo4j begränsar `NEO4J_HEAP` och `NEO4J_PAGECACHE` databasen
 (512m och 256m som standard, ungefär 1 GB för containern), vilket ryms i 4 GB
 som det är.
+
+## Kärnan och OpenCDE-servern var för sig
+
+I nivå 1 och 2 kan kärnan (inloggningen, kontot, administrationen,
+kapabiliteterna) och OpenCDE-serverns API:er köras som två tjänster av samma
+avbild, mot samma PostgreSQL och samma filer: lägg till
+`docker/compose.roles.yaml` efter `docker/compose.prod.yaml`. Caddy skickar
+API:ernas sökvägar till tjänsten `cde` och allt annat till `api`, på samma
+adress, så att en token eller en session från den ena gäller i den andra. Var
+och en kan då startas om eller få eget minne; i vila tar var och en ungefär 140
+MiB.
+
+```sh
+# .env: COMPOSE_FILE=docker/compose.yaml:docker/compose.prod.yaml:docker/compose.roles.yaml
+docker compose up -d
+```

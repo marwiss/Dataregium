@@ -18,11 +18,28 @@
 		-Server
 	}
 
-	reverse_proxy api:8000 {
-		# Long uploads and keep-alive completion responses.
-		transport http {
-			read_timeout 10m
-			write_timeout 10m
+	# The OpenCDE module's paths go to its process when it runs apart (compose.roles.yaml, ADR 0033); without the
+	# overlay OPENCDE_CDE_UPSTREAM is unset, and one process serves every role.
+	@cde {
+		path /foundation/* /bcf/* /documents/* /mcp /mcp/* /.well-known/oauth-protected-resource/mcp
+		path /manage/1.0/projects/*/teams /manage/1.0/projects/*/teams/* /manage/1.0/projects/*/remote
+		not path /foundation/oauth2/*
+	}
+	handle @cde {
+		reverse_proxy {$OPENCDE_CDE_UPSTREAM:api:8000} {
+			transport http {
+				read_timeout 10m
+				write_timeout 10m
+			}
+		}
+	}
+	handle {
+		reverse_proxy api:8000 {
+			# Long uploads and keep-alive completion responses.
+			transport http {
+				read_timeout 10m
+				write_timeout 10m
+			}
 		}
 	}
 }

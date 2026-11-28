@@ -1,0 +1,47 @@
+# This file was generated with the assistance of an AI coding tool.
+#
+# The core and the OpenCDE module in processes of their own (ADR 0033, F215 b, F217 c), after compose.prod.yaml:
+#   COMPOSE_FILE=docker/compose.yaml:docker/compose.prod.yaml:docker/compose.roles.yaml
+# `api` serves the core (sign-in, OAuth2, the account, the administration, the capabilities, the cleaner's round for
+# the core's rows) and `cde` the OpenCDE server's APIs, against the same PostgreSQL and the same files; Caddy sends
+# each path to its process on one address, so that a token and a session cookie from the one hold in the other. They
+# share OPENCDE_SECRET_KEY through .env. With the server's own data in PostgreSQL only: tiers 1 and 2.
+services:
+  api:
+    command: ["serve", "--host", "0.0.0.0", "--port", "8000", "--role", "core"]
+
+  cde:
+    image: ghcr.io/marwiss/opencdeserver:${OPENCDE_IMAGE_TAG:-0.1.0}
+    pull_policy: always
+    restart: unless-stopped
+    command: ["serve", "--host", "0.0.0.0", "--port", "8000", "--role", "cde"]
+    depends_on:
+      store:
+        condition: service_healthy
+    env_file:
+      - ../.env
+    environment:
+      OPENCDE_ENVIRONMENT: production
+      OPENCDE_TRUSTED_PROXIES: '["172.16.0.0/12", "10.0.0.0/8", "192.168.0.0/16"]'
+      OPENCDE_STORE_URL: "${OPENCDE_STACK_STORE_URL-postgresql://opencde@store:5432/opencde}"
+      OPENCDE_DATA_DIR: /data
+    volumes:
+      - api-data:/data  # the documents, the repositories and the working copies, as the core's process has them
+    networks:
+      - internal
+    expose:
+      - "8000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  proxy:
+    depends_on:
+      - api
+      - cde
+    environment:
+      OPENCDE_CDE_UPSTREAM: cde:8000

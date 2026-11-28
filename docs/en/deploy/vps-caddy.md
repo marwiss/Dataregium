@@ -149,3 +149,18 @@ What Memgraph does at its cap is in
 [local.md](local.md#memgraph-instead-of-neo4j). The overlay is for Memgraph:
 with Neo4j, `NEO4J_HEAP` and `NEO4J_PAGECACHE` bound the database (512m and
 256m by default, about 1 GB for the container), which fits 4 GB as it is.
+
+## The core and the OpenCDE server apart
+
+In tiers 1 and 2 the core (sign-in, the account, the administration, the
+capabilities) and the OpenCDE server's APIs can run as two services of the same
+image, against the same PostgreSQL and files: add `docker/compose.roles.yaml`
+after `docker/compose.prod.yaml`. Caddy sends the APIs' paths to the `cde`
+service and everything else to `api`, on the one address, so a token or a
+session from the one holds in the other. Each can then be restarted or given
+memory of its own; at rest each takes about 140 MiB.
+
+```sh
+# .env: COMPOSE_FILE=docker/compose.yaml:docker/compose.prod.yaml:docker/compose.roles.yaml
+docker compose up -d
+```

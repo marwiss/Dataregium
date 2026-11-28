@@ -131,3 +131,18 @@ def test_an_external_database_leaves_the_container_out(tmp_path: Path) -> None:
     assert "graph" not in services
     assert services["api"]["environment"]["OPENCDE_GRAPH_URI"] == address
     assert services["backup"]["environment"]["OPENCDE_GRAPH_URI"] == address
+
+
+def test_the_roles_run_in_services_of_their_own_behind_one_proxy(tmp_path: Path) -> None:
+    """ADR 0033: with compose.roles.yaml the core and the OpenCDE module are two services of the same image against
+    the same PostgreSQL and files, unpublished, and Caddy sends the module's paths to the one."""
+    services = _config(tmp_path / "roles", "compose.prod.yaml", "compose.roles.yaml")
+    assert services["api"]["command"][-2:] == ["--role", "core"]
+    assert services["cde"]["command"][-2:] == ["--role", "cde"] and "ports" not in services["cde"]
+    assert services["cde"]["image"] == services["api"]["image"]
+    assert services["cde"]["environment"]["OPENCDE_STORE_URL"] == services["api"]["environment"]["OPENCDE_STORE_URL"]
+    assert [v["target"] for v in services["cde"]["volumes"]] == ["/data"]
+    assert services["cde"]["volumes"][0]["source"] == services["api"]["volumes"][0]["source"]
+    assert services["proxy"]["environment"]["OPENCDE_CDE_UPSTREAM"] == "cde:8000"
+    caddyfile = (ROOT / "docker" / "Caddyfile").read_text(encoding="utf-8")
+    assert "{$OPENCDE_CDE_UPSTREAM:api:8000}" in caddyfile, "without the overlay one process serves every path"
