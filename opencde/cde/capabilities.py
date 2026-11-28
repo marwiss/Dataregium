@@ -1,0 +1,195 @@
+# This file was generated with the assistance of an AI coding tool.
+"""The OpenCDE module's part of the capabilities document (ADR 0033): its APIs, its BCF versions and its extensions.
+
+The core's ``opencde.capabilities`` merges it into ``GET /.well-known/dataregium``; the keys are as they were before
+the module was apart, as agreed with Dataspatium.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from opencde.documents.changes import FILE_SNIPPET_TYPE, MAX_CHANGES, OPS_FORM, OPS_TOOLS, SCHEMA_PATH, SNIPPET_TYPE
+from opencde.foundation.routes import BCF_OLDER_VERSION, BCF_VERSION, DOCUMENTS_VERSION, FOUNDATION_VERSION
+from opencde.ifcgraph.diff import MAX_ENTRIES as DIFF_MAX_ENTRIES
+from opencde.ifcgraph.gltf import LODS
+from opencde.ifcgraph.queries import CHANGED_SINCE, QUERIES
+from opencde.ifcgraph.queries import MAX_ROWS as QUERIES_MAX_ROWS
+from opencde.mcp.protocol import PROTOCOL_VERSIONS as MCP_PROTOCOL_VERSIONS
+from opencde.settings import Settings
+from opencde.store.accounts.projects import DEFAULT_AI_POLICY
+
+# The MCP endpoint (ADR 0028): the scopes of its tokens; the revisions it answers are its own (newest first).
+MCP_SCOPES = ("mcp", "mcp:propose")
+
+
+def offered_apis(settings: Settings) -> dict[str, str]:
+    """Each API the server offers with its version (OPENCDE_APIS); for BCF, the newest version on offer."""
+    bcf = next((version for version in (BCF_VERSION, BCF_OLDER_VERSION) if settings.offers(f"bcf-{version}")), None)
+    apis = {"foundation": FOUNDATION_VERSION if settings.offers("foundation") else None, "bcf": bcf}
+    apis["documents"] = DOCUMENTS_VERSION if settings.offers("documents") else None
+    return {api: version for api, version in apis.items() if version}
+
+
+def capabilities(settings: Settings) -> dict[str, Any]:
+    """The module's APIs, BCF versions and extensions."""
+    return {
+        "apis": offered_apis(settings),
+        "bcf_versions": [version for version in (BCF_VERSION, BCF_OLDER_VERSION) if settings.offers(f"bcf-{version}")],
+        "extensions": {
+            "ifcgraph": {
+                "enabled": settings.ifcgraph_enabled,
+                "bolt": (settings.graph_public_bolt_url or None) if settings.uses_graph else None,
+                "workcopy": settings.has_workcopy and settings.ifcgraph_enabled,
+                # the store of the models, for the queries a client offers; none without a graph (tiers 1 and 2)
+                "graph_store": settings.graph_dialect.value if settings.uses_graph else None,
+            },
+            "ifc_queries": (
+                {
+                    "enabled": True,
+                    "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-queries",
+                    "names": [*QUERIES, CHANGED_SINCE],
+                    "max_rows": QUERIES_MAX_ROWS,
+                }
+                if settings.ifcgraph_enabled and settings.offers("documents")
+                else {"enabled": False}
+            ),
+            "ifc_clash": (
+                {
+                    "enabled": True,
+                    "url": "/documents/1.0/projects/{project_id}/ifc-clash",
+                    "modes": ["intersection", "clearance"],
+                    "max_clashes": settings.ifcgraph_clash_max_clashes,
+                }
+                if settings.bim_on and settings.ifcgraph_clash_enabled and settings.offers("documents")
+                else {"enabled": False}
+            ),
+            "publication": (
+                {
+                    "enabled": True,
+                    "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/publication",
+                    "roles": ["manager"],
+                    "formats": ["ifczip", "zip"],
+                }
+                if settings.offers("documents")
+                else {"enabled": False}
+            ),
+            "headless_uploads": {
+                "enabled": settings.offers("documents"),
+                "url": "/documents/1.0/upload-documents",
+                "for": "confidential clients an administrator approved",
+            },
+            "git": (
+                {
+                    "enabled": True,
+                    "ifcmerge": settings.ifcmerge_on,
+                    "max_message": 2000,
+                    "history_url": "/documents/1.0/documents/{document_id}/history",
+                    "commit_url": "/documents/1.0/documents/{document_id}/versions/{version_index}/commit",
+                    "remote": (  # a project's mirror at a forge, set by its managers (ADR 0032)
+                        {
+                            "enabled": True,
+                            "url": "/manage/1.0/projects/{project_id}/remote",
+                            "hosts": settings.git_remote_hosts,
+                        }
+                        if settings.git_remotes_on
+                        else {"enabled": False}
+                    ),
+                }
+                if settings.git_on and settings.offers("documents")
+                else {"enabled": False}
+            ),
+            "ifc_diff": (
+                {
+                    "enabled": True,
+                    "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-diff/{other_index}",
+                    "sides_url": "/documents/1.0/documents/{document_id}/ifc-diff?a={a}&b={b}",
+                    "max_entries": DIFF_MAX_ENTRIES,
+                }
+                if settings.bim_on and settings.offers("documents")
+                else {"enabled": False}
+            ),
+            "ifc_geometry": (
+                {
+                    "enabled": True,
+                    "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-geometry",
+                    "format": "model/gltf-binary",
+                    "lods": list(LODS),
+                }
+                if settings.ifcgraph_enabled and settings.ifcgraph_spatial and settings.offers("documents")
+                else {"enabled": False}
+            ),
+            "ifc_validation": (
+                {
+                    "enabled": True,
+                    "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-validation",
+                    "bsdd": settings.bsdd_enabled,
+                    "rooms": settings.rooms_enabled,
+                }
+                if settings.bim_on and settings.ifcgraph_validate_uploads and settings.offers("documents")
+                else {"enabled": False}
+            ),
+            "ifc_precheck": (
+                {"enabled": True, "url": "/documents/1.0/projects/{project_id}/ifc-precheck"}
+                if settings.bim_on and settings.ifcgraph_validate_uploads and settings.offers("documents")
+                else {"enabled": False}
+            ),
+            "ifc_changes": (
+                {
+                    "enabled": True,
+                    "schema": SCHEMA_PATH,
+                    "snippet_type": SNIPPET_TYPE,
+                    "file_snippet_type": FILE_SNIPPET_TYPE,
+                    "max_changes": MAX_CHANGES,
+                    "tried": settings.bim_on,
+                    "proposal_url": "/bcf/3.0/projects/{project_id}/topics/{topic_guid}/ifc-proposal",
+                    "approve_url": "/bcf/3.0/projects/{project_id}/topics/{topic_guid}/ifc-proposal/approve",
+                    "proposal_file_url": "/bcf/3.0/projects/{project_id}/topics/{topic_guid}/ifc-proposal/file",
+                    "ifc_proposals_url": "/documents/1.0/documents/{document_id}/ifc-proposals",
+                    "ops": ["set", "add", "remove", "delete"],
+                    "ops_form": OPS_FORM,
+                    "ops_tools": list(OPS_TOOLS),
+                    "unreachable_url": "/documents/1.0/projects/{project_id}/ifc-unreachable"
+                    if settings.ifcgraph_enabled
+                    else None,
+                }
+                if settings.offers("documents") and settings.offers("bcf-3.0")
+                else {"enabled": False}
+            ),
+            "ifc_merge": (
+                {
+                    "enabled": True,
+                    "url": "/documents/1.0/projects/{project_id}/ifc-merge",
+                    "report_url": "/documents/1.0/projects/{project_id}/ifc-merge/report",
+                    "prepare_url": "/documents/1.0/projects/{project_id}/ifc-merge/prepare",
+                    "choices": ["a", "b", "new"],
+                    "roles": ["manager"],
+                }
+                if settings.ifcgraph_enabled and settings.offers("documents")
+                else {"enabled": False}
+            ),
+            "ai_policy": (
+                {
+                    "enabled": True,
+                    "url": "/documents/1.0/projects/{project_id}/ai-policy",
+                    "default": DEFAULT_AI_POLICY,
+                }
+                if settings.offers("documents")
+                else {"enabled": False}
+            ),
+            "mcp": (
+                {
+                    "enabled": True,
+                    "url": "/mcp",
+                    "protocol_versions": list(MCP_PROTOCOL_VERSIONS),
+                    "scopes": list(MCP_SCOPES),
+                    "default_ai_policy": DEFAULT_AI_POLICY,
+                    "ai_policy_url": "/documents/1.0/projects/{project_id}/ai-policy"
+                    if settings.offers("documents")
+                    else None,
+                }
+                if settings.mcp_enabled
+                else {"enabled": False}
+            ),
+        },
+    }

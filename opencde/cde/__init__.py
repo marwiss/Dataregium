@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from opencde.bcf import router as bcf_router
 from opencde.bcf import routes_teams
+from opencde.cde.capabilities import capabilities
 from opencde.documents import routes_ai_policy as documents_ai_policy
 from opencde.documents import routes_api as documents_api
 from opencde.documents import routes_changes as documents_changes
@@ -174,4 +175,5 @@ module = Module(
     deleting_project=deleting_project,
     doctor=doctor.checks,
     figures=figures,
+    capabilities=capabilities,
 )

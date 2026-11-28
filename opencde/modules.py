@@ -56,6 +56,8 @@ class Module:
     deleting_project: ProjectDeletion | None = None
     #: Its stores of the administration's figures, by the name the figures give them (``topics``, ``documents``, …).
     figures: Callable[[Graph, Postgres | None, Settings], dict[str, Any]] | None = None
+    #: Its part of the capabilities document: ``apis``, ``bcf_versions`` and ``extensions``, merged into the core's.
+    capabilities: Callable[[Settings], dict[str, Any]] | None = None
     #: Its rows of the doctor, given the settings and the server's PostgreSQL when it has one.
     doctor: Callable[[Settings, Postgres | None], Awaitable[list[Check]]] | None = None
 

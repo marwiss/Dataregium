@@ -43,7 +43,7 @@ flowchart LR
 The core is the users, the projects and their members, the sign-in, the
 administration and the logs, and it is always there. Beside it are modules,
 named in `OPENCDE_MODULES`: today `cde`, the OpenCDE server with the official
-APIs and the extensions beside them (`opencde/cde.py`). A module gives the core
+APIs and the extensions beside them (`opencde/cde/`). A module gives the core
 its routes and its part of the process's life through `opencde/modules.py`, and
 the core never imports a module's code; a unit test keeps that boundary.
 

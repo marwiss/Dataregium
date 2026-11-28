@@ -42,7 +42,7 @@ flowchart LR
 Kärnan är användarna, projekten och deras medlemmar, inloggningen,
 administrationen och loggarna, och den finns alltid. Bredvid den finns moduler,
 som `OPENCDE_MODULES` namnger: i dag `cde`, OpenCDE-servern med de officiella
-API:erna och tilläggen bredvid dem (`opencde/cde.py`). En modul ger kärnan sina
+API:erna och tilläggen bredvid dem (`opencde/cde/`). En modul ger kärnan sina
 rutter och sin del av processens liv genom `opencde/modules.py`, och kärnan
 importerar aldrig en moduls kod; ett enhetsprov vaktar den gränsen.
 
