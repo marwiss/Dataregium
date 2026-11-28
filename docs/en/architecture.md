@@ -38,6 +38,23 @@ flowchart LR
 | Graph layer | The driver, the two database dialects, the schema and what expires | `opencde/graph/` |
 | Pages | Templates, styles, scripts and the language catalogues | `opencde/ui/` |
 
+## The core and the modules
+
+The core is the users, the projects and their members, the sign-in, the
+administration and the logs, and it is always there. Beside it are modules,
+named in `OPENCDE_MODULES`: today `cde`, the OpenCDE server with the official
+APIs and the extensions beside them (`opencde/cde.py`). A module gives the core
+its routes and its part of the process's life through `opencde/modules.py`, and
+the core never imports a module's code; a unit test keeps that boundary.
+
+A process serves the core and every installed module unless
+`opencde serve --role` or `OPENCDE_ROLES` names some, as `--role core` or
+`--role cde`. With the server's own data in PostgreSQL the roles can run in
+processes of their own against the same database: a token or a session cookie
+that one process issued is checked in the database by the others, as long as
+they share `OPENCDE_SECRET_KEY`. A server whose own data is in a graph runs
+every role in one process.
+
 ## The way of a request
 
 1. uvicorn takes the request. It believes `X-Forwarded-For` only from the

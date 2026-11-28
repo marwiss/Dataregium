@@ -398,6 +398,17 @@ class Settings(BaseSettings):
         description="The APIs the server offers. The Foundation API comes with BCF API 3.0 and the Documents API, which "
         'need it. ["bcf-2.1"] makes a server for BCF API 2.1 alone, ["documents"] a document server.',
     )
+    modules: list[Literal["cde"]] = Field(
+        ["cde"],
+        description="The modules installed beside the core (ADR 0033, F215 b): cde is the OpenCDE server, with the "
+        "official APIs and the extensions beside them. The core (users, projects, sign-in, administration) is always "
+        "there.",
+    )
+    roles: list[Literal["core", "cde"]] | None = Field(
+        None,
+        description="What this process serves (ADR 0033, F217 c): the core, or one or more installed modules. Unset, "
+        "it serves the core and every installed module, as one process; `opencde serve --role` sets it.",
+    )
 
     # --- optional modules -------------------------------------------------
     bim_enabled: bool = Field(
@@ -612,6 +623,21 @@ class Settings(BaseSettings):
         return self
 
     @model_validator(mode="after")
+    def _roles_of_the_installed(self) -> Self:
+        """A process serves the core or an installed module, and only with PostgreSQL apart from the rest (ADR 0033):
+        a server whose own data is in a graph runs every role in one process."""
+        if self.roles is None:
+            return self
+        if not self.roles:
+            raise ValueError("OPENCDE_ROLES names at least one role: core or an installed module")
+        missing = [role for role in self.roles if role != "core" and role not in self.modules]
+        if missing:
+            raise ValueError(f"OPENCDE_ROLES names {', '.join(missing)}, which OPENCDE_MODULES does not install")
+        if self.store_url is None and set(self.roles) != {"core", *self.modules}:
+            raise ValueError("the roles run in processes of their own only with the server's own data in PostgreSQL")
+        return self
+
+    @model_validator(mode="after")
     def _within_the_tier(self) -> Self:
         """A function can be off within the tier, never on above it (OB-46 b). Tier 1 offers the Documents API
         unless OPENCDE_APIS says otherwise; going down a tier hides what is above it and keeps its data."""
@@ -750,6 +776,13 @@ class Settings(BaseSettings):
     def is_local(self) -> bool:
         """The engine on a person's own computer (ADR 0023): loopback only, with a Host check."""
         return self.environment == "local"
+
+    def serves(self, role: str) -> bool:
+        """Whether this process serves a role (ADR 0033): the core or an installed module, all of them unless
+        OPENCDE_ROLES names some."""
+        if self.roles is not None:
+            return role in self.roles
+        return role == "core" or role in self.modules
 
     def offers(self, api: str) -> bool:
         """Whether the server offers an API: "bcf-3.0", "bcf-2.1", "documents", or "foundation", which comes with

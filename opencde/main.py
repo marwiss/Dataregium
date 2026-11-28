@@ -2,14 +2,13 @@
 """Application factory.
 
 ``create_app()`` wires settings, logging, middleware, error handling, the
-graph database and the routers together. Routers for the Foundation, BCF and
-Documents APIs and the admin UI are registered here as the stages of the plan
-deliver them.
+databases and the routers together: the core's, when the process serves it, and
+those of the modules it serves (ADR 0033), which the registry in
+:mod:`opencde.modules` gives without the core importing them.
 """
 
 from __future__ import annotations
 
-import asyncio
 import time
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -20,7 +19,6 @@ from fastapi.staticfiles import StaticFiles
 
 from opencde import __version__, capabilities, health
 from opencde.accounts import routes_manage as manage_routes
-from opencde.accounts import routes_remote as remote_routes
 from opencde.accounts import routes_teams as team_routes
 from opencde.admin import api as admin_api
 from opencde.admin import graph_query, routes_requests
@@ -28,7 +26,6 @@ from opencde.admin import router as admin_router
 from opencde.admin.access import install_page_handlers
 from opencde.auth import metadata as oauth2_metadata
 from opencde.auth import routes as oauth2_routes
-from opencde.bcf import router as bcf_router
 from opencde.bootstrap import (
     make_graph,
     make_postgres,
@@ -38,30 +35,11 @@ from opencde.bootstrap import (
     uses_graph,
     wait_for_graph,
 )
-from opencde.documents import routes_ai_policy as documents_ai_policy
-from opencde.documents import routes_api as documents_api
-from opencde.documents import routes_changes as documents_changes
-from opencde.documents import routes_clash as documents_clash
-from opencde.documents import routes_diff as documents_diff
-from opencde.documents import routes_geometry as documents_geometry
-from opencde.documents import routes_history as documents_history
-from opencde.documents import routes_merge as documents_merge
-from opencde.documents import routes_precheck as documents_precheck
-from opencde.documents import routes_proposals as documents_proposals
-from opencde.documents import routes_publication as documents_publication
-from opencde.documents import routes_queries as documents_queries
-from opencde.documents import routes_ui as documents_ui
-from opencde.documents import routes_unreachable as documents_unreachable
-from opencde.documents import routes_validation as documents_validation
 from opencde.errors import install_error_handlers, install_openapi_errors
 from opencde.etag import ETagMiddleware
-from opencde.foundation import routes as foundation_routes
 from opencde.graph.cleanup import ExpiryCleaner
 from opencde.graph.schema import apply_schema
-from opencde.ifcgraph.service import IfcGraphService
 from opencde.logging import configure_logging, get_logger
-from opencde.mcp import auth as mcp_auth
-from opencde.mcp import routes as mcp_routes
 from opencde.middleware import (
     ApiCORSMiddleware,
     BodySizeLimitMiddleware,
@@ -71,19 +49,14 @@ from opencde.middleware import (
     SecurityHeadersMiddleware,
     UnhandledErrorMiddleware,
 )
+from opencde.modules import served
 from opencde.postgres.cleanup import delete_expired as delete_expired_rows
 from opencde.postgres.database import wait_for_postgres
 from opencde.postgres.schema import migrate
 from opencde.ratelimit import PathRateLimitMiddleware, install_rate_limiting
-from opencde.repos.git import Git
-from opencde.repos.reading import prune
-from opencde.repos.remote import push_round
-from opencde.repos.upkeep import upkeep
 from opencde.requestlog import RequestLogMiddleware, RequestLogWriter
 from opencde.settings import LOOPBACK_HOSTS, Settings
-from opencde.store.accounts.remotes import PostgresRemotes
-from opencde.store.documents.postgres import prunable_versions
-from opencde.store.logbook.postgres import audit_log_store, request_log_store
+from opencde.store.logbook.postgres import request_log_store
 from opencde.ui.templating import STATIC_DIR, render
 from opencde.web import account as account_routes
 from opencde.web import routes as web_routes
@@ -136,6 +109,8 @@ def create_app(settings: Settings | None = None, *, startup_wait_seconds: float 
     settings = settings or Settings()
     configure_logging(settings.log_level, settings.log_json)
     log = get_logger(__name__)
+    core = settings.serves("core")
+    modules = served(settings)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
@@ -149,54 +124,21 @@ def create_app(settings: Settings | None = None, *, startup_wait_seconds: float 
         # the IFC graph's connection is made, as the choosers take it, but never connected.
         app.state.uses_graph = uses_graph(settings)
         app.state.storage = make_storage(settings)
-        app.state.git = (  # a repository per project (ADR 0030), with the server's own data in PostgreSQL
-            Git(settings.data_dir / "git", settings.git_path, settings.git_timeout_seconds) if settings.git_on else None
-        )
-        app.state.ifcgraph = (  # the BIM functions, on the files alone without IFC-DB (tier 2, F59)
-            IfcGraphService(
-                app.state.graph if settings.ifcgraph_enabled else None,
-                app.state.storage,
-                settings,
-                workcopy=app.state.workcopy,
-                store=app.state.store,
-                postgres=app.state.postgres,
-                git=app.state.git,
-            )
-            if settings.bim_on
-            else None
-        )
+        # A module's services; a process that serves none of them has none (ADR 0033).
+        app.state.git = app.state.ifcgraph = None
+        for module in modules:
+            if module.start is not None:
+                await module.start(app.state, settings)
 
         async def each_round() -> None:
-            if app.state.postgres is not None:
+            if core and app.state.postgres is not None:
                 await delete_expired_rows(app.state.postgres, storage=app.state.storage)
-            if app.state.ifcgraph is not None:
-                await app.state.ifcgraph.resume_interrupted()
-            if app.state.git is not None:  # the repositories' leftovers, branches and repacking (ADR 0030)
-                trials = app.state.ifcgraph.proposals if app.state.ifcgraph is not None else None
-                await upkeep(app.state.git, trials.open_among if trials is not None else None)
-                postgres = app.state.postgres
-                if settings.git_files_kept_days is not None and postgres is not None:  # F94 c
-                    await prune(
-                        app.state.git,
-                        app.state.storage,
-                        settings.git_files_kept_days,
-                        lambda offset, limit: prunable_versions(postgres, offset, limit),
-                    )
-                pushing = app.state.pushing
-                if settings.git_remotes_on and postgres is not None and (pushing is None or pushing.done()):
-                    app.state.pushing = asyncio.create_task(  # beside the round: a push may take a while
-                        push_round(
-                            app.state.git,
-                            PostgresRemotes(postgres),
-                            settings.secret_key.get_secret_value(),
-                            audit_log_store(app.state.store, postgres),
-                            settings.git_remote_hosts,
-                        )
-                    )
+            for module in modules:
+                if module.each_round is not None:
+                    await module.each_round(app.state, settings)
 
-        app.state.pushing = None  # the mirrors' pushes to the forges (ADR 0032)
         cleaner = ExpiryCleaner(  # what expires is in PostgreSQL when it holds the server's own data
-            app.state.store if app.state.postgres is None else None,
+            app.state.store if app.state.postgres is None and core else None,
             settings.cleanup_interval_seconds,
             app.state.storage,
             each_round=each_round,
@@ -216,6 +158,7 @@ def create_app(settings: Settings | None = None, *, startup_wait_seconds: float 
             graph_dialect=settings.graph_dialect.value if app.state.uses_graph else None,
             graph_database=settings.database_name if app.state.uses_graph else None,
             store="postgres" if app.state.postgres is not None else "graph",
+            roles=[*(["core"] if core else []), *(module.name for module in modules)],
         )
         for old, new in settings.renamed_settings:  # names only: a setting's value can be a secret
             log.warning("setting_renamed", old=old, new=new)
@@ -237,10 +180,9 @@ def create_app(settings: Settings | None = None, *, startup_wait_seconds: float 
             yield
         finally:
             await cleaner.stop()
-            if app.state.pushing is not None:
-                app.state.pushing.cancel()
-            if app.state.ifcgraph is not None:
-                await app.state.ifcgraph.shutdown()
+            for module in reversed(modules):
+                if module.stop is not None:
+                    await module.stop(app.state, settings)
             if app.state.workcopy is not None:
                 await app.state.workcopy.close()
             if app.state.requestlog is not None:
@@ -283,8 +225,10 @@ def create_app(settings: Settings | None = None, *, startup_wait_seconds: float 
     app.add_middleware(ETagMiddleware)
     app.add_middleware(
         ApiCORSMiddleware,
-        include_prefixes=("/foundation/", "/bcf/", "/documents/1.0/", "/admin/api/", "/.well-known/"),
-        exclude_patterns=documents_ui.PAGE_PATHS,
+        include_prefixes=_unique(
+            ("/foundation/", "/admin/api/", "/.well-known/"), *(module.api_prefixes for module in modules)
+        ),
+        exclude_patterns=_unique(*(module.page_patterns for module in modules)),
         allow_private_network=settings.is_local,
         allow_origins=settings.cors_origins,
         allow_credentials=False,
@@ -307,49 +251,23 @@ def create_app(settings: Settings | None = None, *, startup_wait_seconds: float 
     app.add_middleware(
         BodySizeLimitMiddleware,
         max_bytes=settings.max_json_body_bytes,
-        exempt_prefixes=("/documents/1.0/upload-part/",),
-        exempt_patterns=(*bcf_router.BINARY_UPLOAD_PATHS, *documents_ui.BROWSER_UPLOAD_PATHS),
+        exempt_prefixes=_unique(*(module.upload_prefixes for module in modules)),
+        exempt_patterns=_unique(*(module.upload_patterns for module in modules)),
     )
     app.add_middleware(RequestLogMiddleware)  # sees the final status; inside the request id so it can record it
     app.add_middleware(RequestIDMiddleware)
 
     app.include_router(health.router)
-    # Only the APIs the server offers are mounted (OPENCDE_APIS); sign-in under /foundation/oauth2 serves them all.
-    if settings.offers("foundation"):
-        app.include_router(foundation_routes.router)
-    if settings.offers("bcf-3.0"):
-        app.include_router(foundation_routes.alias_router)
+    for module in modules:  # only the APIs the server offers (OPENCDE_APIS); sign-in serves them all
+        for router in module.routers(settings):
+            app.include_router(router)
+    if not core:
+        return app
     app.include_router(oauth2_routes.router)
     app.include_router(oauth2_metadata.router)
-    if settings.mcp_enabled:
-        app.include_router(mcp_auth.router)
-        app.include_router(mcp_routes.router)
-    if settings.offers("bcf-3.0"):
-        app.include_router(bcf_router.v30)
-    if settings.offers("bcf-2.1"):
-        app.include_router(bcf_router.v21)
-    if settings.offers("bcf-3.0") or settings.offers("bcf-2.1"):
-        app.include_router(bcf_router.versions)
-    if settings.offers("documents"):
-        app.include_router(documents_api.router)
-        app.include_router(documents_validation.router)
-        app.include_router(documents_precheck.router)
-        app.include_router(documents_changes.router)
-        app.include_router(documents_proposals.router)
-        app.include_router(documents_diff.router)
-        app.include_router(documents_history.router)
-        app.include_router(documents_geometry.router)
-        app.include_router(documents_queries.router)
-        app.include_router(documents_clash.router)
-        app.include_router(documents_unreachable.router)
-        app.include_router(documents_publication.router)
-        app.include_router(documents_merge.router)
-        app.include_router(documents_ai_policy.router)
-        app.include_router(documents_ui.router)
     app.include_router(web_routes.router)
     app.include_router(account_routes.router)
     app.include_router(manage_routes.router)
-    app.include_router(remote_routes.router)
     app.include_router(team_routes.router)
     if settings.admin_ui_enabled:
         app.include_router(admin_router.router)
@@ -381,3 +299,8 @@ def create_app(settings: Settings | None = None, *, startup_wait_seconds: float 
         )
 
     return app
+
+
+def _unique(*groups: tuple[str, ...]) -> tuple[str, ...]:
+    """The prefixes or patterns of the core and the modules, each once, in order."""
+    return tuple(dict.fromkeys(item for group in groups for item in group))

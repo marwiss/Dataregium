@@ -37,6 +37,22 @@ flowchart LR
 | Graflagret | Drivrutinen, de två databasdialekterna, schemat och det som löper ut | `opencde/graph/` |
 | Sidor | Mallar, stilar, skript och språkkatalogerna | `opencde/ui/` |
 
+## Kärnan och modulerna
+
+Kärnan är användarna, projekten och deras medlemmar, inloggningen,
+administrationen och loggarna, och den finns alltid. Bredvid den finns moduler,
+som `OPENCDE_MODULES` namnger: i dag `cde`, OpenCDE-servern med de officiella
+API:erna och tilläggen bredvid dem (`opencde/cde.py`). En modul ger kärnan sina
+rutter och sin del av processens liv genom `opencde/modules.py`, och kärnan
+importerar aldrig en moduls kod; ett enhetsprov vaktar den gränsen.
+
+En process kör kärnan och varje installerad modul om inte
+`opencde serve --role` eller `OPENCDE_ROLES` namnger några, som `--role core`
+eller `--role cde`. Med serverns egna data i PostgreSQL kan rollerna köras i
+egna processer mot samma databas: en token eller en sessionskaka som en process
+gav prövas i databasen av de andra, så länge de delar `OPENCDE_SECRET_KEY`. En
+server vars egna data ligger i en graf kör varje roll i en process.
+
 ## Ett anrops väg
 
 1. uvicorn tar emot anropet. Den tror på `X-Forwarded-For` bara från proxyerna i

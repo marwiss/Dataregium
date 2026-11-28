@@ -1,0 +1,62 @@
+# This file was generated with the assistance of an AI coding tool.
+"""The core and the modules as roles of a process (ADR 0033, F215 b, F217 c)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
+
+from opencde.main import create_app
+from opencde.modules import load, served
+from tests.conftest import test_settings as make_settings  # aliased so pytest does not collect it as a test
+
+STORE = "postgresql://cde@127.0.0.1:9/cde"
+
+
+def found(tmp_path: Path, **values: object) -> set[str]:
+    """Which of the probes the process answers rather than 404 (a probe that needs a token answers 401)."""
+    settings = make_settings(tmp_path, **values)
+    with TestClient(create_app(settings, startup_wait_seconds=0)) as client:
+        return {path for path in PROBES if client.get(path, follow_redirects=False).status_code != 404}
+
+
+SIGN_IN, CAPABILITIES, HEALTH, INDEX = "/signin", "/.well-known/dataregium", "/healthz", "/"
+BCF, FOUNDATION, ADMIN = "/bcf/3.0/projects", "/foundation/versions", "/admin/api/overview"
+REMOTE = "/manage/1.0/projects/00000000-0000-4000-8000-000000000000/remote"
+PROBES = (SIGN_IN, CAPABILITIES, HEALTH, INDEX, BCF, FOUNDATION, ADMIN, REMOTE)
+
+
+def test_the_opencde_module_is_installed_under_its_entry_point() -> None:
+    module = load("cde")
+    assert module.name == "cde" and "/bcf/" in module.api_prefixes
+    with pytest.raises(LookupError, match="no module named 'nothing'"):
+        load("nothing")
+
+
+def test_by_default_one_process_serves_the_core_and_every_module(tmp_path: Path) -> None:
+    settings = make_settings(tmp_path)
+    assert settings.serves("core") and settings.serves("cde")
+    assert [module.name for module in served(settings)] == ["cde"]
+    assert found(tmp_path) == set(PROBES)
+
+
+def test_the_core_alone_has_the_sign_in_and_the_administration_but_no_api(tmp_path: Path) -> None:
+    assert found(tmp_path, roles=["core"], store_url=STORE) == {SIGN_IN, CAPABILITIES, HEALTH, INDEX, ADMIN}
+
+
+def test_the_opencde_module_alone_has_its_apis_but_no_sign_in(tmp_path: Path) -> None:
+    # The mirror is the module's (ADR 0032): it asks for a token before it says whether it is on.
+    assert found(tmp_path, roles=["cde"], store_url=STORE) == {HEALTH, BCF, FOUNDATION, REMOTE}
+
+
+def test_a_role_must_be_installed_and_split_only_with_postgresql(tmp_path: Path) -> None:
+    with pytest.raises(ValidationError, match="at least one role"):
+        make_settings(tmp_path, roles=[], store_url=STORE)
+    with pytest.raises(ValidationError, match="does not install"):
+        make_settings(tmp_path, roles=["core", "cde"], modules=[], store_url=STORE)
+    with pytest.raises(ValidationError, match="only with the server's own data in PostgreSQL"):
+        make_settings(tmp_path, roles=["core"])
+    assert make_settings(tmp_path, roles=["core", "cde"]).serves("cde")  # every role in one process

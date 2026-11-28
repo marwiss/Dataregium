@@ -14,6 +14,7 @@ opencde cleanup                 delete expired codes, tokens and sessions now
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import secrets
 import sys
@@ -128,10 +129,19 @@ def serve(
     host: Annotated[str, typer.Option(help="Interface to bind. Use 0.0.0.0 inside a container.")] = "127.0.0.1",
     port: Annotated[int, typer.Option(help="TCP port.")] = 8000,
     reload: Annotated[bool, typer.Option(help="Restart on code changes (development only).")] = False,
+    role: Annotated[
+        str | None,
+        typer.Option(
+            help="What this process serves, as core,cde (ADR 0033): the core and the installed modules named; "
+            "all of them unless given or OPENCDE_ROLES names some."
+        ),
+    ] = None,
 ) -> None:
     """Start the HTTP server with uvicorn."""
     import uvicorn
 
+    if role is not None:  # the application reads it from the environment, as uvicorn imports it
+        os.environ["OPENCDE_ROLES"] = json.dumps([part.strip() for part in role.split(",") if part.strip()])
     settings = _settings()  # fail fast on bad configuration, before the socket opens
     if settings.is_local and settings.local_in_container and not in_a_container():
         raise _fail(  # a .env written for the container, on any interface

@@ -67,6 +67,10 @@ postgres = ["asyncpg>=0.31", "cryptography>=46"]
 [project.scripts]
 opencde = "opencde.cli:app"
 
+# The modules beside the core (ADR 0033): a module in a repository of its own registers here too.
+[project.entry-points."dataregium.modules"]
+cde = "opencde.cde:module"
+
 [project.urls]
 Source = "https://github.com/marwiss/Dataregium"
 Issues = "https://github.com/marwiss/Dataregium/issues"

@@ -1,0 +1,155 @@
+# This file was generated with the assistance of an AI coding tool.
+"""The OpenCDE module (ADR 0033): the official APIs and the extensions beside them, as the core serves them.
+
+Foundation, BCF 3.0 and 2.1 and Documents, as OPENCDE_APIS chooses them, with the BIM functions, IFC-DB, the
+projects' repositories and their mirrors, and the MCP endpoint. The entry point ``cde`` in ``dataregium.modules``
+names :data:`module`.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from typing import TYPE_CHECKING, Any
+
+from opencde.accounts import routes_remote
+from opencde.bcf import router as bcf_router
+from opencde.documents import routes_ai_policy as documents_ai_policy
+from opencde.documents import routes_api as documents_api
+from opencde.documents import routes_changes as documents_changes
+from opencde.documents import routes_clash as documents_clash
+from opencde.documents import routes_diff as documents_diff
+from opencde.documents import routes_geometry as documents_geometry
+from opencde.documents import routes_history as documents_history
+from opencde.documents import routes_merge as documents_merge
+from opencde.documents import routes_precheck as documents_precheck
+from opencde.documents import routes_proposals as documents_proposals
+from opencde.documents import routes_publication as documents_publication
+from opencde.documents import routes_queries as documents_queries
+from opencde.documents import routes_ui as documents_ui
+from opencde.documents import routes_unreachable as documents_unreachable
+from opencde.documents import routes_validation as documents_validation
+from opencde.foundation import routes as foundation_routes
+from opencde.ifcgraph.service import IfcGraphService
+from opencde.mcp import auth as mcp_auth
+from opencde.mcp import routes as mcp_routes
+from opencde.modules import Module
+from opencde.repos.git import Git
+from opencde.repos.reading import prune
+from opencde.repos.remote import push_round
+from opencde.repos.upkeep import upkeep
+from opencde.store.accounts.remotes import PostgresRemotes
+from opencde.store.documents.postgres import prunable_versions
+from opencde.store.logbook.postgres import audit_log_store
+
+if TYPE_CHECKING:
+    from fastapi import APIRouter
+
+    from opencde.settings import Settings
+
+
+def routers(settings: Settings) -> list[APIRouter]:
+    """The module's routes: only the APIs the server offers (OPENCDE_APIS), and MCP while it is on."""
+    mounted: list[APIRouter] = []
+    if settings.offers("foundation"):
+        mounted.append(foundation_routes.router)
+    if settings.offers("bcf-3.0"):
+        mounted.append(foundation_routes.alias_router)
+    if settings.mcp_enabled:
+        mounted += [mcp_auth.router, mcp_routes.router]
+    if settings.offers("bcf-3.0"):
+        mounted.append(bcf_router.v30)
+    if settings.offers("bcf-2.1"):
+        mounted.append(bcf_router.v21)
+    if settings.offers("bcf-3.0") or settings.offers("bcf-2.1"):
+        mounted.append(bcf_router.versions)
+    if settings.offers("documents"):
+        mounted += [
+            documents_api.router,
+            documents_validation.router,
+            documents_precheck.router,
+            documents_changes.router,
+            documents_proposals.router,
+            documents_diff.router,
+            documents_history.router,
+            documents_geometry.router,
+            documents_queries.router,
+            documents_clash.router,
+            documents_unreachable.router,
+            documents_publication.router,
+            documents_merge.router,
+            documents_ai_policy.router,
+            documents_ui.router,
+        ]
+    mounted.append(routes_remote.router)  # a project's mirror at a forge (ADR 0032), 404 while it is off
+    return mounted
+
+
+async def start(state: Any, settings: Settings) -> None:
+    """A repository per project (ADR 0030), with the server's own data in PostgreSQL, and the BIM functions, on the
+    files alone without IFC-DB (tier 2, F59)."""
+    state.git = (
+        Git(settings.data_dir / "git", settings.git_path, settings.git_timeout_seconds) if settings.git_on else None
+    )
+    state.ifcgraph = (
+        IfcGraphService(
+            state.graph if settings.ifcgraph_enabled else None,
+            state.storage,
+            settings,
+            workcopy=state.workcopy,
+            store=state.store,
+            postgres=state.postgres,
+            git=state.git,
+        )
+        if settings.bim_on
+        else None
+    )
+    state.pushing = None  # the mirrors' pushes to the forges (ADR 0032)
+
+
+async def each_round(state: Any, settings: Settings) -> None:
+    """Interrupted jobs taken up again, and the repositories' leftovers, branches, old files and mirrors."""
+    if state.ifcgraph is not None:
+        await state.ifcgraph.resume_interrupted()
+    if state.git is None:
+        return
+    trials = state.ifcgraph.proposals if state.ifcgraph is not None else None
+    await upkeep(state.git, trials.open_among if trials is not None else None)
+    postgres = state.postgres
+    if settings.git_files_kept_days is not None and postgres is not None:  # F94 c
+        await prune(
+            state.git,
+            state.storage,
+            settings.git_files_kept_days,
+            lambda offset, limit: prunable_versions(postgres, offset, limit),
+        )
+    pushing = state.pushing
+    if settings.git_remotes_on and postgres is not None and (pushing is None or pushing.done()):
+        state.pushing = asyncio.create_task(  # beside the round: a push may take a while
+            push_round(
+                state.git,
+                PostgresRemotes(postgres),
+                settings.secret_key.get_secret_value(),
+                audit_log_store(state.store, postgres),
+                settings.git_remote_hosts,
+            )
+        )
+
+
+async def stop(state: Any, settings: Settings) -> None:
+    if state.pushing is not None:
+        state.pushing.cancel()
+    if state.ifcgraph is not None:
+        await state.ifcgraph.shutdown()
+
+
+module = Module(
+    name="cde",
+    routers=routers,
+    api_prefixes=("/foundation/", "/bcf/", "/documents/1.0/"),
+    page_patterns=documents_ui.PAGE_PATHS,
+    upload_prefixes=("/documents/1.0/upload-part/",),
+    upload_patterns=(*bcf_router.BINARY_UPLOAD_PATHS, *documents_ui.BROWSER_UPLOAD_PATHS),
+    start=start,
+    stop=stop,
+    each_round=each_round,
+)
