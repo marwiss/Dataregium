@@ -252,7 +252,7 @@ def test_a_merge_that_brings_a_new_finding_is_409(merging: tuple[TestClient, Wor
     assert checked(client, editor, first)["ifc_validation_status"] == ["passed"]
     document_id = first["document_id"]
     shared = "2PairTestGuid000000000"
-    if settings.merge_engine == "ifc3way":  # its rule 9.6 finds the GlobalId twice at the merge already: 412
+    if settings.merge_engine == "ifc3way":  # each side changed a wall's GlobalId: a conflict on each, at once (412)
         one = _propose(
             client,
             world,
@@ -269,7 +269,7 @@ def test_a_merge_that_brings_a_new_finding_is_409(merging: tuple[TestClient, Wor
         refused = client.post(two + "/approve", headers=manager.headers)
         assert refused.status_code == 412 and refused.json()["code"] == "version_conflict", refused.text
         assert {detail["guid"] for detail in refused.json()["conflict_details"]} >= {shared}
-        assert {detail["op"] for detail in refused.json()["conflict_details"]} == {"duplicate"}
+        assert {detail["op"] for detail in refused.json()["conflict_details"]} == {"class"}, "a GlobalId changed"
         return
     one = _propose(
         client,
