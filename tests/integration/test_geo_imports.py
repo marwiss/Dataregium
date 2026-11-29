@@ -146,7 +146,7 @@ async def test_a_file_whose_content_the_database_refuses_fails_with_its_code_alo
     its words, rather than leaving the claim running until the process stops."""
     storage = LocalStorage(tmp_path / "data")
     settings = test_settings(tmp_path, store_url=STORE, modules=["cde", "geo"])
-    data = b'{"type":"Feature","geometry":{"type":"Point","coordinates":"x"},"properties":{"namn":"x"}}'
+    data = b'{"type":"Feature","geometry":{"type":"Point","coordinates":[[1,2]]},"properties":{"namn":"x"}}'
     _project_id, version_id = await _version(postgis, storage, data, "broken.geojson")
     assert await imports.each_round(postgis, storage, settings) == 0
     failed = await postgis.one("SELECT state, error FROM geo.imports WHERE version_id = $1", version_id)

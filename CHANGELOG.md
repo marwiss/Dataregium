@@ -68,7 +68,8 @@ are in the commit history.
   it reads each version of a GeoPackage document into its layers and serves them as OGC API - Features - Part 1,
   read-only, under `/geo/1.0/projects/{project_id}/`, with a token of the Documents scope; the capabilities name it in
   `extensions.geo`.
-- The geodata module also reads GeoJSON files (in CRS84, or in the EPSG code an older file names), keeps every version
+- The geodata module also reads GeoJSON files (in CRS84, or in the EPSG code an older file names; coordinates that are
+  not numbers fail the file), keeps every version
   read (`?version=`, with links between the versions and to the Documents API), filters the items with Basic CQL2 on
   the layer's queryables, and serves each layer as vector tiles (OGC API - Tiles, MVT in WebMercatorQuad) with a rate
   limit of their own (`OPENCDE_RATE_LIMIT_TILES`).

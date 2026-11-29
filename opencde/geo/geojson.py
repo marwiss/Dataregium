@@ -74,6 +74,7 @@ def read(path: Path, name: str) -> tuple[Layer, Iterator[tuple[int, dict[str, An
         if geometry is not None and (not isinstance(geometry, dict) or geometry.get("type") not in GEOMETRIES):
             raise NotAGeoPackage("not GeoJSON: a geometry of an unknown type")
         if geometry is not None:
+            _positions(geometry)
             kinds.add(str(geometry["type"]))
         properties = feature.get("properties") or {}
         if not isinstance(properties, dict):
@@ -104,6 +105,36 @@ def read(path: Path, name: str) -> tuple[Layer, Iterator[tuple[int, dict[str, An
             yield fid, dict(properties), json.dumps(geometry) if geometry is not None else None
 
     return layer, rows()
+
+
+#: How deep a geometry's coordinates may nest: a MultiPolygon's are four levels, a collection adds its own.
+MAX_NESTING = 8
+
+
+def _positions(geometry: dict[str, Any], depth: int = 0) -> None:
+    """A geometry's coordinates are positions of at least two numbers, nested as its type wants at most, for PostGIS
+    reads a string or a boolean there as 0 without a word."""
+    if depth > MAX_NESTING:
+        raise NotAGeoPackage("not GeoJSON: geometries nest too deep")
+    if geometry.get("type") == "GeometryCollection":
+        members = geometry.get("geometries")
+        if not isinstance(members, list):
+            raise NotAGeoPackage("not GeoJSON: a GeometryCollection without geometries")
+        for member in members:
+            if not isinstance(member, dict) or member.get("type") not in GEOMETRIES:
+                raise NotAGeoPackage("not GeoJSON: a geometry of an unknown type")
+            _positions(member, depth + 1)
+        return
+    stack = [(geometry.get("coordinates"), depth)]
+    while stack:
+        value, level = stack.pop()
+        if not isinstance(value, list) or level > MAX_NESTING:
+            raise NotAGeoPackage("not GeoJSON: a geometry's coordinates are no nested lists of numbers")
+        if value and all(isinstance(n, (int, float)) and not isinstance(n, bool) for n in value):
+            if len(value) < 2:
+                raise NotAGeoPackage("not GeoJSON: a position has fewer than two numbers")
+            continue
+        stack.extend((item, level + 1) for item in value)
 
 
 def _no_constant(name: str) -> Any:

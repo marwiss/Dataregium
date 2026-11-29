@@ -166,6 +166,19 @@ def test_a_geojson_file_with_what_jsonb_cannot_hold_or_too_many_fields_is_refuse
         (feature('{"a": "x\\u0000y"}'), "NUL"),
         (feature(many), "fields"),
         (feature('{"' + "n" * 300 + '": 1}'), "longer"),
+        *(
+            # PostGIS reads a string or a boolean among the coordinates as 0 without a word (L-197)
+            (shape.encode(), "numbers|fewer than two|without geometries|nest too deep")
+            for shape in (
+                '{"type":"Feature","geometry":{"type":"Point","coordinates":["a","b"]},"properties":{}}',
+                '{"type":"Feature","geometry":{"type":"Point","coordinates":[true, 1]},"properties":{}}',
+                '{"type":"Feature","geometry":{"type":"Point","coordinates":"x"},"properties":{}}',
+                '{"type":"Feature","geometry":{"type":"LineString","coordinates":[[1,2],[3]]},"properties":{}}',
+                '{"type":"Feature","geometry":{"type":"GeometryCollection"},"properties":{}}',
+                '{"type":"Feature","geometry":{"type":"Point","coordinates":' + "[" * 12 + "1,2" + "]" * 12 + "}"
+                ',"properties":{}}',
+            )
+        ),
     ):
         (tmp_path / "w.geojson").write_bytes(content)
         with pytest.raises(gpkg.NotAGeoPackage, match=words):
