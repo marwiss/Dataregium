@@ -7,6 +7,11 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
+## Unreleased
+
+- `opencde doctor --role` checks only what a process serves. In the geodata module's service beside the
+  OpenCDE server it runs the module's rows and only reads the stored files, which that service mounts read-only.
+
 ## 0.2.0 — 2026-11-29
 
 - Two uploads on the same base version at once no longer both become versions: the document's latest version is

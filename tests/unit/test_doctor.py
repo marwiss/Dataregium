@@ -132,3 +132,30 @@ def test_the_local_engine_is_told_where_it_listens(monkeypatch: pytest.MonkeyPat
     inside = listen_check(settings_for_tests(tmp_path, **local, local_in_container=True))
     assert inside.ok and inside.detail.startswith("on its container's own interfaces")
     assert outside.detail_in("sv").startswith("OPENCDE_LOCAL_IN_CONTAINER är satt")
+
+
+def test_the_command_checks_only_what_its_process_serves(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """ADR 0033: the geodata module's process beside the OpenCDE server runs its own rows and reads the files it is
+    given read-only, without the OpenCDE server's rows (L-216); without --role the process serves everything."""
+    monkeypatch.setenv("OPENCDE_ROLES", "[]")  # recorded, so that what --role sets is undone after the test
+    monkeypatch.delenv("OPENCDE_ROLES")
+    for name, value in {
+        "ENVIRONMENT": "development",
+        "TIER": "bim-gis",
+        "PUBLIC_URL": "http://127.0.0.1:9",
+        "STORE_URL": "postgresql://opencde@127.0.0.1:9/opencde",
+        "GRAPH_CONNECT_TIMEOUT_SECONDS": "1",
+        "MODULES": '["cde","geo"]',
+        "GIT_ENABLED": "true",
+        "IFC_DB_ENABLED": "false",
+        "NTP_SERVER": "",
+        "DATA_DIR": str(tmp_path),
+    }.items():
+        monkeypatch.setenv(f"OPENCDE_{name}", value)
+    geo = CliRunner().invoke(app, ["doctor", "--role", "geo"])
+    assert "Geodata module" in geo.output and f"OK      Storage: {tmp_path} is readable" in geo.output, geo.output
+    assert "APIs offered" not in geo.output and "Repositories of the projects" not in geo.output, geo.output
+    monkeypatch.delenv("OPENCDE_ROLES")
+    every = CliRunner().invoke(app, ["doctor"])
+    for row in ("APIs offered", "Repositories of the projects", "Geodata module", f"{tmp_path} is writable"):
+        assert row in every.output, every.output

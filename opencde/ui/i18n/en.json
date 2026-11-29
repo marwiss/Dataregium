@@ -496,6 +496,7 @@
   "check.detail.migrations_short": "{applied} of {shipped} migrations applied, the last {last}; start the server once",
   "check.detail.migrations_newer": "migrations this server does not know: {unknown} (a newer release)",
   "check.detail.storage_ok": "{path} is writable",
+  "check.detail.storage_readable": "{path} is readable",
   "check.detail.storage_failed": "{path}: {error}",
   "check.detail.renamed_settings": "Still read by their old names, which keep working: {names}. Give them their new names in .env.",
   "check.detail.secret_key": "at least 32 characters",

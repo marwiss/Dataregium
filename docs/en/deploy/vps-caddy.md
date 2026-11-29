@@ -158,7 +158,9 @@ image, against the same PostgreSQL and files: add `docker/compose.roles.yaml`
 after `docker/compose.prod.yaml`. Caddy sends the APIs' paths to the `cde`
 service and everything else to `api`, on the one address, so a token or a
 session from the one holds in the other. Each can then be restarted or given
-memory of its own; at rest each takes about 140 MiB.
+memory of its own; at rest each takes about 140 MiB. `opencde doctor --role`
+with a service's roles, for example `docker compose exec cde opencde doctor --role cde`,
+checks only what that service serves.
 
 ```sh
 # .env: COMPOSE_FILE=docker/compose.yaml:docker/compose.prod.yaml:docker/compose.roles.yaml
@@ -180,8 +182,9 @@ cleaner, in a worker with a time and memory limit (`OPENCDE_GEO_IMPORT_*`); a
 file it cannot read is marked failed and not read again. The worker is shut in
 with Landlock (Linux 5.13 and later) to the one file it reads, and in production
 a system without Landlock leaves the files unread until
-`OPENCDE_GEO_ALLOW_UNCONFINED=true`: `opencde doctor` names the module's
-confinement. A server without the OpenCDE module adds
+`OPENCDE_GEO_ALLOW_UNCONFINED=true`:
+`docker compose exec geo opencde doctor --role geo` checks the module's process
+alone, its confinement included, and only reads the files. A server without the OpenCDE module adds
 `docker/compose.geo-only.yaml` after `docker/compose.geo.yaml` and sets
 `OPENCDE_MODULES=["geo"]`: the core runs alone in `api`, and `geo` stores the
 files that come in through `/geo/1.0/projects/{id}/files`

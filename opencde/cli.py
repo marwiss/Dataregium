@@ -114,25 +114,32 @@ def version() -> None:
     print(__version__)
 
 
+RoleOption = Annotated[
+    str | None,
+    typer.Option(
+        help="What this process serves, as core,cde (ADR 0033): the core and the installed modules named; "
+        "all of them unless given or OPENCDE_ROLES names some."
+    ),
+]
+
+
+def _set_roles(role: str | None) -> None:
+    if role is not None:
+        os.environ["OPENCDE_ROLES"] = json.dumps([part.strip() for part in role.split(",") if part.strip()])
+
+
 @app.command()
 def serve(
     host: Annotated[str, typer.Option(help="Interface to bind. Use 0.0.0.0 inside a container.")] = "127.0.0.1",
     port: Annotated[int, typer.Option(help="TCP port.")] = 8000,
     reload: Annotated[bool, typer.Option(help="Restart on code changes (development only).")] = False,
-    role: Annotated[
-        str | None,
-        typer.Option(
-            help="What this process serves, as core,cde (ADR 0033): the core and the installed modules named; "
-            "all of them unless given or OPENCDE_ROLES names some."
-        ),
-    ] = None,
+    role: RoleOption = None,
 ) -> None:
     """Start the HTTP server with uvicorn."""
     import uvicorn
 
     _not_dumpable()
-    if role is not None:  # the application reads it from the environment, as uvicorn imports it
-        os.environ["OPENCDE_ROLES"] = json.dumps([part.strip() for part in role.split(",") if part.strip()])
+    _set_roles(role)  # the application reads them from the environment, as uvicorn imports it
     settings = _settings()  # fail fast on bad configuration, before the socket opens
     if settings.is_local and settings.local_in_container and not in_a_container():
         raise _fail(  # a .env written for the container, on any interface
@@ -406,11 +413,13 @@ def _write_local_env(path: Path, *, container: bool = True) -> None:
 
 
 @app.command()
-def doctor() -> None:
-    """Check the configuration, the database and its schema, the storage, the clock and the server's headers."""
+def doctor(role: RoleOption = None) -> None:
+    """Check the configuration, the database and its schema, the storage, the clock and the server's headers, for
+    what this process serves."""
     from opencde.admin.doctor import run_checks
     from opencde.bootstrap import make_graph, make_postgres, make_storage, make_store
 
+    _set_roles(role)
     settings = _settings()
 
     async def work():
@@ -418,7 +427,9 @@ def doctor() -> None:
         store = make_store(settings) or graph
         postgres = make_postgres(settings)
         try:
-            return await run_checks(settings, graph, make_storage(settings), store=store, postgres=postgres)
+            return await run_checks(
+                settings, graph, make_storage(settings), store=store, postgres=postgres, served_only=True
+            )
         finally:
             if postgres is not None:
                 await postgres.close()

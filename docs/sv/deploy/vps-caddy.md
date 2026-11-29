@@ -165,7 +165,9 @@ avbild, mot samma PostgreSQL och samma filer: lägg till
 API:ernas sökvägar till tjänsten `cde` och allt annat till `api`, på samma
 adress, så att en token eller en session från den ena gäller i den andra. Var
 och en kan då startas om eller få eget minne; i vila tar var och en ungefär 140
-MiB.
+MiB. `opencde doctor --role` med en tjänsts roller, till exempel
+`docker compose exec cde opencde doctor --role cde`, kontrollerar bara det som
+tjänsten betjänar.
 
 ```sh
 # .env: COMPOSE_FILE=docker/compose.yaml:docker/compose.prod.yaml:docker/compose.roles.yaml
@@ -187,8 +189,9 @@ arbetsprocess med tids- och minnesgräns (`OPENCDE_GEO_IMPORT_*`); en fil den in
 kan läsa markeras som misslyckad och läses inte igen. Arbetsprocessen spärras in
 med Landlock (Linux 5.13 och senare) till den enda fil den läser, och i
 produktion lämnar ett system utan Landlock filerna olästa tills
-`OPENCDE_GEO_ALLOW_UNCONFINED=true`: `opencde doctor` visar modulens
-inspärrning. En server utan OpenCDE-modulen lägger till
+`OPENCDE_GEO_ALLOW_UNCONFINED=true`:
+`docker compose exec geo opencde doctor --role geo` kontrollerar modulens
+process ensam, inspärrningen också, och läser bara filerna. En server utan OpenCDE-modulen lägger till
 `docker/compose.geo-only.yaml` efter `docker/compose.geo.yaml` och sätter
 `OPENCDE_MODULES=["geo"]`: kärnan kör ensam i `api`, och `geo` sparar filerna
 som kommer in genom `/geo/1.0/projects/{id}/files` (`OPENCDE_GEO_MAX_FILE_BYTES`,

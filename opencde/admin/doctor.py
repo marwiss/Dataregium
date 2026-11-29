@@ -175,6 +175,30 @@ def listen_check(settings: Settings) -> Check:
     return Check("local_listen", False, "local_not_in_container")
 
 
+def reads_only(settings: Settings) -> bool:
+    """Whether this process only reads the stored files: the geodata module's, beside the OpenCDE server that stores
+    them (compose.geo.yaml mounts them read-only there); without that server the module stores its own."""
+    return not settings.serves("core") and not settings.serves("cde") and "cde" in settings.modules
+
+
+def storage_write_check(storage: LocalStorage) -> Check:
+    probe = storage.root / ".write-probe"
+    try:
+        probe.write_bytes(b"ok")
+        probe.unlink()
+    except OSError as exc:
+        return Check("storage", False, "storage_failed", {"path": str(storage.root), "error": type(exc).__name__})
+    return Check("storage", True, "storage_ok", {"path": str(storage.root)})
+
+
+def storage_read_check(storage: LocalStorage) -> Check:
+    try:
+        next(storage.root.iterdir(), None)
+    except OSError as exc:
+        return Check("storage", False, "storage_failed", {"path": str(storage.root), "error": type(exc).__name__})
+    return Check("storage", True, "storage_readable", {"path": str(storage.root)})
+
+
 async def run_checks(
     settings: Settings,
     graph: Graph,
@@ -182,16 +206,21 @@ async def run_checks(
     *,
     store: Graph | None,
     postgres: Postgres | None,
+    served_only: bool = False,
 ) -> list[Check]:
     """Every check, of the IFC graph ``graph`` and of the ``store`` of the server's own data beside it, or of
-    ``postgres`` when it holds that data. Without IFC-DB a server with PostgreSQL uses no graph, and none is asked."""
+    ``postgres`` when it holds that data. Without IFC-DB a server with PostgreSQL uses no graph, and none is asked.
+    With ``served_only``, as ``opencde doctor`` runs, only the checks of the roles this process serves (ADR 0033):
+    a process of the geodata module beside the OpenCDE server skips that server's rows and only reads the storage."""
+    cde = settings.serves("cde") or not served_only
     checks = [Check("version", True, value=__version__), Check("environment", True, value=settings.environment)]
     checks.append(Check("tier", True, value=settings.tier.value))
     if settings.is_local:
         checks.append(listen_check(settings))
-    checks.append(Check("apis", True, value=", ".join(settings.apis)))
+    if cde:
+        checks.append(Check("apis", True, value=", ".join(settings.apis)))
     for module in installed(settings):  # each module's own rows (ADR 0033)
-        if module.doctor is not None:
+        if module.doctor is not None and (settings.serves(module.name) or not served_only):
             checks += await module.doctor(settings, postgres)
     https = settings.public_url.startswith("https://")
     fine = https or settings.environment != "production"
@@ -200,7 +229,7 @@ async def run_checks(
         if https
         else Check("public_url", fine, "public_url_http", {"url": settings.public_url})
     )
-    if postgres is not None and not settings.ifcgraph_enabled:
+    if postgres is not None and not (settings.ifcgraph_enabled and cde):
         checks.append(Check("graph", True, "graph_unused"))
     else:
         reachable = await ping_within(graph.driver, graph.database, settings.graph_connect_timeout_seconds)
@@ -208,15 +237,10 @@ async def run_checks(
         checks.append(Check("graph", reachable, "graph_ok" if reachable else "graph_silent", where))
         checks.append(await schema_check(graph) if reachable else Check("schema", False, "schema_no_database"))
     checks += await store_checks(settings, graph, store, postgres)
-    probe = storage.root / ".write-probe"
-    try:
-        probe.write_bytes(b"ok")
-        probe.unlink()
-        checks.append(Check("storage", True, "storage_ok", {"path": str(storage.root)}))
-    except OSError as exc:
-        checks.append(
-            Check("storage", False, "storage_failed", {"path": str(storage.root), "error": type(exc).__name__})
-        )
+    if served_only and reads_only(settings):
+        checks.append(storage_read_check(storage))
+    else:
+        checks.append(storage_write_check(storage))
     if settings.renamed_settings:  # the old names still work, so this is a reminder rather than a fault
         names = ", ".join(f"{old} → {new}" for old, new in settings.renamed_settings)
         checks.append(Check("renamed_settings", True, "renamed_settings", {"names": names}))

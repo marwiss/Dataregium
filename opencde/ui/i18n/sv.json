@@ -496,6 +496,7 @@
   "check.detail.migrations_short": "{applied} av {shipped} migreringar körda, den sista {last}; starta servern en gång",
   "check.detail.migrations_newer": "migreringar som servern inte känner till: {unknown} (en nyare utgåva)",
   "check.detail.storage_ok": "{path} är skrivbar",
+  "check.detail.storage_readable": "{path} är läsbar",
   "check.detail.storage_failed": "{path}: {error}",
   "check.detail.renamed_settings": "Läses fortfarande under sina gamla namn, som fortsätter att fungera: {names}. Ge dem de nya namnen i .env.",
   "check.detail.secret_key": "minst 32 tecken",

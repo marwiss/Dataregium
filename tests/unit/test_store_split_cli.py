@@ -159,7 +159,7 @@ def test_the_doctor_checks_both(two_graphs: tuple[Graph, Graph, list[str]], monk
     given: list[tuple[Any, Any]] = []
 
     async def run_checks(
-        settings: Any, graph: Any, storage: Any, *, store: Any = None, postgres: Any = None
+        settings: Any, graph: Any, storage: Any, *, store: Any = None, postgres: Any = None, served_only: bool = False
     ) -> list[doctor.Check]:
         given.append((graph, store))
         return [doctor.Check("version", True, value="x")]
