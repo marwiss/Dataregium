@@ -85,6 +85,9 @@ def test_a_file_it_cannot_merge_as_it_is_is_the_whole_file(tmp_path: Path) -> No
     assert threeway.read_report(unread, merged, 2).whole == "a file could not be read as STEP", "its words stay out"
     beyond = {"ok": False, "error": {"code": "IFC3WAY_RANGE", "input": None, "line": None, "message": "x"}}
     assert "largest id" in str(threeway.read_report(beyond, merged, 2).whole)
+    io = {"ok": False, "error": {"code": "IFC3WAY_IO", "input": "ours", "line": None, "message": "x"}}
+    with pytest.raises(threeway.ThreeWayError, match="read or write"):
+        threeway.read_report(io, merged, 2)
     with pytest.raises(threeway.ThreeWayError, match="exit code 3"):
         threeway.read_report({}, merged, 3)
     with pytest.raises(threeway.ThreeWayError, match="wrote no file"):

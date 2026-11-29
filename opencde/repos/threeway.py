@@ -94,6 +94,8 @@ def read_report(answer: dict[str, Any], merged: Path, code: int) -> Report:
         raise ThreeWayError(f"the merge ended with exit code {code}")
     if code == 2:
         error = answer.get("error") or {}
+        if error.get("code") == "IFC3WAY_IO":  # a file the worker could not read or write: the server's fault
+            raise ThreeWayError("the merge could not read or write its files")
         reason = {
             "IFC3WAY_PARSE": "a file could not be read as STEP",
             "IFC3WAY_RANGE": "the new ids would pass the largest id the merge allows",
