@@ -252,6 +252,27 @@ def renumbering(ours: Path, merge: ThreeWay, after: Protection) -> tuple[list[tu
     return pairs, count
 
 
+def encodings_metadata(merge: ThreeWay) -> list[DocumentMetadataEntry]:
+    """What IFC Three-Way Merge read each file with (F223 c, SA-195): ``ifc_merge_encodings``, one JSON object per
+    input, ``{side, encoding, certain, mixed, replaced}``, where ``certain`` false is a guessed encoding and
+    ``replaced`` the bytes kept as U+FFFD; and ``ifc_merge_reencoded``, the strings written in another form."""
+    import json
+
+    if not merge.encodings:
+        return []
+    values = [
+        json.dumps({"side": side, **{k: found.get(k) for k in ("encoding", "certain", "mixed", "replaced")}})
+        for side in ("base", "ours", "theirs")
+        if isinstance(found := merge.encodings.get(side), dict)
+    ]
+    entries = [DocumentMetadataEntry(name="ifc_merge_encodings", value=values, data_type="string")]
+    if merge.reencoded:
+        entries.append(
+            DocumentMetadataEntry(name="ifc_merge_reencoded", value=[str(merge.reencoded)], data_type="integer32")
+        )
+    return entries
+
+
 def renumbered_metadata(pairs: list[tuple[int, int]], count: int) -> list[DocumentMetadataEntry]:
     """The ids that moved, as ``old>new``, the first ``MAX_LISTED``, and their number beyond: the client fetches the
     version again (SA-103)."""

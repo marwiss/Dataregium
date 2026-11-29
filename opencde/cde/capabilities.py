@@ -83,6 +83,7 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                 {
                     "enabled": True,
                     "ifcmerge": settings.ifcmerge_on,
+                    "merge_engine": settings.merge_engine,  # ifcmerge, or IFC Three-Way Merge (ADR 0030, SA-195)
                     "max_message": 2000,
                     "history_url": "/documents/1.0/documents/{document_id}/history",
                     "commit_url": "/documents/1.0/documents/{document_id}/versions/{version_index}/commit",

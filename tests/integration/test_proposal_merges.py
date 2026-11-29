@@ -269,6 +269,7 @@ def test_a_merge_that_brings_a_new_finding_is_409(merging: tuple[TestClient, Wor
         refused = client.post(two + "/approve", headers=manager.headers)
         assert refused.status_code == 412 and refused.json()["code"] == "version_conflict", refused.text
         assert {detail["guid"] for detail in refused.json()["conflict_details"]} >= {shared}
+        assert {detail["op"] for detail in refused.json()["conflict_details"]} == {"duplicate"}
         return
     one = _propose(
         client,

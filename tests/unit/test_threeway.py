@@ -150,3 +150,30 @@ def test_the_doctor_merges_its_own_model_with_the_engine_it_is_given(tmp_path: P
     (row,) = [check for check in found if check.key == "ifc3way"]
     assert row.ok and row.detail_key == "ifc3way_ok"
     assert not [check for check in found if check.key == "ifcmerge"], "one engine is checked"
+
+
+def test_the_encodings_read_go_in_the_versions_metadata(tmp_path: Path) -> None:
+    """F223 c, SA-195: one JSON object per input, so that a field can be added; nothing without the new merge."""
+    import json
+
+    from opencde.documents.three_way import ThreeWay, encodings_metadata
+
+    read = {
+        "base": {"encoding": "ascii", "certain": True, "mixed": False, "replaced": 0},
+        "ours": {"encoding": "windows-1252", "certain": False, "mixed": True, "replaced": 1},
+    }
+    entries = encodings_metadata(ThreeWay(path=tmp_path, above=0, offset=0, encodings=read, reencoded=3))
+    by_name = {entry.name: entry.value for entry in entries}
+    first, second = (json.loads(value) for value in by_name["ifc_merge_encodings"])
+    assert first == {"side": "base", "encoding": "ascii", "certain": True, "mixed": False, "replaced": 0}
+    assert second["side"] == "ours" and second["certain"] is False and second["replaced"] == 1
+    assert by_name["ifc_merge_reencoded"] == ["3"]
+    assert encodings_metadata(ThreeWay(path=tmp_path, above=0, offset=0)) == [], "ifcmerge reads no encoding"
+
+
+def test_two_records_with_one_globalid_are_a_conflict_of_their_own(tmp_path: Path) -> None:
+    from opencde.repos.conflicts import _change
+
+    duplicate = _conflict(kind="duplicate-globalid", id=242, ref=242, entity=None, attribute=None, attributeName=None)
+    (found,) = threeway.read_report({"ok": False, "conflicts": [duplicate]}, tmp_path / "merged.ifc", 1).conflicts
+    assert _change(found, "IFC4") == {"key": "#242", "step_id": 242, "attribute": None, "op": "duplicate"}

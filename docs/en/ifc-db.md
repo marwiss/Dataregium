@@ -791,8 +791,15 @@ from the `ifc-db` extra, in a worker shut in like the others. The answers keep
 their form. A file of another schema, a file written anew and a file it cannot
 read are `["*"]`. Where one side deleted an instance the other changed,
 `conflict_details` also gives `duplicate_if_kept`: the instances of the deleting
-side that would share its GlobalId if it were kept. ifcmerge stays the default
-until the new merge's results have been checked against its own.
+side that would share its GlobalId if it were kept. Two records that would
+share a GlobalId in the merged file are a conflict of their own, with `op`
+`duplicate`. The merged version's metadata gives `ifc_merge_encodings`, one JSON
+object per input (`{"side", "encoding", "certain", "mixed", "replaced"}`):
+`certain` false is a guessed encoding, and `replaced` the bytes that were no
+character and are kept as U+FFFD. `ifc_merge_reencoded` counts the strings
+written in another form. The capabilities name the engine in
+`git.merge_engine`. ifcmerge stays the default until the new merge's results
+have been checked against its own.
 
 A version built on another is a node with its parent: `parent_version_index`
 and a link to the parent version, on a version approved from a change set and

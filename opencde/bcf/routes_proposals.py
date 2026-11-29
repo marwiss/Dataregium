@@ -334,10 +334,11 @@ async def proposal_approve(
     key = make_key("documents", new_id())
     renumbered: list[tuple[int, int]] = []
     renumbered_count = 0
+    merge_entries: list[DocumentMetadataEntry] = []
     merged_with = None
     try:
         if latest.version_index != base_index:
-            size, sha256, renumbered, renumbered_count = await _merged(
+            size, sha256, renumbered, renumbered_count, merge_entries = await _merged(
                 ifcgraph, storage, topic.project_id, node, change_set, (based, latest), key
             )
             merged_with = latest.version_index
@@ -369,7 +370,7 @@ async def proposal_approve(
             metadata.append(
                 DocumentMetadataEntry(name="merged_with_version_index", value=[str(merged_with)], data_type="integer32")
             )
-        metadata += three_way.renumbered_metadata(renumbered, renumbered_count)
+        metadata += three_way.renumbered_metadata(renumbered, renumbered_count) + merge_entries
         commit = await prepare(
             git,
             project_id=topic.project_id,
@@ -458,7 +459,7 @@ async def _merged(
     change_set: dict[str, Any],
     versions: tuple[VersionRecord, VersionRecord],
     key: str,
-) -> tuple[int, str, list[tuple[int, int]], int]:
+) -> tuple[int, str, list[tuple[int, int]], int, list[DocumentMetadataEntry]]:
     """The trial's file merged by ifcmerge with the versions since its base (ADR 0030), stored at ``key`` with the
     safety net on it, and tried on the latest version: its size and SHA-256, and the ids of the trial's file that are
     not where they were (``three_way.renumbering``). 412 when the server cannot merge or the two collide, 409 when the
@@ -505,7 +506,7 @@ async def _merged(
     )
     if state != STATE_CLEAN:
         raise HTTPException(409, f"Merged with version {latest.version_index}, the trial is {state}; see the trial")
-    return size, sha256, pairs, count
+    return size, sha256, pairs, count, three_way.encodings_metadata(done)
 
 
 async def _pair(ifcgraph: IfcGraphService, based: VersionRecord, change_set: dict[str, Any], exc: ApiError) -> None:

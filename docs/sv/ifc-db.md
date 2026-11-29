@@ -789,9 +789,15 @@ ur tillvalet `ifc-db`, i en arbetsprocess som spärras in som de andra. Svaren
 behåller sin form. En fil av ett annat schema, en fil som skrivits ut på nytt och
 en fil den inte kan läsa ger `["*"]`. Där den ena sidan tagit bort en instans som
 den andra ändrat ger `conflict_details` också `duplicate_if_kept`: de instanser hos
-den sida som tog bort den som skulle få samma GlobalId om den fick stå kvar.
-ifcmerge förblir standard tills den nya sammanfogningens resultat har prövats mot
-dess egna.
+den sida som tog bort den som skulle få samma GlobalId om den fick stå kvar. Två
+poster som skulle få samma GlobalId i den sammanfogade filen är en egen krock,
+med `op` `duplicate`. Den sammanfogade versionens metadata ger
+`ifc_merge_encodings`, ett JSON-objekt per indata (`{"side", "encoding",
+"certain", "mixed", "replaced"}`): `certain` false är en gissad kodning, och
+`replaced` de byte som inte var tecken och står kvar som U+FFFD.
+`ifc_merge_reencoded` räknar strängarna som skrevs i en annan form.
+Kapabiliteterna namnger motorn i `git.merge_engine`. ifcmerge förblir standard
+tills den nya sammanfogningens resultat har prövats mot dess egna.
 
 En version som bygger på en annan är en nod med sin förälder:
 `parent_version_index` och en länk till förälderversionen, på en version

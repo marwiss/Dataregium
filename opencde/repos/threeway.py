@@ -32,7 +32,7 @@ KINDS = {
     "entity": "class_changed",
     "delete-modify": "entity_deleted_and_modified",
     "reference-to-deleted": "required_entity_deleted",
-    "duplicate-globalid": "class_changed",
+    "duplicate-globalid": "duplicate_global_id",
 }
 _one_at_a_time: dict[int, asyncio.Semaphore] = {}
 

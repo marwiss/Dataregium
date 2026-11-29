@@ -381,7 +381,7 @@ async def _merge_upload(
     item: dict[str, Any],
     merging: tuple[VersionRecord, VersionRecord],
     session: UploadSession,
-) -> tuple[str, int, str]:
+) -> tuple[str, int, str, list[DocumentMetadataEntry]]:
     """Merge the upload at ``target`` (its ids already above the document's history) with the versions since its
     base, in its place (``three_way.merged``): the upload's own blob for the side commit, and the merged file's size
     and SHA-256. An upload that does not merge is kept a day on a conflict's branch (F96 b), named in the 412."""
@@ -425,9 +425,9 @@ async def _merge_upload(
         protect_stored, storage, target, latest.storage_key, latest.file_name, latest.max_step_id
     )
     if after.size is not None and after.sha256 is not None:
-        return side_blob, after.size, after.sha256
+        return side_blob, after.size, after.sha256, three_way.encodings_metadata(done)
     size, sha256 = await anyio.to_thread.run_sync(_measured, storage.path(target))
-    return side_blob, size, sha256
+    return side_blob, size, sha256, three_way.encodings_metadata(done)
 
 
 def _measured(path: pathlib.Path) -> tuple[int, str]:
@@ -497,9 +497,10 @@ async def _complete(
     if protection.size is not None and protection.sha256 is not None:
         size, sha256 = protection.size, protection.sha256  # the file kept, with the ids moved or the guard added
     side_blob = None
+    merge_entries: list[DocumentMetadataEntry] = []
     if merging is not None and git is not None and ifcgraph is not None:
         try:
-            side_blob, size, sha256 = await _merge_upload(
+            side_blob, size, sha256, merge_entries = await _merge_upload(
                 git, ifcgraph, storage, project_id, target, item, merging, session
             )
         except BaseException:
@@ -569,6 +570,7 @@ async def _complete(
                 else []
             )
             + _renumbered(protection)
+            + merge_entries
             + (
                 [
                     DocumentMetadataEntry(

@@ -38,6 +38,8 @@ def _change(conflict: dict[str, Any], schema: str) -> dict[str, Any]:
         return {"key": f"#{step_id}", "step_id": step_id, "attribute": None, "op": "delete"}
     if kind == "class_changed":
         return {"key": f"#{step_id}", "step_id": step_id, "attribute": None, "op": "class"}
+    if kind == "duplicate_global_id":  # IFC Three-Way Merge's rule 9.6: two records would share a GlobalId
+        return {"key": f"#{step_id}", "step_id": step_id, "attribute": None, "op": "duplicate"}
     index = int(conflict.get("attribute_index") or 0)
     named = conflict.get("attribute_name")  # IFC Three-Way Merge names it from the schema itself
     name = named if isinstance(named, str) else attribute_name(schema, str(conflict.get("entity_class") or ""), index)
