@@ -26,6 +26,7 @@ import hashlib
 import importlib.metadata
 import json
 import re
+import shutil
 import sys
 import tempfile
 import zipfile
@@ -54,6 +55,7 @@ from opencde.ifcgraph import merging
 from opencde.ifcgraph.bsdd import BsddClient, BsddUnavailable
 from opencde.ifcgraph.bsdd import check as check_bsdd
 from opencde.ifcgraph.bsdd import ruleset as bsdd_ruleset
+from opencde.ifcgraph.confined import File, wrap
 from opencde.ifcgraph.gltf import LODS, build_glb
 from opencde.ifcgraph.maintenance import delete_geometry, drop_partial
 from opencde.ifcgraph.residents import Residents
@@ -471,8 +473,8 @@ class IfcGraphService:
             sys.executable,
             "-m",
             "ifc_db.spatial",
-            str(source),
-            str(records),
+            File(source),
+            File(records),
             "--memory-mb",
             str(self.settings.ifcgraph_memory_mb),
             "--threads",
@@ -701,7 +703,7 @@ class IfcGraphService:
                 sys.executable,
                 "-m",
                 "ifc_db.validation",
-                str(source),
+                File(source),
                 "--report",
                 "--memory-mb",
                 str(self.settings.ifcgraph_memory_mb),
@@ -929,9 +931,9 @@ class IfcGraphService:
                 sys.executable,
                 "-m",
                 "opencde.ifcgraph.apply",
-                str(source),
-                str(changes),
-                str(out),
+                File(source),
+                File(changes),
+                File(out),
                 "--memory-mb",
                 str(self.settings.ifcgraph_memory_mb),
                 f"--proposer={author}",
@@ -1045,8 +1047,8 @@ class IfcGraphService:
             sys.executable,
             "-m",
             "opencde.ifcgraph.diff",
-            str(base),
-            str(changed),
+            File(base),
+            File(changed),
             "--memory-mb",
             str(self.settings.ifcgraph_memory_mb),
         ]
@@ -1176,8 +1178,8 @@ class IfcGraphService:
         if not parts:
             return [], None
         command = [sys.executable, "-m", "opencde.ifcgraph.parts", "--memory-mb", str(self.settings.ifcgraph_memory_mb)]
-        command += ["--", str(base), str(changed), str(changes)]
-        command += [str(self.storage.path(str(part["storage_key"]))) for part in parts]
+        command += ["--", File(base), File(changed), File(changes)]
+        command += [File(self.storage.path(str(part["storage_key"]))) for part in parts]
         try:
             answer = json.loads(
                 (await self._in_a_process(command, "finding the teams' parts")).strip().splitlines()[-1]
@@ -1233,8 +1235,8 @@ class IfcGraphService:
                     sys.executable,
                     "-m",
                     "opencde.ifcgraph.apply",
-                    str(source),
-                    str(listed),
+                    File(source),
+                    File(listed),
                     "--read",
                     "--memory-mb",
                     str(self.settings.ifcgraph_memory_mb),
@@ -1279,9 +1281,9 @@ class IfcGraphService:
                     sys.executable,
                     "-m",
                     "opencde.ifcgraph.mcp_worker",
-                    str(path if path is not None else listed),
+                    File(path if path is not None else listed),
                     tool,
-                    str(listed),
+                    File(listed),
                     "--memory-mb",
                     str(self.settings.ifcgraph_memory_mb),
                     "--max-step-id",
@@ -1323,8 +1325,8 @@ class IfcGraphService:
                     sys.executable,
                     "-m",
                     "opencde.ifcgraph.diff",
-                    str(source_a),
-                    str(source_b),
+                    File(source_a),
+                    File(source_b),
                     "--memory-mb",
                     str(self.settings.ifcgraph_memory_mb),
                     *(["--by-guid"] if by_guid else []),
@@ -1409,8 +1411,8 @@ class IfcGraphService:
                 sys.executable,
                 "-m",
                 "opencde.ifcgraph.elements",
-                str(source),
-                str(wanted),
+                File(source),
+                File(wanted),
                 "--memory-mb",
                 memory,
             ]
@@ -1468,9 +1470,9 @@ class IfcGraphService:
             {"document_id": d["document_id"], "version_index": int(d["version_index"]), "title": d["title"]}
             for d in documents
         ]
-        paths = [str(self.storage.path(document["storage_key"])) for document in documents]
+        paths = [File(self.storage.path(document["storage_key"])) for document in documents]
         memory = str(self.settings.ifcgraph_memory_mb)
-        command = [sys.executable, "-m", "ifc_db.ids", "--memory-mb", memory, "--", str(source), *paths]
+        command = [sys.executable, "-m", "ifc_db.ids", "--memory-mb", memory, "--", File(source), *paths]
         try:
             report = json.loads(await self._in_a_process(command, "the IDS check", answers=(0, 1)))
         except Exception as exc:
@@ -1533,7 +1535,7 @@ class IfcGraphService:
                 read[key] = self._ids_bsdd[key]
         unread = [document for document in documents if str(document["storage_key"]) not in read]
         if unread:
-            paths = [str(self.storage.path(str(document["storage_key"]))) for document in unread]
+            paths = [File(self.storage.path(str(document["storage_key"]))) for document in unread]
             memory = str(self.settings.ifcgraph_memory_mb)
             command = [sys.executable, "-m", "opencde.ifcgraph.bsdd_refs", "--ids", "--memory-mb", memory, "--", *paths]
             try:
@@ -1573,7 +1575,7 @@ class IfcGraphService:
         client = self._bsdd_client()
         timeout = self.settings.ifcgraph_timeout_seconds
         memory = str(self.settings.ifcgraph_memory_mb)
-        command = [sys.executable, "-m", "opencde.ifcgraph.bsdd_refs", str(source), "--memory-mb", memory]
+        command = [sys.executable, "-m", "opencde.ifcgraph.bsdd_refs", File(source), "--memory-mb", memory]
         try:
             answer = await self._in_a_process(command, "reading the bSDD references")
             found = json.loads(answer.strip().splitlines()[-1])
@@ -1597,7 +1599,7 @@ class IfcGraphService:
         if not self.settings.rooms_enabled:
             return None
         memory = str(self.settings.ifcgraph_memory_mb)
-        command = [sys.executable, "-m", "opencde.ifcgraph.topology", str(source), "--memory-mb", memory]
+        command = [sys.executable, "-m", "opencde.ifcgraph.topology", File(source), "--memory-mb", memory]
         seconds = min(ROOMS_SECONDS, self.settings.ifcgraph_timeout_seconds)  # also inside an upload's own check
         try:
             answer = await self._in_a_process(command, "finding the rooms", seconds=seconds)
@@ -1638,8 +1640,8 @@ class IfcGraphService:
             sys.executable,
             "-m",
             "ifc_db.worker",
-            str(source),
-            str(records),
+            File(source),
+            File(records),
             "--memory-mb",
             str(self.settings.ifcgraph_memory_mb),
             "--max-entities",
@@ -1659,7 +1661,16 @@ class IfcGraphService:
         with 1 on an uncaught error too, such as a MemoryError, as IFC-DB's ``run_worker`` reads it. It runs in
         IFC-DB's worker environment, as the library's own workers do:
         OpenBLAS on one thread and glibc's malloc on two arenas unless set, since every thread and arena reserves
-        address space that the worker's memory limit counts."""
+        address space that the worker's memory limit counts. It is shut in with Landlock where the system has it
+        (``confined.py``, F225 a): it reads the files given as a :class:`File` and writes only in its job's
+        temporary folder."""
+        with tempfile.TemporaryDirectory(prefix="ifcworker-") as scratch:
+            return await self._run_worker(wrap(command, Path(scratch), self.storage.root), what, answers, seconds)
+
+    async def _run_worker(
+        self, command: list[str], what: str, answers: tuple[int, ...] = (0,), seconds: float | None = None
+    ) -> str:
+        """The worker's process, as it is given; :meth:`_in_a_process` gives it confined."""
         limit = self.settings.ifcgraph_timeout_seconds if seconds is None else seconds
         process = await asyncio.create_subprocess_exec(
             *command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, env=worker_environment()
@@ -1686,6 +1697,7 @@ class IfcGraphService:
         A model converted without the lossless form cannot be written back, and the error then names the setting."""
         with tempfile.TemporaryDirectory(prefix="ifcgraph-") as tmp:
             records = Path(tmp) / "records.jsonl"
+            written = Path(tmp) / "written.ifc"  # in the job's folder, where the confined writer may write
             try:
                 instances = await export_records(self.models, model_id, records)
             except NotExportable as exc:
@@ -1701,13 +1713,14 @@ class IfcGraphService:
                     sys.executable,
                     "-m",
                     "ifc_db.writer",
-                    str(records),
-                    str(target),
+                    File(records),
+                    File(written),
                     "--memory-mb",
                     str(self.settings.ifcgraph_memory_mb),
                 ],
                 "writing the file",
             )
+            await asyncio.to_thread(shutil.move, written, target)
         return instances
 
     async def compare_with_upload(self, model_id: str, written: Path, *, geometry: bool = False) -> dict[str, Any]:
@@ -1716,7 +1729,7 @@ class IfcGraphService:
         return await self._with_upload(
             model_id,
             "the comparison",
-            lambda source: ["ifc_db.equivalence", str(source), str(written), *extra],
+            lambda source: ["ifc_db.equivalence", File(source), File(written), *extra],
         )
 
     async def validate_against_upload(self, model_id: str, written: Path) -> dict[str, Any]:
@@ -1724,7 +1737,7 @@ class IfcGraphService:
         return await self._with_upload(
             model_id,
             "the validation",
-            lambda source: ["ifc_db.validation", str(written), "--against", str(source)],
+            lambda source: ["ifc_db.validation", File(written), "--against", File(source)],
         )
 
     async def _with_upload(self, model_id: str, what: str, command: Callable[[Path], list[str]]) -> dict[str, Any]:
@@ -1830,8 +1843,8 @@ class IfcGraphService:
                         sys.executable,
                         "-m",
                         "opencde.ifcgraph.clash",
-                        str(a),
-                        str(b),
+                        File(a),
+                        File(b),
                         "--mode",
                         str(request["mode"]),
                         "--tolerance",

@@ -18,6 +18,7 @@ async def checks(settings: Settings, postgres: Postgres | None) -> list[Check]:
     if settings.bim_on:  # the BIM functions run IfcOpenShell in their workers (F59)
         ready = importlib.util.find_spec("ifcopenshell") is not None
         found.append(Check("bim", ready, "bim_ready" if ready else "bim_without_extra"))
+        found.append(confinement_check())
     if settings.git_enabled:
         found.append(await git_check(settings))
         if settings.git_on and postgres is not None:
@@ -27,6 +28,15 @@ async def checks(settings: Settings, postgres: Postgres | None) -> list[Check]:
     if settings.ifcmerge_path:
         found.append(await ifcmerge_check(settings))
     return found
+
+
+def confinement_check() -> Check:
+    """Whether the IFC workers are shut in with Landlock (``opencde.ifcgraph.confined``, F225 a); where the system has
+    none they run as before, which the row says rather than fails."""
+    from opencde.confine import landlock_abi
+
+    abi = landlock_abi()
+    return Check("ifc_confinement", True, "ifc_confined" if abi else "ifc_unconfined", {"abi": abi})
 
 
 async def git_check(settings: Settings) -> Check:

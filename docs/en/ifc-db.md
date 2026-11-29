@@ -52,7 +52,12 @@ the `ifc-db` extra adds the worker processes that do.
    (`OPENCDE_IFC_DB_TIMEOUT_SECONDS`, 15 minutes), an address-space limit on
    POSIX (`OPENCDE_IFC_DB_MEMORY_MB`, 4 GiB) and an entity cap
    (`OPENCDE_IFC_DB_MAX_ENTITIES`). A crash or a hang kills the worker, not
-   the server. `.ifczip` is unpacked with the upload size cap.
+   the server. `.ifczip` is unpacked with the upload size cap. Where Linux has
+   Landlock (5.13 and later), this worker and the others below are shut in to
+   the files they are given and their own temporary folder, so that a file made
+   to take over IfcOpenShell cannot open another project's files or the
+   server's keys; the gherkin rules and IfcMCP's edits run unconfined, and
+   `opencde doctor` shows which.
 4. The records are imported in batches of `UNWIND … CREATE` (portable Cypher,
    no APOC). The `Conversion` ends in state `done` with counts and the
    `IfcProject` guid, or `failed` with an error.

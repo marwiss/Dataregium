@@ -14,6 +14,9 @@ are in the commit history.
 - `GET /geo/1.0/projects` gives the signed-in user and their projects, with each project's role, number of layers,
   last finished reading and links, so that a client finds a project also on a server that has the geodata module alone;
   the capabilities name it in `extensions.geo.projects_url`.
+- The IFC workers (conversion, geometry, checks, comparisons, change sets, IfcMCP's reading tools and more) shut
+  themselves in with Landlock where Linux has it, to the files the server gives them and their own temporary folder;
+  the gherkin rules and IfcMCP's edits run as before, and `opencde doctor` shows the confinement.
 
 ## 0.2.0 — 2026-11-29
 
