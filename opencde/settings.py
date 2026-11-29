@@ -884,9 +884,9 @@ class Settings(BaseSettings):
         """Whether an upload on an older base is merged (ADR 0030): with the repositories, the BIM functions, whose
         workers read the files for the report, and ifcmerge or IFC Three-Way Merge (``merge_engine``)."""
         if self.merge_engine == "ifc3way":
-            from opencde.repos.threeway import available
+            import importlib.util  # the package itself, as the core imports no module's code (ADR 0033)
 
-            return self.git_on and self.bim_on and available()
+            return self.git_on and self.bim_on and importlib.util.find_spec("ifc3way") is not None
         return self.git_on and self.bim_on and bool(self.ifcmerge_path)
 
     @property

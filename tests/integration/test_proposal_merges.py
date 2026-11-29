@@ -244,7 +244,7 @@ def test_the_upkeep_takes_the_branches_of_trials_that_are_gone(merging: tuple[Te
 def test_a_merge_that_brings_a_new_finding_is_409(merging: tuple[TestClient, World, Settings]) -> None:
     """Two change sets on version 1 each give a wall the same new GlobalId: each is clean alone, and ifcmerge merges
     them without a conflict, but the merged file has the GlobalId twice, which the latest version does not."""
-    client, world, _ = merging
+    client, world, settings = merging
     editor = login_as(client, world, "editor")
     web_sign_in(client, world, "editor")
     manager = login_as(client, world, "manager")
@@ -252,6 +252,24 @@ def test_a_merge_that_brings_a_new_finding_is_409(merging: tuple[TestClient, Wor
     assert checked(client, editor, first)["ifc_validation_status"] == ["passed"]
     document_id = first["document_id"]
     shared = "2PairTestGuid000000000"
+    if settings.merge_engine == "ifc3way":  # its rule 9.6 finds the GlobalId twice at the merge already: 412
+        one = _propose(
+            client,
+            world,
+            editor,
+            change_set(document_id, {"guid": WALLS[0], "attribute": "GlobalId", "op": "set", "new": shared}),
+        )
+        two = _propose(
+            client,
+            world,
+            editor,
+            change_set(document_id, {"guid": WALLS[1], "attribute": "GlobalId", "op": "set", "new": shared}),
+        )
+        assert client.post(one + "/approve", headers=manager.headers).status_code == 201
+        refused = client.post(two + "/approve", headers=manager.headers)
+        assert refused.status_code == 412 and refused.json()["code"] == "version_conflict", refused.text
+        assert {detail["guid"] for detail in refused.json()["conflict_details"]} >= {shared}
+        return
     one = _propose(
         client,
         world,
