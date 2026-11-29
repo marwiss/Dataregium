@@ -21,6 +21,16 @@ SYSTEM = ("/usr", "/lib", "/lib64", "/bin", "/etc")
 DEVICES = ("/dev/null", "/dev/urandom")
 
 
+def installations(program: str, script: str | None) -> set[Path]:
+    """The folders the program and its script come from, read-only: the program's installation (the folder above
+    its ``bin``, as written and as its links lead, so that an interpreter outside the system's folders finds its
+    libraries) and the script's folder; never the file system's root."""
+    found = {Path(program).parent.parent, Path(program).resolve().parent.parent}
+    if script is not None and os.sep in script:
+        found.add(Path(script).resolve().parent)
+    return {folder for folder in found if folder != Path(folder.anchor)}
+
+
 def main(argv: list[str]) -> None:
     from ifc_db.worker import limit_memory
 
@@ -34,7 +44,7 @@ def main(argv: list[str]) -> None:
     if within is not None:
         from opencde.confine import confine
 
-        own = {Path(path).resolve().parent for path in (program, *rest[1:2]) if os.sep in path}  # perl, ifcmerge
+        own = installations(program, rest[1] if len(rest) > 1 else None)  # perl and ifcmerge
         system = [Path(folder) for folder in SYSTEM]
         confine(execute=[*system, *own], write=[within, Path(DEVICES[0])], read=[Path(DEVICES[1])])
     # The server's own command line, perl and ifcmerge with its own files: no shell, and nothing a client sent.

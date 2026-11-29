@@ -355,3 +355,17 @@ def test_ifcmerge_runs_shut_in_to_its_folder_where_the_system_has_landlock(tmp_p
         [*wrapper, f'open(my $f, "<", "{secret}") or die "denied: $!"; print "read it"'], capture_output=True, text=True
     )
     assert read.returncode != 0 and "denied" in read.stderr and "read it" not in read.stdout
+
+
+def test_the_confined_program_reads_its_installation_and_never_the_root(tmp_path: Path) -> None:
+    """An interpreter outside the system's folders (uv's Python in CI, a Perl in /opt) finds its libraries under
+    Landlock; a program at /bin/perl, whose folder above is the root, never opens the whole file system."""
+    from opencde.repos.limited import installations
+
+    root = Path(tmp_path.anchor)
+    assert root not in installations(str(root / "bin" / "perl"), None)
+    program = tmp_path / "python" / "bin" / "python3"
+    script = tmp_path / "fixtures" / "stand_in.py"
+    found = installations(str(program), str(script))
+    assert (tmp_path / "python").resolve() in found or tmp_path / "python" in found
+    assert script.resolve().parent in found
