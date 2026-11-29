@@ -25,11 +25,11 @@ if TYPE_CHECKING:
 
 
 def routers(settings: Settings) -> list[APIRouter]:
-    """OGC API - Features and Tiles, read-only, under ``/geo/1.0/projects/{project_id}/``, and the files' own way in
-    on a server without the OpenCDE module."""
-    from opencde.geo import files, routes, tiles
+    """OGC API - Features and Tiles, read-only, under ``/geo/1.0/projects/{project_id}/``, the caller's projects at
+    ``/geo/1.0/projects`` (F222 a), and the files' own way in on a server without the OpenCDE module."""
+    from opencde.geo import files, projects, routes, tiles
 
-    return [routes.router, tiles.router, files.router]
+    return [projects.router, routes.router, tiles.router, files.router]
 
 
 def rate_limits(settings: Settings) -> tuple[tuple[str, str], ...]:
@@ -46,6 +46,7 @@ def capabilities(settings: Settings) -> dict[str, Any]:
             "geo": {
                 "enabled": True,
                 "url": "/geo/1.0/projects/{project_id}/",
+                "projects_url": "/geo/1.0/projects",  # the caller's projects, also without the Foundation API (F222 a)
                 "collections_url": "/geo/1.0/projects/{project_id}/collections",
                 "conformance": [*routes.CONFORMANCE, *routes.FILTER_CONFORMANCE, *tiles.CONFORMANCE],
                 "filter": {"enabled": True, "lang": ["cql2-text"], "level": "basic-cql2"},

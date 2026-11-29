@@ -30,7 +30,7 @@ from opencde.store.documents.versions import default_metadata
 from tests.conftest import test_settings
 from tests.geo_support import LAYER, POINTS, make_gpkg
 from tests.integration.conftest import EMPTY_POSTGRES, NO_GRAPH, PostgresTarget
-from tests.integration.conftest_accounts import World, build_world, login_as
+from tests.integration.conftest_accounts import World, build_world, login_as, login_with_scope
 
 pytestmark = pytest.mark.integration
 
@@ -162,6 +162,37 @@ def test_the_api_refuses_what_it_does_not_define_and_shows_no_one_elses_project(
     assert client.get(f"{base}/collections", headers=outsider).status_code == 404
     assert client.get(f"{base}/collections/{cid}/items", headers=outsider).status_code == 404
     assert client.get("/geo/1.0/projects/not-a-project/collections", headers=viewer).status_code == 404
+
+
+def test_the_callers_projects_are_listed_with_their_geodata_and_no_one_elses(
+    geodata: tuple[TestClient, World, str],
+) -> None:
+    """F222 a: a client finds a project without the Foundation API or the user typing its id."""
+    client, world, _document_id = geodata
+    assert client.get("/geo/1.0/projects").status_code == 401, "a token, always"
+    viewer = login_as(client, world, "viewer").headers
+    body = client.get("/geo/1.0/projects", headers=viewer).json()
+    assert body["user"] == {"id": "viewer", "name": "Viewer"}
+    assert body["links"][0]["rel"] == "self" and body["links"][0]["href"].endswith("/geo/1.0/projects")
+    (project,) = body["projects"]
+    assert (project["project_id"], project["name"], project["role"]) == (world.project_id, "Building permit", "viewer")
+    assert project["layers"] == 1 and project["last_import_at"], "the layer read and when"
+    rels = {link["rel"]: link["href"] for link in project["links"]}
+    assert set(rels) == {"self"}, "the OpenCDE module's Documents API takes the files on this server"
+    assert urlsplit(rels["self"]).path == f"/geo/1.0/projects/{world.project_id}/"
+    assert client.get(urlsplit(rels["self"]).path, headers=viewer).status_code == 200
+
+    outsider = login_as(client, world, "outsider").headers
+    (other,) = client.get("/geo/1.0/projects", headers=outsider).json()["projects"]
+    assert other["project_id"] == world.other_project_id and other["role"] == "manager"
+    assert other["layers"] == 0 and other["last_import_at"] is None
+    assert client.get("/geo/1.0/projects", params={"f": "html"}, headers=viewer).status_code == 400
+    assert (
+        client.get("/geo/1.0/projects", headers=login_with_scope(client, world, "viewer", "bcf").headers).status_code
+        == 403
+    )
+    caps = client.get("/.well-known/dataregium").json()["extensions"]["geo"]
+    assert caps["projects_url"] == "/geo/1.0/projects"
 
 
 def test_an_earlier_version_is_read_by_its_number_and_the_versions_link_both_ways(

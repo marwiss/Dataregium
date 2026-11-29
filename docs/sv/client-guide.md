@@ -426,6 +426,7 @@ lager som OGC API - Features - Part 1, bara för läsning, med en token med scop
 
 | Adress | Vad den ger |
 |---|---|
+| `GET /geo/1.0/projects` | Den inloggade användaren (`user`: `id`, `name`) och de projekt användaren är medlem i |
 | `GET /geo/1.0/projects/{project_id}/` | Landningssidan, med länkarna till API:ets definition, konformansen och samlingarna |
 | `GET …/conformance` | Core, GeoJSON och OpenAPI 3.0 |
 | `GET …/collections` | En samling för varje lager i den senast inlästa versionen av varje GeoPackage-dokument: `{document_id}.{lager}` |
@@ -442,6 +443,13 @@ version i Documents API; ett svar på `?version=` får sparas en timme.
 från version till version så länge verktyget som skriver filen gör det, eller
 ett radnummer. En frågeparameter som API:et inte definierar ger
 400, och ett projekt som anroparen inte är medlem i 404.
+
+`GET /geo/1.0/projects`, som `extensions.geo.projects_url` anger, låter en klient
+hitta ett projekt också på en server som har geodatamodulen men inga
+OpenCDE-API:er och därmed ingen Foundation API. Varje projekt ger `project_id`,
+`name`, anroparens `role`, `layers` (antalet samlingar), `last_import_at` (när
+modulen senast läste färdigt en fil, eller `null`) och länkarna `self` till
+landningssidan och, där modulen själv tar emot filerna, `files`.
 
 `…/collections/{collection}/queryables` ger lagrets fält som JSON Schema, och
 objekten tar `filter`, ett villkor i Basic CQL2 som text

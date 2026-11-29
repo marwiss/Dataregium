@@ -117,6 +117,9 @@ def test_an_editor_adds_a_geopackage_and_the_module_reads_it(
     assert described["href"].endswith(f"{base}/files/{file_id}"), "no Documents API here: the file itself"
     caps = client.get("/.well-known/dataregium").json()["extensions"]["geo"]["files"]
     assert caps["enabled"] and caps["max_size_in_bytes"] == settings.geo_max_file_bytes
+    (project,) = client.get("/geo/1.0/projects", headers=viewer).json()["projects"]
+    files = next(link["href"] for link in project["links"] if link["rel"] == "files")
+    assert files.endswith(f"{base}/files") and project["layers"] == 1, "the module takes the files here (F222 a)"
 
     # the next version, with its digest in Content-Digest (RFC 9530)
     sent = base64.b64encode(hashlib.sha256(data).digest()).decode()

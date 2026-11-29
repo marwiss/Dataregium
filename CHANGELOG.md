@@ -11,6 +11,9 @@ are in the commit history.
 
 - `opencde doctor --role` checks only what a process serves. In the geodata module's service beside the
   OpenCDE server it runs the module's rows and only reads the stored files, which that service mounts read-only.
+- `GET /geo/1.0/projects` gives the signed-in user and their projects, with each project's role, number of layers,
+  last finished reading and links, so that a client finds a project also on a server that has the geodata module alone;
+  the capabilities name it in `extensions.geo.projects_url`.
 
 ## 0.2.0 — 2026-11-29
 

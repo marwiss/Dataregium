@@ -418,6 +418,7 @@ its layers as OGC API - Features - Part 1, read-only, with a token of the
 
 | Address | What it gives |
 |---|---|
+| `GET /geo/1.0/projects` | The signed-in user (`user`: `id`, `name`) and the projects they are a member of |
 | `GET /geo/1.0/projects/{project_id}/` | The landing page, with the links to the API's definition, the conformance and the collections |
 | `GET …/conformance` | Core, GeoJSON and OpenAPI 3.0 |
 | `GET …/collections` | A collection for each layer of the latest version read of each GeoPackage document: `{document_id}.{layer}` |
@@ -434,6 +435,13 @@ version in the Documents API; an answer to `?version=` may be kept for an hour.
 from version to version while the tool that writes the file does, or a row
 number. A query parameter the API does not define answers
 400, and a project the caller is no member of 404.
+
+`GET /geo/1.0/projects`, named in `extensions.geo.projects_url`, lets a client
+find a project also on a server that has the geodata module but no OpenCDE
+APIs, and so no Foundation API. Each project gives `project_id`, `name`, the
+caller's `role`, `layers` (the number of collections), `last_import_at` (when the
+module last finished reading a file, or `null`) and the links `self` to its
+landing page and, where the module takes the files itself, `files`.
 
 `…/collections/{collection}/queryables` gives the layer's fields as a JSON
 Schema, and the items take `filter`, a Basic CQL2 condition in text
