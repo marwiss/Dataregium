@@ -19,6 +19,9 @@ env:
   # The Dataspatium release that pairs with this Dataregium: one series, released the same day, where the same tier
   # works together (F50 b; README, "Dataregium and Dataspatium"). By commit, so that the pair stays as it was tested.
   DATASPATIUM_REF: 4b0298bdf35e540684deb0136247c7745506d0f6 # v0.2.0, 2026-11-29
+  # Part IX, the geodata module (F222 a, SA-192), which comes after v0.2.0: by commit on Dataspatium's main until the
+  # next pair is released, when both jobs take its tag.
+  DATASPATIUM_GEO_REF: 677843537248ddade53450be5224a170172a7c20 # main, 2026-11-29
   # Demo data only; the database lives for this job.
   SEED_PASSWORD: demo-password-for-ci-only
 
@@ -132,4 +135,87 @@ jobs:
           echo "== browser"; tail -n 60 "${TMPDIR:-/tmp}"/dm-tests-*/chromium.log || true
           echo "== helper (user)"; tail -n 50 helper-user.log || true
           echo "== helper (administrator)"; tail -n 50 helper-admin.log || true
+          echo "== server"; docker compose logs api | tail -n 200
+
+  geo:
+    name: Dataspatium's geodata part (cdegeo=${{ matrix.cdegeo }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - cdegeo: "1" # with the OpenCDE module: a GeoJSON goes up as a document
+            modules: '["cde","geo"]'
+          - cdegeo: only # the geodata module alone, found through RFC 8414 and its own project list
+            modules: '["geo"]'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: marwiss/Dataspatium
+          ref: ${{ env.DATASPATIUM_GEO_REF }}
+          path: dataspatium
+          persist-credentials: false
+      - name: Let the browser use its sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Check that the browser starts
+        run: chromium --headless=new --disable-gpu --no-first-run --dump-dom about:blank | grep -q '<html'
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: true
+      - run: uv sync
+      - name: Start the server with the geodata module, demo data and a client for the app
+        run: |
+          # Tier 2 with PostGIS (compose.geo-dev.yaml): one process serves the core and the modules named.
+          uv run opencde init --dev
+          sed -i 's#^COMPOSE_FILE=.*#COMPOSE_FILE=docker/compose.yaml:docker/compose.dev.yaml:docker/compose.geo-dev.yaml#' .env
+          printf 'OPENCDE_MODULES=%s\nOPENCDE_DYNAMIC_CLIENT_REGISTRATION=true\nOPENCDE_RATE_LIMIT_SIGN_IN=60/minute\n' "$MODULES" >> .env
+          docker compose up -d --build
+          for i in $(seq 1 60); do
+            curl -fsS -o /dev/null http://127.0.0.1:8000/readyz && break  # no output: add-mask must start a line
+            sleep 2
+          done
+          server="docker compose exec -T api opencde"
+          $server seed --password "$SEED_PASSWORD" > /dev/null
+          client_id=$($server client create "Dataspatium (nightly, geodata)" --public \
+            --redirect-uri http://127.0.0.1:8080/oauth-callback.html \
+            | sed -n 's/.*client_id \([^ ]*\).*/\1/p')
+          test -n "$client_id"
+          echo "CLIENT_ID=$client_id" >> "$GITHUB_ENV"
+          curl -fsS http://127.0.0.1:8000/.well-known/dataregium | grep -q '"projects_url"'
+        env:
+          MODULES: ${{ matrix.modules }}
+      - name: Serve the app and start the helper that plays the user
+        run: |
+          (cd dataspatium && nohup python3 -m http.server 8080 --bind 127.0.0.1 > ../http-server.log 2>&1 &)
+          CDE_USER=officer CDE_HELPER_PORT=8094 nohup uv run --with httpx python dataspatium/tools/cde-helper.py > helper-user.log 2>&1 &
+          for url in http://127.0.0.1:8080/tests/index.html http://127.0.0.1:8094/health; do
+            for i in $(seq 1 60); do curl -fsS -o /dev/null "$url" && break; sleep 1; done
+            curl -fsS -o /dev/null "$url" || { echo "not reachable: $url" >&2; exit 1; }
+          done
+        env:
+          CDE_BASE: http://127.0.0.1:8000
+          CDE_PASSWORD: ${{ env.SEED_PASSWORD }}
+      - name: Run part IX in Chromium
+        run: |
+          bash dataspatium/tools/run-tests.sh \
+            --url "http://127.0.0.1:8080/tests/index.html?only=opencde%20geo%20live&cdegeo=$CDEGEO" \
+            --browsers chromium --timeout 900 | tee suite-geo.log
+          grep -E 'DATASPATIUM-TESTS: pass=[1-9][0-9]* fail=0$' suite-geo.log
+          ! grep -q 'opencde geo live: skipped' suite-geo.log  # a part that skipped itself tested nothing
+        env:
+          CDEGEO: ${{ matrix.cdegeo }}
+          DATASPATIUM_CDE_URL: http://127.0.0.1:8000
+          DATASPATIUM_CDE_HELPER: http://127.0.0.1:8094
+          DATASPATIUM_CDE_CLIENT: ${{ env.CLIENT_ID }}
+          DATASPATIUM_CDE_USER: officer
+          DATASPATIUM_CDE_PROJECT: Building permit
+      - name: Logs
+        if: always()
+        run: |
+          echo "== browser"; tail -n 60 "${TMPDIR:-/tmp}"/dm-tests-*/chromium.log || true
+          echo "== helper"; tail -n 50 helper-user.log || true
           echo "== server"; docker compose logs api | tail -n 200
