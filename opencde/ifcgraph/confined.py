@@ -18,6 +18,7 @@ import runpy
 import sys
 import tempfile
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 MODULE = "opencde.ifcgraph.confined"
@@ -51,11 +52,11 @@ def confines(command: Sequence[str]) -> bool:
     return module not in UNCONFINED and not (module == "opencde.ifcgraph.mcp_worker" and "--write" in command)
 
 
-def wrap(command: Sequence[str], scratch: Path, storage: Path) -> list[str]:
+def wrap(command: Sequence[str], scratch: Path, storage: Path, *, memory_mb: int = 0) -> list[str]:
     """``python -m MODULE ARGUMENT...`` run confined, or as it is where :func:`confines` says no. The files are the
     arguments given as a :class:`File`: one in a job's temporary folder lets the worker write in that folder (where
     its output goes), and any other, such as a stored file, is read and must exist. ``scratch`` is the worker's own
-    folder for its temporary files."""
+    folder for its temporary files, and ``memory_mb`` an address-space limit for a module that sets none itself."""
     if len(command) < 3 or command[1] != "-m":
         raise ValueError("a worker is run as python -m MODULE")
     if not confines(command):
@@ -81,6 +82,7 @@ def wrap(command: Sequence[str], scratch: Path, storage: Path) -> list[str]:
         MODULE,
         *(f"--read={path}" for path in read),
         *(f"--write={path}" for path in write),
+        *([f"--memory-mb={memory_mb}"] if memory_mb else []),
         "--",
         *(str(argument) for argument in command[2:]),
     ]
@@ -102,31 +104,51 @@ def installation(paths: Iterable[str] | None = None) -> set[Path]:
     return {folder for folder in found if folder != Path(folder.anchor)}
 
 
-def parse(argv: list[str]) -> tuple[list[Path], list[Path], str, list[str]]:
-    """The files to read, the folders to write, the module and its arguments."""
+@dataclass(frozen=True)
+class Options:
+    """What the command line gives: the files to read, the folders to write, the limit, the module and its
+    arguments."""
+
+    read: list[Path]
+    write: list[Path]
+    memory_mb: int
+    module: str
+    arguments: list[str]
+
+
+def parse(argv: list[str]) -> Options:
     if "--" not in argv:
         raise SystemExit(
-            "usage: python -m opencde.ifcgraph.confined [--read=PATH]... [--write=FOLDER]... -- MODULE ..."
+            "usage: python -m opencde.ifcgraph.confined [--read=PATH]... [--write=FOLDER]... [--memory-mb=N] -- "
+            "MODULE ..."
         )
     split = argv.index("--")
     read: list[Path] = []
     write: list[Path] = []
+    memory_mb = 0
     for option in argv[:split]:
         name, _, value = option.partition("=")
         if name == "--read" and value:
             read.append(Path(value))
         elif name == "--write" and value:
             write.append(Path(value))
+        elif name == "--memory-mb" and value.isdigit():
+            memory_mb = int(value)
         else:
             raise SystemExit(f"unknown option {option!r}")
     rest = argv[split + 1 :]
     if not rest:
         raise SystemExit("no module to run")
-    return read, write, rest[0], rest[1:]
+    return Options(read, write, memory_mb, rest[0], rest[1:])
 
 
 def main(argv: list[str]) -> None:
-    read, write, module, arguments = parse(argv)
+    given = parse(argv)
+    read, write, module, arguments = given.read, given.write, given.module, given.arguments
+    if given.memory_mb:
+        from ifc_db.worker import limit_memory
+
+        limit_memory(given.memory_mb)
     if write:
         os.environ["TMPDIR"] = str(write[0])  # the module's temporary files, in the job's own folder
     import mimetypes

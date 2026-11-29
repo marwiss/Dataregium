@@ -25,7 +25,9 @@ async def checks(settings: Settings, postgres: Postgres | None) -> list[Check]:
             found.append(await git_history_check(postgres))
             if settings.git_remotes_on:
                 found.append(await git_remotes_check(postgres))
-    if settings.ifcmerge_path:
+    if settings.merge_engine == "ifc3way":
+        found.append(await ifc3way_check(settings))
+    elif settings.ifcmerge_path:
         found.append(await ifcmerge_check(settings))
     return found
 
@@ -96,6 +98,46 @@ async def ifcmerge_check(settings: Settings) -> Check:
     if "'Main','Mine'" not in merged:
         return Check("ifcmerge", False, "ifcmerge_wrong", {"path": str(settings.ifcmerge_path)})
     return Check("ifcmerge", True, "ifcmerge_ok", {"path": str(settings.ifcmerge_path)})
+
+
+async def ifc3way_check(settings: Settings) -> Check:
+    """Whether IFC Three-Way Merge merges the doctor's small model, confined as a merge is (``repos.threeway``)."""
+    import tempfile
+    from pathlib import Path
+
+    from opencde.repos import threeway
+
+    if not threeway.available():
+        return Check("ifc3way", False, "ifc3way_missing")
+    if not settings.ifcmerge_on:
+        return Check("ifc3way", False, "ifcmerge_needs_git")
+    wall = "#1=IFCWALL('2O2Fr$t4X7Zf8NOew3FLOH',$,{name},{description},$,$,$,$,$);\n"
+    sides = {
+        "base.ifc": wall.format(name="'W'", description="$"),
+        "theirs.ifc": wall.format(name="'Main'", description="$"),
+        "ours.ifc": wall.format(name="'W'", description="'Mine'"),
+    }
+    with tempfile.TemporaryDirectory(prefix="ifc3way-check-") as folder:
+        root = Path(folder)
+        for name, line in sides.items():
+            (root / name).write_text(_TRIAL.format(lines=line), encoding="utf-8")
+        (root / "merging").mkdir()
+        try:
+            done = await threeway.merge(
+                base=root / "base.ifc",
+                ours=root / "ours.ifc",
+                theirs=root / "theirs.ifc",
+                folder=root / "merging",
+                storage=settings.data_dir,
+                seconds=60,
+                memory_mb=settings.ifcmerge_memory_mb,
+            )
+        except threeway.ThreeWayError as exc:
+            return Check("ifc3way", False, "ifcmerge_failed", {"error": str(exc)[:200]})
+        merged = done.path.read_text(encoding="utf-8") if done.path is not None else ""
+    if "'Main','Mine'" not in merged:
+        return Check("ifc3way", False, "ifc3way_wrong")
+    return Check("ifc3way", True, "ifc3way_ok")
 
 
 #: The projects with versions of text files and no repository: their history comes with ``opencde git migrate``.

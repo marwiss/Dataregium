@@ -17,6 +17,8 @@ are in the commit history.
 - The IFC workers (conversion, geometry, checks, comparisons, change sets, IfcMCP's reading tools and more) shut
   themselves in with Landlock where Linux has it, to the files the server gives them and their own temporary folder;
   the gherkin rules and IfcMCP's edits run as before, and `opencde doctor` shows the confinement.
+- `OPENCDE_MERGE_ENGINE=ifc3way` merges an upload or a change set on an older base with IFC Three-Way Merge 0.6.1
+  instead of ifcmerge, with the answers in the same form; ifcmerge stays the default.
 
 ## 0.2.0 — 2026-11-29
 

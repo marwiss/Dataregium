@@ -1117,6 +1117,11 @@ ifcopenshell = [
 ]
 
 [[package]]
+name = "ifc-three-way-merge"
+version = "0.6.1"
+source = { git = "https://github.com/marwiss/ifc-three-way-merge?subdirectory=python&rev=6e7bd09221e7229db248a6f6e068d9d361758c60#6e7bd09221e7229db248a6f6e068d9d361758c60" }
+
+[[package]]
 name = "ifc5d"
 version = "0.9.0"
 source = { registry = "https://pypi.org/simple" }
@@ -2041,18 +2046,21 @@ dependencies = [
 [package.optional-dependencies]
 ifc-db = [
     { name = "ifc-db", extra = ["ifcopenshell"] },
+    { name = "ifc-three-way-merge" },
     { name = "ifcclash" },
     { name = "ifcopenshell-mcp" },
     { name = "shapely" },
 ]
 ifc-lpg = [
     { name = "ifc-db", extra = ["ifcopenshell"] },
+    { name = "ifc-three-way-merge" },
     { name = "ifcclash" },
     { name = "ifcopenshell-mcp" },
     { name = "shapely" },
 ]
 ifcgraph = [
     { name = "ifc-db", extra = ["ifcopenshell"] },
+    { name = "ifc-three-way-merge" },
     { name = "ifcclash" },
     { name = "ifcopenshell-mcp" },
     { name = "shapely" },
@@ -2100,6 +2108,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.28" },
     { name = "ifc-db", git = "https://github.com/marwiss/IFC-DB?rev=bfb1c49" },
     { name = "ifc-db", extras = ["ifcopenshell"], marker = "extra == 'ifc-db'", git = "https://github.com/marwiss/IFC-DB?rev=bfb1c49" },
+    { name = "ifc-three-way-merge", marker = "extra == 'ifc-db'", git = "https://github.com/marwiss/ifc-three-way-merge?subdirectory=python&rev=6e7bd09221e7229db248a6f6e068d9d361758c60" },
     { name = "ifcclash", marker = "extra == 'ifc-db'", specifier = ">=0.9.0" },
     { name = "ifcopenshell-mcp", marker = "extra == 'ifc-db'", specifier = ">=0.9.0" },
     { name = "itsdangerous", specifier = ">=2.2" },

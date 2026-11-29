@@ -783,6 +783,16 @@ den senaste versionens värde efter operationerna och ändringarna. En ändring 
 `changes` på ett attribut som en nyckel namnger lämnas ute som uppgiven, så att
 klienten kan skicka sina ändringar som de var.
 
+`OPENCDE_MERGE_ENGINE=ifc3way` sammanfogar med
+[IFC Three-Way Merge](https://github.com/marwiss/ifc-three-way-merge) i stället för ifcmerge,
+ur tillvalet `ifc-db`, i en arbetsprocess som spärras in som de andra. Svaren
+behåller sin form. En fil av ett annat schema, en fil som skrivits ut på nytt och
+en fil den inte kan läsa ger `["*"]`. Där den ena sidan tagit bort en instans som
+den andra ändrat ger `conflict_details` också `duplicate_if_kept`: de instanser hos
+den sida som tog bort den som skulle få samma GlobalId om den fick stå kvar.
+ifcmerge förblir standard tills den nya sammanfogningens resultat har prövats mot
+dess egna.
+
 En version som bygger på en annan är en nod med sin förälder:
 `parent_version_index` och en länk till förälderversionen, på en version
 godkänd från ett ändringsset och på en uppladdning som angav

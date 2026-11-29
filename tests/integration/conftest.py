@@ -180,7 +180,9 @@ def merging(settings: Settings, clean_database: None) -> Iterator[tuple[TestClie
     from tests.integration.conftest_accounts import build_world
 
     real = os.environ.get("OPENCDE_TEST_IFCMERGE")
-    merge = {"ifcmerge_path": real, "perl_path": "perl"} if real else {}
+    merge: dict[str, Any] = {"ifcmerge_path": real, "perl_path": "perl"} if real else {}
+    if os.environ.get("OPENCDE_TEST_MERGE_ENGINE") == "ifc3way":  # IFC Three-Way Merge in ifcmerge's place (B-86)
+        merge["merge_engine"] = "ifc3way"
     on = bim_settings(settings).model_copy(
         update={
             "git_enabled": True,

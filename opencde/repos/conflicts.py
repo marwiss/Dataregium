@@ -39,7 +39,9 @@ def _change(conflict: dict[str, Any], schema: str) -> dict[str, Any]:
     if kind == "class_changed":
         return {"key": f"#{step_id}", "step_id": step_id, "attribute": None, "op": "class"}
     index = int(conflict.get("attribute_index") or 0)
-    name = attribute_name(schema, str(conflict.get("entity_class") or ""), index) or str(index)
+    named = conflict.get("attribute_name")  # IFC Three-Way Merge names it from the schema itself
+    name = named if isinstance(named, str) else attribute_name(schema, str(conflict.get("entity_class") or ""), index)
+    name = name or str(index)
     return {"key": f"#{step_id}.{name}", "step_id": step_id, "attribute": name, "op": "set"}
 
 
@@ -79,6 +81,8 @@ async def details(
         for side, read in zip(("base", "theirs", "ours"), values, strict=True):
             got = read[place] if read is not None and place is not None and place < len(read) else None
             detail[side] = got["value"] if got and "value" in got else conflict.get(raw[side])
+        if change["op"] == "delete" and conflict.get("duplicate_if_kept"):  # IFC Three-Way Merge's F415 a
+            detail["duplicate_if_kept"] = conflict["duplicate_if_kept"]
         if change["key"] not in keys:
             keys.append(change["key"])
         listed.append(detail)

@@ -487,6 +487,11 @@ class Settings(BaseSettings):
         "upload gets 412 as before.",
     )
     perl_path: str = Field("perl", min_length=1, description="The Perl that runs ifcmerge, with DateTime.")
+    merge_engine: Literal["ifcmerge", "ifc3way"] = Field(
+        "ifcmerge",
+        description="What merges an upload on an older base: ifcmerge, or IFC Three-Way Merge (the ifc-db extra), "
+        "which is to take its place once its results have been checked against ifcmerge's (ADR 0030, B-86).",
+    )
     ifcmerge_timeout_seconds: int = Field(600, ge=10, le=7200, description="Kill a merge that takes longer.")
     ifcmerge_memory_mb: int = Field(
         4096, ge=256, description="Address-space limit of a merge (POSIX); ifcmerge holds the three files in memory."
@@ -877,7 +882,11 @@ class Settings(BaseSettings):
     @property
     def ifcmerge_on(self) -> bool:
         """Whether an upload on an older base is merged (ADR 0030): with the repositories, the BIM functions, whose
-        workers read the files for the report, and ifcmerge."""
+        workers read the files for the report, and ifcmerge or IFC Three-Way Merge (``merge_engine``)."""
+        if self.merge_engine == "ifc3way":
+            from opencde.repos.threeway import available
+
+            return self.git_on and self.bim_on and available()
         return self.git_on and self.bim_on and bool(self.ifcmerge_path)
 
     @property

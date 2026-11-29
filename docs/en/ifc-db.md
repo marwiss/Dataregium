@@ -785,6 +785,15 @@ after the operations and the changes. A change in `changes` on an attribute a
 key names is left out as given up, so the client may send its changes as they
 were.
 
+`OPENCDE_MERGE_ENGINE=ifc3way` merges with
+[IFC Three-Way Merge](https://github.com/marwiss/ifc-three-way-merge) instead of ifcmerge,
+from the `ifc-db` extra, in a worker shut in like the others. The answers keep
+their form. A file of another schema, a file written anew and a file it cannot
+read are `["*"]`. Where one side deleted an instance the other changed,
+`conflict_details` also gives `duplicate_if_kept`: the instances of the deleting
+side that would share its GlobalId if it were kept. ifcmerge stays the default
+until the new merge's results have been checked against its own.
+
 A version built on another is a node with its parent: `parent_version_index`
 and a link to the parent version, on a version approved from a change set and
 on an upload that named `base_version_index`. A version approved from a change
