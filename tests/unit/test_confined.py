@@ -84,16 +84,22 @@ def test_under_landlock_the_worker_opens_its_own_file_and_nothing_else(tmp_path:
     with tempfile.TemporaryDirectory() as scratch:
         command = wrap([sys.executable, "-m", __name__, File(own), str(other)], Path(scratch), tmp_path)
         ran = subprocess.run(command, capture_output=True, text=True, check=True)  # noqa: S603  # the test's own
-    assert json.loads(ran.stdout.splitlines()[-1]) == {"own": "own", "other": "refused"}, ran.stderr
+    answer = {"own": "own", "other": "refused", "types": "read"}
+    assert json.loads(ran.stdout.splitlines()[-1]) == answer, ran.stderr
 
 
 def _probe(own: str, other: str) -> None:
-    """Run as the confined worker: read the file it was given, then try another."""
+    """Run as the confined worker: read the file it was given, then try another; and guess a type, which reads
+    /etc/mime.types where Ubuntu has it (xmlschema does so for every IDS)."""
+    import mimetypes
+
     try:
         opened = Path(other).read_text()
     except PermissionError:
         opened = "refused"
-    print(json.dumps({"own": Path(own).read_text(), "other": opened}))  # the answer to the test
+    print(
+        json.dumps({"own": Path(own).read_text(), "other": opened, "types": mimetypes.guess_type("ids.xml") and "read"})
+    )  # the answer to the test
 
 
 if __name__ == "__main__":

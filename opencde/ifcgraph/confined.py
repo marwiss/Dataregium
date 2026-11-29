@@ -129,8 +129,11 @@ def main(argv: list[str]) -> None:
     read, write, module, arguments = parse(argv)
     if write:
         os.environ["TMPDIR"] = str(write[0])  # the module's temporary files, in the job's own folder
+    import mimetypes
+
     from opencde.confine import confine
 
+    mimetypes.init()  # read before: its tables are in /etc/mime.types and its kin, which xmlschema's IDS reading wants
     system = [Path(folder) for folder in SYSTEM]
     confine(execute=[*system, *installation()], read=[*read, *map(Path, ETC), RANDOM], write=[*write, SINK])
     sys.argv = [module, *arguments]
