@@ -18,7 +18,7 @@ env:
   UV_FROZEN: "1"
   # The Dataspatium release that pairs with this Dataregium: one series, released the same day, where the same tier
   # works together (F50 b; README, "Dataregium and Dataspatium"). By commit, so that the pair stays as it was tested.
-  DATASPATIUM_REF: 4569c9ac6376be3eaad539e32de7d2de9dc6dd89 # v0.1.0, 2026-11-24
+  DATASPATIUM_REF: 4b0298bdf35e540684deb0136247c7745506d0f6 # v0.2.0, 2026-11-29
   # Demo data only; the database lives for this job.
   SEED_PASSWORD: demo-password-for-ci-only
 
