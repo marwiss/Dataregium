@@ -57,8 +57,8 @@ server and its database, PostgreSQL. With models, in tier 3, it also starts the
 graph database Neo4j.
 
 1. **Download.** Get the code with git, or as a ZIP file under *Code > Download
-   ZIP* on GitHub. The `main` branch is the series, in beta, and the tag `v0.1.0`
-   is its first release.
+   ZIP* on GitHub. The `main` branch is the series, in beta, and the tag `v0.2.0`
+   is its latest release.
 
    ```sh
    git clone https://github.com/marwiss/Dataregium.git
@@ -199,8 +199,8 @@ nothing is open until it has been configured.
 ### For the technically skilled
 
 - **Image**: `ghcr.io/marwiss/opencdeserver` for amd64 and arm64, scanned with
-  Trivy and with an SBOM. The tags are `0.1.0`, `0.1` and `latest`, and with
-  buildingSMART's ifc-gherkin-rules `0.1.0-gherkin`, `0.1-gherkin` and
+  Trivy and with an SBOM. The tags are `0.2.0`, `0.2` and `latest`, and with
+  buildingSMART's ifc-gherkin-rules `0.2.0-gherkin`, `0.2-gherkin` and
   `latest-gherkin`; `OPENCDE_IMAGE_TAG` chooses in the compose files.
   `docker/Dockerfile` installs the extras `postgres` and `ifc-db`, and
   `--build-arg OPENCDE_EXTRAS="--extra postgres"` builds a slimmer image without
@@ -309,6 +309,14 @@ IFC-DB or with its own data in a graph sets `OPENCDE_TIER=experimental`. The
 capabilities document gives the tier as `tier`, and `opencde doctor` and the
 administration's overview show it.
 
+The tiers belong to the OpenCDE server. It is one of the modules that
+`OPENCDE_MODULES` installs beside a core that is always there: the users, the
+projects, the sign-in, the administration and the database. The OpenCDE server
+(`cde`) is installed unless the setting leaves it out. The geodata module (`geo`)
+is installed only when the setting names it. A process serves the core and every
+installed module unless `opencde serve --role` gives it a part, so the modules
+can run in processes of their own against the same PostgreSQL.
+
 ### Tier 1, Documents
 
 - **Documents in one place** (Documents API 1.0): choosing, uploading and fetching
@@ -346,6 +354,17 @@ administration's overview show it.
   the latest version and of the proposal.
 - **Publishing**: a `manager` publishes a version whose check found no errors, and the
   server keeps it as one whole `.ifczip` that everyone in the project can download.
+- **Versions in git** (`OPENCDE_GIT_ENABLED`): every version of a text file, such as
+  an IFC file in STEP, is a commit in a repository per project. A document has a
+  history, and any two of its commits can be compared. ifcmerge merges an upload on
+  an older base with the versions since then, and a proposal becomes a branch. A
+  STEP id that a version deleted is never given again.
+- **A mirror on a forge**: a project's `manager` can mirror its repository one way to
+  GitHub or another forge that the administrator allows, either with a token of the
+  project's own or through the server's GitHub App.
+- **AI through IfcMCP**: IfcOpenShell's IfcMCP tools behind the MCP endpoint read a
+  version and edit a working copy. The copy becomes a proposal as a whole file, which
+  a person approves.
 
 ### Also in tier 3, Experimental
 
@@ -364,6 +383,20 @@ administration's overview show it.
   questions about what is near.
 - **A local engine**: Dataregium on your own computer behind Dataspatium, with a
   working copy in memory for large models.
+
+### The geodata module
+
+- **Maps from GeoPackage and GeoJSON** (`geo` in `OPENCDE_MODULES`, in tiers 1 and 2,
+  with PostGIS in the server's PostgreSQL): every version of a GeoPackage or GeoJSON
+  document is read into its layers, and older versions stay readable. Each layer is
+  served read-only, with a token of the Documents scope, in two forms:
+  - as OGC API – Features (Part 1, with Basic CQL2 filters from Part 3);
+  - as vector tiles (OGC API – Tiles, MVT in WebMercatorQuad).
+- **With or without the OpenCDE server**: beside it, the files are versions of the
+  project's documents. Without it, the module takes the files in itself, under
+  `/geo/1.0/projects/{id}/files`, and keeps them as the project's documents.
+- **A reader shut in**: each file is read in a worker that Landlock shuts in to that
+  one file, with no network.
 
 <img src="../images/upload.png" alt="The upload page, where the user gives the file a title and a version" width="340">
 
@@ -405,7 +438,7 @@ Dataspatium is the app you work in, and Dataregium is the server where the
 project's shared material is kept. [Dataspatium](https://github.com/marwiss/Dataspatium)
 runs wholly in the browser, and the two are developed to work together. The same
 tier, not the same release number, means that they work together: Dataspatium
-0.1.0 works with Dataregium 0.1.0 at the same tier ([quick start](quickstart.md)).
+0.2.0 works with Dataregium 0.2.0 at the same tier ([quick start](quickstart.md)).
 
 Dataspatium adds a Dataregium server as a source: the app discovers the APIs through
 `/foundation/versions`, signs in with OAuth2 authorization code and PKCE and
@@ -461,17 +494,20 @@ Dataspatium's README describes how to get and use the app.
 
 Dataregium is released in one series from the `main` branch, in beta from 0.1.0, and
 on the same day as Dataspatium. The three tiers are the same release and the same
-image, and `OPENCDE_TIER` chooses the tier. This is what 0.1.0 has in each tier:
+image, and `OPENCDE_TIER` chooses the tier. This is what 0.2.0 has in each tier:
 
-| Tier | What 0.1.0 has |
+| Tier | What 0.2.0 has |
 |---|---|
 | 1, Documents (`documents`) | A document server: the Foundation API and the Documents API, the web administration, the project administration for the project manager, the request log and the recipes for the cloud and nginx |
-| 2, BIM + GIS (`bim-gis`), the default | Also BCF API 3.0 and 2.1 on the same data, the MCP endpoint and, with `OPENCDE_BIM_ENABLED`, the check of every upload, the comparisons, the clash check and the rooms, versions with change proposals that are tested, approved and merged, and the publication of a version |
+| 2, BIM + GIS (`bim-gis`), the default | Also BCF API 3.0 and 2.1 on the same data, the MCP endpoint and, with `OPENCDE_BIM_ENABLED`, the check of every upload, the comparisons, the clash check and the rooms, versions with change proposals that are tested, approved and merged, and the publication of a version; with `OPENCDE_GIT_ENABLED`, versions in git per project, merged by ifcmerge and mirrored one way to a forge; and IfcOpenShell's IfcMCP tools behind the MCP endpoint |
 | 3, Experimental (`experimental`) | Also the IFC-DB module, which makes a lossless graph in Neo4j or Memgraph of every uploaded IFC file, the named queries, a building of one model brought into another, the geometry as glTF and the local engine with a working copy in memory |
+
+Beside the tiers, the geodata module serves GeoPackage and GeoJSON files as OGC API –
+Features and Tiles, in tiers 1 and 2, with or without the OpenCDE server.
 
 The series 1, 2 and 3 are withdrawn: the releases 1.0.0, 2.0.0 and 3.0.0, their
 tags and images and the branches `release-1`, `release-2` and `release-3` are
-deleted, and the guides point to 0.1.0.
+deleted, and the guides point to the latest release.
 
 ## Learn more
 
@@ -535,6 +571,10 @@ The documentation is in this README's seven languages, each language under
   Dataspatium or Bonsai.
 - The pages are in this README's seven languages (switch at the foot of every page);
   the command line and the APIs' error messages are in English.
+- The geodata module reads GeoPackage and GeoJSON and no other formats, and serves
+  them read-only. Its filters are Basic CQL2, without spatial functions. In production
+  its reader needs Landlock (Linux 5.13 and later) unless
+  `OPENCDE_GEO_ALLOW_UNCONFINED=true`.
 - No external review yet. The OAuch and testssl runs are the operator's steps before
   a production deployment.
 
@@ -556,7 +596,7 @@ CSV, BCF and document data through the APIs and the whole database with
 
 ## Next in the series
 
-0.1.0 is the series' first release, in beta, and what it has
+0.2.0 is the series' latest release, in beta, and what it has
 today is under [What you can do](#what-you-can-do). The official OpenCDE APIs stay as
 buildingSMART defines them; what the series adds are extensions to them, under names
 of their own and with an OpenAPI of their own. This section says what is decided, for
@@ -593,9 +633,8 @@ whoever, human or AI agent, carries a part of it further. The ways of working ar
   changes to that part; a change across several teams' parts goes to a `manager`.
 - **A clash check in both places**: on the server with IfcOpenShell's IfcClash and in
   Dataspatium with its own core in JavaScript.
-- **Next**: a geodata server with OGC API – Features and Tiles on PostGIS;
-  buildingSMART's findings linked to building elements; and proprietary formats
-  through the source programs' IFC export.
+- **Next**: buildingSMART's findings linked to building elements, and proprietary
+  formats through the source programs' IFC export.
 
 ## Bugs and suggestions
 

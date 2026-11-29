@@ -182,8 +182,8 @@ at starte uden en offentlig `https`-adresse og en databaseadgangskode, og intet 
 ### For den teknisk kyndige
 
 - **Image**: `ghcr.io/marwiss/opencdeserver` til amd64 og arm64, scannet med Trivy
-  og med SBOM. Taggene er `0.1.0`, `0.1` og `latest`, og med buildingSMARTs
-  ifc-gherkin-rules `0.1.0-gherkin`, `0.1-gherkin` og `latest-gherkin`;
+  og med SBOM. Taggene er `0.2.0`, `0.2` og `latest`, og med buildingSMARTs
+  ifc-gherkin-rules `0.2.0-gherkin`, `0.2-gherkin` og `latest-gherkin`;
   `OPENCDE_IMAGE_TAG` vælger i compose-filerne.
 - **Compose**: `docker/compose.yaml` plus overlejringer til udvikling, produktion
   med Caddy, bag en eksisterende proxy, Memgraph, en ekstern database, Bolt med TLS,

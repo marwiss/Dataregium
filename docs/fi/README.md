@@ -183,8 +183,8 @@ tietokannan salasanaa, eikä mikään ole auki ennen kuin se on määritetty.
 ### Teknisesti osaavalle
 
 - **Image**: `ghcr.io/marwiss/opencdeserver` amd64:lle ja arm64:lle, Trivyllä
-  skannattu ja SBOM:n kanssa. Tagit ovat `0.1.0`, `0.1` ja `latest`, ja
-  buildingSMARTin ifc-gherkin-rules-sääntöjen kanssa `0.1.0-gherkin`, `0.1-gherkin`
+  skannattu ja SBOM:n kanssa. Tagit ovat `0.2.0`, `0.2` ja `latest`, ja
+  buildingSMARTin ifc-gherkin-rules-sääntöjen kanssa `0.2.0-gherkin`, `0.2-gherkin`
   ja `latest-gherkin`; `OPENCDE_IMAGE_TAG` valitsee compose-tiedostoissa.
 - **Compose**: `docker/compose.yaml` sekä lisäkerrokset kehitykseen, tuotantoon
   Caddyn kanssa, olemassa olevan välityspalvelimen taakse, Memgraphille, ulkoiselle

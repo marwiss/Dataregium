@@ -58,8 +58,8 @@ och dess databas, PostgreSQL. Med modeller, i nivå 3, startar den också
 grafdatabasen Neo4j.
 
 1. **Ladda ned.** Hämta koden med git, eller som ZIP-fil under *Code > Download
-   ZIP* på GitHub. Grenen `main` är serien, i beta, och taggen `v0.1.0` är dess
-   första utgåva.
+   ZIP* på GitHub. Grenen `main` är serien, i beta, och taggen `v0.2.0` är dess
+   senaste utgåva.
 
    ```sh
    git clone https://github.com/marwiss/Dataregium.git
@@ -201,8 +201,8 @@ använder, och inget är öppet förrän det har konfigurerats.
 ### För den tekniskt kunnige
 
 - **Image**: `ghcr.io/marwiss/opencdeserver` för amd64 och arm64, skannad med
-  Trivy och med SBOM. Taggarna är `0.1.0`, `0.1` och `latest`, och med
-  buildingSMARTs ifc-gherkin-rules `0.1.0-gherkin`, `0.1-gherkin` och
+  Trivy och med SBOM. Taggarna är `0.2.0`, `0.2` och `latest`, och med
+  buildingSMARTs ifc-gherkin-rules `0.2.0-gherkin`, `0.2-gherkin` och
   `latest-gherkin`; `OPENCDE_IMAGE_TAG` väljer i compose-filerna.
   `docker/Dockerfile` installerar extrapaketen `postgres` och `ifc-db`, och
   `--build-arg OPENCDE_EXTRAS="--extra postgres"` bygger en slankare image utan
@@ -310,6 +310,14 @@ som `opencde init` skriver, så en server med IFC-DB eller med sina egna data i 
 graf sätter `OPENCDE_TIER=experimental`. Kapabilitetsdokumentet anger nivån som `tier`, och
 `opencde doctor` och administrationens översikt visar den.
 
+Nivåerna hör till OpenCDE-servern. Den är en av modulerna som `OPENCDE_MODULES`
+installerar bredvid en kärna som alltid finns: användarna, projekten,
+inloggningen, administrationen och databasen. OpenCDE-servern (`cde`) installeras
+om inte inställningen utelämnar den. Geodatamodulen (`geo`) installeras bara när
+inställningen namnger den. En process betjänar kärnan och varje installerad modul
+om inte `opencde serve --role` ger den en del, så att modulerna kan köras i egna
+processer mot samma PostgreSQL.
+
 ### Nivå 1, Dokument
 
 - **Dokument på ett ställe** (Documents API 1.0): välja, ladda upp och hämta
@@ -348,6 +356,17 @@ graf sätter `OPENCDE_TIER=experimental`. Kapabilitetsdokumentet anger nivån so
   den senaste versionens och förslagets värde.
 - **Publicering**: en `manager` publicerar en version vars kontroll inte hittade några
   fel, och servern sparar den som en hel `.ifczip` som alla i projektet kan ladda ned.
+- **Versioner i git** (`OPENCDE_GIT_ENABLED`): varje version av en textfil, som en
+  IFC-fil i STEP, är en commit i ett repo per projekt. Ett dokument har en historik,
+  och två valfria av dess commits kan jämföras. ifcmerge sammanfogar en uppladdning
+  på en äldre bas med versionerna sedan dess, och ett förslag blir en gren. Ett
+  STEP-id som en version raderat ges aldrig igen.
+- **En spegel på en forge**: ett projekts `manager` kan spegla dess repo åt ett håll
+  till GitHub eller en annan forge som administratören tillåter, antingen med en
+  token som projektet har eller genom serverns GitHub-app.
+- **AI genom IfcMCP**: IfcOpenShells IfcMCP-verktyg bakom MCP-ändpunkten läser en
+  version och ändrar en arbetskopia. Kopian blir ett förslag som en hel fil, som en
+  människa godkänner.
 
 ### Också i nivå 3, Experimentell
 
@@ -365,6 +384,20 @@ graf sätter `OPENCDE_TIER=experimental`. Kapabilitetsdokumentet anger nivån so
   nod per byggdel, och en låda per byggdel i grafen för frågor om vad som är nära.
 - **En lokal motor**: Dataregium på den egna datorn bakom Dataspatium, med en
   arbetskopia i minnet för stora modeller.
+
+### Geodatamodulen
+
+- **Kartor ur GeoPackage och GeoJSON** (`geo` i `OPENCDE_MODULES`, i nivå 1 och 2,
+  med PostGIS i serverns PostgreSQL): varje version av ett GeoPackage- eller
+  GeoJSON-dokument läses in i sina lager, och äldre versioner går att läsa kvar.
+  Varje lager kan bara läsas, med en token för Documents-omfånget, och ges i två former:
+  - som OGC API – Features (Part 1, med filter i Basic CQL2 ur Part 3);
+  - som vektorplattor (OGC API – Tiles, MVT i WebMercatorQuad).
+- **Med eller utan OpenCDE-servern**: bredvid den är filerna versioner av projektets
+  dokument. Utan den tar modulen själv emot filerna, under
+  `/geo/1.0/projects/{id}/files`, och sparar dem som projektets dokument.
+- **En inspärrad läsare**: varje fil läses i en arbetsprocess som Landlock spärrar in
+  till den enda filen, utan nätverk.
 
 <img src="docs/images/upload.png" alt="Uppladdningssidan, där användaren ger filen titel och version" width="340">
 
@@ -405,7 +438,7 @@ Dataspatium är appen du arbetar i, och Dataregium är servern där projektets
 gemensamma underlag ligger. [Dataspatium](https://github.com/marwiss/Dataspatium)
 körs helt i webbläsaren, och de två är utvecklade för att fungera tillsammans.
 Samma nivå, inte samma utgåvenummer, betyder att de fungerar ihop: Dataspatium
-0.1.0 fungerar med Dataregium 0.1.0 i samma nivå ([snabbstart](docs/sv/quickstart.md)).
+0.2.0 fungerar med Dataregium 0.2.0 i samma nivå ([snabbstart](docs/sv/quickstart.md)).
 
 Dataspatium lägger till en Dataregium-server som källa: appen upptäcker
 API:erna genom `/foundation/versions`, loggar in med OAuth2 authorization
@@ -462,17 +495,20 @@ beskriver hur appen hämtas och används.
 
 Dataregium ges ut i en enda serie från grenen `main`, i beta från 0.1.0, och
 samma dag som Dataspatium. De tre nivåerna är samma utgåva och samma image, och
-`OPENCDE_TIER` väljer nivån. Det här har 0.1.0 i varje nivå:
+`OPENCDE_TIER` väljer nivån. Det här har 0.2.0 i varje nivå:
 
-| Nivå | Vad 0.1.0 har |
+| Nivå | Vad 0.2.0 har |
 |---|---|
 | 1, Dokument (`documents`) | En dokumentserver: Foundation API och Documents API, webbadministrationen, projektadministrationen för den projektansvarige, begärandeloggen och recepten för molnet och nginx |
-| 2, BIM och GIS (`bim-gis`), standard | Också BCF API 3.0 och 2.1 på samma data, MCP-ändpunkten och, med `OPENCDE_BIM_ENABLED`, kontrollen av varje uppladdning, jämförelserna, krocktestet och rummen, versioner med ändringsförslag som prövas, godkänns och sammanfogas, och publiceringen av en version |
+| 2, BIM och GIS (`bim-gis`), standard | Också BCF API 3.0 och 2.1 på samma data, MCP-ändpunkten och, med `OPENCDE_BIM_ENABLED`, kontrollen av varje uppladdning, jämförelserna, krocktestet och rummen, versioner med ändringsförslag som prövas, godkänns och sammanfogas, och publiceringen av en version; med `OPENCDE_GIT_ENABLED` versioner i git per projekt, sammanfogade av ifcmerge och speglade åt ett håll till en forge; och IfcOpenShells IfcMCP-verktyg bakom MCP-ändpunkten |
 | 3, Experimentell (`experimental`) | Också IFC-DB-modulen, som gör en förlustfri graf i Neo4j eller Memgraph av varje uppladdad IFC-fil, de namngivna frågorna, en byggnad ur en modell in i en annan, geometrin som glTF och den lokala motorn med en arbetskopia i minnet |
+
+Bredvid nivåerna ger geodatamodulen GeoPackage- och GeoJSON-filer som OGC API –
+Features och Tiles, i nivå 1 och 2, med eller utan OpenCDE-servern.
 
 Serierna 1, 2 och 3 är indragna: utgåvorna 1.0.0, 2.0.0 och 3.0.0, deras
 taggar och images och grenarna `release-1`, `release-2` och `release-3` är
-borttagna, och guiderna pekar på 0.1.0.
+borttagna, och guiderna pekar på den senaste utgåvan.
 
 ## Lär dig mer
 
@@ -538,6 +574,10 @@ Dokumentationen finns på den här README-filens sju språk, varje språk under
   en klient som Dataspatium eller Bonsai.
 - Sidorna finns på den här README-filens sju språk (byt längst ned på varje
   sida); kommandoraden och API:ernas felmeddelanden är på engelska.
+- Geodatamodulen läser GeoPackage och GeoJSON och inga andra format, och lagren kan
+  bara läsas. Dess filter är Basic CQL2, utan rumsliga funktioner. I produktion
+  behöver dess läsare Landlock (Linux 5.13 och senare), om inte
+  `OPENCDE_GEO_ALLOW_UNCONFINED=true`.
 - Ingen extern granskning ännu. OAuch- och testssl-körningarna är
   operatörens steg före en produktionsdriftsättning.
 
@@ -560,7 +600,7 @@ Dataspatium sparar i webbläsaren står i appens egen dokumentation.
 
 ## Nästa i serien
 
-0.1.0 är seriens första utgåva, i beta, och det den har i dag
+0.2.0 är seriens senaste utgåva, i beta, och det den har i dag
 står under [Vad du kan göra](#vad-du-kan-göra). De officiella OpenCDE-API:erna
 förblir som buildingSMART definierar dem; det serien lägger till är tillägg till
 dem, under egna namn och med en egen OpenAPI. Det här avsnittet säger vad som är
@@ -600,7 +640,7 @@ Arbetssätten står i [CONTRIBUTING.md](CONTRIBUTING.md) och IFC-grafen i
   till en `manager`.
 - **Krocktest på båda ställena**: på servern med IfcOpenShells IfcClash och i
   Dataspatium med dess egen kärna i JavaScript.
-- **Härnäst**: en geodataserver med OGC API – Features och Tiles på PostGIS; buildingSMARTs fynd kopplade till byggdelar; och proprietära format
+- **Härnäst**: buildingSMARTs fynd kopplade till byggdelar, och proprietära format
   genom källprogrammens IFC-export.
 
 ## Fel och förslag

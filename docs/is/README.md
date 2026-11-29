@@ -180,8 +180,8 @@ en það hefur verið stillt.
 ### Fyrir þau sem kunna tæknina
 
 - **Mynd (image)**: `ghcr.io/marwiss/opencdeserver` fyrir amd64 og arm64, skönnuð með
-  Trivy og með SBOM. Merkin eru `0.1.0`, `0.1` og `latest`, og með ifc-gherkin-rules
-  frá buildingSMART `0.1.0-gherkin`, `0.1-gherkin` og `latest-gherkin`;
+  Trivy og með SBOM. Merkin eru `0.2.0`, `0.2` og `latest`, og með ifc-gherkin-rules
+  frá buildingSMART `0.2.0-gherkin`, `0.2-gherkin` og `latest-gherkin`;
   `OPENCDE_IMAGE_TAG` velur í compose-skránum.
 - **Compose**: `docker/compose.yaml` auk laga fyrir þróun, rekstur með Caddy, á bak við
   fyrirliggjandi proxy, Memgraph, ytri gagnagrunn, Bolt með TLS, göng, staðbundnu
