@@ -362,11 +362,11 @@ def _renumbered(protection: Protection) -> list[DocumentMetadataEntry]:
 
 def _merges(git: Git | None, ifcgraph: IfcGraphService | None, item: dict[str, Any], latest: VersionRecord) -> bool:
     """Whether an upload on an older base is merged rather than refused: an IFC file in STEP, on a server with the
-    repositories, the BIM functions and ifcmerge (ADR 0030)."""
+    repositories, the BIM functions and IFC Three-Way Merge (ADR 0030)."""
     return (
         git is not None
         and ifcgraph is not None
-        and ifcgraph.settings.ifcmerge_on
+        and ifcgraph.settings.merge_on
         and is_step(str(item["file_name"]))
         and is_step(latest.file_name)
     )
@@ -462,10 +462,10 @@ async def _complete(
     if not project_id:
         raise HTTPException(400, "No project was chosen for this upload")
     base_version = item.get("base_version_index")
-    merging: tuple[VersionRecord, VersionRecord] | None = None  # the base and the latest, for ifcmerge
+    merging: tuple[VersionRecord, VersionRecord] | None = None  # the base and the latest, for the merge
     if base_version is not None:
         # The upload builds on a version: when someone else has added one since, an IFC file is merged with it where
-        # the server has ifcmerge (ADR 0030), and anything else is refused (412).
+        # the server merges (ADR 0030), and anything else is refused (412).
         latest = await documents.latest(user_id=session.user_id, document_id=str(item["document_id"]))
         if latest is not None and latest.version_index > int(base_version) and _merges(git, ifcgraph, item, latest):
             based = await documents.version(

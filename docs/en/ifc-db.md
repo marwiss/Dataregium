@@ -747,8 +747,8 @@ and that commit, with the one who approved it as the committer and
 `Dataregium-Approved-By` in its message, and the branch goes. A branch whose
 trial was replaced, or went with its topic, goes in the cleaner's round.
 
-When the document has moved on since the base, ifcmerge merges the trial's file
-with the latest version, as it merges an upload on an older base
+When the document has moved on since the base, IFC Three-Way Merge merges the
+trial's file with the latest version, as it merges an upload on an older base
 ([client-guide.md](client-guide.md)): the actors both sides made, such as the server's
 application in their owner histories, stand once; the merged file is checked
 against the latest version's findings, its teams are found again, and it
@@ -756,7 +756,7 @@ becomes the version, with `merged_with_version_index` beside
 `base_version_index` in its metadata. The trial then gives
 `merged_with_version_index`, and its state, issues and teams are those of the
 merged file; a new finding is `409`, and the change set is proposed again on
-the latest version. ifcmerge moves the new instances of the change set past
+the latest version. The merge moves the new instances of the change set past
 the latest version's highest STEP id: the approved trial's `renumbered` maps
 each moved id of the trial's file, as a string, to its id in the version (the
 first 1000, `renumbered_count` beyond), and the version has them in
@@ -774,9 +774,8 @@ what the latest version holds (`theirs`) and what the trial's file holds
 (`version_index`), and `change_index`, the place in `changes` of the change
 that reaches the same instance and attribute in the base, or `null` for a
 conflict that only the operations made; the STEP ids are the base's, which an
-instance that collides keeps in every version. Files that cannot be merged as text (a complex instance both sides
-changed among them), and a server without
-ifcmerge or without the repositories, give `["*"]`: the client proposes the
+instance that collides keeps in every version. Files that cannot be merged as they are, and a server without
+the repositories, give `["*"]`: the client proposes the
 change set again on the latest version. A client that cannot cut one change
 out of its operations sends them again with the keys it gives up in
 `keep_theirs`: the server then tries the change set on the document's latest
@@ -785,11 +784,10 @@ after the operations and the changes. A change in `changes` on an attribute a
 key names is left out as given up, so the client may send its changes as they
 were.
 
-`OPENCDE_MERGE_ENGINE=ifc3way` merges with
-[IFC Three-Way Merge](https://github.com/marwiss/ifc-three-way-merge) instead of ifcmerge,
-from the `ifc-db` extra, in a worker shut in like the others. The answers keep
-their form. A file of another schema, a file written anew and a file it cannot
-read are `["*"]`. Where one side deleted an instance the other changed,
+The merge is [IFC Three-Way Merge](https://github.com/marwiss/ifc-three-way-merge),
+from the `ifc-db` extra, in a worker shut in like the others (it replaced
+ifcmerge in 0.4.0). A file of another schema and a file it cannot read are
+`["*"]`. Where one side deleted an instance the other changed,
 `conflict_details` also gives `duplicate_if_kept`: the instances of the deleting
 side that would share its GlobalId if it were kept. Two records that would
 share a GlobalId in the merged file are a conflict of their own, with `op`
@@ -797,12 +795,9 @@ share a GlobalId in the merged file are a conflict of their own, with `op`
 object per input (`{"side", "encoding", "certain", "mixed", "replaced"}`):
 `certain` false is a guessed encoding, and `replaced` the bytes that were no
 character and are kept as U+FFFD. `ifc_merge_reencoded` counts the strings
-written in another form. The capabilities name the engine in
-`git.merge_engine`. ifcmerge stays the default until the new merge's results
-have been checked against its own.
+written in another form. The capabilities say `git.merge_engine`, `ifc3way`.
 
-With IFC Three-Way Merge, an upload or a change set on an older base that was
-written anew, with other STEP ids for the same instances, is aligned to the
+An upload or a change set on an older base that was written anew, with other STEP ids for the same instances, is aligned to the
 base first and then merged, rather than refused with `["*"]`. Its records take
 the base's ids where they can be shown to be the same instances: by GlobalId,
 through the references of records that are otherwise equal, and as loose records

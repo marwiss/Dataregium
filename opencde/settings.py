@@ -480,21 +480,11 @@ class Settings(BaseSettings):
         None,
         description="The GitHub App's private key (.pem), read when a push needs a token; never logged or shown.",
     )
-    ifcmerge_path: str | None = Field(
-        None,
-        description="ifcmerge, which merges an upload on an older base with the versions since (ADR 0030): "
-        "/opt/ifcmerge/ifcmerge in the image. Unset, or without OPENCDE_GIT_ENABLED and the BIM functions, such an "
-        "upload gets 412 as before.",
-    )
-    perl_path: str = Field("perl", min_length=1, description="The Perl that runs ifcmerge, with DateTime.")
-    merge_engine: Literal["ifcmerge", "ifc3way"] = Field(
-        "ifcmerge",
-        description="What merges an upload on an older base: ifcmerge, or IFC Three-Way Merge (the ifc-db extra), "
-        "which is to take its place once its results have been checked against ifcmerge's (ADR 0030, B-86).",
-    )
+    # IFC Three-Way Merge merges an upload on an older base (ADR 0030, F227 b); the names are ifcmerge's, which it
+    # replaced, so that a server's settings keep working.
     ifcmerge_timeout_seconds: int = Field(600, ge=10, le=7200, description="Kill a merge that takes longer.")
     ifcmerge_memory_mb: int = Field(
-        4096, ge=256, description="Address-space limit of a merge (POSIX); ifcmerge holds the three files in memory."
+        4096, ge=256, description="Address-space limit of a merge (POSIX); the merge holds the three files in memory."
     )
     # The IFC-DB module: read as OPENCDE_IFC_DB_*, and still as OPENCDE_IFC_LPG_* and OPENCDE_IFCGRAPH_* (see `_ifc`).
     ifcgraph_enabled: bool = Field(
@@ -880,14 +870,12 @@ class Settings(BaseSettings):
         )
 
     @property
-    def ifcmerge_on(self) -> bool:
+    def merge_on(self) -> bool:
         """Whether an upload on an older base is merged (ADR 0030): with the repositories, the BIM functions, whose
-        workers read the files for the report, and ifcmerge or IFC Three-Way Merge (``merge_engine``)."""
-        if self.merge_engine == "ifc3way":
-            import importlib.util  # the package itself, as the core imports no module's code (ADR 0033)
+        workers read the files for the report, and IFC Three-Way Merge, which the ifc-db extra brings (F227 b)."""
+        import importlib.util  # the package itself, as the core imports no module's code (ADR 0033)
 
-            return self.git_on and self.bim_on and importlib.util.find_spec("ifc3way") is not None
-        return self.git_on and self.bim_on and bool(self.ifcmerge_path)
+        return self.git_on and self.bim_on and importlib.util.find_spec("ifc3way") is not None
 
     @property
     def uses_graph(self) -> bool:

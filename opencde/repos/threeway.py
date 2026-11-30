@@ -1,19 +1,15 @@
 # This file was generated with the assistance of an AI coding tool.
-"""IFC Three-Way Merge (``ifc3way``, AGPL-3.0-or-later), the merge that is to take ifcmerge's place (ADR 0030, B-86).
+"""IFC Three-Way Merge (``ifc3way``, AGPL-3.0-or-later), the server's merge since it replaced ifcmerge (ADR 0030, F227 b).
 
-With ``OPENCDE_MERGE_ENGINE=ifc3way`` the server runs ``python -m ifc3way base ours theirs merged --report report``,
-where *ours* is the upload and *theirs* the document's latest version (main), so that main's ids stay and the
-upload's additions are renumbered (its default). The package is a pinned dependency and is used as it is, never
-changed here; the worker is shut in with Landlock (``opencde.ifcgraph.confined``) to the three files and the merge's
-folder, with a time and an address-space limit, one merge at a time. Exit 0 is a merge, 1 its conflicts, 2 a file it
-cannot read or ids beyond its range; the report's conflicts are put in the form of ifcmerge's that the approval reads
-(``repos.conflicts``), and its words, which quote the files, are never passed on.
-
-What ifcmerge needed around it the package does itself: it parses STEP rather than lines (no ``normalized_copy``),
-reports a file of another schema or one written anew as a conflict on the whole file, and a complex record or a
-placement both sides changed as a conflict, never as a silent merge. Its renumbering comes as explicit pairs, and
-the encodings it read each file with as ``stats.encodings``: a byte that was not a character is kept as U+FFFD and
-counted (F223 c).
+The server runs ``python -m ifc3way base ours theirs merged --report report``, where *ours* is the upload and *theirs*
+the document's latest version (main), so that main's ids stay and the upload's additions are renumbered (its default).
+An upload written anew is aligned to base first (``--align ours``, B-102). The package is a pinned dependency and is
+used as it is, never changed here; the worker is shut in with Landlock (``opencde.ifcgraph.confined``) to the three
+files and the merge's folder, with a time and an address-space limit, one merge at a time. Exit 0 is a merge, 1 its
+conflicts, 2 a file it cannot read or ids beyond its range; the report's conflicts are put in the form the approval
+reads (``repos.conflicts``), and its words, which quote the files, are never passed on. It parses STEP, reports a file
+of another schema or one written anew as a conflict on the whole file, and a complex record or a placement both sides
+changed as a conflict, never as a silent merge; a byte that was not a character is kept as U+FFFD and counted (F223 c).
 """
 
 from __future__ import annotations
@@ -26,7 +22,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-#: The kinds of ifc3way's conflicts (its rules 9.1) as the types of ifcmerge's that ``repos.conflicts`` reads.
+#: The kinds of ifc3way's conflicts (its rules 9.1) as the types that ``repos.conflicts`` reads.
 KINDS = {
     "attribute": "attribute_conflict",
     "entity": "class_changed",
@@ -68,7 +64,7 @@ def available() -> bool:
 
 
 def server_conflict(conflict: dict[str, Any]) -> dict[str, Any] | None:
-    """One of the report's data conflicts in ifcmerge's form, or None for one on the header or the whole file."""
+    """One of the report's data conflicts in the approval's form, or None for one on the header or the whole file."""
     kind = str(conflict.get("kind") or "")
     if conflict.get("section") != "data" or kind not in KINDS:
         return None

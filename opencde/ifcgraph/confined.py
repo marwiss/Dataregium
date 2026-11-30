@@ -1,5 +1,5 @@
 # This file was generated with the assistance of an AI coding tool.
-"""Run an IFC worker shut in with Landlock to its own files (F225 a, B-85), as the geodata worker and ifcmerge are.
+"""Run an IFC worker shut in with Landlock to its own files (F225 a, B-85), as the geodata worker is.
 
     python -m opencde.ifcgraph.confined [--read=PATH]... [--write=FOLDER]... -- MODULE ARGUMENT...
 

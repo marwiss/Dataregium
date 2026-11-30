@@ -1,6 +1,6 @@
 # This file was generated with the assistance of an AI coding tool.
 """IFC Three-Way Merge's report as the server takes it (``repos.threeway``, ADR 0030): its conflicts in the form of
-ifcmerge's that the approval reads, a file it cannot merge as it is as a reason for ``["*"]``, its renumbering without
+the form the approval reads, a file it cannot merge as it is as a reason for ``["*"]``, its renumbering without
 the pairs that stay, and the encodings it read. The package itself is run where it is installed."""
 
 from __future__ import annotations
@@ -141,15 +141,14 @@ def test_the_package_merges_two_changes_and_reports_one_on_the_same_attribute(tm
 
 
 @pytest.mark.skipif(not threeway.available(), reason="IFC Three-Way Merge comes with the ifc-db extra")
-def test_the_doctor_merges_its_own_model_with_the_engine_it_is_given(tmp_path: Path) -> None:
+def test_the_doctor_merges_its_own_model(tmp_path: Path) -> None:
     from opencde.repos.doctor import checks
     from tests.conftest import test_settings
 
     on = {"git_enabled": True, "bim_enabled": True, "store_url": "postgresql://cde@127.0.0.1:9/cde"}
-    found = asyncio.run(checks(test_settings(tmp_path, merge_engine="ifc3way", **on), None))
+    found = asyncio.run(checks(test_settings(tmp_path, **on), None))
     (row,) = [check for check in found if check.key == "ifc3way"]
     assert row.ok and row.detail_key == "ifc3way_ok"
-    assert not [check for check in found if check.key == "ifcmerge"], "one engine is checked"
 
 
 def test_the_encodings_read_go_in_the_versions_metadata(tmp_path: Path) -> None:
@@ -162,13 +161,13 @@ def test_the_encodings_read_go_in_the_versions_metadata(tmp_path: Path) -> None:
         "base": {"encoding": "ascii", "certain": True, "mixed": False, "replaced": 0},
         "ours": {"encoding": "windows-1252", "certain": False, "mixed": True, "replaced": 1},
     }
-    entries = encodings_metadata(ThreeWay(path=tmp_path, above=0, offset=0, encodings=read, reencoded=3))
+    entries = encodings_metadata(ThreeWay(path=tmp_path, encodings=read, reencoded=3))
     by_name = {entry.name: entry.value for entry in entries}
     first, second = (json.loads(value) for value in by_name["ifc_merge_encodings"])
     assert first == {"side": "base", "encoding": "ascii", "certain": True, "mixed": False, "replaced": 0}
     assert second["side"] == "ours" and second["certain"] is False and second["replaced"] == 1
     assert by_name["ifc_merge_reencoded"] == ["3"]
-    assert encodings_metadata(ThreeWay(path=tmp_path, above=0, offset=0)) == [], "ifcmerge reads no encoding"
+    assert encodings_metadata(ThreeWay(path=tmp_path)) == [], "nothing read, nothing said"
 
 
 def test_two_records_with_one_globalid_are_a_conflict_of_their_own(tmp_path: Path) -> None:
@@ -223,8 +222,6 @@ def test_the_client_learns_where_each_id_of_an_aligned_upload_went(tmp_path: Pat
     counts = {"pairs": {"globalId": 2, "references": 0, "loose": 0}, "unpaired": {"base": 0, "side": 1}}
     merge = ThreeWay(
         path=ours,
-        above=0,
-        offset=0,
         moved={3: 7},  # the merge's own renumbering, of the aligned file's ids
         aligned_ids={20: 1, 10: 2, 30: 3},
         aligned={**counts, "blocked": {"base": 0, "side": 0}},

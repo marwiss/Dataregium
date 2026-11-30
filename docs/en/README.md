@@ -349,14 +349,14 @@ can run in processes of their own against the same PostgreSQL.
 - **Comparisons**: what changed since a version, a comparison of two versions (also
   on a page on the server) and a clash check whose clashes can become topics.
 - **Changes as proposals**: every new version names its base, and a change set in a
-  BCF topic is tested and approved by a `manager` into the next version, merged by
-  ifcmerge with what came in between; a real clash shows the value of the base, of
+  BCF topic is tested and approved by a `manager` into the next version, merged
+  with what came in between; a real clash shows the value of the base, of
   the latest version and of the proposal.
 - **Publishing**: a `manager` publishes a version whose check found no errors, and the
   server keeps it as one whole `.ifczip` that everyone in the project can download.
 - **Versions in git** (`OPENCDE_GIT_ENABLED`): every version of a text file, such as
   an IFC file in STEP, is a commit in a repository per project. A document has a
-  history, and any two of its commits can be compared. ifcmerge merges an upload on
+  history, and any two of its commits can be compared. The server merges an upload on
   an older base with the versions since then, and a proposal becomes a branch. A
   STEP id that a version deleted is never given again.
 - **A mirror on a forge**: a project's `manager` can mirror its repository one way to
@@ -499,7 +499,7 @@ image, and `OPENCDE_TIER` chooses the tier. This is what 0.3.0 has in each tier:
 | Tier | What 0.3.0 has |
 |---|---|
 | 1, Documents (`documents`) | A document server: the Foundation API and the Documents API, the web administration, the project administration for the project manager, the request log and the recipes for the cloud and nginx |
-| 2, BIM + GIS (`bim-gis`), the default | Also BCF API 3.0 and 2.1 on the same data, the MCP endpoint and, with `OPENCDE_BIM_ENABLED`, the check of every upload, the comparisons, the clash check and the rooms, versions with change proposals that are tested, approved and merged, and the publication of a version; with `OPENCDE_GIT_ENABLED`, versions in git per project, merged by ifcmerge, or by IFC Three-Way Merge with `OPENCDE_MERGE_ENGINE=ifc3way`, and mirrored one way to a forge; IfcOpenShell's IfcMCP tools behind the MCP endpoint; and the IFC workers shut in with Landlock where Linux has it |
+| 2, BIM + GIS (`bim-gis`), the default | Also BCF API 3.0 and 2.1 on the same data, the MCP endpoint and, with `OPENCDE_BIM_ENABLED`, the check of every upload, the comparisons, the clash check and the rooms, versions with change proposals that are tested, approved and merged, and the publication of a version; with `OPENCDE_GIT_ENABLED`, versions in git per project, merged by IFC Three-Way Merge and mirrored one way to a forge; IfcOpenShell's IfcMCP tools behind the MCP endpoint; and the IFC workers shut in with Landlock where Linux has it |
 | 3, Experimental (`experimental`) | Also the IFC-DB module, which makes a lossless graph in Neo4j or Memgraph of every uploaded IFC file, the named queries, a building of one model brought into another, the geometry as glTF and the local engine with a working copy in memory |
 
 Beside the tiers, the geodata module serves GeoPackage and GeoJSON files as OGC API –
@@ -610,9 +610,10 @@ whoever, human or AI agent, carries a part of it further. The ways of working ar
   that is tested and approved, and Export writing STEP back. The data keeps to IFC,
   ifc-gherkin-rules and the project's IDS, on import and after every change.
 - **Versions in git in tier 2.** Every version of a text file, such as an IFC file in
-  STEP, becomes a commit in a git repository per project on the server, and Bruno
-  Postle's [ifcmerge](https://github.com/brunopostle/ifcmerge) does all merging: an
-  upload against an older base is merged, and a proposal becomes a branch. The
+  STEP, becomes a commit in a git repository per project on the server, and
+  [IFC Three-Way Merge](https://github.com/marwiss/ifc-three-way-merge) does all
+  merging: an upload against an older base is merged, also one written anew with new
+  ids, and a proposal becomes a branch. The
   repository can be mirrored one way to GitHub and other forges the server's
   administrator names, and a deleted STEP id never comes back.
 - **AI in tier 2 through IfcMCP** behind the MCP endpoint: reading tools on a version

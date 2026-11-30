@@ -308,7 +308,7 @@ and `opencde doctor` names how many projects still lack it.
 
 When the capabilities say `"ifcmerge": true` in `git`, an upload of an IFC file
 that names `base_version_index` when the document already has a newer version is
-merged rather than refused: the server runs ifcmerge on the base, the latest
+merged rather than refused: the server runs IFC Three-Way Merge on the base, the latest
 version and the upload, keeping the latest version's STEP ids and moving the
 upload's new ones up, and the result becomes the next version, with
 `merged_with_version_index` in its metadata beside `base_version_index`. Its

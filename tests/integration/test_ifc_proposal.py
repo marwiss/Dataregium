@@ -198,8 +198,8 @@ def test_a_manager_approves_a_clean_trial_and_it_becomes_the_next_version(ifc_cl
     ).json()["selection"]
     assert [component["ifc_guid"] for component in selection] == [WALLS[0]], "the viewpoint selects what changed"
 
-    # A change set on a base the document has moved past is not approved on a server without ifcmerge: 412, for
-    # the client to propose it again on the latest (merged where there is ifcmerge: test_proposal_merges.py).
+    # A change set on a base the document has moved past is not approved on a server that does not merge: 412, for
+    # the client to propose it again on the latest (merged where the server merges: test_proposal_merges.py).
     stale = make_topic(client, world, editor, bim_snippet=snippet_fields)
     assert (
         client.put(

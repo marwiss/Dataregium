@@ -1,0 +1,81 @@
+# This file was generated with the assistance of an AI coding tool.
+"""What the server reads around a merge (``repos.merge``, ADR 0030, F227 b): the actors both sides made stand once,
+a merged file with an instance left empty is refused, and the conflicts are named by the schema's attributes. The
+merge itself, IFC Three-Way Merge, is tried in ``test_threeway``."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from opencde.repos.merge import collapse_identities, emptied, shape
+
+
+def model(*lines: str, schema: str = "IFC4") -> bytes:
+    head = f"ISO-10303-21;\nHEADER;\nFILE_SCHEMA(('{schema}'));\nENDSEC;\nDATA;\n"
+    return (head + "".join(line + "\n" for line in lines) + "ENDSEC;\nEND-ISO-10303-21;\n").encode()
+
+
+def test_a_files_schema_and_globalids_are_read(tmp_path: Path) -> None:
+    path = tmp_path / "model.ifc"
+    path.write_bytes(model("#5=IFCWALL('2O2Fr$t4X7Zf8NOew3FLOH',$,'W',$,$,$,$,$,$);", schema="IFC2X3"))
+    found = shape(path)
+    assert found.schema == "IFC2X3" and found.global_ids == {"2O2Fr$t4X7Zf8NOew3FLOH": 5}
+
+
+def test_a_merged_file_with_an_instance_left_empty_is_refused(tmp_path: Path) -> None:
+    """A complex instance written ``#40=();`` is no instance a valid file has (L-192): an exit 0 is not taken on trust."""
+    kept = tmp_path / "kept.ifc"
+    kept.write_bytes(model("#41=IFCCARTESIANPOINT((0.,0.));"))
+    left = tmp_path / "merged.ifc"
+    left.write_bytes(model("#41=IFCCARTESIANPOINT((0.,0.));", "#40=();"))
+    assert not emptied(kept) and emptied(left)
+
+
+def test_the_actors_both_sides_made_stand_once_after_the_merge(tmp_path: Path) -> None:
+    """Two change sets on one base each make the server's organisation and application: once merged, the other
+    side's go into main's, whatever the application's version, and every reference follows outside the strings."""
+    org = "IFCORGANIZATION($,'Dataregium',$,$,$)"
+    theirs = tmp_path / "theirs.ifc"
+    theirs.write_bytes(model(f"#10={org};", "#11=IFCAPPLICATION(#10,'0.1.0','Dataregium','Dataregium');"))
+    merged = tmp_path / "merged.ifc"
+    lines = (
+        f"#10={org};",
+        "#11=IFCAPPLICATION(#10,'0.1.0','Dataregium','Dataregium');",
+        f"#20={org};",
+        "#21=IFCAPPLICATION(#20,'0.1.1','Dataregium','Dataregium');",
+        "#22=IFCPERSON($,'editor',$,$,$,$,$,$);",
+        "#23=IFCPERSONANDORGANIZATION(#22,#20,$);",
+        "#24=IFCOWNERHISTORY(#23,#21,$,.ADDED.,$,$,$,0);",
+        "#25=IFCWALL('2O2Fr$t4X7Zf8NOew3FLOH',#24,'Not #20, it''s #21',$,$,$,$,$,$);",
+    )
+    merged.write_bytes(model(*lines))
+    assert collapse_identities(merged, theirs) == {20: 10, 21: 11}
+    assert merged.read_bytes() == model(
+        lines[0],
+        lines[1],
+        lines[4],
+        "#23=IFCPERSONANDORGANIZATION(#22,#10,$);",
+        "#24=IFCOWNERHISTORY(#23,#11,$,.ADDED.,$,$,$,0);",
+        lines[7],
+    )
+    assert collapse_identities(merged, theirs) == {}, "nothing more to do"
+
+
+def test_the_conflicts_are_named_by_the_schemas_attributes() -> None:
+    pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
+    from opencde.repos.conflicts import _change, attribute_name
+
+    assert (
+        attribute_name("IFC4", "IFCWALL", 3) == "Name"
+        and attribute_name("IFC2X3", "IfcLocalPlacement", 1) == "PlacementRelTo"
+    )
+    assert attribute_name("IFC4", "IFCWALL", 99) is None and attribute_name("IFC4", "IFCNOSUCH", 1) is None
+    named = _change(
+        {"type": "attribute_conflict", "entity_id": 5, "attribute_index": 6, "entity_class": "IFCWALL"}, "IFC4"
+    )
+    assert named == {"key": "#5.ObjectPlacement", "step_id": 5, "attribute": "ObjectPlacement", "op": "set"}
+    gone = _change({"type": "entity_deleted_and_modified", "entity_id": 7}, "IFC4")
+    assert (gone["key"], gone["op"]) == ("#7", "delete")
+    assert _change({"type": "class_changed", "entity_id": 8}, "IFC4")["op"] == "class"

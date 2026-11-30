@@ -1,7 +1,7 @@
 # This file was generated with the assistance of an AI coding tool.
-"""A change set's trial as a branch and its approval as a merge commit, merged by ifcmerge when the document has moved
-on since its base (ADR 0030, UL-48, fas 5.4). PostgreSQL alone, as the repositories are (F99 a). ifcmerge is GPL and
-never here: the tests run the stand-in in the fixtures, and the real one where ``OPENCDE_TEST_IFCMERGE`` names it."""
+"""A change set's trial as a branch and its approval as a merge commit, merged by IFC Three-Way Merge when the
+document has moved on since its base (ADR 0030, UL-48, fas 5.4, F227 b). PostgreSQL alone, as the repositories are
+(F99 a)."""
 
 from __future__ import annotations
 
@@ -175,7 +175,7 @@ def test_new_elements_merged_past_mains_are_renumbered(
 def test_a_proposal_that_gives_up_a_conflict_keeps_theirs_once_merged(
     merging: tuple[TestClient, World, Settings], tmp_path: Any
 ) -> None:
-    """The client cannot cut one change out of its operations, so it sends them again with the key ifcmerge gave in
+    """The client cannot cut one change out of its operations, so it sends them again with the key the merge gave in
     ``keep_theirs``: the server applies them to the latest version and gives the key the latest version's value."""
     client, world, _ = merging
     editor = login_as(client, world, "editor")
@@ -241,10 +241,10 @@ def test_the_upkeep_takes_the_branches_of_trials_that_are_gone(merging: tuple[Te
     assert len(_branches(settings, world.project_id)) == 1
 
 
-def test_a_merge_that_brings_a_new_finding_is_409(merging: tuple[TestClient, World, Settings]) -> None:
-    """Two change sets on version 1 each give a wall the same new GlobalId: each is clean alone, and ifcmerge merges
-    them without a conflict, but the merged file has the GlobalId twice, which the latest version does not."""
-    client, world, settings = merging
+def test_two_change_sets_that_give_two_walls_one_globalid_collide(merging: tuple[TestClient, World, Settings]) -> None:
+    """Two change sets on version 1 each give a wall the same new GlobalId: each is clean alone, and the merge reads
+    each changed GlobalId as another record, a conflict on each wall at once (412), so no version has it twice."""
+    client, world, _ = merging
     editor = login_as(client, world, "editor")
     web_sign_in(client, world, "editor")
     manager = login_as(client, world, "manager")
@@ -252,25 +252,6 @@ def test_a_merge_that_brings_a_new_finding_is_409(merging: tuple[TestClient, Wor
     assert checked(client, editor, first)["ifc_validation_status"] == ["passed"]
     document_id = first["document_id"]
     shared = "2PairTestGuid000000000"
-    if settings.merge_engine == "ifc3way":  # each side changed a wall's GlobalId: a conflict on each, at once (412)
-        one = _propose(
-            client,
-            world,
-            editor,
-            change_set(document_id, {"guid": WALLS[0], "attribute": "GlobalId", "op": "set", "new": shared}),
-        )
-        two = _propose(
-            client,
-            world,
-            editor,
-            change_set(document_id, {"guid": WALLS[1], "attribute": "GlobalId", "op": "set", "new": shared}),
-        )
-        assert client.post(one + "/approve", headers=manager.headers).status_code == 201
-        refused = client.post(two + "/approve", headers=manager.headers)
-        assert refused.status_code == 412 and refused.json()["code"] == "version_conflict", refused.text
-        assert {detail["guid"] for detail in refused.json()["conflict_details"]} >= {shared}
-        assert {detail["op"] for detail in refused.json()["conflict_details"]} == {"class"}, "a GlobalId changed"
-        return
     one = _propose(
         client,
         world,
@@ -284,24 +265,17 @@ def test_a_merge_that_brings_a_new_finding_is_409(merging: tuple[TestClient, Wor
         change_set(document_id, {"guid": WALLS[1], "attribute": "GlobalId", "op": "set", "new": shared}),
     )
     assert client.post(one + "/approve", headers=manager.headers).status_code == 201
-
     refused = client.post(two + "/approve", headers=manager.headers)
-    assert refused.status_code == 409, refused.text
-    assert refused.json()["message"] == "Merged with version 2, the trial is issues; see the trial"
-    trial = client.get(two, headers=editor.headers).json()
-    assert trial["state"] == "issues" and trial["merged_with_version_index"] == 2
-    assert any(
-        issue["kind"] == "schema" and "IfcRoot.UR1" in issue["message"] and issue.get("global_id") == shared
-        for issue in trial["issues"]
-    ), trial["issues"]
-    assert client.post(two + "/approve", headers=manager.headers).status_code == 409, "not clean any more"
+    assert refused.status_code == 412 and refused.json()["code"] == "version_conflict", refused.text
+    assert {detail["guid"] for detail in refused.json()["conflict_details"]} >= {shared}
+    assert {detail["op"] for detail in refused.json()["conflict_details"]} == {"class"}, "a GlobalId changed"
 
 
 def test_a_whole_file_on_an_older_base_is_merged_and_compared_by_its_commit(
     merging: tuple[TestClient, World, Settings], tmp_path: Any
 ) -> None:
     """F204 a with the repositories: the trial of a whole file is a commit on its branch, which the client compares
-    with the base through ifc-diff?a=&b=, and its approval on an older base is merged by ifcmerge."""
+    with the base through ifc-diff?a=&b=, and its approval on an older base is merged."""
     from tests.integration.test_ifc_proposal import FILE_SNIPPET, renamed_file
 
     client, world, _ = merging

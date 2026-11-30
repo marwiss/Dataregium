@@ -352,13 +352,13 @@ processer mot samma PostgreSQL.
   ärenden.
 - **Ändringar som förslag**: varje ny version anger sin bas, och ett ändringsset
   i ett BCF-ärende prövas och godkänns av en `manager` till nästa version,
-  sammanfogat av ifcmerge med det som kom emellan; en verklig krock visar basens,
+  sammanfogat med det som kom emellan; en verklig krock visar basens,
   den senaste versionens och förslagets värde.
 - **Publicering**: en `manager` publicerar en version vars kontroll inte hittade några
   fel, och servern sparar den som en hel `.ifczip` som alla i projektet kan ladda ned.
 - **Versioner i git** (`OPENCDE_GIT_ENABLED`): varje version av en textfil, som en
   IFC-fil i STEP, är en commit i ett repo per projekt. Ett dokument har en historik,
-  och två valfria av dess commits kan jämföras. ifcmerge sammanfogar en uppladdning
+  och två valfria av dess commits kan jämföras. Servern sammanfogar en uppladdning
   på en äldre bas med versionerna sedan dess, och ett förslag blir en gren. Ett
   STEP-id som en version raderat ges aldrig igen.
 - **En spegel på en forge**: ett projekts `manager` kan spegla dess repo åt ett håll
@@ -500,7 +500,7 @@ samma dag som Dataspatium. De tre nivåerna är samma utgåva och samma image, o
 | Nivå | Vad 0.3.0 har |
 |---|---|
 | 1, Dokument (`documents`) | En dokumentserver: Foundation API och Documents API, webbadministrationen, projektadministrationen för den projektansvarige, begärandeloggen och recepten för molnet och nginx |
-| 2, BIM och GIS (`bim-gis`), standard | Också BCF API 3.0 och 2.1 på samma data, MCP-ändpunkten och, med `OPENCDE_BIM_ENABLED`, kontrollen av varje uppladdning, jämförelserna, krocktestet och rummen, versioner med ändringsförslag som prövas, godkänns och sammanfogas, och publiceringen av en version; med `OPENCDE_GIT_ENABLED` versioner i git per projekt, sammanfogade av ifcmerge, eller av IFC Three-Way Merge med `OPENCDE_MERGE_ENGINE=ifc3way`, och speglade åt ett håll till en forge; IfcOpenShells IfcMCP-verktyg bakom MCP-ändpunkten; och IFC-arbetarna inspärrade med Landlock där Linux har det |
+| 2, BIM och GIS (`bim-gis`), standard | Också BCF API 3.0 och 2.1 på samma data, MCP-ändpunkten och, med `OPENCDE_BIM_ENABLED`, kontrollen av varje uppladdning, jämförelserna, krocktestet och rummen, versioner med ändringsförslag som prövas, godkänns och sammanfogas, och publiceringen av en version; med `OPENCDE_GIT_ENABLED` versioner i git per projekt, sammanfogade av IFC Three-Way Merge och speglade åt ett håll till en forge; IfcOpenShells IfcMCP-verktyg bakom MCP-ändpunkten; och IFC-arbetarna inspärrade med Landlock där Linux har det |
 | 3, Experimentell (`experimental`) | Också IFC-DB-modulen, som gör en förlustfri graf i Neo4j eller Memgraph av varje uppladdad IFC-fil, de namngivna frågorna, en byggnad ur en modell in i en annan, geometrin som glTF och den lokala motorn med en arbetskopia i minnet |
 
 Bredvid nivåerna ger geodatamodulen GeoPackage- och GeoJSON-filer som OGC API –
@@ -616,9 +616,10 @@ Arbetssätten står i [CONTRIBUTING.md](CONTRIBUTING.md) och IFC-grafen i
   tillbaka. Datan håller sig till IFC, ifc-gherkin-rules och projektets IDS, vid
   import och efter varje ändring.
 - **Versioner i git i nivå 2.** Varje version av en textfil, som en IFC-fil i STEP,
-  blir en commit i ett git-repo per projekt på servern, och Bruno Postles
-  [ifcmerge](https://github.com/brunopostle/ifcmerge) gör all sammanfogning: en
-  uppladdning mot en äldre bas sammanfogas, och ett förslag blir en gren. Repot kan
+  blir en commit i ett git-repo per projekt på servern, och
+  [IFC Three-Way Merge](https://github.com/marwiss/ifc-three-way-merge) gör all
+  sammanfogning: en uppladdning mot en äldre bas sammanfogas, också en som skrivits
+  ut på nytt med nya id, och ett förslag blir en gren. Repot kan
   speglas åt ett håll till GitHub och andra forgar som serverns administratör
   namngett, och ett raderat STEP-id kommer aldrig tillbaka.
 - **AI i nivå 2 genom IfcMCP** bakom MCP-ändpunkten: läsande verktyg på en version och

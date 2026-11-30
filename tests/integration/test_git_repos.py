@@ -5,7 +5,6 @@ main, made in the version's transaction, and a file that is not text gets none. 
 from __future__ import annotations
 
 import asyncio
-import os
 import shutil
 import subprocess
 from collections.abc import Iterator
@@ -196,22 +195,14 @@ def test_the_versions_from_before_the_repositories_get_their_history(settings: S
 
 
 def test_an_upload_on_an_older_base_is_merged_with_the_versions_since(settings: Settings, clean_database: None) -> None:
-    """Fas 5.3 with a stand-in for ifcmerge (GPL, never here): an upload on version 1 when the latest is 2 becomes
+    """Fas 5.3 with IFC Three-Way Merge (F227 b): an upload on version 1 when the latest is 2 becomes
     version 3, a merge commit of main and a side commit that holds the upload as it came on version 1's commit; and
     a collision is 412 with the conflicts in the approval's form."""
-    import sys
-
-    pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
+    pytest.importorskip("ifc3way", reason="the ifc-db extra is not installed")
     from tests.conftest import FIXTURES_DIR
     from tests.integration.conftest import bim_settings
 
-    on = bim_settings(settings, ifcgraph_validate_uploads=False).model_copy(
-        update={
-            "git_enabled": True,
-            "ifcmerge_path": str(FIXTURES_DIR / "ifcmerge_stand_in.py"),
-            "perl_path": sys.executable,
-        }
-    )
+    on = bim_settings(settings, ifcgraph_validate_uploads=False).model_copy(update={"git_enabled": True})
     data = (FIXTURES_DIR / "three_walls_gtin.ifc").read_bytes()
     world = build_world(on)
     with TestClient(create_app(on, startup_wait_seconds=30)) as client:
@@ -239,12 +230,12 @@ def test_an_upload_on_an_older_base_is_merged_with_the_versions_since(settings: 
         )
         assert "Dataregium-Merged-With: 2" in _git(on, world.project_id, "log", "-1", "--format=%B", commit)
 
-        # A collision: the stand-in reports one on #5's third attribute, as ifcmerge reports one.
+        # A collision: the upload renames the wall main renamed, #242.
         started = start_upload(client, editor, [{"session_file_id": "f", **on_first}])
         instructions = save_metadata(
             client, started["upload_ui_url"], world.project_id, {"title_0": "Plan", "version_0": "4"}
         )
-        colliding = data.replace(b"'YVT-B'", b"'CONFLICT'")
+        colliding = data.replace(b"'YVT-A'", b"'CONFLICT'")
         plan = client.post(
             instructions,
             json={"files": [{"session_file_id": "f", "size_in_bytes": len(colliding)}]},
@@ -256,10 +247,10 @@ def test_an_upload_on_an_older_base_is_merged_with_the_versions_since(settings: 
         refused = client.post(plan["upload_completion"]["url"], headers=editor.headers)
         assert refused.status_code == 412, refused.text
         body = refused.json()
-        assert body["code"] == "version_conflict" and body["conflicts"] == ["#5.Name"]
+        assert body["code"] == "version_conflict" and body["conflicts"] == ["#242.Name"]
         detail = body["conflict_details"][0]
         assert (detail["key"], detail["op"], detail["attribute"], detail["version_index"]) == (
-            "#5.Name",
+            "#242.Name",
             "set",
             "Name",
             3,
@@ -270,21 +261,12 @@ def test_an_upload_on_an_older_base_is_merged_with_the_versions_since(settings: 
 def test_an_upload_that_changes_a_complex_instance_main_changed_too_is_never_merged(
     settings: Settings, clean_database: None
 ) -> None:
-    """ifcmerge has been seen to empty a complex instance both sides changed and exit 0 (L-192): the server refuses
-    the upload with ``["*"]`` before the merge runs, so no version ever holds the empty instance."""
-    import sys
-
-    pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
+    """A complex instance both sides changed (L-192) is a conflict on the whole record, which no version keeps."""
+    pytest.importorskip("ifc3way", reason="the ifc-db extra is not installed")
     from tests.conftest import FIXTURES_DIR
     from tests.integration.conftest import bim_settings
 
-    on = bim_settings(settings, ifcgraph_validate_uploads=False).model_copy(
-        update={
-            "git_enabled": True,
-            "ifcmerge_path": str(FIXTURES_DIR / "ifcmerge_stand_in.py"),
-            "perl_path": sys.executable,
-        }
-    )
+    on = bim_settings(settings, ifcgraph_validate_uploads=False).model_copy(update={"git_enabled": True})
     curve = (
         b"#498=IFCCARTESIANPOINT((0.,0.));\n#499=IFCCARTESIANPOINT((1.,1.));\n#500=IFCCARTESIANPOINT((2.,0.));\n"
         b"#501=(IFCBOUNDEDCURVE()IFCBSPLINECURVE(2,(#498,#499,#500),.UNSPECIFIED.,.F.,.F.)"
@@ -317,20 +299,16 @@ def test_an_upload_that_changes_a_complex_instance_main_changed_too_is_never_mer
         refused = client.post(plan["upload_completion"]["url"], headers=editor.headers)
         assert refused.status_code == 412, refused.text
         body = refused.json()
-        assert body["conflicts"] == ["*"] and "complex instance" in body["message"], body
+        assert body["conflicts"] == ["#501"] and body["conflict_details"][0]["op"] == "class", body
 
 
-@pytest.mark.skipif(not os.environ.get("OPENCDE_TEST_IFCMERGE"), reason="OPENCDE_TEST_IFCMERGE names no ifcmerge")
-def test_the_real_ifcmerge_merges_two_walls_renamed_apart(settings: Settings, clean_database: None) -> None:
-    """The real ifcmerge, where CI fetches it: main renames one wall and an upload on version 1 another, and version 3
-    has both names."""
-    pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
+def test_the_merge_gives_two_walls_renamed_apart_both_names(settings: Settings, clean_database: None) -> None:
+    """Main renames one wall and an upload on version 1 another, and version 3 has both names."""
+    pytest.importorskip("ifc3way", reason="the ifc-db extra is not installed")
     from tests.conftest import FIXTURES_DIR
     from tests.integration.conftest import bim_settings
 
-    on = bim_settings(settings, ifcgraph_validate_uploads=False).model_copy(
-        update={"git_enabled": True, "ifcmerge_path": os.environ["OPENCDE_TEST_IFCMERGE"], "perl_path": "perl"}
-    )
+    on = bim_settings(settings, ifcgraph_validate_uploads=False).model_copy(update={"git_enabled": True})
     data = (FIXTURES_DIR / "three_walls_gtin.ifc").read_bytes()
     world = build_world(on)
     with TestClient(create_app(on, startup_wait_seconds=30)) as client:

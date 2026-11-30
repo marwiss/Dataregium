@@ -748,7 +748,7 @@ den som godkände som committer och `Dataregium-Approved-By` i meddelandet, och
 grenen tas bort. En gren vars prövning ersatts, eller försvunnit med sitt ärende,
 tas bort i städrundan.
 
-När dokumentet har gått vidare sedan basen sammanfogar ifcmerge prövningens fil
+När dokumentet har gått vidare sedan basen sammanfogar IFC Three-Way Merge prövningens fil
 med den senaste versionen, som en uppladdning på en äldre bas sammanfogas
 ([client-guide.md](client-guide.md)): de aktörer båda sidor skapat, som
 serverns program i deras ägarhistorier, står en gång; den sammanfogade filen
@@ -756,7 +756,7 @@ kontrolleras mot den senaste versionens fynd, dess team tas fram på nytt, och d
 blir versionen, med `merged_with_version_index` bredvid `base_version_index` i
 metadatan. Prövningen ger då `merged_with_version_index`, och dess status, fynd
 och team är den sammanfogade filens; ett nytt fynd ger `409`, och ändringssetet
-föreslås igen på den senaste versionen. ifcmerge flyttar ändringssetets nya
+föreslås igen på den senaste versionen. Sammanfogningen flyttar ändringssetets nya
 instanser förbi den senaste versionens högsta STEP-id: den godkända prövningens
 `renumbered` ger för varje flyttat id i prövningens fil, som sträng, dess id i
 versionen (de 1000 första, `renumbered_count` därutöver), och versionen har dem i
@@ -773,8 +773,7 @@ versionen håller (`theirs`) och vad prövningens fil håller (`ours`), i
 `change_index`, platsen i `changes` för den ändring som når samma instans och
 attribut i basen, eller `null` för en krock som bara operationerna gjort;
 STEP-id:na är basens, som en instans som krockar behåller i varje version. Filer
-som inte kan sammanfogas som text (bland dem en komplex instans som båda sidor ändrat), och en server utan
-ifcmerge eller utan repona, ger
+som inte kan sammanfogas som de är, och en server utan repona, ger
 `["*"]`: klienten föreslår då ändringssetet igen på den senaste versionen. En
 klient som inte kan skära ut en enda ändring ur sina operationer skickar dem
 igen med de nycklar den ger upp i `keep_theirs`: servern prövar då ändringssetet
@@ -783,11 +782,10 @@ den senaste versionens värde efter operationerna och ändringarna. En ändring 
 `changes` på ett attribut som en nyckel namnger lämnas ute som uppgiven, så att
 klienten kan skicka sina ändringar som de var.
 
-`OPENCDE_MERGE_ENGINE=ifc3way` sammanfogar med
-[IFC Three-Way Merge](https://github.com/marwiss/ifc-three-way-merge) i stället för ifcmerge,
-ur tillvalet `ifc-db`, i en arbetsprocess som spärras in som de andra. Svaren
-behåller sin form. En fil av ett annat schema, en fil som skrivits ut på nytt och
-en fil den inte kan läsa ger `["*"]`. Där den ena sidan tagit bort en instans som
+Sammanfogningen görs av [IFC Three-Way Merge](https://github.com/marwiss/ifc-three-way-merge),
+ur tillvalet `ifc-db`, i en arbetsprocess som spärras in som de andra (den ersatte
+ifcmerge i 0.4.0). En fil av ett annat schema och en fil den inte kan läsa ger
+`["*"]`. Där den ena sidan tagit bort en instans som
 den andra ändrat ger `conflict_details` också `duplicate_if_kept`: de instanser hos
 den sida som tog bort den som skulle få samma GlobalId om den fick stå kvar. Två
 poster som skulle få samma GlobalId i den sammanfogade filen är en egen krock,
@@ -796,12 +794,10 @@ med `op` `duplicate`. Den sammanfogade versionens metadata ger
 "certain", "mixed", "replaced"}`): `certain` false är en gissad kodning, och
 `replaced` de byte som inte var tecken och står kvar som U+FFFD.
 `ifc_merge_reencoded` räknar strängarna som skrevs i en annan form.
-Kapabiliteterna namnger motorn i `git.merge_engine`. ifcmerge förblir standard
-tills den nya sammanfogningens resultat har prövats mot dess egna.
+Kapabiliteterna säger `git.merge_engine`, `ifc3way`.
 
-Med IFC Three-Way Merge riktas en uppladdning eller ett ändringsset på en äldre
-bas som skrivits ut på nytt, med andra STEP-id för samma instanser, in mot basen
-först och sammanfogas sedan, i stället för att vägras med `["*"]`. Posterna får
+En uppladdning eller ett ändringsset på en äldre bas som skrivits ut på nytt, med andra STEP-id för samma instanser, riktas in mot
+basen först och sammanfogas sedan, i stället för att vägras med `["*"]`. Posterna får
 basens id där de kan visas vara samma instanser: genom GlobalId, genom
 referenserna från poster som annars är lika, och som lösa poster med samma text.
 En post som inte kan paras blir en borttagen och en tillagd, så att en gissning

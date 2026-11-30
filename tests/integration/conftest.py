@@ -172,25 +172,12 @@ def settings(graph_target: GraphTarget, tmp_path: Path, store_kind: str, request
 
 @pytest.fixture
 def merging(settings: Settings, clean_database: None) -> Iterator[tuple[TestClient, Any, Settings]]:
-    """Tier 2 with the repositories and ifcmerge (ADR 0030): the real one where ``OPENCDE_TEST_IFCMERGE`` names it,
-    as CI fetches it, else the stand-in in the fixtures. PostgreSQL alone (F99 a)."""
-    import sys
-
-    from tests.conftest import FIXTURES_DIR
+    """Tier 2 with the repositories and IFC Three-Way Merge (ADR 0030, F227 b), which the ifc-db extra brings.
+    PostgreSQL alone (F99 a)."""
     from tests.integration.conftest_accounts import build_world
 
-    real = os.environ.get("OPENCDE_TEST_IFCMERGE")
-    merge: dict[str, Any] = {"ifcmerge_path": real, "perl_path": "perl"} if real else {}
-    if os.environ.get("OPENCDE_TEST_MERGE_ENGINE") == "ifc3way":  # IFC Three-Way Merge in ifcmerge's place (B-86)
-        merge["merge_engine"] = "ifc3way"
-    on = bim_settings(settings).model_copy(
-        update={
-            "git_enabled": True,
-            "ifcmerge_path": str(FIXTURES_DIR / "ifcmerge_stand_in.py"),
-            "perl_path": sys.executable,
-            **merge,
-        }
-    )
+    pytest.importorskip("ifc3way", reason="IFC Three-Way Merge comes with the ifc-db extra")
+    on = bim_settings(settings).model_copy(update={"git_enabled": True})
     world = build_world(on)
     with TestClient(create_app(on, startup_wait_seconds=30)) as client:
         yield client, world, on

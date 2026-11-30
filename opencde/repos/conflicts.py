@@ -1,11 +1,11 @@
 # This file was generated with the assistance of an AI coding tool.
-"""ifcmerge's conflicts in the form the approval's 412 gives them (SA-99, ADR 0030, UL-48, fas 5.3).
+"""The merge's conflicts in the form the approval's 412 gives them (SA-99, ADR 0030, UL-48, fas 5.3).
 
-An attribute is named by the schema's name for its place (ifcmerge counts from 1), and a conflict gets the key
+An attribute is named by the schema's name for its place (counted from 1), and a conflict gets the key
 ``#<step>.<attribute>``, or ``#<step>`` when an instance was deleted on one side or changed its class, which
 ``keep_theirs`` reads as it reads the approval's keys. ``base``, ``theirs`` and ``ours`` are what the base version,
 the latest version and the upload hold, read by the apply worker in the change set's value form; where that cannot be
-read, ifcmerge's STEP text stands. The words of ifcmerge's report are never passed on: they quote the files.
+read, the merge's STEP text stands. The words of the merge's report are never passed on: they quote the files.
 """
 
 from __future__ import annotations

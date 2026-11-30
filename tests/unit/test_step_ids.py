@@ -214,7 +214,7 @@ def _prints(data: bytes) -> dict[int, int]:
 
 def test_an_instance_written_another_way_has_the_same_fingerprint() -> None:
     """Blanks and comments outside strings, a real as 1. or 1.0 or 1.0E0, and a statement over several lines read
-    the same, as ifcmerge reads them; a blank inside a string does not, and the guard is no instance."""
+    the same, as the merge reads them; a blank inside a string does not, and the guard is no instance."""
     one = _prints(_model(b"#1=IFCCARTESIANPOINT((1.,2.5,0.));", b"#2=IFCWALL('a b',$);"))
     other = _prints(
         _model(

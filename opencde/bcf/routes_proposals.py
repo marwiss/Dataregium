@@ -22,10 +22,10 @@ approve.
 
 Where the project has a repository (ADR 0030), the trial's file is a commit on the proposal's branch, on the base
 version's commit, and the approval a merge commit of main and it, with the one who approved it as the committer.
-When the document has moved on since the base, ifcmerge merges the trial's file with the versions since, as it
+When the document has moved on since the base, IFC Three-Way Merge merges the trial's file with the versions since, as it
 merges an upload (``documents/three_way.py``): the merged file is checked against the latest version's findings and
-its teams found again, and it becomes the version; the ids ifcmerge moved are in the trial's ``renumbered`` and the
-version's ``ifc_renumbered``. A collision is 412 with ifcmerge's conflicts, and a server without ifcmerge answers
+its teams found again, and it becomes the version; the ids the merge moved are in the trial's ``renumbered`` and the
+version's ``ifc_renumbered``. A collision is 412 with the merge's conflicts, and a server that does not merge answers
 412 with ``["*"]``, for the client to propose again on the latest version.
 """
 
@@ -146,7 +146,7 @@ class IfcProposalReport(BaseModel):
     version_index: int | None = Field(None, description="The version it became, when it is `approved`.")
     merged_with_version_index: int | None = Field(
         None,
-        description="The latest version that the approval merged the change set with, by ifcmerge, when the document "
+        description="The latest version that the approval merged the change set with, by IFC Three-Way Merge, when the document "
         "had moved on since the base: the state, the issues and the teams are then those of the merged file against "
         "that version.",
     )
@@ -300,10 +300,10 @@ async def proposal_approve(
     the answer is the new version as the Documents API gives it, with
     `base_version_index`, `change_set_id`, `proposed_by`, `approved_by` and, where an AI proposed it, `ai_model` and
     `tool_call` in its metadata, and the topic gets a viewpoint that selects the changed elements (OB-32). When the
-    document has moved on since the base, ifcmerge merges the trial's file with the latest version (ADR 0030): the
+    document has moved on since the base, IFC Three-Way Merge merges the trial's file with the latest version (ADR 0030): the
     merged file is tried against the latest's findings and becomes the version, with `merged_with_version_index` and
     the ids the merge moved in `ifc_renumbered`. 412 `version_conflict` with `conflicts`, `conflict_details` and `merge`
-    when the two collide, or with `["*"]` when the files cannot be merged or the server has no ifcmerge; 409 when the
+    when the two collide, or with `["*"]` when the files cannot be merged or the server does not merge; 409 when the
     trial is not clean, was approved already, or has a new finding once merged. 403 for other roles."""
     if ifcgraph is None:
         raise HTTPException(404, "Change sets are not tried on this server: the BIM functions are off")
@@ -460,12 +460,12 @@ async def _merged(
     versions: tuple[VersionRecord, VersionRecord],
     key: str,
 ) -> tuple[int, str, list[tuple[int, int]], int, list[DocumentMetadataEntry]]:
-    """The trial's file merged by ifcmerge with the versions since its base (ADR 0030), stored at ``key`` with the
+    """The trial's file merged by IFC Three-Way Merge with the versions since its base (ADR 0030), stored at ``key`` with the
     safety net on it, and tried on the latest version: its size and SHA-256, and the ids of the trial's file that are
     not where they were (``three_way.renumbering``). 412 when the server cannot merge or the two collide, 409 when the
     merged file has a finding the latest version lacks."""
     based, latest = versions
-    if not ifcgraph.settings.ifcmerge_on or not (is_step(based.file_name) and is_step(latest.file_name)):
+    if not ifcgraph.settings.merge_on or not (is_step(based.file_name) and is_step(latest.file_name)):
         raise ApiError(
             412,
             f"The change set builds on version {based.version_index}, but the document's latest version is "

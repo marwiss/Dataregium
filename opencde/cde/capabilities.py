@@ -82,8 +82,8 @@ def capabilities(settings: Settings) -> dict[str, Any]:
             "git": (
                 {
                     "enabled": True,
-                    "ifcmerge": settings.ifcmerge_on,
-                    "merge_engine": settings.merge_engine,  # ifcmerge, or IFC Three-Way Merge (ADR 0030, SA-195)
+                    "ifcmerge": settings.merge_on,
+                    "merge_engine": "ifc3way",  # IFC Three-Way Merge, since F227 b; kept for older clients (SA-195)
                     "max_message": 2000,
                     "history_url": "/documents/1.0/documents/{document_id}/history",
                     "commit_url": "/documents/1.0/documents/{document_id}/versions/{version_index}/commit",

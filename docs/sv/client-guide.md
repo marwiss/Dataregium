@@ -315,7 +315,7 @@ och `opencde doctor` säger hur många projekt som fortfarande saknar den.
 
 När kapabiliteterna säger `"ifcmerge": true` i `git` sammanfogas en uppladdning av
 en IFC-fil som anger `base_version_index` när dokumentet redan har en nyare
-version, i stället för att avvisas: servern kör ifcmerge på basen, den senaste
+version, i stället för att avvisas: servern kör IFC Three-Way Merge på basen, den senaste
 versionen och uppladdningen, behåller den senaste versionens STEP-id och flyttar
 uppladdningens nya uppåt, och resultatet blir nästa version, med
 `merged_with_version_index` i metadatan bredvid `base_version_index`. Dess commit

@@ -1,6 +1,6 @@
 # This file was generated with the assistance of an AI coding tool.
 """The OpenCDE module's rows of the doctor (ADR 0033): the BIM functions, the repositories, their history and mirrors,
-and ifcmerge."""
+and the merge."""
 
 from __future__ import annotations
 
@@ -25,10 +25,8 @@ async def checks(settings: Settings, postgres: Postgres | None) -> list[Check]:
             found.append(await git_history_check(postgres))
             if settings.git_remotes_on:
                 found.append(await git_remotes_check(postgres))
-    if settings.merge_engine == "ifc3way":
+    if settings.git_enabled and settings.bim_on:  # an upload on an older base is merged (F227 b)
         found.append(await ifc3way_check(settings))
-    elif settings.ifcmerge_path:
-        found.append(await ifcmerge_check(settings))
     return found
 
 
@@ -61,45 +59,6 @@ _TRIAL = (
 )
 
 
-async def ifcmerge_check(settings: Settings) -> Check:
-    """Whether ifcmerge merges a small model of the doctor's own: two changes to one wall, one on each side."""
-    import tempfile
-    from pathlib import Path
-
-    from opencde.repos.merge import MergeError, merge
-
-    if not settings.ifcmerge_on:
-        return Check("ifcmerge", False, "ifcmerge_needs_git")
-    wall = "#1=IFCWALL('2O2Fr$t4X7Zf8NOew3FLOH',$,{name},{description},$,$,$,$,$);\n"
-    sides = {
-        "base.ifc": wall.format(name="'W'", description="$"),
-        "theirs.ifc": wall.format(name="'Main'", description="$"),
-        "ours.ifc": wall.format(name="'W'", description="'Mine'"),
-    }
-    with tempfile.TemporaryDirectory(prefix="ifcmerge-check-") as folder:
-        root = Path(folder)
-        for name, line in sides.items():
-            (root / name).write_text(_TRIAL.format(lines=line), encoding="utf-8")
-        (root / "merging").mkdir()
-        try:
-            done = await merge(
-                perl=settings.perl_path,
-                ifcmerge=str(settings.ifcmerge_path),
-                base=root / "base.ifc",
-                theirs=root / "theirs.ifc",
-                ours=root / "ours.ifc",
-                folder=root / "merging",
-                seconds=60,
-                memory_mb=settings.ifcmerge_memory_mb,
-            )
-        except MergeError as exc:
-            return Check("ifcmerge", False, "ifcmerge_failed", {"error": str(exc)[:200]})
-        merged = done.path.read_text(encoding="utf-8") if done.path is not None else ""
-    if "'Main','Mine'" not in merged:
-        return Check("ifcmerge", False, "ifcmerge_wrong", {"path": str(settings.ifcmerge_path)})
-    return Check("ifcmerge", True, "ifcmerge_ok", {"path": str(settings.ifcmerge_path)})
-
-
 async def ifc3way_check(settings: Settings) -> Check:
     """Whether IFC Three-Way Merge merges the doctor's small model, confined as a merge is (``repos.threeway``)."""
     import tempfile
@@ -109,8 +68,8 @@ async def ifc3way_check(settings: Settings) -> Check:
 
     if not threeway.available():
         return Check("ifc3way", False, "ifc3way_missing")
-    if not settings.ifcmerge_on:
-        return Check("ifc3way", False, "ifcmerge_needs_git")
+    if not settings.merge_on:
+        return Check("ifc3way", False, "ifc3way_needs_git")
     wall = "#1=IFCWALL('2O2Fr$t4X7Zf8NOew3FLOH',$,{name},{description},$,$,$,$,$);\n"
     sides = {
         "base.ifc": wall.format(name="'W'", description="$"),
@@ -133,7 +92,7 @@ async def ifc3way_check(settings: Settings) -> Check:
                 memory_mb=settings.ifcmerge_memory_mb,
             )
         except threeway.ThreeWayError as exc:
-            return Check("ifc3way", False, "ifcmerge_failed", {"error": str(exc)[:200]})
+            return Check("ifc3way", False, "ifc3way_failed", {"error": str(exc)[:200]})
         merged = done.path.read_text(encoding="utf-8") if done.path is not None else ""
     if "'Main','Mine'" not in merged:
         return Check("ifc3way", False, "ifc3way_wrong")
