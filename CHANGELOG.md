@@ -7,6 +7,12 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
+## Unreleased
+
+- With IFC Three-Way Merge (0.7.0), an upload or a change set on an older base that was written anew with new ids is
+  aligned to the base and merged instead of refused; `ifc_renumbered` maps its own ids, and `ifc_merge_aligned` gives
+  the counts.
+
 ## 0.3.0 — 2026-11-30
 
 - `opencde doctor --role` checks only what a process serves. In the geodata module's service beside the

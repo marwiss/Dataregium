@@ -56,7 +56,7 @@ ifc-db = [
     # `mcp` extra is not installed, as the server speaks MCP itself.
     "ifcopenshell-mcp>=0.9.0",
     # The three-way merge that is to take ifcmerge's place (OPENCDE_MERGE_ENGINE=ifc3way, ADR 0030, B-86).
-    "ifc-three-way-merge>=0.6.1",
+    "ifc-three-way-merge>=0.7.0",
 ]
 # The extra's old names, so that builds that name them keep working.
 ifc-lpg = ["opencde-server[ifc-db]"]
@@ -131,8 +131,8 @@ members = ["client"]
 opencde-client = { workspace = true }
 # From its repository, at a fixed commit, until it is on PyPI (ADR 0014).
 ifc-db = { git = "https://github.com/marwiss/IFC-DB", rev = "bfb1c49" }
-# The release v0.6.1, by its commit (ADR 0030); the package is used as it is.
-ifc-three-way-merge = { git = "https://github.com/marwiss/ifc-three-way-merge", rev = "6e7bd09221e7229db248a6f6e068d9d361758c60", subdirectory = "python" }
+# The release v0.7.0, by its commit (ADR 0030); the package is used as it is.
+ifc-three-way-merge = { git = "https://github.com/marwiss/ifc-three-way-merge", rev = "e32cf7760adb057fb11eae77b2423cb35b0f43cd", subdirectory = "python" }
 
 # ---------------------------------------------------------------------------
 # Tooling. Line length 120 and ruff format follow IfcOpenShell's conventions so

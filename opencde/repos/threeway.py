@@ -53,6 +53,11 @@ class Report:
     encodings: dict[str, dict[str, Any]] = field(default_factory=dict)
     reencoded: int = 0
     whole: str | None = None
+    #: The upload alone was written anew (its rule 9.5), so that aligning it to base may let it merge (B-102).
+    written_anew: bool = False
+    #: The alignment's counts (its rule 14), when the upload was aligned, and each of its ids as it became.
+    aligned: dict[str, Any] | None = None
+    align_map: dict[int, int] = field(default_factory=dict)
 
 
 def available() -> bool:
@@ -105,10 +110,12 @@ def read_report(answer: dict[str, Any], merged: Path, code: int) -> Report:
     whole = [c for c in conflicts if c.get("kind") == "file"]
     if whole:
         written_anew = any("rewritten" in (c.get("ours"), c.get("theirs")) for c in whole)
+        upload_alone = all(c.get("ours") == "rewritten" and c.get("theirs") is None for c in whole)
         return Report(
             whole="a file is a re-export, whose GlobalIds have other STEP ids than its base's"
             if written_anew
-            else "the files are not of one IFC schema"
+            else "the files are not of one IFC schema",
+            written_anew=upload_alone,
         )
     given = answer.get("stats")
     stats: dict[str, Any] = given if isinstance(given, dict) else {}
@@ -120,6 +127,9 @@ def read_report(answer: dict[str, Any], merged: Path, code: int) -> Report:
         encodings={side: dict(found) for side, found in encodings.items() if isinstance(found, dict)},
         reencoded=int(stats.get("reencoded") or 0),
     )
+    aligned = answer.get("align")
+    if isinstance(aligned, dict):
+        report.aligned = {name: aligned.get(name) for name in ("pairs", "unpaired", "blocked")}
     if code == 0 and answer.get("ok") and merged.is_file():
         report.path = merged
         return report
@@ -133,44 +143,86 @@ def read_report(answer: dict[str, Any], merged: Path, code: int) -> Report:
 
 
 def command(
-    base: Path, ours: Path, theirs: Path, folder: Path, storage: Path, scratch: Path, memory_mb: int
+    base: Path,
+    ours: Path,
+    theirs: Path,
+    folder: Path,
+    storage: Path,
+    scratch: Path,
+    memory_mb: int,
+    *,
+    align: bool = False,
 ) -> list[str]:
-    """The confined worker's command line: the stored files read, the merged file and the report in ``folder``."""
+    """The confined worker's command line: the stored files read, the merged file and the report in ``folder``; with
+    ``align`` the upload aligned to base first, and the map of its ids in ``folder`` too."""
     from opencde.ifcgraph.confined import File, wrap
 
     run = [sys.executable, "-m", "ifc3way", File(base), File(ours), File(theirs), File(folder / "merged.ifc")]
     run += ["--report", File(folder / "report.json")]
+    if align:
+        run += ["--align", "ours", "--align-map", File(folder / "align-map.json")]
     return wrap(run, scratch, storage, memory_mb=memory_mb)
+
+
+def read_map(path: Path) -> dict[int, int]:
+    """The alignment's map, ``[[side id, new id], ...]``, as the ids that moved."""
+    pairs = json.loads(path.read_text(encoding="utf-8"))
+    return {int(old): int(new) for old, new in pairs if int(old) != int(new)}
 
 
 async def merge(
     *, base: Path, ours: Path, theirs: Path, folder: Path, storage: Path, seconds: float, memory_mb: int
 ) -> Report:
     """Merge ``ours`` (the upload) and ``theirs`` (main) from ``base`` in ``folder``, a temporary folder of its own,
-    one merge at a time."""
-    from ifc_db.files import worker_environment
-
+    one merge at a time. An upload written anew with new ids is aligned to base and merged again (B-102); main is
+    never aligned, as its ids are the document's."""
     loop = id(asyncio.get_running_loop())
     lock = _one_at_a_time.setdefault(loop, asyncio.Semaphore(1))
-    report_path = folder / "report.json"
     async with lock:
-        with tempfile.TemporaryDirectory(prefix="ifcworker-") as scratch:
+        report = await _run(base, ours, theirs, folder, storage, seconds, memory_mb, align=False)
+        if report.written_anew:
+            report = await _run(base, ours, theirs, folder, storage, seconds, memory_mb, align=True)
+            if report.aligned is None:
+                raise ThreeWayError("the merge aligned the upload and gave no counts")
             try:
-                process = await asyncio.create_subprocess_exec(
-                    *command(base, ours, theirs, folder, storage, Path(scratch), memory_mb),
-                    stdin=asyncio.subprocess.DEVNULL,
-                    stdout=asyncio.subprocess.DEVNULL,
-                    stderr=asyncio.subprocess.DEVNULL,  # its words may quote the files: never kept
-                    env=worker_environment(),
-                )
-            except OSError as exc:
-                raise ThreeWayError(f"the merge could not start: {type(exc).__name__}") from None
-            try:
-                await asyncio.wait_for(process.wait(), timeout=seconds)
-            except TimeoutError:
-                process.kill()
-                await process.wait()
-                raise ThreeWayError(f"the merge exceeded {seconds} s") from None
+                report.align_map = await asyncio.to_thread(read_map, folder / "align-map.json")
+            except (OSError, ValueError, TypeError):
+                raise ThreeWayError("the alignment's map could not be read") from None
+    return report
+
+
+async def _run(
+    base: Path,
+    ours: Path,
+    theirs: Path,
+    folder: Path,
+    storage: Path,
+    seconds: float,
+    memory_mb: int,
+    *,
+    align: bool,
+) -> Report:
+    from ifc_db.files import worker_environment
+
+    report_path = folder / "report.json"
+    report_path.unlink(missing_ok=True)
+    with tempfile.TemporaryDirectory(prefix="ifcworker-") as scratch:
+        try:
+            process = await asyncio.create_subprocess_exec(
+                *command(base, ours, theirs, folder, storage, Path(scratch), memory_mb, align=align),
+                stdin=asyncio.subprocess.DEVNULL,
+                stdout=asyncio.subprocess.DEVNULL,
+                stderr=asyncio.subprocess.DEVNULL,  # its words may quote the files: never kept
+                env=worker_environment(),
+            )
+        except OSError as exc:
+            raise ThreeWayError(f"the merge could not start: {type(exc).__name__}") from None
+        try:
+            await asyncio.wait_for(process.wait(), timeout=seconds)
+        except TimeoutError:
+            process.kill()
+            await process.wait()
+            raise ThreeWayError(f"the merge exceeded {seconds} s") from None
     try:
         answer = json.loads(await asyncio.to_thread(report_path.read_text, encoding="utf-8"))
     except (OSError, ValueError):

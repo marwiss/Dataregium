@@ -55,13 +55,19 @@ async def details(
     files: tuple[tuple[str, str], tuple[str, str], tuple[str, str]],
     guids: dict[int, str],
     latest_index: int,
+    upload_ids: bool = True,
 ) -> tuple[list[str], list[dict[str, Any]]]:
     """The keys of ``conflicts`` and their details; ``files`` are the base's, the latest version's and the upload's
-    storage key and file name, and ``guids`` the rooted entities' GlobalIds by STEP id."""
+    storage key and file name, and ``guids`` the rooted entities' GlobalIds by STEP id. Without ``upload_ids``
+    the conflicts name the ids of an upload aligned to base (B-102), which the stored upload does not have, so
+    its values are the merge's own."""
     changes = [_change(conflict, schema) for conflict in conflicts[:MAX_CONFLICTS]]
     readable = [change for change in changes if change["op"] == "set"]
     values: list[list[dict[str, Any]] | None] = []
-    for storage_key, file_name in files:
+    for index, (storage_key, file_name) in enumerate(files):
+        if index == 2 and not upload_ids:
+            values.append(None)
+            continue
         try:
             values.append(await ifcgraph.values_of(storage_key, file_name, readable) if readable else [])
         except RuntimeError:

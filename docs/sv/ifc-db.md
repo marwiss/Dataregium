@@ -799,6 +799,18 @@ med `op` `duplicate`. Den sammanfogade versionens metadata ger
 Kapabiliteterna namnger motorn i `git.merge_engine`. ifcmerge förblir standard
 tills den nya sammanfogningens resultat har prövats mot dess egna.
 
+Med IFC Three-Way Merge riktas en uppladdning eller ett ändringsset på en äldre
+bas som skrivits ut på nytt, med andra STEP-id för samma instanser, in mot basen
+först och sammanfogas sedan, i stället för att vägras med `["*"]`. Posterna får
+basens id där de kan visas vara samma instanser: genom GlobalId, genom
+referenserna från poster som annars är lika, och som lösa poster med samma text.
+En post som inte kan paras blir en borttagen och en tillagd, så att en gissning
+aldrig sammanfogas obemärkt. Den senaste versionen behåller alltid sina id.
+`ifc_renumbered` ger då uppladdningens egna id och versionens, och
+`ifc_merge_aligned` ger antalen som ett JSON-objekt, `{"pairs": {"globalId",
+"references", "loose"}, "unpaired": {"base", "side"}, "blocked": {"base",
+"side"}}`; det saknas när inget riktades in.
+
 En version som bygger på en annan är en nod med sin förälder:
 `parent_version_index` och en länk till förälderversionen, på en version
 godkänd från ett ändringsset och på en uppladdning som angav

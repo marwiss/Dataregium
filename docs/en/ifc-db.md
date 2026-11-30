@@ -801,6 +801,18 @@ written in another form. The capabilities name the engine in
 `git.merge_engine`. ifcmerge stays the default until the new merge's results
 have been checked against its own.
 
+With IFC Three-Way Merge, an upload or a change set on an older base that was
+written anew, with other STEP ids for the same instances, is aligned to the
+base first and then merged, rather than refused with `["*"]`. Its records take
+the base's ids where they can be shown to be the same instances: by GlobalId,
+through the references of records that are otherwise equal, and as loose records
+with the same text. A record that cannot be paired becomes a deleted and an added
+one, so a guess never merges unnoticed. The latest version always keeps its own
+ids. `ifc_renumbered` then maps the upload's own ids to the version's, and
+`ifc_merge_aligned` gives the counts as one JSON object, `{"pairs": {"globalId",
+"references", "loose"}, "unpaired": {"base", "side"}, "blocked": {"base",
+"side"}}`; it is absent when nothing was aligned.
+
 A version built on another is a node with its parent: `parent_version_index`
 and a link to the parent version, on a version approved from a change set and
 on an upload that named `base_version_index`. A version approved from a change

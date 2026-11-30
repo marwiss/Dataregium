@@ -65,6 +65,10 @@ class ThreeWay:
     offset: int
     collapsed: dict[int, int] = field(default_factory=dict)
     moved: dict[int, int] | None = None
+    #: An upload written anew and aligned to base first (B-102): each of its ids as the alignment moved it,
+    #: which ``moved`` then takes on, and the alignment's counts.
+    aligned_ids: dict[int, int] = field(default_factory=dict)
+    aligned: dict[str, Any] | None = None
     encodings: dict[str, dict[str, Any]] = field(default_factory=dict)
     reencoded: int = 0
 
@@ -191,6 +195,7 @@ async def _by_ifc3way(
             files=((based.storage_key, based.file_name), (latest.storage_key, latest.file_name), ours),
             guids=guids,
             latest_index=latest.version_index,
+            upload_ids=done.aligned is None,
         )
         raise ApiError(
             412,
@@ -213,6 +218,8 @@ async def _by_ifc3way(
         offset=0,
         collapsed=collapsed,
         moved=dict(done.renumbered),
+        aligned_ids=done.align_map,
+        aligned=done.aligned,
         encodings=done.encodings,
         reencoded=done.reencoded,
     )
@@ -240,7 +247,8 @@ def renumbering(ours: Path, merge: ThreeWay, after: Protection) -> tuple[list[tu
             old = index * 8 + bit
             if not byte >> bit & 1 or old <= merge.above:
                 continue
-            moved = merge.moved.get(old, old) if merge.moved is not None else old + merge.offset
+            step = merge.aligned_ids.get(old, old)  # where the alignment put it, if the upload was aligned
+            moved = merge.moved.get(step, step) if merge.moved is not None else old + merge.offset
             moved = merge.collapsed.get(moved, moved)
             new = netted.get(moved, moved)
             if new != old:
@@ -255,7 +263,9 @@ def renumbering(ours: Path, merge: ThreeWay, after: Protection) -> tuple[list[tu
 def encodings_metadata(merge: ThreeWay) -> list[DocumentMetadataEntry]:
     """What IFC Three-Way Merge read each file with (F223 c, SA-195): ``ifc_merge_encodings``, one JSON object per
     input, ``{side, encoding, certain, mixed, replaced}``, where ``certain`` false is a guessed encoding and
-    ``replaced`` the bytes kept as U+FFFD; and ``ifc_merge_reencoded``, the strings written in another form."""
+    ``replaced`` the bytes kept as U+FFFD; ``ifc_merge_reencoded``, the strings written in another form; and
+    ``ifc_merge_aligned``, the counts of an upload written anew and aligned to base (B-102, SA-196):
+    ``{pairs: {globalId, references, loose}, unpaired: {base, side}, blocked: {base, side}}``."""
     import json
 
     if not merge.encodings:
@@ -269,6 +279,10 @@ def encodings_metadata(merge: ThreeWay) -> list[DocumentMetadataEntry]:
     if merge.reencoded:
         entries.append(
             DocumentMetadataEntry(name="ifc_merge_reencoded", value=[str(merge.reencoded)], data_type="integer32")
+        )
+    if merge.aligned is not None:  # SA-196: present only when the upload was aligned
+        entries.append(
+            DocumentMetadataEntry(name="ifc_merge_aligned", value=[json.dumps(merge.aligned)], data_type="string")
         )
     return entries
 

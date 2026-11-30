@@ -177,3 +177,60 @@ def test_two_records_with_one_globalid_are_a_conflict_of_their_own(tmp_path: Pat
     duplicate = _conflict(kind="duplicate-globalid", id=242, ref=242, entity=None, attribute=None, attributeName=None)
     (found,) = threeway.read_report({"ok": False, "conflicts": [duplicate]}, tmp_path / "merged.ifc", 1).conflicts
     assert _change(found, "IFC4") == {"key": "#242", "step_id": 242, "attribute": None, "op": "duplicate"}
+
+
+@pytest.mark.skipif(not threeway.available(), reason="IFC Three-Way Merge comes with the ifc-db extra")
+def test_an_upload_written_anew_is_aligned_to_base_and_merged(tmp_path: Path) -> None:
+    """B-102, SA-196: a re-export with every id moved is aligned (its rule 14) and merged, and each of its ids is
+    known where it went; main keeps its own."""
+    storage = tmp_path / "data"
+    storage.mkdir()
+    walls = [
+        "#{a}=IFCWALL('2O2Fr$t4X7Zf8NOew3FLOH',$,{name},$,$,$,$,$,$);\n",
+        "#{b}=IFCWALL('3eT96F_cnDsOufCEsotwtp',$,'B',$,$,$,$,$,$);\n",
+    ]
+
+    def written(a: int, b: int, name: str, path: Path) -> Path:
+        path.write_text(HEAD + walls[0].format(a=a, name=name) + walls[1].format(b=b) + TAIL, encoding="utf-8")
+        return path
+
+    base = written(1, 2, "'W'", storage / "base.ifc")
+    theirs = written(1, 2, "'W'", storage / "theirs.ifc")
+    theirs.write_text(theirs.read_text(encoding="utf-8").replace("'B'", "'Main'"), encoding="utf-8")
+    ours = written(20, 10, "'Mine'", storage / "ours.ifc")  # written anew: both ids moved
+    with tempfile.TemporaryDirectory(prefix="ifcmerge-") as folder:
+        done = asyncio.run(
+            threeway.merge(
+                base=base, ours=ours, theirs=theirs, folder=Path(folder), storage=storage, seconds=60, memory_mb=4096
+            )
+        )
+        merged = done.path.read_text(encoding="utf-8") if done.path is not None else ""
+    assert done.whole is None and not done.conflicts, done
+    assert "#1=IFCWALL('2O2Fr$t4X7Zf8NOew3FLOH',$,'Mine'" in merged and "'Main'" in merged
+    assert done.align_map == {20: 1, 10: 2}, "the upload's ids, where the alignment put them"
+    assert done.aligned is not None and done.aligned["pairs"]["globalId"] == 2
+
+
+def test_the_client_learns_where_each_id_of_an_aligned_upload_went(tmp_path: Path) -> None:
+    """SA-196: ``ifc_renumbered`` keeps "old>new" from the upload's own ids, through the alignment and the merge."""
+    import json
+
+    from opencde.documents.step import Protection
+    from opencde.documents.three_way import ThreeWay, encodings_metadata, renumbering
+
+    ours = tmp_path / "ours.ifc"
+    ours.write_text(HEAD + "#20=IFCWALL($);\n#10=IFCWALL($);\n#30=IFCWALL($);\n" + TAIL, encoding="utf-8")
+    counts = {"pairs": {"globalId": 2, "references": 0, "loose": 0}, "unpaired": {"base": 0, "side": 1}}
+    merge = ThreeWay(
+        path=ours,
+        above=0,
+        offset=0,
+        moved={3: 7},  # the merge's own renumbering, of the aligned file's ids
+        aligned_ids={20: 1, 10: 2, 30: 3},
+        aligned={**counts, "blocked": {"base": 0, "side": 0}},
+        encodings={"ours": {"encoding": "ascii", "certain": True, "mixed": False, "replaced": 0}},
+    )
+    pairs, count = renumbering(ours, merge, Protection())
+    assert pairs == [(10, 2), (20, 1), (30, 7)] and count == 3
+    entries = {entry.name: entry.value for entry in encodings_metadata(merge)}
+    assert json.loads(entries["ifc_merge_aligned"][0])["unpaired"] == {"base": 0, "side": 1}
