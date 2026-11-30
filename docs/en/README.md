@@ -57,7 +57,7 @@ server and its database, PostgreSQL. With models, in tier 3, it also starts the
 graph database Neo4j.
 
 1. **Download.** Get the code with git, or as a ZIP file under *Code > Download
-   ZIP* on GitHub. The `main` branch is the series, in beta, and the tag `v0.2.0`
+   ZIP* on GitHub. The `main` branch is the series, in beta, and the tag `v0.3.0`
    is its latest release.
 
    ```sh
@@ -199,8 +199,8 @@ nothing is open until it has been configured.
 ### For the technically skilled
 
 - **Image**: `ghcr.io/marwiss/opencdeserver` for amd64 and arm64, scanned with
-  Trivy and with an SBOM. The tags are `0.2.0`, `0.2` and `latest`, and with
-  buildingSMART's ifc-gherkin-rules `0.2.0-gherkin`, `0.2-gherkin` and
+  Trivy and with an SBOM. The tags are `0.3.0`, `0.3` and `latest`, and with
+  buildingSMART's ifc-gherkin-rules `0.3.0-gherkin`, `0.3-gherkin` and
   `latest-gherkin`; `OPENCDE_IMAGE_TAG` chooses in the compose files.
   `docker/Dockerfile` installs the extras `postgres` and `ifc-db`, and
   `--build-arg OPENCDE_EXTRAS="--extra postgres"` builds a slimmer image without
@@ -438,7 +438,7 @@ Dataspatium is the app you work in, and Dataregium is the server where the
 project's shared material is kept. [Dataspatium](https://github.com/marwiss/Dataspatium)
 runs wholly in the browser, and the two are developed to work together. The same
 tier, not the same release number, means that they work together: Dataspatium
-0.2.0 works with Dataregium 0.2.0 at the same tier ([quick start](quickstart.md)).
+0.3.0 works with Dataregium 0.3.0 at the same tier ([quick start](quickstart.md)).
 
 Dataspatium adds a Dataregium server as a source: the app discovers the APIs through
 `/foundation/versions`, signs in with OAuth2 authorization code and PKCE and
@@ -494,12 +494,12 @@ Dataspatium's README describes how to get and use the app.
 
 Dataregium is released in one series from the `main` branch, in beta from 0.1.0, and
 on the same day as Dataspatium. The three tiers are the same release and the same
-image, and `OPENCDE_TIER` chooses the tier. This is what 0.2.0 has in each tier:
+image, and `OPENCDE_TIER` chooses the tier. This is what 0.3.0 has in each tier:
 
-| Tier | What 0.2.0 has |
+| Tier | What 0.3.0 has |
 |---|---|
 | 1, Documents (`documents`) | A document server: the Foundation API and the Documents API, the web administration, the project administration for the project manager, the request log and the recipes for the cloud and nginx |
-| 2, BIM + GIS (`bim-gis`), the default | Also BCF API 3.0 and 2.1 on the same data, the MCP endpoint and, with `OPENCDE_BIM_ENABLED`, the check of every upload, the comparisons, the clash check and the rooms, versions with change proposals that are tested, approved and merged, and the publication of a version; with `OPENCDE_GIT_ENABLED`, versions in git per project, merged by ifcmerge and mirrored one way to a forge; and IfcOpenShell's IfcMCP tools behind the MCP endpoint |
+| 2, BIM + GIS (`bim-gis`), the default | Also BCF API 3.0 and 2.1 on the same data, the MCP endpoint and, with `OPENCDE_BIM_ENABLED`, the check of every upload, the comparisons, the clash check and the rooms, versions with change proposals that are tested, approved and merged, and the publication of a version; with `OPENCDE_GIT_ENABLED`, versions in git per project, merged by ifcmerge, or by IFC Three-Way Merge with `OPENCDE_MERGE_ENGINE=ifc3way`, and mirrored one way to a forge; IfcOpenShell's IfcMCP tools behind the MCP endpoint; and the IFC workers shut in with Landlock where Linux has it |
 | 3, Experimental (`experimental`) | Also the IFC-DB module, which makes a lossless graph in Neo4j or Memgraph of every uploaded IFC file, the named queries, a building of one model brought into another, the geometry as glTF and the local engine with a working copy in memory |
 
 Beside the tiers, the geodata module serves GeoPackage and GeoJSON files as OGC API –
@@ -596,7 +596,7 @@ CSV, BCF and document data through the APIs and the whole database with
 
 ## Next in the series
 
-0.2.0 is the series' latest release, in beta, and what it has
+0.3.0 is the series' latest release, in beta, and what it has
 today is under [What you can do](#what-you-can-do). The official OpenCDE APIs stay as
 buildingSMART defines them; what the series adds are extensions to them, under names
 of their own and with an OpenAPI of their own. This section says what is decided, for
