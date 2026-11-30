@@ -53,6 +53,7 @@ class ThreeWay:
     aligned: dict[str, Any] | None = None
     encodings: dict[str, dict[str, Any]] = field(default_factory=dict)
     reencoded: int = 0
+    resolved: int = 0
 
 
 async def merged(
@@ -92,6 +93,7 @@ async def merged(
             storage=storage.root,
             seconds=settings.ifcmerge_timeout_seconds,
             memory_mb=settings.ifcmerge_memory_mb,
+            id_floor=int(latest.max_step_id or 0),  # the document's history, not only the three files
         )
     except threeway.ThreeWayError as exc:
         log.warning("ifc3way_failed", project_id=project_id, error=str(exc)[:200])
@@ -131,6 +133,7 @@ async def merged(
         aligned=done.aligned,
         encodings=done.encodings,
         reencoded=done.reencoded,
+        resolved=done.resolved,
     )
 
 
@@ -187,6 +190,10 @@ def encodings_metadata(merge: ThreeWay) -> list[DocumentMetadataEntry]:
     if merge.reencoded:
         entries.append(
             DocumentMetadataEntry(name="ifc_merge_reencoded", value=[str(merge.reencoded)], data_type="integer32")
+        )
+    if merge.resolved:  # the owner histories the merge settled for main by itself
+        entries.append(
+            DocumentMetadataEntry(name="ifc_merge_resolved", value=[str(merge.resolved)], data_type="integer32")
         )
     if merge.aligned is not None:  # SA-196: present only when the upload was aligned
         entries.append(

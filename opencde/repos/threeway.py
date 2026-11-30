@@ -54,6 +54,8 @@ class Report:
     #: The alignment's counts (its rule 14), when the upload was aligned, and each of its ids as it became.
     aligned: dict[str, Any] | None = None
     align_map: dict[int, int] = field(default_factory=dict)
+    #: The conflicts the merge settled by itself for main (owner histories, its rules 5.5 and 9.4).
+    resolved: int = 0
 
 
 def available() -> bool:
@@ -122,6 +124,7 @@ def read_report(answer: dict[str, Any], merged: Path, code: int) -> Report:
         renumbered=pairs,  # the pairs whose id stays the same are left out (its rules 13, corpus case 29)
         encodings={side: dict(found) for side, found in encodings.items() if isinstance(found, dict)},
         reencoded=int(stats.get("reencoded") or 0),
+        resolved=len([c for c in answer.get("resolved") or [] if isinstance(c, dict)]),
     )
     aligned = answer.get("align")
     if isinstance(aligned, dict):
@@ -148,6 +151,7 @@ def command(
     memory_mb: int,
     *,
     align: bool = False,
+    id_floor: int = 0,
 ) -> list[str]:
     """The confined worker's command line: the stored files read, the merged file and the report in ``folder``; with
     ``align`` the upload aligned to base first, and the map of its ids in ``folder`` too."""
@@ -155,6 +159,8 @@ def command(
 
     run = [sys.executable, "-m", "ifc3way", File(base), File(ours), File(theirs), File(folder / "merged.ifc")]
     run += ["--report", File(folder / "report.json")]
+    if id_floor > 0:  # no new id is one a version before base had (its rule 4.2, UL-48)
+        run += ["--id-floor", str(id_floor)]
     if align:
         run += ["--align", "ours", "--align-map", File(folder / "align-map.json")]
     return wrap(run, scratch, storage, memory_mb=memory_mb)
@@ -167,7 +173,15 @@ def read_map(path: Path) -> dict[int, int]:
 
 
 async def merge(
-    *, base: Path, ours: Path, theirs: Path, folder: Path, storage: Path, seconds: float, memory_mb: int
+    *,
+    base: Path,
+    ours: Path,
+    theirs: Path,
+    folder: Path,
+    storage: Path,
+    seconds: float,
+    memory_mb: int,
+    id_floor: int = 0,
 ) -> Report:
     """Merge ``ours`` (the upload) and ``theirs`` (main) from ``base`` in ``folder``, a temporary folder of its own,
     one merge at a time. An upload written anew with new ids is aligned to base and merged again (B-102); main is
@@ -175,9 +189,9 @@ async def merge(
     loop = id(asyncio.get_running_loop())
     lock = _one_at_a_time.setdefault(loop, asyncio.Semaphore(1))
     async with lock:
-        report = await _run(base, ours, theirs, folder, storage, seconds, memory_mb, align=False)
+        report = await _run(base, ours, theirs, folder, storage, seconds, memory_mb, align=False, id_floor=id_floor)
         if report.written_anew:
-            report = await _run(base, ours, theirs, folder, storage, seconds, memory_mb, align=True)
+            report = await _run(base, ours, theirs, folder, storage, seconds, memory_mb, align=True, id_floor=id_floor)
             if report.aligned is None:
                 raise ThreeWayError("the merge aligned the upload and gave no counts")
             try:
@@ -197,6 +211,7 @@ async def _run(
     memory_mb: int,
     *,
     align: bool,
+    id_floor: int = 0,
 ) -> Report:
     from ifc_db.files import worker_environment
 
@@ -205,7 +220,7 @@ async def _run(
     with tempfile.TemporaryDirectory(prefix="ifcworker-") as scratch:
         try:
             process = await asyncio.create_subprocess_exec(
-                *command(base, ours, theirs, folder, storage, Path(scratch), memory_mb, align=align),
+                *command(base, ours, theirs, folder, storage, Path(scratch), memory_mb, align=align, id_floor=id_floor),
                 stdin=asyncio.subprocess.DEVNULL,
                 stdout=asyncio.subprocess.DEVNULL,
                 stderr=asyncio.subprocess.DEVNULL,  # its words may quote the files: never kept

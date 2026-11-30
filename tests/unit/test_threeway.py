@@ -231,3 +231,34 @@ def test_the_client_learns_where_each_id_of_an_aligned_upload_went(tmp_path: Pat
     assert pairs == [(10, 2), (20, 1), (30, 7)] and count == 3
     entries = {entry.name: entry.value for entry in encodings_metadata(merge)}
     assert json.loads(entries["ifc_merge_aligned"][0])["unpaired"] == {"base": 0, "side": 1}
+
+
+@pytest.mark.skipif(not threeway.available(), reason="IFC Three-Way Merge comes with the ifc-db extra")
+def test_new_ids_start_above_the_documents_history(tmp_path: Path) -> None:
+    """UL-48: the id floor is the document's highest STEP id, so that the upload's additions never take an id a version
+    before base had and has since deleted (its rule 4.2)."""
+    storage = tmp_path / "data"
+    storage.mkdir()
+    wall = WALL.format(name="'W'", description="$")
+    base, ours, theirs = _sides(
+        storage,
+        wall,
+        wall + "#2=IFCBUILDINGSTOREY('3eT96F_cnDsOufCEsotwtp',$,'Mine',$,$,$,$,$,$,$);\n",
+        wall + "#2=IFCBUILDINGSTOREY('1Xezbq735AdBO_4DerG66G',$,'Main',$,$,$,$,$,$,$);\n",
+    )
+    with tempfile.TemporaryDirectory(prefix="ifcmerge-") as folder:
+        done = asyncio.run(
+            threeway.merge(
+                base=base,
+                ours=ours,
+                theirs=theirs,
+                folder=Path(folder),
+                storage=storage,
+                seconds=60,
+                memory_mb=4096,
+                id_floor=100,
+            )
+        )
+        merged = done.path.read_text(encoding="utf-8") if done.path is not None else ""
+    assert not done.conflicts and done.renumbered == [(2, 101)], done
+    assert "#101=IFCBUILDINGSTOREY('3eT96F_cnDsOufCEsotwtp'" in merged and "#2=IFCBUILDINGSTOREY('1Xez" in merged

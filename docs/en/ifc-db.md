@@ -795,7 +795,12 @@ share a GlobalId in the merged file are a conflict of their own, with `op`
 object per input (`{"side", "encoding", "certain", "mixed", "replaced"}`):
 `certain` false is a guessed encoding, and `replaced` the bytes that were no
 character and are kept as U+FFFD. `ifc_merge_reencoded` counts the strings
-written in another form. The capabilities say `git.merge_engine`, `ifc3way`.
+written in another form, and `ifc_merge_resolved` the owner histories the merge
+settled by itself for the latest version. The upload's new instances get ids
+above the document's highest STEP id, not only above the three files', so that
+none takes the id of an instance an earlier version deleted; of two guards
+(`StepIdGuard`) only the higher is kept. The capabilities say
+`git.merge_engine`, `ifc3way`.
 
 An upload or a change set on an older base that was written anew, with other STEP ids for the same instances, is aligned to the
 base first and then merged, rather than refused with `["*"]`. Its records take

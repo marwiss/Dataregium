@@ -12,6 +12,8 @@ are in the commit history.
 - IFC Three-Way Merge is the server's only merge (F227 b): Perl and ifcmerge are gone from the image, and
   `OPENCDE_MERGE_ENGINE`, `OPENCDE_IFCMERGE_PATH` and `OPENCDE_PERL_PATH` are no longer read. The capabilities say
   `git.merge_engine: "ifc3way"`, and `git.ifcmerge` still says whether an upload on an older base is merged.
+- A merge gives the upload's new instances ids above the document's highest STEP id, and a merged version's
+  metadata gives `ifc_merge_resolved`, the owner histories the merge settled by itself.
 
 ## 0.3.0 — 2026-11-30
 

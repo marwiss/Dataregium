@@ -794,7 +794,12 @@ med `op` `duplicate`. Den sammanfogade versionens metadata ger
 "certain", "mixed", "replaced"}`): `certain` false är en gissad kodning, och
 `replaced` de byte som inte var tecken och står kvar som U+FFFD.
 `ifc_merge_reencoded` räknar strängarna som skrevs i en annan form.
-Kapabiliteterna säger `git.merge_engine`, `ifc3way`.
+`ifc_merge_resolved` räknar ägarhistorikerna som sammanfogningen avgjorde
+själv för den senaste versionen. Uppladdningens nya instanser får id över
+dokumentets högsta STEP-id, inte bara över de tre filernas, så att ingen får
+id:t av en instans som en tidigare version raderat; av två vakter
+(`StepIdGuard`) behålls bara den högre. Kapabiliteterna säger
+`git.merge_engine`, `ifc3way`.
 
 En uppladdning eller ett ändringsset på en äldre bas som skrivits ut på nytt, med andra STEP-id för samma instanser, riktas in mot
 basen först och sammanfogas sedan, i stället för att vägras med `["*"]`. Posterna får
