@@ -36,6 +36,7 @@ PUBLIC = {
     ("GET", "/documents/1.0/ifc-changes/schema"),  # the schema a topic's reference_schema points at
     ("GET", "/.well-known/kontroll"),
     ("GET", "/.well-known/oauth-authorization-server"),  # RFC 8414: where and how to sign in
+    ("GET", "/kpl/1.0/signing-key"),  # the public keys that verify a signed verifikat (F230 a)
 }
 
 # A method the document leaves out on an address where another route takes it.

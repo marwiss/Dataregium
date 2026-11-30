@@ -152,6 +152,18 @@ PROJECT_PERFORMERS_OUT = (
 PROJECT_PERFORMERS_IN = """
 INSERT INTO project_performers SELECT * FROM jsonb_populate_recordset(NULL::project_performers, $1::jsonb)
 """
+KPL_PROPERTIES_OUT = "SELECT to_jsonb(t) AS data FROM kpl_properties t ORDER BY t.topic_guid OFFSET $1 LIMIT $2"
+KPL_PROPERTIES_IN = """
+INSERT INTO kpl_properties SELECT * FROM jsonb_populate_recordset(NULL::kpl_properties, $1::jsonb)
+"""
+KPL_SIGNING_KEYS_OUT = "SELECT to_jsonb(t) AS data FROM kpl_signing_keys t ORDER BY t.key_id OFFSET $1 LIMIT $2"
+KPL_SIGNING_KEYS_IN = """
+INSERT INTO kpl_signing_keys SELECT * FROM jsonb_populate_recordset(NULL::kpl_signing_keys, $1::jsonb)
+"""
+KPL_SIGNATURES_OUT = "SELECT to_jsonb(t) AS data FROM kpl_signatures t ORDER BY t.comment_guid OFFSET $1 LIMIT $2"
+KPL_SIGNATURES_IN = """
+INSERT INTO kpl_signatures SELECT * FROM jsonb_populate_recordset(NULL::kpl_signatures, $1::jsonb)
+"""
 PROJECT_REPOS_OUT = "SELECT to_jsonb(t) AS data FROM project_repos t ORDER BY t.project_id OFFSET $1 LIMIT $2"
 PROJECT_REPOS_IN = """
 INSERT INTO project_repos SELECT * FROM jsonb_populate_recordset(NULL::project_repos, $1::jsonb)
@@ -197,6 +209,9 @@ TABLES: tuple[Table, ...] = (
     Table("ifc_copies", 10, IFC_COPIES_OUT, IFC_COPIES_IN),
     Table("project_remotes", 11, PROJECT_REMOTES_OUT, PROJECT_REMOTES_IN),
     Table("project_performers", 13, PROJECT_PERFORMERS_OUT, PROJECT_PERFORMERS_IN),
+    Table("kpl_properties", 14, KPL_PROPERTIES_OUT, KPL_PROPERTIES_IN),
+    Table("kpl_signing_keys", 14, KPL_SIGNING_KEYS_OUT, KPL_SIGNING_KEYS_IN),
+    Table("kpl_signatures", 14, KPL_SIGNATURES_OUT, KPL_SIGNATURES_IN),
 )
 BY_NAME = {table.name: table for table in TABLES}
 #: Every table at once, for ``restore --force`` and ``seed --reset``, into a database with every migration.
@@ -206,7 +221,7 @@ TRUNCATE users, projects, memberships, teams, team_members, web_sessions, oauth_
          selection_sessions, topics, related_topics, header_files, document_references, comments, viewpoints,
          components, bitmaps, bcf_documents, bcf_events, conversions, validations, proposals, clashes, merges,
          change_set_drafts, audit_events, request_log_entries, sign_in_throttles, project_repos, ifc_copies,
-         project_remotes, project_performers
+         project_remotes, project_performers, kpl_properties, kpl_signing_keys, kpl_signatures
 CASCADE
 """
 #: The tables of the database's own schema, but those an extension owns (PostGIS's spatial_ref_sys, ADR 0033).

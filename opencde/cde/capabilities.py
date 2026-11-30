@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from opencde.accounts.templates import TEMPLATES
 from opencde.documents.changes import FILE_SNIPPET_TYPE, MAX_CHANGES, OPS_FORM, OPS_TOOLS, SCHEMA_PATH, SNIPPET_TYPE
 from opencde.foundation.routes import BCF_OLDER_VERSION, BCF_VERSION, DOCUMENTS_VERSION, FOUNDATION_VERSION
 from opencde.ifcgraph.diff import MAX_ENTRIES as DIFF_MAX_ENTRIES
@@ -72,6 +73,21 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                     "formats": ["ifczip", "zip"],
                 }
                 if settings.offers("documents")
+                else {"enabled": False}
+            ),
+            # control plans on the BCF API (Dataspatium's B-102, F228 a to F231 a), with PostgreSQL
+            "kpl": (
+                {
+                    "enabled": True,
+                    "version": "1.0",
+                    "projects_url": "/kpl/1.0/projects",
+                    "properties_url": "/kpl/1.0/projects/{project_id}/topics/{topic_id}/properties",
+                    "signature_url": "/kpl/1.0/projects/{project_id}/topics/{topic_id}/comments/{comment_id}/signature",
+                    "signing_key_url": "/kpl/1.0/signing-key",
+                    "templates": sorted(TEMPLATES),
+                    "roles": ["commenter", "performer"],
+                }
+                if settings.offers("bcf-3.0") and settings.store_url is not None
                 else {"enabled": False}
             ),
             "headless_uploads": {

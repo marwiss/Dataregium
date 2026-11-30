@@ -29,6 +29,7 @@ from opencde.cli import app
 from opencde.graph.graph import Graph
 from opencde.postgres import tables
 from opencde.postgres.database import Postgres
+from opencde.postgres.schema import migrations
 from opencde.storage import LocalStorage
 from opencde.store.accounts.postgres import (
     PostgresProjectRepository,
@@ -138,7 +139,11 @@ async def test_on_postgresql_a_backup_restores_the_same_rows(
     assert {"conversions", "validations", "teams", "team_members", "web_sessions", "bcf_events"} <= set(before)
 
     manifest = await backups.export(None, storage, tmp_path / "backup", postgres=pg)
-    assert (manifest.store_dialect, manifest.store_migration, manifest.nodes) == ("postgres", 12, 0)
+    assert (manifest.store_dialect, manifest.store_migration, manifest.nodes) == (
+        "postgres",
+        migrations()[-1].version,
+        0,
+    )
     assert manifest.rows == sum(len(rows) for rows in before.values())
 
     await tables.wipe(pg)
@@ -284,7 +289,9 @@ def test_on_postgresql_the_command_line_runs_with_no_graph(
     run("ifc-db", "list")
     doctor = run("doctor")
     assert "OK      Graph database: not used" in doctor
-    assert "OK      Schema of the server's own data: 12 of 12 migrations applied, the last 0012_remote_auth" in doctor
+    last = migrations()[-1]
+    applied = f"{last.version} of {last.version} migrations applied, the last {last.name}"
+    assert f"OK      Schema of the server's own data: {applied}" in doctor
 
     backed = run("backup", str(tmp_path / "backups"))
     (folder,) = (tmp_path / "backups").iterdir()

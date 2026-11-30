@@ -11,6 +11,8 @@ from opencde.bcf.access import ProjectContext, parse_guid
 from opencde.bcf.odata_params import ODataDep, ODataParams
 from opencde.bcf.schemas import CommentAuthorization, CommentGET, CommentPOST, CommentPUT, dump
 from opencde.bcf.topic_access import TopicContext, TopicCtx
+from opencde.deps import PostgresDep
+from opencde.postgres.database import Postgres
 from opencde.store.bcf.comments import (
     COMMENT_DEFAULT_ORDER,
     COMMENT_FIELDS,
@@ -46,6 +48,14 @@ async def found_comments(topic: TopicContext, comments: CommentStore, odata: ODa
     return found
 
 
+async def unsigned(postgres: Postgres | None, topic: TopicContext, comment_guid: str) -> None:
+    """409 for a comment the server has signed as a verifikat (F230 a), which is never changed or deleted."""
+    from opencde.kpl.routes import is_signed
+
+    if await is_signed(postgres, topic.project_id, topic.guid, comment_guid):
+        raise HTTPException(409, "The comment is a signed verifikat and is neither changed nor deleted")
+
+
 async def found_comment(topic: TopicContext, comment_id: str, comments: CommentStore) -> CommentGET:
     guid = parse_guid(comment_id, "Comment")
     comment = await comments.get(user_id=topic.user_id, project_id=topic.project_id, topic_guid=topic.guid, guid=guid)
@@ -72,10 +82,13 @@ async def update_comment(
     *,
     change_reply: bool = False,
     reply_to: str | None = None,
+    postgres: Postgres | None = None,
 ) -> CommentGET:
-    """Replace the comment. Needs the ``update`` comment action (authors, editors, managers)."""
+    """Replace the comment. Needs the ``update`` comment action (authors, editors, managers); a signed verifikat is
+    never changed (409, F230 a)."""
     existing = await found_comment(topic, comment_id, comments)
     topic.project.require(topic.project.can("update", existing.author, entity="comment"), "update")
+    await unsigned(postgres, topic, existing.guid)
     comment = await comments.update(
         project_id=topic.project_id,
         topic_guid=topic.guid,
@@ -115,17 +128,21 @@ async def comment_get(
 
 @router.put("/{comment_id}", summary="3.4.4 PUT Comment")
 async def comment_put(
-    topic: TopicCtx, comment_id: CommentId, body: CommentPUT, comments: CommentsDep
+    topic: TopicCtx, comment_id: CommentId, body: CommentPUT, comments: CommentsDep, postgres: PostgresDep
 ) -> dict[str, Any]:
     """Replace the comment. Needs the ``update`` comment action (authors, editors, managers)."""
-    return with_authorization(await update_comment(topic, comment_id, body, comments), topic.project, True)
+    changed = await update_comment(topic, comment_id, body, comments, postgres=postgres)
+    return with_authorization(changed, topic.project, True)
 
 
 @router.delete("/{comment_id}", summary="3.4.5 DELETE Comment", status_code=200, response_class=Response)
-async def comment_delete(topic: TopicCtx, comment_id: CommentId, comments: CommentsDep) -> Response:
-    """Delete the comment. Needs the ``delete`` comment action."""
+async def comment_delete(
+    topic: TopicCtx, comment_id: CommentId, comments: CommentsDep, postgres: PostgresDep
+) -> Response:
+    """Delete the comment. Needs the ``delete`` comment action; a signed verifikat stays (409, F230 a)."""
     existing = await found_comment(topic, comment_id, comments)
     topic.project.require(topic.project.can("delete", existing.author, entity="comment"), "delete")
+    await unsigned(postgres, topic, existing.guid)
     if not await comments.delete(
         project_id=topic.project_id, topic_guid=topic.guid, guid=existing.guid, author=topic.username
     ):

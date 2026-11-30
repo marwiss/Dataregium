@@ -47,7 +47,7 @@ from opencde.bcf.schemas_v21 import (
     ViewpointPOST21,
 )
 from opencde.bcf.topic_access import TopicCtx, TopicsDep
-from opencde.deps import AuditLogDep, ClientsDep, ProjectsDep, SettingsDep
+from opencde.deps import AuditLogDep, ClientsDep, PostgresDep, ProjectsDep, SettingsDep
 from opencde.foundation.routes import CurrentUser, auth_payload_v21, versions_payload
 from opencde.ifcgraph.service import IfcGraphDep
 from opencde.ratelimit import limiter, registration_limit
@@ -220,10 +220,10 @@ async def comment_get(
 
 @router.put(f"{TOPIC}/comments/{{comment_id}}", summary="4.4.4 PUT Comment Service")
 async def comment_put(
-    topic: TopicCtx, comment_id: CommentId, body: CommentPUT21, comments: CommentsDep
+    topic: TopicCtx, comment_id: CommentId, body: CommentPUT21, comments: CommentsDep, postgres: PostgresDep
 ) -> dict[str, Any]:
     comment = await routes_comments.update_comment(
-        topic, comment_id, body, comments, change_reply=True, reply_to=body.reply_to_comment_guid
+        topic, comment_id, body, comments, change_reply=True, reply_to=body.reply_to_comment_guid, postgres=postgres
     )
     return _comment(comment, topic.project, True)
 

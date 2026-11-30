@@ -72,6 +72,10 @@ def routers(settings: Settings) -> list[APIRouter]:
         mounted.append(bcf_router.v21)
     if settings.offers("bcf-3.0") or settings.offers("bcf-2.1"):
         mounted.append(bcf_router.versions)
+    if settings.offers("bcf-3.0"):  # control plans on the BCF API, with PostgreSQL (Dataspatium's B-102)
+        from opencde.kpl import routes as kpl_routes
+
+        mounted.append(kpl_routes.router)
     if settings.offers("documents"):
         mounted += [
             documents_api.router,

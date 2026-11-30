@@ -42,6 +42,7 @@ def test_capabilities_document_has_the_agreed_shape_and_no_secrets(client: TestC
         "graph_query",
         "ai_policy",
         "mcp",
+        "kpl",
     }
     assert extensions["dynamic_client_registration"] == {
         "enabled": False,
@@ -87,7 +88,7 @@ def test_capabilities_document_has_the_agreed_shape_and_no_secrets(client: TestC
         "url": "/manage/1.0/projects",
         "teams_url": "/manage/1.0/projects/{project_id}/teams",
         "scope": "project",
-        "roles": ["viewer", "contributor", "editor", "manager"],
+        "roles": ["viewer", "commenter", "performer", "contributor", "editor", "manager"],
         "for": "managers of a project",
     }, "managers administer their projects (OB-41)"
     assert extensions["publication"] == {

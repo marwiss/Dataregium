@@ -207,6 +207,7 @@ def test_the_migrations_are_numbered_from_one_without_gaps(tmp_path: Path) -> No
         (11, "0011_project_remotes"),
         (12, "0012_remote_auth"),
         (13, "0013_performers"),
+        (14, "0014_kpl"),
     ], "every area's, in order"
     for names, words in ((["0001_a.sql", "0003_c.sql"], "without gaps"), (["1_a.sql"], "NNNN_name.sql")):
         folder = tmp_path / names[0]
@@ -967,7 +968,7 @@ async def test_a_version_is_published_once_and_audited_with_it_in_one_transactio
     )
     assert fake.transactions == 1
     (publish, published), (recorded, args) = fake.statements
-    assert (publish, published) == (documents.PUBLISH, ("u-1", "d-1", 1, *PUBLISHED.values()))
+    assert (publish, published) == (documents.PUBLISH, ("u-1", "d-1", 1, *PUBLISHED.values(), None, None))
     assert recorded == logbook.AUDIT_INSERT and args[1] == "documents.publish" and args[3] == "u-1"
     assert json.loads(args[6]) == {"token": REDACTED}, "masked as every event is"
 

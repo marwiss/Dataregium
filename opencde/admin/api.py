@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import secrets
 import time
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel, Field
@@ -550,6 +550,10 @@ async def reset_password(
 class ProjectCreate(BaseModel):
     name: str = Field(max_length=200)
     extensions: dict[str, list[str]] | None = None
+    template: Literal["kontrollplan-pbl"] | None = Field(
+        None,
+        description="The BCF lists of a control plan per PBL (KPL-5); `extensions` given beside it replace its own.",
+    )
 
 
 class ProjectUpdate(BaseModel):
@@ -571,11 +575,17 @@ async def create_project(
     projects: ProjectsDep,
     figures: FiguresDep,
     audit_log: AuditLogDep,
+    postgres: PostgresDep,
 ) -> dict[str, Any]:
+    from opencde.accounts import templates
+
+    if body.template is not None and postgres is None:
+        raise HTTPException(400, "A template needs the server's own data in PostgreSQL")
     try:
-        project = await projects.create(body.name, extensions=body.extensions)
+        project = await projects.create(body.name, extensions=templates.extensions(body.template, body.extensions))
     except AccountError as exc:
         raise _bad_request(exc) from None
+    await templates.mark(postgres, project.project_id, body.template)
     await _record(request, audit_log, principal, "project.create", project_id=project.project_id, name=project.name)
     return await _project_detail(project, projects, figures)
 

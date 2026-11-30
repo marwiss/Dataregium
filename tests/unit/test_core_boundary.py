@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[2] / "opencde"
 MODULES = {
     "cde": (
         "opencde.cde",
+        "opencde.kpl",
         "opencde.foundation",
         "opencde.bcf",
         "opencde.documents",

@@ -53,9 +53,12 @@ def test_a_manager_publishes_a_checked_version_once(ifc_client: tuple[TestClient
     assert client.post(url, headers=outsider.headers).status_code == 404, "outside the project it does not exist"
     assert client.post(url).status_code == 401
 
-    made = client.post(url, headers=manager.headers)
+    assert client.post(url, json={"decision": "x"}, headers=manager.headers).status_code == 422, "nothing else"
+    decision = {"decision_case": "BN 2026-123", "decision_date": "2026-11-30"}
+    made = client.post(url, json=decision, headers=manager.headers)
     assert made.status_code == 201, made.text
     published = made.json()
+    assert {k: published[k] for k in decision} == decision, "the committee's decision, as given (KPL-6)"
     assert published["published_by"] == "manager" and published["file_name"] == "three_walls.ifczip"
     assert published["download_url"] == url + "/download"
     assert client.get(url, headers=viewer.headers).json() == published, "every member sees it"
@@ -68,6 +71,7 @@ def test_a_manager_publishes_a_checked_version_once(ifc_client: tuple[TestClient
     metadata = entries(client, viewer.headers, version)
     assert metadata["published_by"] == ["manager"] and metadata["publication"] == [url]
     assert metadata["published_at"] == [published["published_at"]]
+    assert metadata["decision_case"] == ["BN 2026-123"] and metadata["decision_date"] == ["2026-11-30"]
 
     again = client.post(url, headers=manager.headers)
     assert again.status_code == 409, "a version is published once"

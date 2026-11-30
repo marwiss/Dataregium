@@ -15,13 +15,14 @@ from __future__ import annotations
 import hashlib
 import os
 import zipfile
+from datetime import date
 from pathlib import PureWindowsPath
 from typing import Annotated, Any
 
 import anyio
 from fastapi import APIRouter, HTTPException, Path, Request
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from opencde.accounts.roles import Role, at_least
 from opencde.auth.dependencies import DocumentsPrincipal
@@ -52,6 +53,16 @@ class Publication(BaseModel):
     size_in_bytes: int = Field(description="The archive's size.")
     sha256: str = Field(description="The archive's SHA-256, in hexadecimal.")
     download_url: str = Field(description="Where the archive is downloaded (`GET …/publication/download`).")
+    decision_case: str | None = Field(None, description="The case number of the committee's decision, if given.")
+    decision_date: str | None = Field(None, description="The date of the committee's decision, ISO 8601, if given.")
+
+
+class PublicationPOST(BaseModel):
+    """The committee's decision a published version carries (KPL-6); both are optional and kept as given."""
+
+    model_config = ConfigDict(extra="forbid")
+    decision_case: str | None = Field(None, min_length=1, max_length=100, pattern=r"^[^\x00-\x1f\x7f]+$")
+    decision_date: date | None = None
 
 
 def archive_names(file_name: str) -> tuple[str, str]:
@@ -88,6 +99,11 @@ def publication_fields(publication: dict[str, Any]) -> dict[str, Any]:
         "file_name": str(publication["file_name"]),
         "size_in_bytes": int(publication["size_in_bytes"]),
         "sha256": str(publication["sha256"]),
+        **{
+            name: str(publication[name])
+            for name in ("decision_case", "decision_date")
+            if publication.get(name) is not None
+        },
     }
 
 
@@ -122,10 +138,12 @@ async def publish_version(
     storage: StorageDep,
     settings: SettingsDep,
     git: GitDep,
+    body: PublicationPOST | None = None,
 ) -> Publication:
     """A `manager` publishes the version: the server keeps its file as one archive, `.ifczip` for an IFC file and
     `.zip` for another, and the version's metadata names it. 403 for other roles; 409 when the version is published
-    already, or when its check against the IFC schema is still running or found errors."""
+    already, or when its check against the IFC schema is still running or found errors. An optional body names the
+    committee's decision, `decision_case` and `decision_date`, which the publication and the metadata carry."""
     record = await _version(documents, principal.user_id, document_id, version_index)
     if not at_least(await users.project_role(principal.user_id, record.project_id), Role.MANAGER):
         raise HTTPException(403, "Only a manager publishes a version")
@@ -153,6 +171,8 @@ async def publish_version(
         "sha256": sha256,
         "published_at": now_iso(),
         "published_by": principal.username,
+        "decision_case": body.decision_case if body else None,
+        "decision_date": body.decision_date.isoformat() if body and body.decision_date else None,
     }
     event = {
         "type": "documents.publish",

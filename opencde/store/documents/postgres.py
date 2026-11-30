@@ -222,7 +222,8 @@ JOIN document_versions v ON v.document_id = d.document_id AND v.version_index = 
 WHERE d.document_id = $2
 """
 PUBLICATION = """
-SELECT pub.id, pub.storage_key, pub.file_name, pub.size_in_bytes, pub.sha256, pub.published_at, pub.published_by
+SELECT pub.id, pub.storage_key, pub.file_name, pub.size_in_bytes, pub.sha256, pub.published_at, pub.published_by,
+       pub.decision_case, pub.decision_date
 FROM documents d
 JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
 JOIN document_versions v ON v.document_id = d.document_id AND v.version_index = $3
@@ -230,8 +231,11 @@ JOIN publications pub ON pub.version_id = v.id
 WHERE d.document_id = $2
 """
 PUBLISH = """
-INSERT INTO publications (id, version_id, storage_key, file_name, size_in_bytes, sha256, published_at, published_by)
-SELECT $4, v.id, $5, $6, $7::bigint, $8, $9, $10
+INSERT INTO publications (
+    id, version_id, storage_key, file_name, size_in_bytes, sha256, published_at, published_by, decision_case,
+    decision_date
+)
+SELECT $4, v.id, $5, $6, $7::bigint, $8, $9, $10, $11, $12
 FROM documents d
 JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
 JOIN document_versions v ON v.document_id = d.document_id AND v.version_index = $3
@@ -475,6 +479,8 @@ class PostgresDocumentRepository:
                 publication["sha256"],
                 publication["published_at"],
                 publication["published_by"],
+                publication.get("decision_case"),
+                publication.get("decision_date"),
             )
             if row is None:
                 return False

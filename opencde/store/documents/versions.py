@@ -498,14 +498,15 @@ class DocumentRepository:
                 WITH v, old WHERE old IS NULL
                 CREATE (v)-[:HAS_PUBLICATION]->(:Publication {
                     id: $id, storage_key: $storage_key, file_name: $file_name, size_in_bytes: $size_in_bytes,
-                    sha256: $sha256, published_at: $published_at, published_by: $published_by
+                    sha256: $sha256, published_at: $published_at, published_by: $published_by,
+                    decision_case: $decision_case, decision_date: $decision_date
                 })
                 RETURN v.id AS id
                 """,
                 user_id=user_id,
                 document_id=document_id,
                 version_index=version_index,
-                **publication,
+                **{"decision_case": None, "decision_date": None, **publication},
             )
             if not rows:
                 return False
@@ -628,6 +629,16 @@ def publication_metadata(publication: dict[str, Any], url: str) -> list[Document
         DocumentMetadataEntry(name="published_at", value=[str(publication["published_at"])], data_type="date-time"),
         DocumentMetadataEntry(name="published_by", value=[str(publication["published_by"])], data_type="string"),
         DocumentMetadataEntry(name="publication", value=[url], data_type="url"),
+        *(
+            [DocumentMetadataEntry(name="decision_case", value=[str(publication["decision_case"])], data_type="string")]
+            if publication.get("decision_case")
+            else []
+        ),
+        *(
+            [DocumentMetadataEntry(name="decision_date", value=[str(publication["decision_date"])], data_type="date")]
+            if publication.get("decision_date")
+            else []
+        ),
     ]
 
 
