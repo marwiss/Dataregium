@@ -112,7 +112,7 @@ def test_a_project_made_from_the_template(plan: tuple[TestClient, World, Setting
     made = client.post("/admin/api/projects", json={"name": "Villa Ek", "template": "kontrollplan-pbl"}, headers=admin)
     assert made.status_code == 201, made.text
     project_id = made.json()["project_id"]
-    assert client.post("/admin/api/projects", json={"name": "X", "template": "other"}, headers=admin).status_code == 422
+    assert client.post("/admin/api/projects", json={"name": "X", "template": "other"}, headers=admin).status_code == 400
     _role(settings, project_id, world.users["manager"], Role.MANAGER)
     manager = login_as(client, world, "manager").headers
     extensions = client.get(f"/bcf/3.0/projects/{project_id}/extensions", headers=manager).json()

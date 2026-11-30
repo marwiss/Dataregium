@@ -182,7 +182,7 @@ async def properties_put(
         PROPERTIES_SET,
         topic.guid,
         topic.project_id,
-        json.dumps(given),
+        given,  # the pool's codec writes jsonb from Python values
         etag,
         topic.username,
         now_iso(),

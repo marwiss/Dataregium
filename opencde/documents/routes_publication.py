@@ -126,6 +126,7 @@ async def _version(documents: DocumentsDep, user_id: str, document_id: str, vers
     "/documents/{document_id}/versions/{version_index}/publication",
     summary="Publish a document version",
     response_model=Publication,
+    response_model_exclude_none=True,
     status_code=201,
 )
 async def publish_version(
@@ -197,6 +198,7 @@ async def publish_version(
     "/documents/{document_id}/versions/{version_index}/publication",
     summary="Who published a document version, and when",
     response_model=Publication,
+    response_model_exclude_none=True,
 )
 async def version_publication(
     principal: DocumentsPrincipal,

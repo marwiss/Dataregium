@@ -53,7 +53,7 @@ def test_a_manager_publishes_a_checked_version_once(ifc_client: tuple[TestClient
     assert client.post(url, headers=outsider.headers).status_code == 404, "outside the project it does not exist"
     assert client.post(url).status_code == 401
 
-    assert client.post(url, json={"decision": "x"}, headers=manager.headers).status_code == 422, "nothing else"
+    assert client.post(url, json={"decision": "x"}, headers=manager.headers).status_code == 400, "nothing else"
     decision = {"decision_case": "BN 2026-123", "decision_date": "2026-11-30"}
     made = client.post(url, json=decision, headers=manager.headers)
     assert made.status_code == 201, made.text

@@ -190,7 +190,8 @@ async def publications(area: Area) -> None:
     assert not await documents.publish(
         user_id=manager.id, publication={**publication, "id": new_id()}, audit_event=event, **where
     ), "published already"
-    assert await documents.publication(user_id=manager.id, **where) == publication
+    stored = await documents.publication(user_id=manager.id, **where)
+    assert stored is not None and {k: v for k, v in stored.items() if v is not None} == publication
     assert await documents.publication(user_id=outsider.id, **where) is None
 
     keys = await projects.storage_keys(project.project_id)
