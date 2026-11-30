@@ -58,7 +58,7 @@ def test_projects_and_properties(plan: tuple[TestClient, World, Settings]) -> No
     assert read.json() == {"properties": first} and read.headers["ETag"] == put.headers["ETag"]
     assert client.put(url, json={"properties": {}}, headers=nämnd).status_code == 403, "a commenter only comments"
     for wrong in ({"requirements": [12]}, {"unknown": 1}, {"basis": "x" * 3000}):
-        assert client.put(url, json={"properties": wrong}, headers=performer).status_code == 422
+        assert client.put(url, json={"properties": wrong}, headers=performer).status_code == 400
     hidden = f"/kpl/1.0/projects/{world.project_id}/topics/{other}/properties"
     assert client.get(hidden, headers=performer).status_code == 404, "another's topic does not exist for it"
     outsider = login_as(client, world, "outsider").headers
