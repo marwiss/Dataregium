@@ -206,6 +206,14 @@ class PostgresUserRepository:
         )
         return Role(row["role"]) if row else None
 
+    async def performer_of(self, user_id: str, project_id: str) -> bool:
+        """Whether the user performs the control plan's topics assigned to it in the project (F228 a); the BCF API
+        alone asks, as a performer is no member."""
+        found = await self.postgres.one(
+            "SELECT 1 FROM project_performers WHERE user_id = $1 AND project_id = $2", user_id, project_id
+        )
+        return found is not None
+
     async def memberships(self, user_id: str) -> list[tuple[str, str, Role]]:
         """(project_id, project name, role) for every project the user belongs to."""
         rows = await self.postgres.run(MEMBERSHIPS, user_id)
@@ -226,6 +234,13 @@ FROM memberships m JOIN projects p ON p.project_id = m.project_id
 WHERE m.user_id = $1
 ORDER BY p.name COLLATE "C"
 """
+#: The projects whose control plan the user performs topics of (F228 a): no memberships, the BCF API alone.
+PROJECTS_PERFORMED = """
+SELECT p.project_id, p.name, p.created_at, p.block_on_validation_errors, p.ai_policy
+FROM project_performers f JOIN projects p ON p.project_id = f.project_id
+WHERE f.user_id = $1
+ORDER BY p.name COLLATE "C"
+"""
 PROJECT_RENAME = """
 UPDATE projects p SET name = $2 WHERE p.project_id = $1
 RETURNING p.project_id, p.name, p.created_at, p.block_on_validation_errors, p.ai_policy
@@ -244,17 +259,27 @@ SELECT u.id, p.project_id, $3, $4 FROM users u, projects p WHERE u.id = $1 AND p
 ON CONFLICT (user_id, project_id) DO UPDATE SET role = EXCLUDED.role
 RETURNING role
 """
+PERFORMER_SET = """
+INSERT INTO project_performers (user_id, project_id, since)
+SELECT u.id, p.project_id, $3 FROM users u, projects p WHERE u.id = $1 AND p.project_id = $2
+ON CONFLICT (user_id, project_id) DO NOTHING
+RETURNING user_id
+"""
+#: The members and the performers (F228 a), who are no members but are listed and assigned with them.
 MEMBERS = """
 SELECT u.id, u.username, u.email, u.full_name, u.is_admin, u.disabled, u.created_at, u.must_change_password,
        u.last_sign_in_at, m.role
-FROM memberships m JOIN users u ON u.id = m.user_id
-WHERE m.project_id = $1
+FROM (SELECT user_id, role FROM memberships WHERE project_id = $1
+      UNION ALL SELECT user_id, 'performer' FROM project_performers WHERE project_id = $1) m
+JOIN users u ON u.id = m.user_id
 ORDER BY u.username COLLATE "C"
 """
 EXTENSIONS = """
 SELECT p.extensions,
        ARRAY(SELECT u.username FROM memberships m JOIN users u ON u.id = m.user_id
-             WHERE m.project_id = p.project_id) AS users
+             WHERE m.project_id = p.project_id
+             UNION SELECT u.username FROM project_performers f JOIN users u ON u.id = f.user_id
+             WHERE f.project_id = p.project_id) AS users
 FROM projects p
 WHERE p.project_id = $1
 """
@@ -299,6 +324,10 @@ class PostgresProjectRepository:
         rows = await self.postgres.run(PROJECTS_OF_USER, user_id)
         return [(_project(row), Role(row["role"])) for row in rows]
 
+    async def performed_by(self, user_id: str) -> list[Project]:
+        """The projects whose topics assigned to the user it performs (F228 a), for the BCF API alone."""
+        return [_project(row) for row in await self.postgres.run(PROJECTS_PERFORMED, user_id)]
+
     async def rename(self, project_id: str, name: str) -> Project:
         row = await self.postgres.one(PROJECT_RENAME, project_id, _project_name(name))
         if row is None:
@@ -340,12 +369,31 @@ class PostgresProjectRepository:
     # -- members ----------------------------------------------------------------
 
     async def set_member(self, project_id: str, user_id: str, role: Role) -> None:
-        if await self.postgres.one(MEMBER_SET, user_id, project_id, role.value, now_iso()) is None:
+        """A member with ``role``, or a performer (F228 a), who is then no member: the one leaves the other."""
+
+        async def work(tx: Any) -> Any:
+            if role is Role.PERFORMER:
+                await tx.execute("DELETE FROM memberships WHERE user_id = $1 AND project_id = $2", user_id, project_id)
+                done = await tx.one(PERFORMER_SET, user_id, project_id, now_iso())
+                if done is None:  # there already, or no such user or project
+                    return await tx.one(
+                        "SELECT 1 FROM project_performers WHERE user_id = $1 AND project_id = $2", user_id, project_id
+                    )
+                return done
+            await tx.execute(
+                "DELETE FROM project_performers WHERE user_id = $1 AND project_id = $2", user_id, project_id
+            )
+            return await tx.one(MEMBER_SET, user_id, project_id, role.value, now_iso())
+
+        if await self.postgres.write(work) is None:
             raise AccountError("no such user or project", key="error.project.member_not_found")
 
     async def remove_member(self, project_id: str, user_id: str) -> bool:
         deleted = await self.postgres.execute(
             "DELETE FROM memberships WHERE user_id = $1 AND project_id = $2", user_id, project_id
+        )
+        deleted += await self.postgres.execute(
+            "DELETE FROM project_performers WHERE user_id = $1 AND project_id = $2", user_id, project_id
         )
         return deleted > 0
 

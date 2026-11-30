@@ -7,6 +7,11 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
+## Unreleased
+
+- Control plans (F228 a): two project roles, `commenter`, who reads the project and comments, and `performer`, who is
+  no member and reaches only the BCF topics assigned to it, comments and adds viewpoints on them and sets their status.
+
 ## 0.4.0 — 2026-11-30
 
 - IFC Three-Way Merge is the server's only merge (F227 b): Perl and ifcmerge are gone from the image, and

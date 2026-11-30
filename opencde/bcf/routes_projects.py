@@ -7,7 +7,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Query
 
-from opencde.accounts.roles import comment_actions, project_actions, topic_actions
+from opencde.accounts.roles import Role, comment_actions, project_actions, topic_actions
 from opencde.auth.dependencies import BcfPrincipal
 from opencde.bcf.access import ProjectCtx
 from opencde.bcf.schemas import ExtensionsGET, ProjectAuthorization, ProjectGET, ProjectPUT, dump
@@ -29,10 +29,12 @@ def _project_body(project_id: str, name: str, actions: list[str] | None, include
 async def projects_get(
     principal: BcfPrincipal, projects: ProjectsDep, include_authorization: IncludeAuthorization = False
 ) -> list[dict[str, Any]]:
-    """The projects the current user is a member of."""
+    """The projects the current user is a member of, and those whose assigned topics it performs (F228 a)."""
+    listed = [(project, role) for project, role in await projects.list_for_user(principal.user_id)]
+    listed += [(project, Role.PERFORMER) for project in await projects.performed_by(principal.user_id)]
     return [
         _project_body(project.project_id, project.name, project_actions(role), include_authorization)
-        for project, role in await projects.list_for_user(principal.user_id)
+        for project, role in listed
     ]
 
 

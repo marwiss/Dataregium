@@ -31,8 +31,9 @@ router = APIRouter(prefix="/manage/1.0", tags=["Project administration (extensio
 
 ProjectPrincipal = Annotated[Principal, Depends(require_scope("project"))]
 IdPath = Annotated[str, Path(max_length=64)]
-RoleName = Literal["viewer", "contributor", "editor", "manager"]
-ROLES: tuple[str, ...] = ("viewer", "contributor", "editor", "manager")
+# A commenter reads and comments, and a performer reaches only the topics assigned to it in the BCF API (F228 a).
+RoleName = Literal["viewer", "commenter", "performer", "contributor", "editor", "manager"]
+ROLES: tuple[str, ...] = ("viewer", "commenter", "performer", "contributor", "editor", "manager")
 
 
 class MemberAdd(BaseModel):

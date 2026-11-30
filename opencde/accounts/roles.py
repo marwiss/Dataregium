@@ -13,6 +13,11 @@ one project role per user plus authorship of the entity:
   documents, edit file references and propose change sets.
 * ``manager``: everything, including renaming the project, deleting topics
   and managing members.
+* ``commenter``: read everything and comment, as a building committee does on a
+  control plan (F228 a).
+* ``performer``: a contractor or an expert on a control plan (F228 a), who is no
+  member: in the BCF API alone it reads the topics assigned to it, comments and adds
+  viewpoints on them and sets their status, and reaches nothing else.
 
 Administrators (``User.is_admin``) manage the server but have no implicit
 project access; they add themselves as members when they need it.
@@ -25,12 +30,15 @@ from enum import StrEnum
 
 class Role(StrEnum):
     VIEWER = "viewer"
+    COMMENTER = "commenter"
+    PERFORMER = "performer"
     CONTRIBUTOR = "contributor"
     EDITOR = "editor"
     MANAGER = "manager"
 
 
-_RANK = {Role.VIEWER: 0, Role.CONTRIBUTOR: 1, Role.EDITOR: 2, Role.MANAGER: 3}
+# A commenter and a performer rank with a viewer: neither uploads, proposes or manages anything.
+_RANK = {Role.VIEWER: 0, Role.COMMENTER: 0, Role.PERFORMER: 0, Role.CONTRIBUTOR: 1, Role.EDITOR: 2, Role.MANAGER: 3}
 # The least role that proposes a change set (F35 a, ADR 0028): a contributor reports, an editor proposes.
 PROPOSER = Role.EDITOR
 # The least role that adds a document or a version through the Documents API (B-67): a contributor attaches BCF
@@ -65,7 +73,7 @@ def may_upload(role: Role | None) -> bool:
 
 
 def project_actions(role: Role | None) -> list[str]:
-    if role is None or role is Role.VIEWER:
+    if role in (None, Role.VIEWER, Role.COMMENTER, Role.PERFORMER):
         return []
     if role in (Role.CONTRIBUTOR, Role.EDITOR):
         return ["createTopic", "createDocument"]
@@ -75,6 +83,10 @@ def project_actions(role: Role | None) -> list[str]:
 def topic_actions(role: Role | None, is_author: bool) -> list[str]:
     if role is None or role is Role.VIEWER:
         return []
+    if role is Role.COMMENTER:
+        return ["createComment"]
+    if role is Role.PERFORMER:  # on the topics assigned to it, the only ones it sees; its update sets the status
+        return ["update", *_TOPIC_ADD]
     if role is Role.CONTRIBUTOR:
         return [*_TOPIC_ADD, *(_TOPIC_EDIT if is_author else ()), *(("delete",) if is_author else ())]
     if role is Role.EDITOR:
@@ -85,14 +97,14 @@ def topic_actions(role: Role | None, is_author: bool) -> list[str]:
 def comment_actions(role: Role | None, is_author: bool) -> list[str]:
     if role is None or role is Role.VIEWER:
         return []
-    if role is Role.CONTRIBUTOR:
+    if role in (Role.CONTRIBUTOR, Role.COMMENTER, Role.PERFORMER):
         return list(COMMENT_ACTIONS_ALL) if is_author else []
     return list(COMMENT_ACTIONS_ALL)
 
 
 def viewpoint_actions(role: Role | None, is_author: bool) -> list[str]:
-    if role is None or role is Role.VIEWER:
+    if role in (None, Role.VIEWER, Role.COMMENTER):
         return []
-    if role is Role.CONTRIBUTOR:
+    if role in (Role.CONTRIBUTOR, Role.PERFORMER):
         return list(VIEWPOINT_ACTIONS_ALL) if is_author else []
     return list(VIEWPOINT_ACTIONS_ALL)

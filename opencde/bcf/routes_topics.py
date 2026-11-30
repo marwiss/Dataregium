@@ -7,6 +7,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Response
 
+from opencde.accounts.roles import Role
 from opencde.bcf.access import ProjectContext, ProjectCtx, parse_guid
 from opencde.bcf.odata_params import ODataDep
 from opencde.bcf.schemas import TopicAuthorization, TopicGET, TopicPOST, TopicPUT, dump
@@ -34,6 +35,20 @@ def with_authorization(topic: TopicGET, ctx: ProjectContext, statuses: list[str]
 async def _statuses(ctx: ProjectContext, projects: ProjectsDep) -> list[str]:
     values = await projects.extensions(ctx.project_id)
     return list((values or {}).get("topic_status") or [])
+
+
+def _status_alone(existing: TopicGET, body: TopicPUT) -> None:
+    """A performer reports the result of its control point by the topic's status, and changes nothing else (F228 a):
+    403 when any other field would change."""
+
+    def same(value: Any) -> Any:  # an empty list and no list say the same
+        return None if value in (None, [], "") else value
+
+    given = body.model_dump(exclude={"topic_status"})
+    held = existing.model_dump()
+    changed = sorted(name for name, value in given.items() if same(value) != same(held.get(name)))
+    if changed:
+        raise HTTPException(403, f"Your role 'performer' sets the topic's status alone, not: {', '.join(changed)}")
 
 
 @router.get("/topics", summary="3.2.1 GET Topics")
@@ -90,6 +105,8 @@ async def topic_put(
     if existing is None:
         raise HTTPException(404, "Topic not found")
     ctx.require(ctx.can("update", existing.creation_author), "update")
+    if ctx.role is Role.PERFORMER:
+        _status_alone(existing, body)
     extensions = await projects.extensions(ctx.project_id) or {}
     validate_against_extensions(body, extensions)
     topic = await topics.update(project_id=ctx.project_id, guid=guid, author=ctx.username, body=body)

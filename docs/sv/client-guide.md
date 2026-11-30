@@ -49,7 +49,7 @@ anpassar sig i stället för att prova sig fram:
     "ifcgraph": {"enabled": true, "bolt": null, "workcopy": false, "graph_store": "neo4j"},
     "ifc_queries": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-queries", "names": ["entity", "element-classes", "elements", "storeys", "spaces", "areas", "materials", "property", "site", "changed-since"], "max_rows": 10000},
     "ifc_clash": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ifc-clash", "modes": ["intersection", "clearance"], "max_clashes": 10000},
-    "project_administration": {"enabled": true, "url": "/manage/1.0/projects", "teams_url": "/manage/1.0/projects/{project_id}/teams", "scope": "project", "roles": ["viewer", "contributor", "editor", "manager"], "for": "managers of a project"},
+    "project_administration": {"enabled": true, "url": "/manage/1.0/projects", "teams_url": "/manage/1.0/projects/{project_id}/teams", "scope": "project", "roles": ["viewer", "commenter", "performer", "contributor", "editor", "manager"], "for": "managers of a project"},
     "publication": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/publication", "roles": ["manager"], "formats": ["ifczip", "zip"]},
     "headless_uploads": {"enabled": true, "url": "/documents/1.0/upload-documents", "for": "confidential clients an administrator approved"},
     "ifc_diff": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-diff/{other_index}", "max_entries": 10000},
@@ -606,7 +606,7 @@ också):
 | `POST /admin/api/users/{id}/reset-password` | sätter ett nytt lösenord som returneras en gång och som användaren måste byta (farlig) |
 | `POST /admin/api/projects` `{name, extensions?}` · `PUT /admin/api/projects/{id}` `{name?, extensions?, block_on_validation_errors?, ai_policy?}` | skapar eller ändrar ett projekt |
 | `DELETE /admin/api/projects/{id}` | tar bort ett projekt med allt i det (farlig) |
-| `PUT /admin/api/projects/{id}/members/{user_id}` `{role}` · `DELETE …/members/{user_id}` | sätter eller tar bort en medlems roll (viewer, contributor, editor, manager) |
+| `PUT /admin/api/projects/{id}/members/{user_id}` `{role}` · `DELETE …/members/{user_id}` | sätter eller tar bort en medlems roll (viewer, commenter, performer, contributor, editor, manager) |
 | `POST /admin/api/clients` `{name, redirect_uris, public?, description?, url?}` | registrerar en klient; en konfidentiell får `client_secret` en gång |
 | `PUT /admin/api/clients/{id}` `{name?, description?, url?, redirect_uris?, disabled?}` | ändrar en klient; inaktivering återkallar dess tokens |
 | `POST /admin/api/clients/{id}/rotate-secret` | en ny hemlighet, returnerad en gång (farlig) |
@@ -680,7 +680,7 @@ revisionshändelse (`manage.*`). Kapabilitetsdokumentet annonserar det som
 | `PUT /manage/1.0/projects/{project_id}` | sätter `{"ai_policy"}`: `local` eller `cloud` |
 | `GET /manage/1.0/projects/{project_id}/members` | medlemmarna med `user_id`, `username`, `name` och `role` |
 | `POST /manage/1.0/projects/{project_id}/members` | lägger till `{"username", "role"}` (`201`), eller sätter en medlems roll (`200`); `404` när användaren inte finns |
-| `PUT /manage/1.0/projects/{project_id}/members/{user_id}` | sätter `{"role"}`: `viewer`, `contributor`, `editor` eller `manager` |
+| `PUT /manage/1.0/projects/{project_id}/members/{user_id}` | sätter `{"role"}`: `viewer`, `commenter`, `performer`, `contributor`, `editor` eller `manager`; en `commenter` läser projektet och kommenterar, och en `performer`, som inte är medlem, når bara de BCF-ärenden den tilldelats, kommenterar dem och sätter deras status (F228 a) |
 | `DELETE /manage/1.0/projects/{project_id}/members/{user_id}` | tar bort medlemmen |
 | `GET /manage/1.0/projects/{project_id}/teams` | teamen med `team_id`, `name`, `responsible`, `members` och `ids_document_id` |
 | `POST /manage/1.0/projects/{project_id}/teams` | gör ett team av `{"name", "responsible", "members", "ids_document_id"}` (`201`); `400` när den ansvarige inte är `editor` eller `manager` i projektet, en medlem inte finns i det, eller dokumentet inte är en IDS i projektet |

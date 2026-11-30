@@ -70,7 +70,16 @@ def test_password_policy_and_hashing() -> None:
 def test_roles_map_to_spec_actions() -> None:
     assert project_actions(None) == [] and project_actions(Role.VIEWER) == []
     assert project_actions(Role.CONTRIBUTOR) == ["createTopic", "createDocument"], "BCF documents (B-67)"
-    assert [may_upload(role) for role in Role] == [False, False, True, True], "the Documents API an editor's"
+    assert [may_upload(role) for role in Role] == [False, False, False, False, True, True], (
+        "the Documents API an editor's"
+    )
+    assert project_actions(Role.COMMENTER) == [] and project_actions(Role.PERFORMER) == [], "F228 a"
+    assert topic_actions(Role.COMMENTER, is_author=False) == ["createComment"]
+    assert topic_actions(Role.PERFORMER, is_author=False) == ["update", "createComment", "createViewpoint"]
+    assert (
+        comment_actions(Role.PERFORMER, is_author=False) == []
+        and viewpoint_actions(Role.COMMENTER, is_author=True) == []
+    )
     assert project_actions(Role.MANAGER) == ["update", "createTopic", "createDocument"]
     assert topic_actions(Role.CONTRIBUTOR, is_author=False) == ["createComment", "createViewpoint"]
     assert "delete" in topic_actions(Role.CONTRIBUTOR, is_author=True)

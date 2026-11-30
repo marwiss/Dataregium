@@ -49,7 +49,7 @@ of probing:
     "ifcgraph": {"enabled": true, "bolt": null, "workcopy": false, "graph_store": "neo4j"},
     "ifc_queries": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-queries", "names": ["entity", "element-classes", "elements", "storeys", "spaces", "areas", "materials", "property", "site", "changed-since"], "max_rows": 10000},
     "ifc_clash": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ifc-clash", "modes": ["intersection", "clearance"], "max_clashes": 10000},
-    "project_administration": {"enabled": true, "url": "/manage/1.0/projects", "teams_url": "/manage/1.0/projects/{project_id}/teams", "scope": "project", "roles": ["viewer", "contributor", "editor", "manager"], "for": "managers of a project"},
+    "project_administration": {"enabled": true, "url": "/manage/1.0/projects", "teams_url": "/manage/1.0/projects/{project_id}/teams", "scope": "project", "roles": ["viewer", "commenter", "performer", "contributor", "editor", "manager"], "for": "managers of a project"},
     "publication": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/publication", "roles": ["manager"], "formats": ["ifczip", "zip"]},
     "headless_uploads": {"enabled": true, "url": "/documents/1.0/upload-documents", "for": "confidential clients an administrator approved"},
     "ifc_diff": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-diff/{other_index}", "max_entries": 10000},
@@ -596,7 +596,7 @@ alike; `name` is the full name, `full_name` works as well):
 | `POST /admin/api/users/{id}/reset-password` | sets a new password returned once, which the user must change (dangerous) |
 | `POST /admin/api/projects` `{name, extensions?}` · `PUT /admin/api/projects/{id}` `{name?, extensions?, block_on_validation_errors?, ai_policy?}` | creates or changes a project |
 | `DELETE /admin/api/projects/{id}` | deletes a project with everything in it (dangerous) |
-| `PUT /admin/api/projects/{id}/members/{user_id}` `{role}` · `DELETE …/members/{user_id}` | sets or removes a member's role (viewer, contributor, editor, manager) |
+| `PUT /admin/api/projects/{id}/members/{user_id}` `{role}` · `DELETE …/members/{user_id}` | sets or removes a member's role (viewer, commenter, performer, contributor, editor, manager) |
 | `POST /admin/api/clients` `{name, redirect_uris, public?, description?, url?}` | registers a client; a confidential one gets `client_secret` once |
 | `PUT /admin/api/clients/{id}` `{name?, description?, url?, redirect_uris?, disabled?}` | changes a client; disabling revokes its tokens |
 | `POST /admin/api/clients/{id}/rotate-secret` | a new secret, returned once (dangerous) |
@@ -671,7 +671,7 @@ project stays with the administrators. Every write leaves an audit event
 | `PUT /manage/1.0/projects/{project_id}` | sets `{"ai_policy"}`: `local` or `cloud` |
 | `GET /manage/1.0/projects/{project_id}/members` | the members with `user_id`, `username`, `name` and `role` |
 | `POST /manage/1.0/projects/{project_id}/members` | adds `{"username", "role"}` (`201`), or sets the role of a member (`200`); `404` for no such user |
-| `PUT /manage/1.0/projects/{project_id}/members/{user_id}` | sets `{"role"}`: `viewer`, `contributor`, `editor` or `manager` |
+| `PUT /manage/1.0/projects/{project_id}/members/{user_id}` | sets `{"role"}`: `viewer`, `commenter`, `performer`, `contributor`, `editor` or `manager`; a `commenter` reads the project and comments, and a `performer`, who is no member, reaches only the BCF topics assigned to it, comments on them and sets their status (F228 a) |
 | `DELETE /manage/1.0/projects/{project_id}/members/{user_id}` | removes the member |
 | `GET /manage/1.0/projects/{project_id}/teams` | the teams with `team_id`, `name`, `responsible`, `members` and `ids_document_id` |
 | `POST /manage/1.0/projects/{project_id}/teams` | makes a team of `{"name", "responsible", "members", "ids_document_id"}` (`201`); `400` when the responsible is not an `editor` or `manager` of the project, a member is not in it, or the document is no IDS of the project |

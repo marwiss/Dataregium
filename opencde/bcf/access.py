@@ -107,6 +107,8 @@ async def project_context(
         raise HTTPException(404, NOT_FOUND)
     pid = normalize_guid(project_id)
     role = await users.project_role(principal.user_id, pid)
+    if role is None and await users.performer_of(principal.user_id, pid):
+        role = Role.PERFORMER  # no member: the BCF API alone, and in it the topics assigned to it (F228 a)
     if role is None:
         raise HTTPException(404, NOT_FOUND)
     project = await projects.get(pid)

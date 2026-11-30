@@ -206,6 +206,7 @@ def test_the_migrations_are_numbered_from_one_without_gaps(tmp_path: Path) -> No
         (10, "0010_ifc_files"),
         (11, "0011_project_remotes"),
         (12, "0012_remote_auth"),
+        (13, "0013_performers"),
     ], "every area's, in order"
     for names, words in ((["0001_a.sql", "0003_c.sql"], "without gaps"), (["1_a.sql"], "NNNN_name.sql")):
         folder = tmp_path / names[0]
@@ -1152,7 +1153,8 @@ def test_the_bcf_migration_owns_by_foreign_keys_and_adds_its_files_to_the_projec
 
 @pytest.mark.parametrize("statement", BCF_READS, ids=range(len(BCF_READS)))
 def test_a_bcf_read_joins_the_membership_on_the_users_id(statement: str) -> None:
-    assert "JOIN memberships m ON m.project_id = " in statement and "AND m.user_id = $1" in statement
+    # a topic and what is under it read through the performers too (F228 a), the rest through memberships alone
+    assert "memberships" in statement and "ON m.project_id = " in statement and "AND m.user_id = $1" in statement
 
 
 def _topic_row(**fields: Any) -> dict[str, Any]:

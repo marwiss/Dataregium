@@ -172,6 +172,10 @@ class ProjectRepository:
         rows = await self.graph.run("MATCH (p:Project) RETURN properties(p) AS project ORDER BY p.name")
         return [_project(row["project"]) for row in rows]
 
+    async def performed_by(self, user_id: str) -> list[Project]:
+        """No performers in a graph (F228 a)."""
+        return []
+
     async def list_for_user(self, user_id: str) -> list[tuple[Project, Role]]:
         rows = await self.graph.run(
             """
@@ -269,6 +273,10 @@ class ProjectRepository:
     # -- members ----------------------------------------------------------------
 
     async def set_member(self, project_id: str, user_id: str, role: Role) -> None:
+        if role is Role.PERFORMER:  # F228 a: a performer is no member, which the BCF store in PostgreSQL reads
+            raise AccountError(
+                "a performer needs the server's own data in PostgreSQL", key="error.project.performer_needs_postgres"
+            )
         row = await self.graph.one(
             """
             MATCH (u:User {id: $user_id}), (p:Project {project_id: $project_id})

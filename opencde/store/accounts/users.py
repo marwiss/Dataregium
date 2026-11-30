@@ -217,6 +217,10 @@ class UserRepository:
 
     # -- memberships ------------------------------------------------------------
 
+    async def performer_of(self, user_id: str, project_id: str) -> bool:
+        """No performers in a graph (F228 a): they live in PostgreSQL alone."""
+        return False
+
     async def project_role(self, user_id: str, project_id: str) -> Role | None:
         row = await self.graph.one(
             "MATCH (:User {id: $user_id})-[m:MEMBER_OF]->(:Project {project_id: $project_id}) RETURN m.role AS role",

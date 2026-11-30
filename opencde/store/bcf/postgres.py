@@ -3,7 +3,9 @@
 
 The same protocols as the graph's repositories (``opencde.store.cde``), over the tables of
 ``opencde/postgres/migrations/0004_bcf.sql``, with the same rules, answers and events. A member's read joins
-``memberships`` on the user's id, as the graph's statements start at the user and follow ``MEMBER_OF``; a write is
+``memberships`` on the user's id, as the graph's statements start at the user and follow ``MEMBER_OF``, and a read
+of a topic, or of what is under it, also ``project_performers``, whose performer reaches only the topics assigned to
+it (F228 a); a write is
 made for a project the route has already let the caller into, as in the graph. Foreign keys delete what a topic, a
 viewpoint or a project owns. Every statement is one string literal with numbered parameters; a list's filter and
 order come from the OData compiler's whitelist (``Compiled.sql``), and their values are arguments too. A ``dict`` that
@@ -198,19 +200,28 @@ class PostgresBcfEventRepository:
 
 TOPICS_COUNT = """
 SELECT count(*) AS total
-FROM topics t JOIN memberships m ON m.project_id = t.project_id AND m.user_id = $1
+FROM topics t JOIN (SELECT user_id, project_id, role FROM memberships
+      UNION ALL SELECT user_id, project_id, 'performer' FROM project_performers) m
+  ON m.project_id = t.project_id AND m.user_id = $1
+  AND (m.role <> 'performer' OR t.assigned_to = (SELECT u.username FROM users u WHERE u.id = $1))
 WHERE t.project_id = $2 AND $filter
 """
 TOPICS = """
 SELECT t.*
-FROM topics t JOIN memberships m ON m.project_id = t.project_id AND m.user_id = $1
+FROM topics t JOIN (SELECT user_id, project_id, role FROM memberships
+      UNION ALL SELECT user_id, project_id, 'performer' FROM project_performers) m
+  ON m.project_id = t.project_id AND m.user_id = $1
+  AND (m.role <> 'performer' OR t.assigned_to = (SELECT u.username FROM users u WHERE u.id = $1))
 WHERE t.project_id = $2 AND $filter
 ORDER BY $orderby
 OFFSET $3 LIMIT $4
 """
 TOPIC = """
 SELECT t.*
-FROM topics t JOIN memberships m ON m.project_id = t.project_id AND m.user_id = $1
+FROM topics t JOIN (SELECT user_id, project_id, role FROM memberships
+      UNION ALL SELECT user_id, project_id, 'performer' FROM project_performers) m
+  ON m.project_id = t.project_id AND m.user_id = $1
+  AND (m.role <> 'performer' OR t.assigned_to = (SELECT u.username FROM users u WHERE u.id = $1))
 WHERE t.project_id = $2 AND t.guid = $3
 """
 TOPIC_COUNTER = """
@@ -374,14 +385,20 @@ COMMENTS_COUNT = """
 SELECT count(*) AS total
 FROM comments c
 JOIN topics t ON t.guid = c.topic_guid
-JOIN memberships m ON m.project_id = t.project_id AND m.user_id = $1
+JOIN (SELECT user_id, project_id, role FROM memberships
+      UNION ALL SELECT user_id, project_id, 'performer' FROM project_performers) m
+  ON m.project_id = t.project_id AND m.user_id = $1
+  AND (m.role <> 'performer' OR t.assigned_to = (SELECT u.username FROM users u WHERE u.id = $1))
 WHERE t.project_id = $2 AND c.topic_guid = $3 AND $filter
 """
 COMMENTS = """
 SELECT c.*
 FROM comments c
 JOIN topics t ON t.guid = c.topic_guid
-JOIN memberships m ON m.project_id = t.project_id AND m.user_id = $1
+JOIN (SELECT user_id, project_id, role FROM memberships
+      UNION ALL SELECT user_id, project_id, 'performer' FROM project_performers) m
+  ON m.project_id = t.project_id AND m.user_id = $1
+  AND (m.role <> 'performer' OR t.assigned_to = (SELECT u.username FROM users u WHERE u.id = $1))
 WHERE t.project_id = $2 AND c.topic_guid = $3 AND $filter
 ORDER BY $orderby
 OFFSET $4 LIMIT $5
@@ -390,7 +407,10 @@ COMMENT = """
 SELECT c.*
 FROM comments c
 JOIN topics t ON t.guid = c.topic_guid
-JOIN memberships m ON m.project_id = t.project_id AND m.user_id = $1
+JOIN (SELECT user_id, project_id, role FROM memberships
+      UNION ALL SELECT user_id, project_id, 'performer' FROM project_performers) m
+  ON m.project_id = t.project_id AND m.user_id = $1
+  AND (m.role <> 'performer' OR t.assigned_to = (SELECT u.username FROM users u WHERE u.id = $1))
 WHERE t.project_id = $2 AND c.topic_guid = $3 AND c.guid = $4
 """
 COMMENT_INSERT = """
@@ -587,7 +607,10 @@ SELECT v.guid, v."index", v.author, v.creation_date, v.camera_kind, v.camera, v.
        coalesce((SELECT json_agg(b ORDER BY b.position) FROM bitmaps b WHERE b.viewpoint_guid = v.guid), '[]') AS bitmaps
 FROM viewpoints v
 JOIN topics t ON t.guid = v.topic_guid
-JOIN memberships m ON m.project_id = t.project_id AND m.user_id = $1
+JOIN (SELECT user_id, project_id, role FROM memberships
+      UNION ALL SELECT user_id, project_id, 'performer' FROM project_performers) m
+  ON m.project_id = t.project_id AND m.user_id = $1
+  AND (m.role <> 'performer' OR t.assigned_to = (SELECT u.username FROM users u WHERE u.id = $1))
 WHERE t.project_id = $2 AND v.topic_guid = $3
 ORDER BY v.creation_date, v.guid COLLATE "C"
 """
@@ -597,7 +620,10 @@ SELECT v.guid, v."index", v.author, v.creation_date, v.camera_kind, v.camera, v.
        coalesce((SELECT json_agg(b ORDER BY b.position) FROM bitmaps b WHERE b.viewpoint_guid = v.guid), '[]') AS bitmaps
 FROM viewpoints v
 JOIN topics t ON t.guid = v.topic_guid
-JOIN memberships m ON m.project_id = t.project_id AND m.user_id = $1
+JOIN (SELECT user_id, project_id, role FROM memberships
+      UNION ALL SELECT user_id, project_id, 'performer' FROM project_performers) m
+  ON m.project_id = t.project_id AND m.user_id = $1
+  AND (m.role <> 'performer' OR t.assigned_to = (SELECT u.username FROM users u WHERE u.id = $1))
 WHERE t.project_id = $2 AND v.topic_guid = $3 AND v.guid = $4
 """
 VIEWPOINT_NODE = """
@@ -606,7 +632,10 @@ SELECT v.guid, v."index", v.author, v.creation_date, v.camera_kind, v.camera, v.
        v.space_boundaries_visible, v.openings_visible
 FROM viewpoints v
 JOIN topics t ON t.guid = v.topic_guid
-JOIN memberships m ON m.project_id = t.project_id AND m.user_id = $1
+JOIN (SELECT user_id, project_id, role FROM memberships
+      UNION ALL SELECT user_id, project_id, 'performer' FROM project_performers) m
+  ON m.project_id = t.project_id AND m.user_id = $1
+  AND (m.role <> 'performer' OR t.assigned_to = (SELECT u.username FROM users u WHERE u.id = $1))
 WHERE t.project_id = $2 AND v.topic_guid = $3 AND v.guid = $4
 """
 BITMAP = """
@@ -615,7 +644,10 @@ SELECT b.guid, b.position, b.bitmap_type, b.storage_key, b.height, b.loc_x, b.lo
 FROM bitmaps b
 JOIN viewpoints v ON v.guid = b.viewpoint_guid
 JOIN topics t ON t.guid = v.topic_guid
-JOIN memberships m ON m.project_id = t.project_id AND m.user_id = $1
+JOIN (SELECT user_id, project_id, role FROM memberships
+      UNION ALL SELECT user_id, project_id, 'performer' FROM project_performers) m
+  ON m.project_id = t.project_id AND m.user_id = $1
+  AND (m.role <> 'performer' OR t.assigned_to = (SELECT u.username FROM users u WHERE u.id = $1))
 WHERE t.project_id = $2 AND v.topic_guid = $3 AND v.guid = $4 AND b.guid = $5
 """
 COMPONENTS = """
@@ -624,7 +656,10 @@ SELECT c.id, c.role, c.group_index, c.position, c.color, c.ifc_guid, c.originati
 FROM components c
 JOIN viewpoints v ON v.guid = c.viewpoint_guid
 JOIN topics t ON t.guid = v.topic_guid
-JOIN memberships m ON m.project_id = t.project_id AND m.user_id = $1
+JOIN (SELECT user_id, project_id, role FROM memberships
+      UNION ALL SELECT user_id, project_id, 'performer' FROM project_performers) m
+  ON m.project_id = t.project_id AND m.user_id = $1
+  AND (m.role <> 'performer' OR t.assigned_to = (SELECT u.username FROM users u WHERE u.id = $1))
 WHERE t.project_id = $2 AND v.topic_guid = $3 AND v.guid = $4 AND c.role = $5
 ORDER BY c.group_index, c.position
 """
@@ -900,7 +935,10 @@ RELATED = """
 SELECT o.guid
 FROM related_topics r
 JOIN topics t ON t.guid = r.topic_guid
-JOIN memberships m ON m.project_id = t.project_id AND m.user_id = $1
+JOIN (SELECT user_id, project_id, role FROM memberships
+      UNION ALL SELECT user_id, project_id, 'performer' FROM project_performers) m
+  ON m.project_id = t.project_id AND m.user_id = $1
+  AND (m.role <> 'performer' OR t.assigned_to = (SELECT u.username FROM users u WHERE u.id = $1))
 JOIN topics o ON o.guid = r.related_guid
 WHERE t.project_id = $2 AND r.topic_guid = $3
 ORDER BY o.creation_date, o.guid COLLATE "C"
@@ -919,7 +957,10 @@ REFERENCES = """
 SELECT r.guid, r.document_guid, r.url, r.description
 FROM document_references r
 JOIN topics t ON t.guid = r.topic_guid
-JOIN memberships m ON m.project_id = t.project_id AND m.user_id = $1
+JOIN (SELECT user_id, project_id, role FROM memberships
+      UNION ALL SELECT user_id, project_id, 'performer' FROM project_performers) m
+  ON m.project_id = t.project_id AND m.user_id = $1
+  AND (m.role <> 'performer' OR t.assigned_to = (SELECT u.username FROM users u WHERE u.id = $1))
 WHERE t.project_id = $2 AND r.topic_guid = $3
 ORDER BY r.created_at, r.guid COLLATE "C"
 """
@@ -942,7 +983,10 @@ HEADER_FILES = """
 SELECT f.ifc_project, f.ifc_spatial_structure_element, f.filename, f.date, f.reference
 FROM header_files f
 JOIN topics t ON t.guid = f.topic_guid
-JOIN memberships m ON m.project_id = t.project_id AND m.user_id = $1
+JOIN (SELECT user_id, project_id, role FROM memberships
+      UNION ALL SELECT user_id, project_id, 'performer' FROM project_performers) m
+  ON m.project_id = t.project_id AND m.user_id = $1
+  AND (m.role <> 'performer' OR t.assigned_to = (SELECT u.username FROM users u WHERE u.id = $1))
 WHERE t.project_id = $2 AND f.topic_guid = $3
 ORDER BY f.position
 """
@@ -963,7 +1007,10 @@ WHERE t.project_id = $1 AND t.guid = $2
 SNIPPET = """
 SELECT t.snippet_storage_key AS storage_key,
        coalesce(t.snippet_filename, t.snippet_reference, 'snippet') AS filename
-FROM topics t JOIN memberships m ON m.project_id = t.project_id AND m.user_id = $1
+FROM topics t JOIN (SELECT user_id, project_id, role FROM memberships
+      UNION ALL SELECT user_id, project_id, 'performer' FROM project_performers) m
+  ON m.project_id = t.project_id AND m.user_id = $1
+  AND (m.role <> 'performer' OR t.assigned_to = (SELECT u.username FROM users u WHERE u.id = $1))
 WHERE t.project_id = $2 AND t.guid = $3
   AND t.snippet_storage_key IS NOT NULL AND t.snippet_type IS NOT NULL AND t.snippet_is_external = false
 """
