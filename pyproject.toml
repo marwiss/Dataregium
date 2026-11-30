@@ -56,7 +56,10 @@ ifc-db = [
     # `mcp` extra is not installed, as the server speaks MCP itself.
     "ifcopenshell-mcp>=0.9.0",
     # The three-way merge that is to take ifcmerge's place (OPENCDE_MERGE_ENGINE=ifc3way, ADR 0030, B-86).
-    "ifc-three-way-merge>=0.7.0",
+    "ifc-three-way-merge>=0.8.1",
+    # Its reading in Rust (ADR 0030), as the release built it and our own SHA-256 checked it, which uv.lock keeps.
+    # Not on aarch64, whose wheel its CI builds but does not test: there the merge reads in Python, as before.
+    "ifc-three-way-merge-speedups>=0.8.1 ; (sys_platform == 'linux' and platform_machine == 'x86_64') or (sys_platform == 'win32' and platform_machine == 'AMD64') or sys_platform == 'darwin'",
 ]
 # The extra's old names, so that builds that name them keep working.
 ifc-lpg = ["opencde-server[ifc-db]"]
@@ -131,8 +134,13 @@ members = ["client"]
 opencde-client = { workspace = true }
 # From its repository, at a fixed commit, until it is on PyPI (ADR 0014).
 ifc-db = { git = "https://github.com/marwiss/IFC-DB", rev = "bfb1c49" }
-# The release v0.7.0, by its commit (ADR 0030); the package is used as it is.
-ifc-three-way-merge = { git = "https://github.com/marwiss/ifc-three-way-merge", rev = "e32cf7760adb057fb11eae77b2423cb35b0f43cd", subdirectory = "python" }
+# The release v0.8.1, by its commit (ADR 0030); the package is used as it is.
+ifc-three-way-merge = { git = "https://github.com/marwiss/ifc-three-way-merge", rev = "54fc4296d8e818c2fb0f0a85f90195aaafd0cc9c", subdirectory = "python" }
+ifc-three-way-merge-speedups = [
+    { url = "https://github.com/marwiss/ifc-three-way-merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", marker = "sys_platform == 'linux' and platform_machine == 'x86_64'" },
+    { url = "https://github.com/marwiss/ifc-three-way-merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-win_amd64.whl", marker = "sys_platform == 'win32' and platform_machine == 'AMD64'" },
+    { url = "https://github.com/marwiss/ifc-three-way-merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-macosx_10_12_universal2.macosx_10_12_x86_64.macosx_11_0_arm64.whl", marker = "sys_platform == 'darwin'" },
+]
 
 # ---------------------------------------------------------------------------
 # Tooling. Line length 120 and ruff format follow IfcOpenShell's conventions so

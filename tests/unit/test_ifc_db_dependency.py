@@ -27,7 +27,8 @@ def test_the_graph_side_is_always_installed_and_the_workers_come_with_the_extra(
         "ifcclash>=0.9.0",
         "shapely>=2.0",
         "ifcopenshell-mcp>=0.9.0",
-        "ifc-three-way-merge>=0.7.0",
+        "ifc-three-way-merge>=0.8.1",
+        "ifc-three-way-merge-speedups>=0.8.1 ; (sys_platform == 'linux' and platform_machine == 'x86_64') or (sys_platform == 'win32' and platform_machine == 'AMD64') or sys_platform == 'darwin'",
     ], "the rooms need shapely 2, which IfcOpenShell brings without a floor; IfcMCP's session (ADR 0031); the merge"
     for old in ("ifc-lpg", "ifcgraph"):
         assert project["optional-dependencies"][old] == ["opencde-server[ifc-db]"], "builds that name it keep working"

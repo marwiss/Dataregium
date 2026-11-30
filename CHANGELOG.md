@@ -14,6 +14,8 @@ are in the commit history.
   `git.merge_engine: "ifc3way"`, and `git.ifcmerge` still says whether an upload on an older base is merged.
 - A merge gives the upload's new instances ids above the document's highest STEP id, and a merged version's
   metadata gives `ifc_merge_resolved`, the owner histories the merge settled by itself.
+- IFC Three-Way Merge 0.8.1 with its reading in Rust on x86_64, Windows and macOS: a merge of a large model takes about
+  half the time, with the same result.
 
 ## 0.3.0 — 2026-11-30
 

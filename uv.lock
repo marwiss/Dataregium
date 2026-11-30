@@ -2,9 +2,18 @@ version = 1
 revision = 5
 requires-python = ">=3.11, <3.16"
 resolution-markers = [
-    "python_full_version >= '3.14'",
-    "python_full_version >= '3.12' and python_full_version < '3.14'",
-    "python_full_version < '3.12'",
+    "python_full_version >= '3.14' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "python_full_version >= '3.14' and platform_machine == 'AMD64' and sys_platform == 'win32'",
+    "python_full_version >= '3.14' and sys_platform == 'darwin'",
+    "(python_full_version >= '3.14' and platform_machine != 'x86_64' and sys_platform == 'linux') or (python_full_version >= '3.14' and platform_machine != 'AMD64' and sys_platform == 'win32') or (python_full_version >= '3.14' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32')",
+    "python_full_version >= '3.12' and python_full_version < '3.14' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "python_full_version >= '3.12' and python_full_version < '3.14' and platform_machine == 'AMD64' and sys_platform == 'win32'",
+    "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'darwin'",
+    "(python_full_version >= '3.12' and python_full_version < '3.14' and platform_machine != 'x86_64' and sys_platform == 'linux') or (python_full_version >= '3.12' and python_full_version < '3.14' and platform_machine != 'AMD64' and sys_platform == 'win32') or (python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32')",
+    "python_full_version < '3.12' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "python_full_version < '3.12' and platform_machine == 'AMD64' and sys_platform == 'win32'",
+    "python_full_version < '3.12' and sys_platform == 'darwin'",
+    "(python_full_version < '3.12' and platform_machine != 'x86_64' and sys_platform == 'linux') or (python_full_version < '3.12' and platform_machine != 'AMD64' and sys_platform == 'win32') or (python_full_version < '3.12' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32')",
 ]
 
 [options]
@@ -1118,8 +1127,47 @@ ifcopenshell = [
 
 [[package]]
 name = "ifc-three-way-merge"
-version = "0.7.0"
-source = { git = "https://github.com/marwiss/ifc-three-way-merge?subdirectory=python&rev=e32cf7760adb057fb11eae77b2423cb35b0f43cd#e32cf7760adb057fb11eae77b2423cb35b0f43cd" }
+version = "0.8.1"
+source = { git = "https://github.com/marwiss/ifc-three-way-merge?subdirectory=python&rev=54fc4296d8e818c2fb0f0a85f90195aaafd0cc9c#54fc4296d8e818c2fb0f0a85f90195aaafd0cc9c" }
+
+[[package]]
+name = "ifc-three-way-merge-speedups"
+version = "0.8.1"
+source = { url = "https://github.com/marwiss/ifc-three-way-merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-macosx_10_12_universal2.macosx_10_12_x86_64.macosx_11_0_arm64.whl" }
+resolution-markers = [
+    "python_full_version >= '3.14' and sys_platform == 'darwin'",
+    "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'darwin'",
+    "python_full_version < '3.12' and sys_platform == 'darwin'",
+]
+wheels = [
+    { url = "https://github.com/marwiss/ifc-three-way-merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-macosx_10_12_universal2.macosx_10_12_x86_64.macosx_11_0_arm64.whl", hash = "sha256:16a2714188ae477f2d056d49d89391f312d33393f8afb975695ead0bcd8ab6bf" },
+]
+
+[[package]]
+name = "ifc-three-way-merge-speedups"
+version = "0.8.1"
+source = { url = "https://github.com/marwiss/ifc-three-way-merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl" }
+resolution-markers = [
+    "python_full_version >= '3.14' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "python_full_version >= '3.12' and python_full_version < '3.14' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "python_full_version < '3.12' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+]
+wheels = [
+    { url = "https://github.com/marwiss/ifc-three-way-merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:ad2ecf3c6cd3d53be6aaf336e9372cc1095650dbdb51898ccd3d2f7ab110a721" },
+]
+
+[[package]]
+name = "ifc-three-way-merge-speedups"
+version = "0.8.1"
+source = { url = "https://github.com/marwiss/ifc-three-way-merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-win_amd64.whl" }
+resolution-markers = [
+    "python_full_version >= '3.14' and platform_machine == 'AMD64' and sys_platform == 'win32'",
+    "python_full_version >= '3.12' and python_full_version < '3.14' and platform_machine == 'AMD64' and sys_platform == 'win32'",
+    "python_full_version < '3.12' and platform_machine == 'AMD64' and sys_platform == 'win32'",
+]
+wheels = [
+    { url = "https://github.com/marwiss/ifc-three-way-merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-win_amd64.whl", hash = "sha256:2400f0893dbda5673318fdd7a226586290b5a1cc9d08b66148de50c7b47a5621" },
+]
 
 [[package]]
 name = "ifc5d"
@@ -1779,7 +1827,10 @@ name = "numpy"
 version = "2.4.6"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "python_full_version < '3.12'",
+    "python_full_version < '3.12' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "python_full_version < '3.12' and platform_machine == 'AMD64' and sys_platform == 'win32'",
+    "python_full_version < '3.12' and sys_platform == 'darwin'",
+    "(python_full_version < '3.12' and platform_machine != 'x86_64' and sys_platform == 'linux') or (python_full_version < '3.12' and platform_machine != 'AMD64' and sys_platform == 'win32') or (python_full_version < '3.12' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32')",
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/d0/ad/fed0499ce6a338d2a03ebae59cd15093910c8875328855781952abf6c2fe/numpy-2.4.6.tar.gz", hash = "sha256:f3a3570c4a2a16746ac2c31a7c7c7b0c186b95ce902e33db6f28094ed7387dda", size = 20735807, upload-time = "2026-05-18T23:37:14.07Z" }
 wheels = [
@@ -1861,8 +1912,14 @@ name = "numpy"
 version = "2.5.4"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "python_full_version >= '3.14'",
-    "python_full_version >= '3.12' and python_full_version < '3.14'",
+    "python_full_version >= '3.14' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "python_full_version >= '3.14' and platform_machine == 'AMD64' and sys_platform == 'win32'",
+    "python_full_version >= '3.14' and sys_platform == 'darwin'",
+    "(python_full_version >= '3.14' and platform_machine != 'x86_64' and sys_platform == 'linux') or (python_full_version >= '3.14' and platform_machine != 'AMD64' and sys_platform == 'win32') or (python_full_version >= '3.14' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32')",
+    "python_full_version >= '3.12' and python_full_version < '3.14' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "python_full_version >= '3.12' and python_full_version < '3.14' and platform_machine == 'AMD64' and sys_platform == 'win32'",
+    "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'darwin'",
+    "(python_full_version >= '3.12' and python_full_version < '3.14' and platform_machine != 'x86_64' and sys_platform == 'linux') or (python_full_version >= '3.12' and python_full_version < '3.14' and platform_machine != 'AMD64' and sys_platform == 'win32') or (python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32')",
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/95/b0/c7453d0b6e2073c3264468b106ee1563750cecc910965e67357e3698c83e/numpy-2.5.4.tar.gz", hash = "sha256:9a94cf751c9ad8ebaa835bcd3d40dacf8534ad086b88c38029b65123c7999d2a", size = 20866315, upload-time = "2026-10-10T20:05:31.422Z" }
 wheels = [
@@ -2047,6 +2104,9 @@ dependencies = [
 ifc-db = [
     { name = "ifc-db", extra = ["ifcopenshell"] },
     { name = "ifc-three-way-merge" },
+    { name = "ifc-three-way-merge-speedups", version = "0.8.1", source = { url = "https://github.com/marwiss/ifc-three-way-merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-macosx_10_12_universal2.macosx_10_12_x86_64.macosx_11_0_arm64.whl" }, marker = "sys_platform == 'darwin'" },
+    { name = "ifc-three-way-merge-speedups", version = "0.8.1", source = { url = "https://github.com/marwiss/ifc-three-way-merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl" }, marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
+    { name = "ifc-three-way-merge-speedups", version = "0.8.1", source = { url = "https://github.com/marwiss/ifc-three-way-merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-win_amd64.whl" }, marker = "platform_machine == 'AMD64' and sys_platform == 'win32'" },
     { name = "ifcclash" },
     { name = "ifcopenshell-mcp" },
     { name = "shapely" },
@@ -2054,6 +2114,9 @@ ifc-db = [
 ifc-lpg = [
     { name = "ifc-db", extra = ["ifcopenshell"] },
     { name = "ifc-three-way-merge" },
+    { name = "ifc-three-way-merge-speedups", version = "0.8.1", source = { url = "https://github.com/marwiss/ifc-three-way-merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-macosx_10_12_universal2.macosx_10_12_x86_64.macosx_11_0_arm64.whl" }, marker = "sys_platform == 'darwin'" },
+    { name = "ifc-three-way-merge-speedups", version = "0.8.1", source = { url = "https://github.com/marwiss/ifc-three-way-merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl" }, marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
+    { name = "ifc-three-way-merge-speedups", version = "0.8.1", source = { url = "https://github.com/marwiss/ifc-three-way-merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-win_amd64.whl" }, marker = "platform_machine == 'AMD64' and sys_platform == 'win32'" },
     { name = "ifcclash" },
     { name = "ifcopenshell-mcp" },
     { name = "shapely" },
@@ -2061,6 +2124,9 @@ ifc-lpg = [
 ifcgraph = [
     { name = "ifc-db", extra = ["ifcopenshell"] },
     { name = "ifc-three-way-merge" },
+    { name = "ifc-three-way-merge-speedups", version = "0.8.1", source = { url = "https://github.com/marwiss/ifc-three-way-merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-macosx_10_12_universal2.macosx_10_12_x86_64.macosx_11_0_arm64.whl" }, marker = "sys_platform == 'darwin'" },
+    { name = "ifc-three-way-merge-speedups", version = "0.8.1", source = { url = "https://github.com/marwiss/ifc-three-way-merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl" }, marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
+    { name = "ifc-three-way-merge-speedups", version = "0.8.1", source = { url = "https://github.com/marwiss/ifc-three-way-merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-win_amd64.whl" }, marker = "platform_machine == 'AMD64' and sys_platform == 'win32'" },
     { name = "ifcclash" },
     { name = "ifcopenshell-mcp" },
     { name = "shapely" },
@@ -2108,7 +2174,10 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.28" },
     { name = "ifc-db", git = "https://github.com/marwiss/IFC-DB?rev=bfb1c49" },
     { name = "ifc-db", extras = ["ifcopenshell"], marker = "extra == 'ifc-db'", git = "https://github.com/marwiss/IFC-DB?rev=bfb1c49" },
-    { name = "ifc-three-way-merge", marker = "extra == 'ifc-db'", git = "https://github.com/marwiss/ifc-three-way-merge?subdirectory=python&rev=e32cf7760adb057fb11eae77b2423cb35b0f43cd" },
+    { name = "ifc-three-way-merge", marker = "extra == 'ifc-db'", git = "https://github.com/marwiss/ifc-three-way-merge?subdirectory=python&rev=54fc4296d8e818c2fb0f0a85f90195aaafd0cc9c" },
+    { name = "ifc-three-way-merge-speedups", marker = "sys_platform == 'darwin' and extra == 'ifc-db'", url = "https://github.com/marwiss/ifc-three-way-merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-macosx_10_12_universal2.macosx_10_12_x86_64.macosx_11_0_arm64.whl" },
+    { name = "ifc-three-way-merge-speedups", marker = "platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'ifc-db'", url = "https://github.com/marwiss/ifc-three-way-merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl" },
+    { name = "ifc-three-way-merge-speedups", marker = "platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'ifc-db'", url = "https://github.com/marwiss/ifc-three-way-merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-win_amd64.whl" },
     { name = "ifcclash", marker = "extra == 'ifc-db'", specifier = ">=0.9.0" },
     { name = "ifcopenshell-mcp", marker = "extra == 'ifc-db'", specifier = ">=0.9.0" },
     { name = "itsdangerous", specifier = ">=2.2" },
@@ -2510,7 +2579,10 @@ name = "pyee"
 version = "13.0.1"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "python_full_version < '3.12'",
+    "python_full_version < '3.12' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "python_full_version < '3.12' and platform_machine == 'AMD64' and sys_platform == 'win32'",
+    "python_full_version < '3.12' and sys_platform == 'darwin'",
+    "(python_full_version < '3.12' and platform_machine != 'x86_64' and sys_platform == 'linux') or (python_full_version < '3.12' and platform_machine != 'AMD64' and sys_platform == 'win32') or (python_full_version < '3.12' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32')",
 ]
 dependencies = [
     { name = "typing-extensions" },
@@ -2525,8 +2597,14 @@ name = "pyee"
 version = "14.0.0"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "python_full_version >= '3.14'",
-    "python_full_version >= '3.12' and python_full_version < '3.14'",
+    "python_full_version >= '3.14' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "python_full_version >= '3.14' and platform_machine == 'AMD64' and sys_platform == 'win32'",
+    "python_full_version >= '3.14' and sys_platform == 'darwin'",
+    "(python_full_version >= '3.14' and platform_machine != 'x86_64' and sys_platform == 'linux') or (python_full_version >= '3.14' and platform_machine != 'AMD64' and sys_platform == 'win32') or (python_full_version >= '3.14' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32')",
+    "python_full_version >= '3.12' and python_full_version < '3.14' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "python_full_version >= '3.12' and python_full_version < '3.14' and platform_machine == 'AMD64' and sys_platform == 'win32'",
+    "python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'darwin'",
+    "(python_full_version >= '3.12' and python_full_version < '3.14' and platform_machine != 'x86_64' and sys_platform == 'linux') or (python_full_version >= '3.12' and python_full_version < '3.14' and platform_machine != 'AMD64' and sys_platform == 'win32') or (python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32')",
 ]
 dependencies = [
     { name = "typing-extensions" },
