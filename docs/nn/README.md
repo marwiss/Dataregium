@@ -181,8 +181,8 @@ før det er konfigurert.
 ### For den teknisk kunnige
 
 - **Image**: `ghcr.io/marwiss/opencdeserver` for amd64 og arm64, skanna med Trivy og
-  med SBOM. Taggane er `0.3.0`, `0.3` og `latest`, og med ifc-gherkin-rules frå
-  buildingSMART `0.3.0-gherkin`, `0.3-gherkin` og `latest-gherkin`;
+  med SBOM. Taggane er `0.4.0`, `0.4` og `latest`, og med ifc-gherkin-rules frå
+  buildingSMART `0.4.0-gherkin`, `0.4-gherkin` og `latest-gherkin`;
   `OPENCDE_IMAGE_TAG` vel i compose-filene.
 - **Compose**: `docker/compose.yaml` pluss overlagringar for utvikling, produksjon med
   Caddy, bak ein eksisterande proxy, Memgraph, ein ekstern database, Bolt med TLS, ein

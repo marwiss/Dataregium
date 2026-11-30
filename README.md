@@ -58,7 +58,7 @@ och dess databas, PostgreSQL. Med modeller, i nivå 3, startar den också
 grafdatabasen Neo4j.
 
 1. **Ladda ned.** Hämta koden med git, eller som ZIP-fil under *Code > Download
-   ZIP* på GitHub. Grenen `main` är serien, i beta, och taggen `v0.3.0` är dess
+   ZIP* på GitHub. Grenen `main` är serien, i beta, och taggen `v0.4.0` är dess
    senaste utgåva.
 
    ```sh
@@ -201,8 +201,8 @@ använder, och inget är öppet förrän det har konfigurerats.
 ### För den tekniskt kunnige
 
 - **Image**: `ghcr.io/marwiss/opencdeserver` för amd64 och arm64, skannad med
-  Trivy och med SBOM. Taggarna är `0.3.0`, `0.3` och `latest`, och med
-  buildingSMARTs ifc-gherkin-rules `0.3.0-gherkin`, `0.3-gherkin` och
+  Trivy och med SBOM. Taggarna är `0.4.0`, `0.4` och `latest`, och med
+  buildingSMARTs ifc-gherkin-rules `0.4.0-gherkin`, `0.4-gherkin` och
   `latest-gherkin`; `OPENCDE_IMAGE_TAG` väljer i compose-filerna.
   `docker/Dockerfile` installerar extrapaketen `postgres` och `ifc-db`, och
   `--build-arg OPENCDE_EXTRAS="--extra postgres"` bygger en slankare image utan
@@ -438,7 +438,7 @@ Dataspatium är appen du arbetar i, och Dataregium är servern där projektets
 gemensamma underlag ligger. [Dataspatium](https://github.com/marwiss/Dataspatium)
 körs helt i webbläsaren, och de två är utvecklade för att fungera tillsammans.
 Samma nivå, inte samma utgåvenummer, betyder att de fungerar ihop: Dataspatium
-0.3.0 fungerar med Dataregium 0.3.0 i samma nivå ([snabbstart](docs/sv/quickstart.md)).
+0.4.0 fungerar med Dataregium 0.4.0 i samma nivå ([snabbstart](docs/sv/quickstart.md)).
 
 Dataspatium lägger till en Dataregium-server som källa: appen upptäcker
 API:erna genom `/foundation/versions`, loggar in med OAuth2 authorization
@@ -495,9 +495,9 @@ beskriver hur appen hämtas och används.
 
 Dataregium ges ut i en enda serie från grenen `main`, i beta från 0.1.0, och
 samma dag som Dataspatium. De tre nivåerna är samma utgåva och samma image, och
-`OPENCDE_TIER` väljer nivån. Det här har 0.3.0 i varje nivå:
+`OPENCDE_TIER` väljer nivån. Det här har 0.4.0 i varje nivå:
 
-| Nivå | Vad 0.3.0 har |
+| Nivå | Vad 0.4.0 har |
 |---|---|
 | 1, Dokument (`documents`) | En dokumentserver: Foundation API och Documents API, webbadministrationen, projektadministrationen för den projektansvarige, begärandeloggen och recepten för molnet och nginx |
 | 2, BIM och GIS (`bim-gis`), standard | Också BCF API 3.0 och 2.1 på samma data, MCP-ändpunkten och, med `OPENCDE_BIM_ENABLED`, kontrollen av varje uppladdning, jämförelserna, krocktestet och rummen, versioner med ändringsförslag som prövas, godkänns och sammanfogas, och publiceringen av en version; med `OPENCDE_GIT_ENABLED` versioner i git per projekt, sammanfogade av IFC Three-Way Merge och speglade åt ett håll till en forge; IfcOpenShells IfcMCP-verktyg bakom MCP-ändpunkten; och IFC-arbetarna inspärrade med Landlock där Linux har det |
@@ -600,7 +600,7 @@ Dataspatium sparar i webbläsaren står i appens egen dokumentation.
 
 ## Nästa i serien
 
-0.3.0 är seriens senaste utgåva, i beta, och det den har i dag
+0.4.0 är seriens senaste utgåva, i beta, och det den har i dag
 står under [Vad du kan göra](#vad-du-kan-göra). De officiella OpenCDE-API:erna
 förblir som buildingSMART definierar dem; det serien lägger till är tillägg till
 dem, under egna namn och med en egen OpenAPI. Det här avsnittet säger vad som är

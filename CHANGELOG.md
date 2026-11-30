@@ -7,7 +7,7 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
-## Unreleased
+## 0.4.0 — 2026-11-30
 
 - IFC Three-Way Merge is the server's only merge (F227 b): Perl and ifcmerge are gone from the image, and
   `OPENCDE_MERGE_ENGINE`, `OPENCDE_IFCMERGE_PATH` and `OPENCDE_PERL_PATH` are no longer read. The capabilities say
