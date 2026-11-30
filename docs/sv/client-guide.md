@@ -60,6 +60,7 @@ anpassar sig i stället för att prova sig fram:
     "ifc_merge": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ifc-merge", "report_url": "/documents/1.0/projects/{project_id}/ifc-merge/report", "prepare_url": "/documents/1.0/projects/{project_id}/ifc-merge/prepare", "choices": ["a", "b", "new"], "roles": ["manager"]},
     "graph_query": {"enabled": true, "url": "/admin/api/graph/query", "max_rows": 1000, "timeout_seconds": 10.0},
     "ai_policy": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ai-policy", "default": "local"},
+    "kpl": {"enabled": true, "version": "1.0", "projects_url": "/kpl/1.0/projects", "properties_url": "/kpl/1.0/projects/{project_id}/topics/{topic_id}/properties", "signature_url": "/kpl/1.0/projects/{project_id}/topics/{topic_id}/comments/{comment_id}/signature", "signing_key_url": "/kpl/1.0/signing-key", "templates": ["kontrollplan-pbl"], "roles": ["commenter", "performer"]},
     "mcp": {"enabled": true, "url": "/mcp", "protocol_versions": ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26"], "scopes": ["mcp", "mcp:propose"], "default_ai_policy": "local", "ai_policy_url": "/documents/1.0/projects/{project_id}/ai-policy"}
   },
   "limits": {"max_upload_bytes": 1073741824, "max_image_bytes": 10485760, "access_token_ttl_seconds": 3600},
@@ -237,6 +238,35 @@ då ber användaren om.
 - Varje `GET` bär en `ETag`; `If-None-Match` svarar `304`.
 - Fel är `{"message": "…"}` med de vanliga statuskoderna (`400`, `401`,
   `403`, `404`, `409` för dubblerade guid, `413` för för stora kroppar).
+
+### Kontrollplaner (tillägg)
+
+En kontrollplan enligt PBL 10 kap. 6 § ligger i ett BCF-projekt: ett ärende är en kontrollpunkt, dess status säger hur
+kontrollen gick och dess kommentarer är verifikaten. `/kpl/1.0` lägger till det som BCF saknar plats för. Det kräver
+serverns egna data i PostgreSQL; `extensions.kpl.enabled` säger om det är på, och en BCF-token når det som den når
+ärendena.
+
+| Adress | Vad den gör |
+|---|---|
+| `GET /kpl/1.0/projects` | `{user, projects: [{project_id, name, role, template, links}], links}`: anroparens projekt, dess roll i vart och ett och mallen projektet skapades från |
+| `GET …/projects/{p}/topics/{t}/properties` | `{properties}` med en `ETag`: `measured_value {value, unit}`, `certificate_number`, `plan_version`, `requirements` (egenskapskrav 1–11), `requirement_refs [{source, section, version}]`, `method`, `stage`, `basis`, `documentation` |
+| `PUT …/properties` `{properties}` | ersätter hela uppsättningen; kräver `update` på ärendet; `If-Match` med en inaktuell ETag ger 412 |
+| `POST …/topics/{t}/comments/{c}/signature` | servern signerar kommentaren åt dess författare, en gång: 201 med `{key_id, algorithm: "Ed25519", signed, signature, signed_at}`; 403 för alla andra, 409 när den redan är signerad |
+| `GET …/comments/{c}/signature` | signaturen, för varje medlem; 404 så länge den inte är signerad |
+| `GET /kpl/1.0/signing-key` | `{keys: [{key_id, algorithm, public_key, active, created_at}]}`, utan token; en pensionerad nyckel ligger kvar så att gamla signaturer kan verifieras |
+
+`signed` är texten servern signerade, i RFC 8785:s kanoniska JSON: servern, projektet, ärendet och dess status,
+kommentarens guid och SHA-256 av dess text, SHA-256 av dess vypunkts ögonblicksbild, författaren, planens version och
+tiden. `signature` är Ed25519 över dess UTF-8-byte, base64url utan utfyllnad, och `public_key` är den råa nyckeln i
+base64url. Vem som helst verifierar ett verifikat med den publicerade nyckeln, utan servern. En signerad kommentar
+ändras inte och tas inte bort: `PUT` och `DELETE` på den svarar 409, i BCF 3.0 och 2.1.
+
+En `performer` når bara de ärenden som tilldelats den och sätter deras status; en `commenter` läser projektet och
+kommenterar. En administratör skapar ett projekt från en mall med `POST /admin/api/projects`
+`{"name", "template": "kontrollplan-pbl"}`, som ger det en kontrollplans BCF-listor; projektets `manager` anpassar dem
+sedan. Att publicera en version tar valfritt nämndens beslut:
+`POST …/publication` `{"decision_case": "BN 2026-123", "decision_date": "2026-11-30"}`, som publiceringen och
+versionens metadata sedan bär.
 
 ### BCF API 2.1
 

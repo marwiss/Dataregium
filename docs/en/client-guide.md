@@ -60,6 +60,7 @@ of probing:
     "ifc_merge": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ifc-merge", "report_url": "/documents/1.0/projects/{project_id}/ifc-merge/report", "prepare_url": "/documents/1.0/projects/{project_id}/ifc-merge/prepare", "choices": ["a", "b", "new"], "roles": ["manager"]},
     "graph_query": {"enabled": true, "url": "/admin/api/graph/query", "max_rows": 1000, "timeout_seconds": 10.0},
     "ai_policy": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ai-policy", "default": "local"},
+    "kpl": {"enabled": true, "version": "1.0", "projects_url": "/kpl/1.0/projects", "properties_url": "/kpl/1.0/projects/{project_id}/topics/{topic_id}/properties", "signature_url": "/kpl/1.0/projects/{project_id}/topics/{topic_id}/comments/{comment_id}/signature", "signing_key_url": "/kpl/1.0/signing-key", "templates": ["kontrollplan-pbl"], "roles": ["commenter", "performer"]},
     "mcp": {"enabled": true, "url": "/mcp", "protocol_versions": ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26"], "scopes": ["mcp", "mcp:propose"], "default_ai_policy": "local", "ai_policy_url": "/documents/1.0/projects/{project_id}/ai-policy"}
   },
   "limits": {"max_upload_bytes": 1073741824, "max_image_bytes": 10485760, "access_token_ttl_seconds": 3600},
@@ -232,6 +233,34 @@ asks the user for.
 - Every `GET` carries an `ETag`; `If-None-Match` answers `304`.
 - Errors are `{"message": "…"}` with the usual status codes (`400`, `401`,
   `403`, `404`, `409` for duplicate guids, `413` for oversized bodies).
+
+### Control plans (extension)
+
+A control plan per PBL 10 kap. 6 § lives in a BCF project: a topic is a control point, its status says how the check
+went, and its comments are the verifikat. `/kpl/1.0` adds what BCF has no place for. It needs the server's own data in
+PostgreSQL; `extensions.kpl.enabled` says whether it is on, and a BCF token reaches it as the topics do.
+
+| Address | What it does |
+|---|---|
+| `GET /kpl/1.0/projects` | `{user, projects: [{project_id, name, role, template, links}], links}`: the caller's projects, its role in each and the template the project was made from |
+| `GET …/projects/{p}/topics/{t}/properties` | `{properties}` with an `ETag`: `measured_value {value, unit}`, `certificate_number`, `plan_version`, `requirements` (egenskapskrav 1–11), `requirement_refs [{source, section, version}]`, `method`, `stage`, `basis`, `documentation` |
+| `PUT …/properties` `{properties}` | replaces the whole set; needs `update` on the topic; `If-Match` with a stale ETag gives 412 |
+| `POST …/topics/{t}/comments/{c}/signature` | the server signs the comment for its author, once: 201 with `{key_id, algorithm: "Ed25519", signed, signature, signed_at}`; 403 for anyone else, 409 when signed already |
+| `GET …/comments/{c}/signature` | the signature, for every member; 404 while unsigned |
+| `GET /kpl/1.0/signing-key` | `{keys: [{key_id, algorithm, public_key, active, created_at}]}`, without a token; a retired key stays, so that old signatures verify |
+
+`signed` is the text the server signed, in RFC 8785's canonical JSON: the server, the project, the topic and its
+status, the comment's guid and the SHA-256 of its text, the SHA-256 of its viewpoint's snapshot, the author, the
+plan's version and the time. `signature` is Ed25519 over its UTF-8 bytes, base64url without padding, and
+`public_key` is the raw key in base64url. Anyone verifies a verifikat with the published key, without the server. A
+signed comment is neither changed nor deleted: `PUT` and `DELETE` on it answer 409, in BCF 3.0 and 2.1.
+
+A `performer` reaches only the topics assigned to it and sets their status; a `commenter` reads the project and
+comments. An administrator makes a project from a template with `POST /admin/api/projects`
+`{"name", "template": "kontrollplan-pbl"}`, which gives it the BCF lists of a control plan; a project's `manager`
+adapts them afterwards. Publishing a version takes the committee's decision, optionally:
+`POST …/publication` `{"decision_case": "BN 2026-123", "decision_date": "2026-11-30"}`, which the publication and
+the version's metadata then carry.
 
 ### BCF API 2.1
 

@@ -11,6 +11,12 @@ are in the commit history.
 
 - Control plans (F228 a): two project roles, `commenter`, who reads the project and comments, and `performer`, who is
   no member and reaches only the BCF topics assigned to it, comments and adds viewpoints on them and sets their status.
+- Control plans on the BCF API under `/kpl/1.0` (F229 a to F231 a), with PostgreSQL: the caller's projects and its
+  role, a control point's properties under `If-Match`, the server's Ed25519 signature on a verifikat, which is then
+  neither changed nor deleted, and the public keys at `/kpl/1.0/signing-key`. The capabilities name it under
+  `extensions.kpl`.
+- The admin API makes a project from the `kontrollplan-pbl` template, and a publication takes the committee's
+  `decision_case` and `decision_date`.
 
 ## 0.4.0 — 2026-11-30
 
