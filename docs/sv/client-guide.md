@@ -259,7 +259,9 @@ serverns egna data i PostgreSQL; `extensions.kpl.enabled` säger om det är på,
 kommentarens guid och SHA-256 av dess text, SHA-256 av dess vypunkts ögonblicksbild, författaren, planens version och
 tiden. `signature` är Ed25519 över dess UTF-8-byte, base64url utan utfyllnad, och `public_key` är den råa nyckeln i
 base64url. Vem som helst verifierar ett verifikat med den publicerade nyckeln, utan servern. En signerad kommentar
-ändras inte och tas inte bort: `PUT` och `DELETE` på den svarar 409, i BCF 3.0 och 2.1.
+ändras inte och tas inte bort: `PUT` och `DELETE` på den svarar 409, i BCF 3.0 och 2.1. Dess ärende tas inte
+heller bort (409), och dess vypunkt står kvar så länge kommentaren hänvisar till den; ett ärende som inte
+längre gäller får statusen `Utgår`.
 
 En `performer` når bara de ärenden som tilldelats den och sätter deras status; en `commenter` läser projektet och
 kommenterar. En administratör skapar ett projekt från en mall med `POST /admin/api/projects`

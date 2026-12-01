@@ -93,6 +93,7 @@ SIGNATURE = """
 SELECT key_id, signed, signature, signed_at FROM kpl_signatures
 WHERE comment_guid = $1 AND project_id = $2 AND topic_guid = $3
 """
+SIGNED_IN_TOPIC = "SELECT 1 FROM kpl_signatures WHERE project_id = $1 AND topic_guid = $2 LIMIT 1"
 SIGNATURE_ADD = """
 INSERT INTO kpl_signatures (comment_guid, project_id, topic_guid, key_id, signed, signature, signed_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -285,6 +286,13 @@ async def signature_post(
     if added is None:
         raise HTTPException(409, "The comment is signed already")
     return _signed_answer({"key_id": key_id, "signed": text, "signature": signature, "signed_at": signed_at})
+
+
+async def holds_signed(postgres: Postgres | None, project_id: str, topic_guid: str) -> bool:
+    """Whether a topic holds a signed verifikat, which keeps the topic from being deleted (F230 a)."""
+    if postgres is None:
+        return False
+    return await postgres.one(SIGNED_IN_TOPIC, project_id, topic_guid) is not None
 
 
 async def is_signed(postgres: Postgres | None, project_id: str, topic_guid: str, comment_guid: str) -> bool:

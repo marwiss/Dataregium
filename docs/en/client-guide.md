@@ -253,7 +253,9 @@ PostgreSQL; `extensions.kpl.enabled` says whether it is on, and a BCF token reac
 status, the comment's guid and the SHA-256 of its text, the SHA-256 of its viewpoint's snapshot, the author, the
 plan's version and the time. `signature` is Ed25519 over its UTF-8 bytes, base64url without padding, and
 `public_key` is the raw key in base64url. Anyone verifies a verifikat with the published key, without the server. A
-signed comment is neither changed nor deleted: `PUT` and `DELETE` on it answer 409, in BCF 3.0 and 2.1.
+signed comment is neither changed nor deleted: `PUT` and `DELETE` on it answer 409, in BCF 3.0 and 2.1. Its
+topic is not deleted either (409), and its viewpoint stays while the comment refers to it; a topic that no
+longer applies gets the status `Utgår`.
 
 A `performer` reaches only the topics assigned to it and sets their status; a `commenter` reads the project and
 comments. An administrator makes a project from a template with `POST /admin/api/projects`

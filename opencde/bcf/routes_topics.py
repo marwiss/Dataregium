@@ -12,7 +12,7 @@ from opencde.bcf.access import ProjectContext, ProjectCtx, parse_guid
 from opencde.bcf.odata_params import ODataDep
 from opencde.bcf.schemas import TopicAuthorization, TopicGET, TopicPOST, TopicPUT, dump
 from opencde.bcf.topic_access import TopicId, TopicsDep
-from opencde.deps import ProjectsDep, StorageDep
+from opencde.deps import PostgresDep, ProjectsDep, StorageDep
 from opencde.logging import get_logger
 from opencde.store.bcf.topics import TOPIC_DEFAULT_ORDER, TOPIC_FIELDS, TOPIC_ORDERABLE, validate_against_extensions
 
@@ -116,13 +116,20 @@ async def topic_put(
 
 
 @router.delete("/topics/{topic_id}", summary="3.2.5 DELETE Topic", status_code=200, response_class=Response)
-async def topic_delete(ctx: ProjectCtx, topic_id: TopicId, topics: TopicsDep, storage: StorageDep) -> Response:
-    """Delete the topic with its comments, viewpoints and references. Needs ``delete``."""
+async def topic_delete(
+    ctx: ProjectCtx, topic_id: TopicId, topics: TopicsDep, storage: StorageDep, postgres: PostgresDep
+) -> Response:
+    """Delete the topic with its comments, viewpoints and references. Needs ``delete``; a topic that holds a
+    signed verifikat stays, so that the verifikat keeps its context (409, F230 a)."""
     guid = parse_guid(topic_id, "Topic")
     existing = await topics.get(user_id=ctx.user_id, project_id=ctx.project_id, guid=guid)
     if existing is None:
         raise HTTPException(404, "Topic not found")
     ctx.require(ctx.can("delete", existing.creation_author), "delete")
+    from opencde.kpl.routes import holds_signed
+
+    if await holds_signed(postgres, ctx.project_id, guid):
+        raise HTTPException(409, "The topic holds a signed verifikat; set its status instead of deleting it")
     for key in await topics.delete(project_id=ctx.project_id, guid=guid):
         try:
             storage.delete(key)

@@ -103,6 +103,12 @@ def test_a_signed_verifikat_verifies_and_stays(plan: tuple[TestClient, World, Se
     legacy = f"/bcf/2.1/projects/{world.project_id}/topics/{topic}/comments/{comment}"
     assert client.put(legacy, json={"comment": "x"}, headers=performer).status_code == 409, "nor through BCF 2.1"
     assert client.get(f"{base}/comments/{comment}", headers=manager).json()["comment"] == "Uppmätt 2,1 %"
+    assert client.delete(base, headers=manager).status_code == 409, "nor its topic"
+    legacy_topic = f"/bcf/2.1/projects/{world.project_id}/topics/{topic}"
+    assert client.delete(legacy_topic, headers=manager).status_code == 409, "in BCF 2.1 either"
+    assert client.get(base, headers=manager).status_code == 200
+    unsigned = _topic(client, world, manager, "Ingen signatur", None)
+    assert client.delete(f"/bcf/3.0/projects/{world.project_id}/topics/{unsigned}", headers=manager).status_code == 200
 
 
 @pytest.mark.parametrize("store_kind", ["postgres"], indirect=True)
