@@ -51,6 +51,7 @@ of probing:
     "ifc_clash": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ifc-clash", "modes": ["intersection", "clearance"], "max_clashes": 10000},
     "project_administration": {"enabled": true, "url": "/manage/1.0/projects", "teams_url": "/manage/1.0/projects/{project_id}/teams", "scope": "project", "roles": ["viewer", "commenter", "performer", "contributor", "editor", "manager"], "for": "managers of a project"},
     "publication": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/publication", "roles": ["manager"], "formats": ["ifczip", "zip"]},
+    "containers": {"enabled": true, "parts": ["list", "template", "update"], "states": [], "team_visibility": false, "list_url": "/documents/1.0/projects/{project_id}/containers", "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}", "template_url": "/documents/1.0/projects/{project_id}/container-template", "presets": ["neutral", "sv-exempel"]},
     "headless_uploads": {"enabled": true, "url": "/documents/1.0/upload-documents", "for": "confidential clients an administrator approved"},
     "ifc_diff": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-diff/{other_index}", "max_entries": 10000},
     "ifc_geometry": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-geometry", "format": "model/gltf-binary", "lods": ["full", "box"]},
@@ -438,6 +439,66 @@ the archive.
 
 A building of another model comes into a model of the project as its next version with `ifc_merge`, with a
 report first and a choice for each object that differs. See [ifc-db.md](ifc-db.md#a-building-into-another-model).
+
+### Information containers (extension)
+
+A document is also an information container: `document_id` stays its identity, and the Documents API 1.0 and
+`files_information` work as before. The container has, besides, an information identifier built from the fields and
+code lists of the project's template, a description, a type, a classification and a path. The path is metadata and
+says nothing about where anything is stored. This needs the server's own data in PostgreSQL.
+`extensions.containers` says whether it is on, and `parts` which parts are built; treat a part that is not listed as
+missing. Nothing in the server is called compliant with ISO 19650 until its checklist is built and tested.
+
+```json
+"containers": {
+  "enabled": true,
+  "parts": ["list", "template", "update"],
+  "states": [],
+  "team_visibility": false,
+  "list_url": "/documents/1.0/projects/{project_id}/containers",
+  "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}",
+  "template_url": "/documents/1.0/projects/{project_id}/container-template",
+  "presets": ["neutral", "sv-exempel"]
+}
+```
+
+| Address | What it does |
+|---|---|
+| `GET …/container-template` | The project's template, for every member, with an `ETag`: `identifier` (`delimiter` and `fields` in order, each with `name`, `title` and either `codes` as `[{code, title}]` or `digits` for a running number), `status_codes`, `revision_rule`, `classification` (`system` and `codes`, empty for any code of the system), `container_types` and the shipped `presets`. The neutral template until a manager sets one |
+| `PUT …/container-template` | A manager's: `{"preset": "sv-exempel"}` or `{"template": {…}}`; `If-Match` with a stale ETag gives 412 |
+| `GET …/containers` | The containers a member sees: `path` (itself and what is below), `container_type`, `classification`, `team_id`; `$top` (at most 1000) and `$skip`, `X-Total-Count`, `Link: rel="next"`, and an `ETag` that answers `If-None-Match` with 304 |
+| `GET …/containers/{document_id}` | One container, with an `ETag` |
+| `PATCH …/containers/{document_id}` | An editor or a manager changes `fields`, `title`, `description`, `container_type`, `classification` or `path` (moving it); a manager also `team_id`. `If-Match` with the container's ETag is required: 428 without it, 412 when it is stale |
+
+A container in the list:
+
+```json
+{
+  "document_id": "3f0c…",
+  "information_id": "PRJ-ARK-M-0001",
+  "fields": {"project": "PRJ", "originator": "ARK", "type": "M", "number": "0001"},
+  "title": "Architectural model",
+  "description": "",
+  "container_type": "model",
+  "classification": null,
+  "path": "/Models/Architecture",
+  "team": {"team_id": "…", "name": "Architecture"},
+  "latest_version": {"version_index": 4, "commit": "9b1e…",
+                     "files": [{"file_name": "ark.ifc", "size_in_bytes": 1048576, "sha256": "…"}]},
+  "actions": ["update"],
+  "links": {"document_versions": "https://cde.example/documents/1.0/documents/3f0c…/versions"}
+}
+```
+
+`actions` says what the caller may do with it. The fields are held to the template: a value outside a field's code
+list, a running number of the wrong length, a type the template does not list, or a path with an empty segment, `.`
+or `..` is 400 naming what is wrong, and an information identifier another container of the project has is 409. A
+document uploaded through the Documents API has no identifier until its fields are set, and its path is `/`.
+
+Planned and not built yet, announced in `parts` and `states` when they are: revisions with the states `wip`,
+`shared` and `published`, a status code and a revision code; creating a container and uploading its versions
+directly with the user's own token in the Documents API's parts; transitions with outcome and reason; the journal of
+who moved a revision and when; and a work in progress that only the container's team and the project's managers see.
 
 ### Geodata (extension)
 

@@ -51,6 +51,7 @@ anpassar sig i stället för att prova sig fram:
     "ifc_clash": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ifc-clash", "modes": ["intersection", "clearance"], "max_clashes": 10000},
     "project_administration": {"enabled": true, "url": "/manage/1.0/projects", "teams_url": "/manage/1.0/projects/{project_id}/teams", "scope": "project", "roles": ["viewer", "commenter", "performer", "contributor", "editor", "manager"], "for": "managers of a project"},
     "publication": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/publication", "roles": ["manager"], "formats": ["ifczip", "zip"]},
+    "containers": {"enabled": true, "parts": ["list", "template", "update"], "states": [], "team_visibility": false, "list_url": "/documents/1.0/projects/{project_id}/containers", "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}", "template_url": "/documents/1.0/projects/{project_id}/container-template", "presets": ["neutral", "sv-exempel"]},
     "headless_uploads": {"enabled": true, "url": "/documents/1.0/upload-documents", "for": "confidential clients an administrator approved"},
     "ifc_diff": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-diff/{other_index}", "max_entries": 10000},
     "ifc_geometry": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-geometry", "format": "model/gltf-binary", "lods": ["full", "box"]},
@@ -447,6 +448,66 @@ kontrollen har hittat fel. `GET …/publication` visar varje medlem vem som publ
 
 En byggnad ur en annan modell kommer in i en modell i projektet som dess nästa version med `ifc_merge`, med
 en rapport först och ett val för varje objekt som skiljer sig. Se [ifc-db.md](ifc-db.md#en-byggnad-in-i-en-annan-modell).
+
+### Informationscontainrar (tillägg)
+
+Ett dokument är också en informationscontainer. `document_id` är fortfarande dess identitet, och Documents API 1.0
+och `files_information` fungerar som förut. Containern har dessutom en informationsidentifierare byggd ur fälten och
+kodlistorna i projektets mall, en beskrivning, en typ, en klassificering och en sökväg. Sökvägen är metadata och säger
+inget om var något lagras. Det kräver serverns egna data i PostgreSQL. `extensions.containers` säger om det är på, och
+`parts` vilka delar som är byggda; behandla en del som inte står där som om den saknades. Inget i servern kallas
+förenligt med ISO 19650 förrän dess kontrollista är byggd och prövad.
+
+```json
+"containers": {
+  "enabled": true,
+  "parts": ["list", "template", "update"],
+  "states": [],
+  "team_visibility": false,
+  "list_url": "/documents/1.0/projects/{project_id}/containers",
+  "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}",
+  "template_url": "/documents/1.0/projects/{project_id}/container-template",
+  "presets": ["neutral", "sv-exempel"]
+}
+```
+
+| Adress | Vad den gör |
+|---|---|
+| `GET …/container-template` | Projektets mall, för varje medlem, med en `ETag`: `identifier` (`delimiter` och `fields` i ordning, var och en med `name`, `title` och antingen `codes` som `[{code, title}]` eller `digits` för ett löpnummer), `status_codes`, `revision_rule`, `classification` (`system` och `codes`, tom för varje kod i systemet), `container_types` och de medföljande `presets`. Den neutrala mallen tills en manager sätter en |
+| `PUT …/container-template` | En managers: `{"preset": "sv-exempel"}` eller `{"template": {…}}`; `If-Match` med en inaktuell ETag ger 412 |
+| `GET …/containers` | Containrarna en medlem ser: `path` (den själv och det som ligger under), `container_type`, `classification`, `team_id`; `$top` (högst 1000) och `$skip`, `X-Total-Count`, `Link: rel="next"`, och en `ETag` som svarar `If-None-Match` med 304 |
+| `GET …/containers/{document_id}` | En container, med en `ETag` |
+| `PATCH …/containers/{document_id}` | En editor eller manager ändrar `fields`, `title`, `description`, `container_type`, `classification` eller `path` (flyttar den); en manager också `team_id`. `If-Match` med containerns ETag krävs: 428 utan, 412 när den är inaktuell |
+
+En container i listan:
+
+```json
+{
+  "document_id": "3f0c…",
+  "information_id": "PRJ-A-M-0001",
+  "fields": {"projekt": "PRJ", "upphov": "A", "typ": "M", "nummer": "0001"},
+  "title": "Arkitektmodell",
+  "description": "",
+  "container_type": "model",
+  "classification": null,
+  "path": "/Modeller/Arkitekt",
+  "team": {"team_id": "…", "name": "Arkitekt"},
+  "latest_version": {"version_index": 4, "commit": "9b1e…",
+                     "files": [{"file_name": "ark.ifc", "size_in_bytes": 1048576, "sha256": "…"}]},
+  "actions": ["update"],
+  "links": {"document_versions": "https://cde.example/documents/1.0/documents/3f0c…/versions"}
+}
+```
+
+`actions` säger vad anroparen får göra med den. Fälten prövas mot mallen: ett värde utanför ett fälts kodlista, ett
+löpnummer av fel längd, en typ som mallen inte har, eller en sökväg med ett tomt led, `.` eller `..` ger 400 som
+säger vad som är fel, och en informationsidentifierare som en annan container i projektet har ger 409. Ett dokument
+som laddats upp genom Documents API har ingen identifierare förrän dess fält är satta, och dess sökväg är `/`.
+
+Planerat och inte byggt, och annonserat i `parts` och `states` när det är byggt: revisioner med tillstånden `wip`,
+`shared` och `published`, en statuskod och en revisionskod; att skapa en container och ladda upp dess versioner
+direkt med användarens egen token i Documents API:s delar; övergångar med utfall och skäl; journalen över vem som
+flyttade en revision och när; och ett pågående arbete som bara containerns team och projektets managers ser.
 
 ### Geodata (tillägg)
 
