@@ -196,6 +196,22 @@ INFORMATION_MODEL_JOURNAL_IN = """
 INSERT INTO information_model_journal
 SELECT * FROM jsonb_populate_recordset(NULL::information_model_journal, $1::jsonb)
 """
+ORGANISATIONS_OUT = "SELECT to_jsonb(t) AS data FROM organisations t ORDER BY t.id OFFSET $1 LIMIT $2"
+ORGANISATIONS_IN = "INSERT INTO organisations SELECT * FROM jsonb_populate_recordset(NULL::organisations, $1::jsonb)"
+ORGANISATION_MEMBERS_OUT = (
+    "SELECT to_jsonb(t) AS data FROM organisation_members t ORDER BY t.organisation_id, t.user_id OFFSET $1 LIMIT $2"
+)
+ORGANISATION_MEMBERS_IN = (
+    "INSERT INTO organisation_members SELECT * FROM jsonb_populate_recordset(NULL::organisation_members, $1::jsonb)"
+)
+ORGANISATION_TEAMS_OUT = (
+    "SELECT to_jsonb(t) AS data FROM organisation_teams t ORDER BY t.organisation_id, t.team_id OFFSET $1 LIMIT $2"
+)
+ORGANISATION_TEAMS_IN = (
+    "INSERT INTO organisation_teams SELECT * FROM jsonb_populate_recordset(NULL::organisation_teams, $1::jsonb)"
+)
+ASSETS_OUT = "SELECT to_jsonb(t) AS data FROM assets t ORDER BY t.id OFFSET $1 LIMIT $2"
+ASSETS_IN = "INSERT INTO assets SELECT * FROM jsonb_populate_recordset(NULL::assets, $1::jsonb)"
 INFORMATION_REQUIREMENTS_OUT = (
     "SELECT to_jsonb(t) AS data FROM information_requirements t ORDER BY t.id OFFSET $1 LIMIT $2"
 )
@@ -263,6 +279,10 @@ TABLES: tuple[Table, ...] = (
     Table("information_model_journal", 18, INFORMATION_MODEL_JOURNAL_OUT, INFORMATION_MODEL_JOURNAL_IN),
     Table("information_requirements", 19, INFORMATION_REQUIREMENTS_OUT, INFORMATION_REQUIREMENTS_IN),
     Table("revision_requirements", 19, REVISION_REQUIREMENTS_OUT, REVISION_REQUIREMENTS_IN),
+    Table("organisations", 20, ORGANISATIONS_OUT, ORGANISATIONS_IN),
+    Table("organisation_members", 20, ORGANISATION_MEMBERS_OUT, ORGANISATION_MEMBERS_IN),
+    Table("organisation_teams", 20, ORGANISATION_TEAMS_OUT, ORGANISATION_TEAMS_IN),
+    Table("assets", 20, ASSETS_OUT, ASSETS_IN),
 )
 BY_NAME = {table.name: table for table in TABLES}
 #: Every table at once, for ``restore --force`` and ``seed --reset``, into a database with every migration.
@@ -274,7 +294,8 @@ TRUNCATE users, projects, memberships, teams, team_members, web_sessions, oauth_
          change_set_drafts, audit_events, request_log_entries, sign_in_throttles, project_repos, ifc_copies,
          project_remotes, project_performers, kpl_properties, kpl_signing_keys, kpl_signatures, container_templates,
          document_revisions, container_journal, information_models, information_model_members,
-         information_model_journal, information_requirements, revision_requirements
+         information_model_journal, information_requirements, revision_requirements,
+         organisations, organisation_members, organisation_teams, assets
 CASCADE
 """
 #: The tables of the database's own schema, but those an extension owns (PostGIS's spatial_ref_sys, ADR 0033).

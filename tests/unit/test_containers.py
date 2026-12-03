@@ -114,6 +114,7 @@ def test_the_containers_are_announced_with_postgresql_alone(tmp_path: Path) -> N
                 "journal",
                 "information_models",
                 "requirements",
+                "organisations",
             ],
             "states": ["wip", "shared", "published"],
             "team_visibility": True,
@@ -125,6 +126,12 @@ def test_the_containers_are_announced_with_postgresql_alone(tmp_path: Path) -> N
             "requirements_url": "/documents/1.0/projects/{project_id}/information-requirements",
             "requirement_url": "/documents/1.0/projects/{project_id}/information-requirements/{requirement_id}",
             "container_requirements_url": "/documents/1.0/projects/{project_id}/containers/{document_id}/requirements",
+            "organisations_url": "/documents/1.0/organisations",
+            "organisation_url": "/documents/1.0/organisations/{organisation_id}",
+            "organisation_requirements_url": "/documents/1.0/organisations/{organisation_id}/information-requirements",
+            "organisation_requirement_url": "/documents/1.0/organisations/{organisation_id}/information-requirements/"
+            "{requirement_id}",
+            "project_organisation_url": "/documents/1.0/projects/{project_id}/organisation",
             "presets": ["neutral", "sv-exempel"],
         }, "every part that is built"
         for url in (announced["list_url"], announced["template_url"], announced["information_models_url"]):

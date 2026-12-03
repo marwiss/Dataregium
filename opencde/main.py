@@ -20,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from opencde import __version__, capabilities, health
 from opencde.accounts import routes_manage as manage_routes
 from opencde.admin import api as admin_api
-from opencde.admin import graph_query, routes_requests
+from opencde.admin import api_organisations, graph_query, routes_requests
 from opencde.admin import router as admin_router
 from opencde.admin.access import install_page_handlers
 from opencde.auth import metadata as oauth2_metadata
@@ -296,6 +296,7 @@ def create_app(settings: Settings | None = None, *, startup_wait_seconds: float 
     if settings.admin_api_enabled:
         app.include_router(routes_requests.api_router)
         app.include_router(admin_api.router)
+        app.include_router(api_organisations.router)
         if settings.graph_query_enabled and settings.store_url is None:  # it reads the store alone (ADR 0029)
             app.include_router(graph_query.router)
     app.include_router(capabilities.router)

@@ -8,6 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Path, Request
 from fastapi.responses import Response
 
+from opencde import organisations
 from opencde.accounts.roles import Role
 from opencde.admin.access import (
     AdminDep,
@@ -20,7 +21,7 @@ from opencde.admin.access import (
     text,
 )
 from opencde.admin.queries import FiguresDep
-from opencde.deps import AuditLogDep, ProjectsDep, UsersDep
+from opencde.deps import AuditLogDep, ProjectsDep, UsersDep, get_postgres
 from opencde.ids import is_uuid, normalize_guid
 from opencde.modules import delete_project
 from opencde.store.accounts.projects import AI_POLICIES, EXTENSION_LISTS, PRAXI_STATUSES, AccountError, Project
@@ -48,6 +49,20 @@ async def _project_page(
     members = await projects.members(project.project_id)
     member_ids = {user.id for user, _ in members}
     extensions = await projects.extensions(project.project_id) or {}
+    postgres = get_postgres(request)
+    links: list[tuple[str, str]] = []
+    linked = ""
+    if postgres is not None:  # an organisation, or one of its assets (step 10 d3)
+        for organisation in await organisations.all_organisations(postgres):
+            oid = organisation["organisation_id"]
+            links.append((oid, organisation["name"]))
+            for asset in await postgres.run(organisations.ASSETS, oid):
+                links.append((f"{oid}:{asset['asset_id']}", f"{organisation['name']} / {asset['name']}"))
+        held = await organisations.of_project(postgres, project.project_id)
+        if held["organisation"]:
+            linked = held["organisation"]["organisation_id"]
+            if held["asset"]:
+                linked += ":" + held["asset"]["asset_id"]
     return render(
         request,
         "admin/project.html",
@@ -61,6 +76,9 @@ async def _project_page(
             roles=ROLES,
             # (name, value); the page labels each list with t("admin.project.ext.<name>")
             extensions=[(name, "\n".join(extensions.get(name, []))) for name in EXTENSION_LISTS],
+            organisation_links=links,
+            organisation_linked=linked,
+            organisations_available=postgres is not None,
             form_token=form.token(),
             error=error,
             dataspatium_link=dataspatium_link(request.app.state.settings, project_id=project.project_id),
@@ -175,6 +193,30 @@ async def project_action(
             await projects.set_block_on_validation_errors(project.project_id, block)
             await form.record(
                 audit_log, "project.checks", project_id=project.project_id, block_on_validation_errors=block
+            )
+            return redirect_with_notice(page, "saved")
+
+        if action == "organisation":
+            postgres = get_postgres(request)
+            chosen = text(data, "organisation", max_length=140)
+            oid, _, aid = chosen.partition(":")
+            if postgres is None or (oid and not is_uuid(oid)) or (aid and not is_uuid(aid)):
+                return redirect_with_notice(page, "invalid")
+            try:
+                await organisations.link_project(
+                    postgres,
+                    project.project_id,
+                    normalize_guid(oid) if oid else None,
+                    normalize_guid(aid) if aid else None,
+                )
+            except organisations.OrganisationError:
+                return redirect_with_notice(page, "invalid")
+            await form.record(
+                audit_log,
+                "project.organisation",
+                project_id=project.project_id,
+                organisation_id=oid or None,
+                asset_id=aid or None,
             )
             return redirect_with_notice(page, "saved")
 

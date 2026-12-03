@@ -29,26 +29,37 @@ if TYPE_CHECKING:
 Status = Literal["passed", "failed", "not_checked", "not_applicable"]
 STATUSES: tuple[Status, ...] = ("passed", "failed", "not_checked", "not_applicable")
 KINDS = ("ifc_schema", "step", "gherkin", "ids")
-LEVELS = ("PIR", "EIR")
+LEVELS = ("OIR", "AIR", "PIR", "EIR")
 #: The file types each check is for, by the extension of the version's file (d4 adds the geodata's).
 FILE_TYPES: dict[str, tuple[str, ...]] = {kind: ("ifc",) for kind in KINDS}
 SUFFIXES = {".ifc": "ifc", ".ifczip": "ifc"}
 DETAIL = 500
 
-#: The project's requirements, the retired among them, with the team's name.
+#: The requirements that reach a project, the retired among them: its own (PIR, EIR) and those of its organisation
+#: (OIR) and its asset (AIR), with the names of their team, organisation and asset.
 REQUIREMENTS = """
 SELECT q.id AS requirement_id, q.level, q.team_id, t.name AS team_name, q.code, q.title, q.description, q.check_kind,
        q.ids_document_id, q.container_types, q.classifications, q.retired_at, q.created_at, q.created_by,
-       q.updated_at, q.updated_by
-FROM information_requirements q
+       q.updated_at, q.updated_by, q.organisation_id, o.name AS organisation_name, q.asset_id, a.name AS asset_name
+FROM projects p
+JOIN information_requirements q
+  ON q.project_id = p.project_id
+  OR (q.project_id IS NULL AND q.organisation_id = p.organisation_id AND (q.level = 'OIR' OR q.asset_id = p.asset_id))
 LEFT JOIN teams t ON t.id = q.team_id
-WHERE q.project_id = $1
+LEFT JOIN organisations o ON o.id = q.organisation_id
+LEFT JOIN assets a ON a.id = q.asset_id
+WHERE p.project_id = $1
 ORDER BY q.code COLLATE "C", q.id COLLATE "C"
 """
 CHOICES = """
-SELECT revision_id, requirement_id, source, applies, reason, level, code, title, check_kind,
-       ids_document_id, status, detail, checked_at, version_index
-FROM revision_requirements WHERE revision_id = ANY($1::text[])
+SELECT c.revision_id, c.requirement_id, c.source, c.applies, c.reason, c.level, c.code, c.title, c.check_kind,
+       c.ids_document_id, c.status, c.detail, c.checked_at, c.version_index, q.organisation_id,
+       o.name AS organisation_name, q.asset_id, a.name AS asset_name
+FROM revision_requirements c
+JOIN information_requirements q ON q.id = c.requirement_id
+LEFT JOIN organisations o ON o.id = q.organisation_id
+LEFT JOIN assets a ON a.id = q.asset_id
+WHERE c.revision_id = ANY($1::text[])
 """
 #: Each revision's latest version and that version's latest check.
 FACTS = """
@@ -191,6 +202,16 @@ def check_of(kind: str, ids_document_id: str | None) -> dict[str, Any]:
     return {"kind": kind, **({"ids_document_id": ids_document_id} if kind == "ids" else {})}
 
 
+def owners(row: dict[str, Any]) -> dict[str, Any]:
+    """The organisation and the asset an OIR or an AIR is of; None for a project's own."""
+    return {
+        "organisation": {"organisation_id": row["organisation_id"], "name": row["organisation_name"]}
+        if row.get("organisation_id")
+        else None,
+        "asset": {"asset_id": row["asset_id"], "name": row["asset_name"]} if row.get("asset_id") else None,
+    }
+
+
 def _entry(requirement: dict[str, Any], source: str, applies: bool, reason: str | None) -> dict[str, Any]:
     return {
         "requirement_id": requirement["requirement_id"],
@@ -199,6 +220,7 @@ def _entry(requirement: dict[str, Any], source: str, applies: bool, reason: str 
         "title": requirement["title"],
         "check": check_of(requirement["check_kind"], requirement["ids_document_id"]),
         "file_types": list(FILE_TYPES[requirement["check_kind"]]),
+        **owners(requirement),
         "source": source,
         "applies": applies,
         "reason": reason,
@@ -213,6 +235,7 @@ def _frozen(row: dict[str, Any]) -> dict[str, Any]:
         "title": row["title"],
         "check": check_of(row["check_kind"], row["ids_document_id"]),
         "file_types": list(FILE_TYPES.get(row["check_kind"], ())),
+        **owners(row),
         "source": row["source"],
         "applies": row["applies"],
         "reason": row["reason"],

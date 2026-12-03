@@ -52,6 +52,8 @@ NOTICES = {
         "form_expired",
         "not_yourself",
         "invalid",
+        "name_taken",
+        "in_use",
     )
 }
 
@@ -167,7 +169,9 @@ def admin_context(request: Request, admin: WebUser, active: str, **extra: Any) -
         admin,
         active=active,
         notice=NOTICES.get(notice or ""),
-        notice_kind="error" if notice in ("wrong_password", "form_expired", "not_yourself", "invalid") else "success",
+        notice_kind="error"
+        if notice in ("wrong_password", "form_expired", "not_yourself", "invalid", "name_taken", "in_use")
+        else "success",
         **extra,
     )
 

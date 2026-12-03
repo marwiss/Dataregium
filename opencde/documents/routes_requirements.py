@@ -57,16 +57,24 @@ TITLE = 200
 DESCRIPTION = 4000
 TEXT = r"^[^\x00-\x1f\x7f]+$"
 
-#: The project's requirements for a member, PIR before EIR, by code.
+#: The requirements that reach the member's project, OIR, AIR, PIR and EIR, each by code: the project's own and those
+#: of its organisation and asset (step 10 d3).
 LIST = """
 SELECT q.id AS requirement_id, q.level, q.team_id, t.name AS team_name, q.code, q.title, q.description, q.check_kind,
        q.ids_document_id, q.container_types, q.classifications, q.retired_at, q.created_at, q.created_by,
-       q.updated_at, q.updated_by, count(*) OVER () AS total
-FROM information_requirements q
-JOIN memberships m ON m.project_id = q.project_id AND m.user_id = $1
+       q.updated_at, q.updated_by, q.organisation_id, o.name AS organisation_name, q.asset_id, a.name AS asset_name,
+       count(*) OVER () AS total
+FROM projects p
+JOIN memberships m ON m.project_id = p.project_id AND m.user_id = $1
+JOIN information_requirements q
+  ON q.project_id = p.project_id
+  OR (q.project_id IS NULL AND q.organisation_id = p.organisation_id AND (q.level = 'OIR' OR q.asset_id = p.asset_id))
 LEFT JOIN teams t ON t.id = q.team_id
-WHERE q.project_id = $2 AND ($3 OR q.retired_at IS NULL) AND ($4::text IS NULL OR q.id = $4)
-ORDER BY CASE q.level WHEN 'PIR' THEN 0 ELSE 1 END, q.code COLLATE "C", q.id COLLATE "C"
+LEFT JOIN organisations o ON o.id = q.organisation_id
+LEFT JOIN assets a ON a.id = q.asset_id
+WHERE p.project_id = $2 AND ($3 OR q.retired_at IS NULL) AND ($4::text IS NULL OR q.id = $4)
+ORDER BY CASE q.level WHEN 'OIR' THEN 0 WHEN 'AIR' THEN 1 WHEN 'PIR' THEN 2 ELSE 3 END, q.code COLLATE "C",
+         q.id COLLATE "C"
 LIMIT $5 OFFSET $6
 """
 LOCK = "SELECT id FROM information_requirements WHERE id = $1 AND project_id = $2 FOR UPDATE"
@@ -159,7 +167,9 @@ def _id(value: str, what: str) -> str:
     return normalize_guid(value)
 
 
-def _requirement(row: dict[str, Any], role: Role, seen: set[str]) -> dict[str, Any]:
+def requirement_view(row: dict[str, Any], manager: bool, seen: set[str]) -> dict[str, Any]:
+    """A requirement as a member reads it; ``manager`` when the caller keeps it (the project's or the
+    organisation's manager)."""
     named = row["ids_document_id"]
     check = requirements.check_of(row["check_kind"], named if named in seen else None)
     if row["check_kind"] == "ids" and named not in seen:
@@ -169,6 +179,7 @@ def _requirement(row: dict[str, Any], role: Role, seen: set[str]) -> dict[str, A
         "requirement_id": row["requirement_id"],
         "level": row["level"],
         "team": {"team_id": row["team_id"], "name": row["team_name"]} if row["team_id"] else None,
+        **requirements.owners(row),
         "code": row["code"],
         "title": row["title"],
         "description": row["description"] or "",
@@ -182,7 +193,7 @@ def _requirement(row: dict[str, Any], role: Role, seen: set[str]) -> dict[str, A
         "created_by": row["created_by"],
         "updated_at": row["updated_at"],
         "updated_by": row["updated_by"],
-        "actions": ["update", "retire"] if role is Role.MANAGER and not retired else [],
+        "actions": ["update", "retire"] if manager and not retired else [],
     }
 
 
@@ -192,7 +203,10 @@ async def _rows(
     rows = await database.run(LIST, user_id, pid, retired, one, top, skip)
     named = [row["ids_document_id"] for row in rows if row["ids_document_id"]]
     seen = await requirements.seen(database, user_id, pid, named)
-    return [_requirement(row, role, seen) for row in rows], int(rows[0]["total"]) if rows else 0
+    # an OIR or an AIR is kept in its organisation, so the project's managers do not change it here
+    return [requirement_view(row, role is Role.MANAGER and not row["organisation_id"], seen) for row in rows], int(
+        rows[0]["total"]
+    ) if rows else 0
 
 
 async def _view(database: Postgres | Tx, user_id: str, pid: str, requirement_id: str, role: Role) -> dict[str, Any]:
@@ -361,7 +375,7 @@ async def _guarded(
     """Run ``change`` on the locked requirement when the caller is a manager and its ETag is still the caller's: 428
     without If-Match, 412 when it has changed since."""
     current = await _view(database, principal.user_id, pid, rid, role)
-    if role is not Role.MANAGER:
+    if role is not Role.MANAGER or current["organisation"] is not None:
         raise HTTPException(403, "Only a manager of the project changes its information requirements")
     if current["retired"]:
         raise ApiError(409, "The information requirement is retired", code=CODE_CONFLICT)

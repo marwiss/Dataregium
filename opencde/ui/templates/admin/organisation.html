@@ -1,0 +1,162 @@
+{% extends "admin/_page.html" %}
+{% block title %}{{ organisation.name }} · {{ product }}{% endblock %}
+{% block admin %}
+{% set page = "/admin/organisations/" ~ organisation.organisation_id %}
+<h1>{{ organisation.name }}</h1>
+
+<section class="card">
+  <h2>{{ t("admin.organisation.heading") }}</h2>
+  <form method="post" data-inline action="{{ page }}" class="stack">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <input type="hidden" name="action" value="rename">
+    <dl class="facts">
+      <dt>{{ t("admin.organisation.id") }}</dt><dd><code>{{ organisation.organisation_id }}</code></dd>
+      <dt>{{ t("common.created") }}</dt><dd>{{ when(organisation.created_at) }}</dd>
+    </dl>
+    {{ field("name", t("common.name"), value=organisation.name, required=true, maxlength=200) }}
+    {{ textarea_field("description", t("admin.organisation.description"), value=organisation.description or "", rows=3, maxlength=4000) }}
+    <div class="cluster">{{ button(t("common.save")) }}</div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>{{ t("admin.organisation.assets") }}</h2>
+  <p class="muted">{{ t("admin.organisation.assets_lead") }}</p>
+  {% if organisation.assets %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th scope="col">{{ t("common.name") }}</th><th scope="col">{{ t("admin.organisation.description") }}</th><th scope="col"><span class="sr-only">{{ t("common.actions") }}</span></th></tr></thead>
+      <tbody>
+        {% for asset in organisation.assets %}
+        <tr>
+          <td>{{ asset.name }}</td><td>{{ asset.description or "" }}</td>
+          <td>
+            <form method="post" data-inline action="{{ page }}" data-confirm="{{ t('admin.organisation.remove_asset_confirm', name=asset.name) }}">
+              <input type="hidden" name="form_token" value="{{ form_token }}">
+              <input type="hidden" name="action" value="remove_asset">
+              <input type="hidden" name="asset_id" value="{{ asset.asset_id }}">
+              {{ button(t("common.remove"), "danger") }}
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">{{ t("admin.organisation.no_assets") }}</p>
+  {% endif %}
+  <form method="post" data-inline action="{{ page }}" class="form-grid form-grid--end">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <input type="hidden" name="action" value="asset">
+    {{ field("asset_name", t("admin.organisation.asset_name"), required=true, maxlength=200) }}
+    {{ field("asset_description", t("admin.organisation.description"), maxlength=4000) }}
+    <div class="field"><span class="field__label">&nbsp;</span>{{ button(t("admin.organisation.add_asset"), "secondary") }}</div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>{{ t("common.members") }}</h2>
+  <p class="muted">{{ t("admin.organisation.members_lead") }}</p>
+  {% if organisation.members %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th scope="col">{{ t("common.user") }}</th><th scope="col">{{ t("common.role") }}</th><th scope="col"><span class="sr-only">{{ t("common.actions") }}</span></th></tr></thead>
+      <tbody>
+        {% for member in organisation.members %}
+        <tr>
+          <td><a href="/admin/users/{{ member.user_id }}">{{ member.username }}</a>{% if member.full_name %} <span class="muted">{{ member.full_name }}</span>{% endif %}</td>
+          <td>
+            <form method="post" data-inline action="{{ page }}" class="cluster">
+              <input type="hidden" name="form_token" value="{{ form_token }}">
+              <input type="hidden" name="action" value="member">
+              <input type="hidden" name="user_id" value="{{ member.user_id }}">
+              <label class="sr-only" for="role-{{ member.user_id }}">{{ t("admin.project.role_of", user=member.username) }}</label>
+              <select class="select" id="role-{{ member.user_id }}" name="role">
+                {% for option in roles %}<option value="{{ option }}" {% if option == member.role %}selected{% endif %}>{{ t("admin.organisation.role." ~ option) }}</option>{% endfor %}
+              </select>
+              {{ button(t("common.change"), "secondary") }}
+            </form>
+          </td>
+          <td>
+            <form method="post" data-inline action="{{ page }}">
+              <input type="hidden" name="form_token" value="{{ form_token }}">
+              <input type="hidden" name="action" value="remove_member">
+              <input type="hidden" name="user_id" value="{{ member.user_id }}">
+              {{ button(t("common.remove"), "danger") }}
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">{{ t("admin.project.no_members") }}</p>
+  {% endif %}
+  {% if other_users %}
+  <form method="post" data-inline action="{{ page }}" class="form-grid form-grid--end">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <input type="hidden" name="action" value="member">
+    {{ select_field("user_id", t("admin.project.add_member"), other_users|map(attribute="id")|zip(other_users|map(attribute="username"))|list) }}
+    {{ select_field("role", t("common.role"), [("member", t("admin.organisation.role.member")), ("manager", t("admin.organisation.role.manager"))], selected="member") }}
+    <div class="field"><span class="field__label">&nbsp;</span>{{ button(t("admin.project.add_member"), "secondary") }}</div>
+  </form>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>{{ t("admin.organisation.teams") }}</h2>
+  {% if organisation.teams %}
+  <ul class="stack">
+    {% for team in organisation.teams %}
+    <li class="cluster">
+      <span>{{ team.name }} <span class="muted">{{ team.project_name }}</span></span>
+      <form method="post" data-inline action="{{ page }}">
+        <input type="hidden" name="form_token" value="{{ form_token }}">
+        <input type="hidden" name="action" value="remove_team">
+        <input type="hidden" name="team_id" value="{{ team.team_id }}">
+        {{ button(t("common.remove"), "danger") }}
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">{{ t("admin.organisation.no_teams") }}</p>
+  {% endif %}
+  {% if other_teams %}
+  <form method="post" data-inline action="{{ page }}" class="form-grid form-grid--end">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <input type="hidden" name="action" value="team">
+    {{ select_field("team_id", t("admin.organisation.add_team"), other_teams|map(attribute="team_id")|zip(other_teams|map(attribute="label"))|list) }}
+    <div class="field"><span class="field__label">&nbsp;</span>{{ button(t("admin.organisation.add_team"), "secondary") }}</div>
+  </form>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>{{ t("nav.projects") }}</h2>
+  <p class="muted">{{ t("admin.organisation.projects_lead") }}</p>
+  {% if organisation.projects %}
+  <ul>
+    {% for project in organisation.projects %}
+    <li><a href="/admin/projects/{{ project.project_id }}">{{ project.name }}</a>{% if project.asset_name %} <span class="muted">{{ project.asset_name }}</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">{{ t("admin.organisation.no_projects") }}</p>
+  {% endif %}
+</section>
+
+<section class="card card--danger">
+  <h2>{{ t("common.danger_zone") }}</h2>
+  <form method="post" action="{{ page }}" class="stack" data-confirm="{{ t('admin.organisation.delete_confirm', name=organisation.name) }}">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <input type="hidden" name="action" value="delete">
+    <h3>{{ t("admin.organisation.delete") }}</h3>
+    <p class="muted">{{ t("admin.organisation.delete_hint") }}</p>
+    {{ confirm_password("delete") }}
+    {{ button(t("admin.organisation.delete"), "danger") }}
+  </form>
+</section>
+{% endblock %}

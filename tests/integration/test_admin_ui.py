@@ -28,6 +28,7 @@ ADMIN_PAGES = (
     "/admin/users/new",
     "/admin/projects",
     "/admin/projects/new",
+    "/admin/organisations",
     "/admin/clients",
     "/admin/clients/new",
     "/admin/sessions",
