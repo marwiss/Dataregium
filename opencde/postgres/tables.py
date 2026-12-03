@@ -178,6 +178,24 @@ CONTAINER_JOURNAL_OUT = "SELECT to_jsonb(t) AS data FROM container_journal t ORD
 CONTAINER_JOURNAL_IN = """
 INSERT INTO container_journal SELECT * FROM jsonb_populate_recordset(NULL::container_journal, $1::jsonb)
 """
+INFORMATION_MODELS_OUT = "SELECT to_jsonb(t) AS data FROM information_models t ORDER BY t.id OFFSET $1 LIMIT $2"
+INFORMATION_MODELS_IN = """
+INSERT INTO information_models SELECT * FROM jsonb_populate_recordset(NULL::information_models, $1::jsonb)
+"""
+INFORMATION_MODEL_MEMBERS_OUT = (
+    "SELECT to_jsonb(t) AS data FROM information_model_members t ORDER BY t.model_id, t.document_id OFFSET $1 LIMIT $2"
+)
+INFORMATION_MODEL_MEMBERS_IN = """
+INSERT INTO information_model_members
+SELECT * FROM jsonb_populate_recordset(NULL::information_model_members, $1::jsonb)
+"""
+INFORMATION_MODEL_JOURNAL_OUT = (
+    "SELECT to_jsonb(t) AS data FROM information_model_journal t ORDER BY t.id OFFSET $1 LIMIT $2"
+)
+INFORMATION_MODEL_JOURNAL_IN = """
+INSERT INTO information_model_journal
+SELECT * FROM jsonb_populate_recordset(NULL::information_model_journal, $1::jsonb)
+"""
 PROJECT_REPOS_OUT = "SELECT to_jsonb(t) AS data FROM project_repos t ORDER BY t.project_id OFFSET $1 LIMIT $2"
 PROJECT_REPOS_IN = """
 INSERT INTO project_repos SELECT * FROM jsonb_populate_recordset(NULL::project_repos, $1::jsonb)
@@ -229,6 +247,9 @@ TABLES: tuple[Table, ...] = (
     Table("container_templates", 15, CONTAINER_TEMPLATES_OUT, CONTAINER_TEMPLATES_IN),
     Table("document_revisions", 16, DOCUMENT_REVISIONS_OUT, DOCUMENT_REVISIONS_IN),
     Table("container_journal", 16, CONTAINER_JOURNAL_OUT, CONTAINER_JOURNAL_IN),
+    Table("information_models", 18, INFORMATION_MODELS_OUT, INFORMATION_MODELS_IN),
+    Table("information_model_members", 18, INFORMATION_MODEL_MEMBERS_OUT, INFORMATION_MODEL_MEMBERS_IN),
+    Table("information_model_journal", 18, INFORMATION_MODEL_JOURNAL_OUT, INFORMATION_MODEL_JOURNAL_IN),
 )
 BY_NAME = {table.name: table for table in TABLES}
 #: Every table at once, for ``restore --force`` and ``seed --reset``, into a database with every migration.
@@ -239,7 +260,8 @@ TRUNCATE users, projects, memberships, teams, team_members, web_sessions, oauth_
          components, bitmaps, bcf_documents, bcf_events, conversions, validations, proposals, clashes, merges,
          change_set_drafts, audit_events, request_log_entries, sign_in_throttles, project_repos, ifc_copies,
          project_remotes, project_performers, kpl_properties, kpl_signing_keys, kpl_signatures, container_templates,
-         document_revisions, container_journal
+         document_revisions, container_journal, information_models, information_model_members,
+         information_model_journal
 CASCADE
 """
 #: The tables of the database's own schema, but those an extension owns (PostGIS's spatial_ref_sys, ADR 0033).

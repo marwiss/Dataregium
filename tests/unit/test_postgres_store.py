@@ -212,6 +212,7 @@ def test_the_migrations_are_numbered_from_one_without_gaps(tmp_path: Path) -> No
         (15, "0015_containers"),
         (16, "0016_container_revisions"),
         (17, "0017_container_visibility"),
+        (18, "0018_information_models"),
     ], "every area's, in order"
     for names, words in ((["0001_a.sql", "0003_c.sql"], "without gaps"), (["1_a.sql"], "NNNN_name.sql")):
         folder = tmp_path / names[0]

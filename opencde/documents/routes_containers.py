@@ -107,6 +107,15 @@ IDENTIFIER_TAKEN = """
 SELECT 1 FROM documents WHERE project_id = $1 AND information_id = $2 AND document_id <> $3
 """
 TEAM_OF_PROJECT = "SELECT name FROM teams WHERE id = $1 AND project_id = $2"
+#: The information models of the member's project a container is in (step 10 d1; every member sees the models).
+MODELS_OF_DOCUMENT = """
+SELECT im.id AS model_id, im.name
+FROM information_model_members x
+JOIN information_models im ON im.id = x.model_id
+JOIN memberships m ON m.project_id = im.project_id AND m.user_id = $1
+WHERE x.document_id = $2
+ORDER BY im.name COLLATE "C", im.id COLLATE "C"
+"""
 
 
 class TemplatePUT(BaseModel):
@@ -335,7 +344,8 @@ async def _one(database: Postgres, principal: Principal, pid: str, document_id: 
     rows = await database.run(CONTAINERS, principal.user_id, pid, "/", None, None, None, did, 1, 0)
     if not rows:
         raise HTTPException(404, "Container not found")
-    return _container(rows[0], base, role)
+    models = await database.run(MODELS_OF_DOCUMENT, principal.user_id, did)
+    return {**_container(rows[0], base, role), "information_models": models}
 
 
 @router.get("/projects/{project_id}/containers/{document_id}", summary="Information containers (extension): one")

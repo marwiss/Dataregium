@@ -103,15 +103,27 @@ def test_the_containers_are_announced_with_postgresql_alone(tmp_path: Path) -> N
         announced = client.get("/.well-known/dataregium").json()["extensions"]["containers"]
         assert announced == {
             "enabled": True,
-            "parts": ["list", "template", "update", "create", "versions", "transitions", "revisions", "journal"],
+            "parts": [
+                "list",
+                "template",
+                "update",
+                "create",
+                "versions",
+                "transitions",
+                "revisions",
+                "journal",
+                "information_models",
+            ],
             "states": ["wip", "shared", "published"],
             "team_visibility": True,
             "list_url": "/documents/1.0/projects/{project_id}/containers",
             "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}",
             "template_url": "/documents/1.0/projects/{project_id}/container-template",
+            "information_models_url": "/documents/1.0/projects/{project_id}/information-models",
+            "information_model_url": "/documents/1.0/projects/{project_id}/information-models/{model_id}",
             "presets": ["neutral", "sv-exempel"],
-        }, "no visibility by team until step c is built"
-        for url in (announced["list_url"], announced["template_url"]):
+        }, "every part that is built"
+        for url in (announced["list_url"], announced["template_url"], announced["information_models_url"]):
             refused = client.get(url.format(project_id="0" * 32))
             assert refused.status_code == 401 and refused.json()["code"] == "unauthenticated", "mounted, guarded"
     with TestClient(create_app(make_settings(tmp_path), startup_wait_seconds=0)) as client:

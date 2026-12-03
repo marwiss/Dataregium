@@ -422,6 +422,84 @@ def test_a_teams_work_in_progress_is_the_teams(made: tuple[TestClient, World]) -
     assert (informed(viewer)[document], informed(manager)[document]) == ("1", "2")
 
 
+@pytest.mark.parametrize("store_kind", ["postgres"], indirect=True)
+def test_information_models_hold_containers(made: tuple[TestClient, World]) -> None:
+    """K16 (F240 a, F242 c; step 10 d1): a model is a set of containers, changed under If-Match without a new
+    revision and journalled; a member sees in it only the containers it may see."""
+    client, world = made
+    manager = login_as(client, world, "manager").headers
+    editor = login_as(client, world, "editor")
+    viewer = login_as(client, world, "viewer").headers
+    base = f"/documents/1.0/projects/{world.project_id}"
+    models = f"{base}/information-models"
+
+    made_ = client.post(models, json={"name": "House A", "description": "Coordination"}, headers=editor.headers)
+    assert made_.status_code == 201, made_.text
+    model = made_.json()
+    url = made_.headers["Location"].removeprefix("http://testserver")
+    assert model["team"] is None and model["members"] == [] and model["actions"] == ["update", "add", "remove"]
+    taken = client.post(models, json={"name": "House A"}, headers=manager)
+    assert taken.status_code == 409 and taken.json()["field"] == "name", taken.text
+    assert client.post(models, json={"name": "B"}, headers=viewer).status_code == 403
+
+    container = client.post(f"{base}/containers", json={"title": "Walls"}, headers=editor.headers).json()["container"]
+    member = f"{url}/members/{container['document_id']}"
+    assert client.put(member, headers=editor.headers).status_code == 428
+    assert client.put(member, headers={**editor.headers, "If-Match": '"stale"'}).status_code == 412
+    put = client.put(member, headers={**editor.headers, "If-Match": made_.headers["ETag"]})
+    assert put.status_code == 200 and put.json()["member_count"] == 1, put.text
+    assert [m["document_id"] for m in put.json()["members"]] == [container["document_id"]]
+    again = client.put(member, headers={**editor.headers, "If-Match": put.headers["ETag"]})
+    assert again.status_code == 200 and again.headers["ETag"] == put.headers["ETag"], "already there: no change"
+    assert client.put(member, headers={**viewer, "If-Match": put.headers["ETag"]}).status_code == 403
+    seen = client.get(f"{base}/containers/{container['document_id']}", headers=viewer).json()
+    assert seen["information_models"] == [{"model_id": model["model_id"], "name": "House A"}]
+    listed = client.get(models, headers=viewer)
+    assert [(m["name"], m["member_count"], m["actions"]) for m in listed.json()] == [("House A", 1, [])]
+
+    renamed = client.patch(url, json={"name": "House A1"}, headers={**editor.headers, "If-Match": put.headers["ETag"]})
+    assert renamed.status_code == 200 and renamed.json()["name"] == "House A1", renamed.text
+    teamed = client.patch(url, json={"team_id": "x"}, headers={**editor.headers, "If-Match": renamed.headers["ETag"]})
+    assert teamed.status_code == 403, "only a manager names the team"
+    out = client.delete(member, headers={**editor.headers, "If-Match": renamed.headers["ETag"]})
+    assert out.status_code == 200 and out.json()["member_count"] == 0
+    journal = client.get(f"{url}/journal", headers=viewer).json()
+    assert [(j["action"], j["document_id"]) for j in journal] == [
+        ("created", None),
+        ("added", container["document_id"]),
+        ("changed", None),
+        ("removed", container["document_id"]),
+    ]
+    outsider = login_as(client, world, "outsider").headers
+    assert client.get(url, headers=outsider).status_code == 404
+    assert client.delete(url, headers={**editor.headers, "If-Match": out.headers["ETag"]}).status_code == 403
+    mine = client.get(url, headers=manager)
+    assert mine.json()["actions"] == ["update", "add", "remove", "delete"], "the ETag is of what the caller sees"
+    assert client.delete(url, headers={**manager, "If-Match": mine.headers["ETag"]}).status_code == 204
+    assert client.get(url, headers=manager).status_code == 404
+    assert client.get(f"{base}/containers/{container['document_id']}", headers=viewer).status_code == 200
+
+    # With teams, a member outside the team does not see the team's work in progress in a model (step c).
+    web_sign_in(client, world, "editor")
+    ids = _document(client, world, editor, "walls.ids")
+    administrator = login_with_scope(client, world, "manager", "profile bcf project")
+    teams = f"/manage/1.0/projects/{world.project_id}/teams"
+    walls = {"name": "Walls", "responsible": "editor", "members": [], "ids_document_id": ids}
+    assert client.post(teams, json=walls, headers=administrator.headers).status_code == 201
+    second = client.post(models, json={"name": "House B"}, headers=editor.headers)
+    assert second.json()["team"]["name"] == "Walls", "the maker's one team"
+    wip = client.post(f"{base}/containers", json={"title": "Draft"}, headers=editor.headers).json()["container"]
+    second_url = second.headers["Location"].removeprefix("http://testserver")
+    added = client.put(
+        f"{second_url}/members/{wip['document_id']}", headers={**editor.headers, "If-Match": second.headers["ETag"]}
+    )
+    assert added.status_code == 200 and added.json()["member_count"] == 1
+    hidden = client.get(second_url, headers=viewer).json()
+    assert (hidden["member_count"], hidden["members"], hidden["actions"]) == (0, [], [])
+    assert [j["action"] for j in client.get(f"{second_url}/journal", headers=viewer).json()] == ["created"]
+    assert client.get(second_url, headers=manager).json()["member_count"] == 1
+
+
 @pytest.fixture
 async def at_fifteen(pg: Postgres, postgres_target: PostgresTarget) -> AsyncIterator[Postgres]:
     """A new database beside the session's, migrated up to 0015: a server from before the revisions."""
