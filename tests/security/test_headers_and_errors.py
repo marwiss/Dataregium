@@ -128,6 +128,34 @@ def test_cors_allows_and_exposes_content_disposition(client: TestClient) -> None
     assert "content-disposition" in response.headers["access-control-expose-headers"].lower()
 
 
+@pytest.mark.parametrize(
+    ("path", "method"),
+    [
+        ("/documents/1.0/projects/p/container-template", "PUT"),
+        ("/documents/1.0/projects/p/containers/d", "PATCH"),
+        ("/documents/1.0/projects/p/containers/d/versions", "POST"),
+        ("/documents/1.0/projects/p/containers/d/transitions", "POST"),
+    ],
+)
+def test_cors_lets_a_browser_write_under_if_match(client: TestClient, path: str, method: str) -> None:
+    """The writes on a read carry If-Match, and a container is changed with PATCH: a browser's preflight for them
+    passes, still without credentials."""
+    preflight = client.options(
+        path,
+        headers={
+            "Origin": "https://viewer.example",
+            "Access-Control-Request-Method": method,
+            "Access-Control-Request-Headers": "authorization,content-type,if-match",
+        },
+    )
+    assert preflight.status_code == 200, preflight.text
+    assert method in preflight.headers["access-control-allow-methods"]
+    assert "if-match" in preflight.headers["access-control-allow-headers"].lower()
+    assert "access-control-allow-credentials" not in preflight.headers
+    response = client.get("/foundation/versions", headers={"Origin": "https://viewer.example"})
+    assert "etag" in response.headers["access-control-expose-headers"].lower()
+
+
 def test_unhandled_errors_keep_cors_and_security_headers(settings: Settings) -> None:
     """A 500 built outside the CORS layer looks like a network error to a browser client."""
     app = create_app(settings, startup_wait_seconds=0)

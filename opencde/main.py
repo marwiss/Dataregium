@@ -243,11 +243,20 @@ def create_app(settings: Settings | None = None, *, startup_wait_seconds: float 
         allow_private_network=settings.is_local,
         allow_origins=settings.cors_origins,
         allow_credentials=False,
-        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-        # Content-Disposition carries the file name of binary uploads (Foundation API 1.9) and downloads.
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        # Content-Disposition carries the file name of binary uploads (Foundation API 1.9) and downloads; If-Match
+        # guards the writes on a read (the containers, their template, the control plans' properties).
         allow_headers=[
             *_unique(
-                ("Authorization", "Content-Type", "Content-Disposition", "Accept", "If-None-Match", "X-Request-ID"),
+                (
+                    "Authorization",
+                    "Content-Type",
+                    "Content-Disposition",
+                    "Accept",
+                    "If-Match",
+                    "If-None-Match",
+                    "X-Request-ID",
+                ),
                 *(module.allowed_headers for module in modules),
             )
         ],

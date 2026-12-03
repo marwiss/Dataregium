@@ -34,6 +34,8 @@ are in the commit history.
   set into it (403 otherwise). The others see a container once a revision is shared. A precheck is read by its author
   and the managers only, and a change set whose base the proposer does not see is refused with 400 when it is
   uploaded, instead of failing its trial.
+- A browser can write under `If-Match`: CORS allows the `If-Match` header and the `PATCH` method, so that the
+  containers, their template and the control plans' properties can be changed from a web client.
   Migration 0016 makes every document's versions one shared revision, or a published one where a version was
   published.
 
