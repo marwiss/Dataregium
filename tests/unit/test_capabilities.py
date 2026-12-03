@@ -43,7 +43,9 @@ def test_capabilities_document_has_the_agreed_shape_and_no_secrets(client: TestC
         "ai_policy",
         "mcp",
         "kpl",
+        "containers",
     }
+    assert extensions["containers"] == {"enabled": False}, "the containers need PostgreSQL (F232 a)"
     assert extensions["dynamic_client_registration"] == {
         "enabled": False,
         "public_clients": True,

@@ -19,6 +19,7 @@ from opencde.documents import routes_ai_policy as documents_ai_policy
 from opencde.documents import routes_api as documents_api
 from opencde.documents import routes_changes as documents_changes
 from opencde.documents import routes_clash as documents_clash
+from opencde.documents import routes_containers as documents_containers
 from opencde.documents import routes_diff as documents_diff
 from opencde.documents import routes_geometry as documents_geometry
 from opencde.documents import routes_history as documents_history
@@ -92,6 +93,7 @@ def routers(settings: Settings) -> list[APIRouter]:
             documents_publication.router,
             documents_merge.router,
             documents_ai_policy.router,
+            documents_containers.router,
             documents_ui.router,
         ]
     # The teams, whose IDS documents say who approves a change set, and a project's mirror at a forge (ADR 0032),

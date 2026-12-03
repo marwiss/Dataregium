@@ -1,0 +1,118 @@
+# This file was generated with the assistance of an AI coding tool.
+"""Information containers' templates (ADR 0035, B-107, B-108; step 10 a) without a database: the shipped templates,
+the information identifier from fields and code lists (K1, K2), the classification (K5), the path as metadata, and the
+capabilities, which announce the containers only with PostgreSQL (F232 a)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
+
+from opencde.documents import containers
+from opencde.documents.containers import Template, TemplateError
+from opencde.main import create_app
+from tests.conftest import test_settings as make_settings
+
+
+def _filled(name: str = "neutral") -> Template:
+    """A shipped template with its empty lists filled, as a project's manager would."""
+    body = containers.PRESETS[name]
+    fields = [
+        {**field, "codes": [{"code": "PRJ", "title": ""}, {"code": "ARK", "title": ""}]}
+        if field.get("codes") == []
+        else field
+        for field in body["identifier"]["fields"]
+    ]
+    return Template.model_validate({**body, "identifier": {**body["identifier"], "fields": fields}})
+
+
+def test_every_shipped_template_is_valid_and_neutral_names_no_project() -> None:
+    for name in containers.PRESETS:
+        template = containers.preset(name)
+        assert template.name == name and template.container_types
+    neutral = containers.preset("neutral")
+    assert [field.name for field in neutral.identifier.fields] == ["project", "originator", "type", "number"]
+    assert neutral.identifier.fields[0].codes == [], "no project is named until the project agrees on it"
+    assert neutral.classification.system is None
+    assert containers.preset("sv-exempel").classification.system == "CoClass"
+    with pytest.raises(TemplateError, match="no such template"):
+        containers.preset("nope")
+
+
+def test_the_identifier_is_built_from_the_fields_and_held_to_the_code_lists() -> None:
+    template = _filled()
+    fields = {"project": "PRJ", "originator": "ARK", "type": "M", "number": "0001"}
+    assert containers.identifier(template, fields) == "PRJ-ARK-M-0001"
+    arabic_digits = "".join(chr(0x0661 + n) for n in range(4))
+    for wrong, words in (
+        ({**fields, "type": "X"}, "the field type takes no value 'X'"),
+        ({**fields, "number": "12"}, "the field number is a number of 4 digits"),
+        ({**fields, "number": arabic_digits}, "the field number is a number of 4 digits"),
+        ({key: value for key, value in fields.items() if key != "originator"}, "the field originator is missing"),
+        ({**fields, "colour": "red"}, "the template has no field colour"),
+    ):
+        with pytest.raises(TemplateError, match=words):
+            containers.identifier(template, wrong)
+    with pytest.raises(TemplateError, match="takes no value"):
+        containers.identifier(containers.preset("neutral"), fields)  # an empty list takes nothing
+
+
+def test_a_template_given_whole_is_held_to_the_servers_limits() -> None:
+    body = containers.PRESETS["neutral"]
+    for broken in (
+        {**body, "container_types": ["Model"]},
+        {**body, "container_types": ["model", "model"]},
+        {**body, "status_codes": []},
+        {**body, "identifier": {"delimiter": "/", "fields": body["identifier"]["fields"]}},
+        {**body, "identifier": {"fields": [{"name": "a", "codes": [], "digits": 2}]}},
+        {**body, "identifier": {"fields": [{"name": "a", "digits": 2}, {"name": "a", "digits": 3}]}},
+        {**body, "identifier": {"fields": [{"name": "a", "codes": [{"code": "x y"}]}]}},
+        {**body, "extra": 1},
+    ):
+        with pytest.raises(ValidationError):
+            Template.model_validate(broken)
+
+
+def test_the_classification_follows_the_templates_system() -> None:
+    assert containers.classified(containers.preset("sv-exempel"), "B.1") == "B.1", "any code of the system"
+    assert containers.classified(containers.preset("neutral"), None) is None
+    with pytest.raises(TemplateError, match="names no classification system"):
+        containers.classified(containers.preset("neutral"), "B.1")
+    listed = Template.model_validate(
+        {**containers.PRESETS["sv-exempel"], "classification": {"system": "CoClass", "codes": [{"code": "A"}]}}
+    )
+    with pytest.raises(TemplateError, match="takes no value"):
+        containers.classified(listed, "B")
+
+
+def test_a_path_is_metadata_in_one_normal_form() -> None:
+    assert containers.normal_path(None) == "/" and containers.normal_path(" / ") == "/"
+    assert containers.normal_path("Modeller/Arkitekt/") == "/Modeller/Arkitekt"
+    assert containers.normal_path("/Ritningar") == "/Ritningar"
+    for wrong in ("/a//b", "/a/../b", "/./a", "/a\x00b", "/" + "x" * 201, "/a" * 600):
+        with pytest.raises(TemplateError):
+            containers.normal_path(wrong)
+
+
+def test_the_containers_are_announced_with_postgresql_alone(tmp_path: Path) -> None:
+    settings = make_settings(tmp_path, store_url="postgresql://cde@127.0.0.1:9/cde")
+    with TestClient(create_app(settings, startup_wait_seconds=0)) as client:
+        announced = client.get("/.well-known/dataregium").json()["extensions"]["containers"]
+        assert announced == {
+            "enabled": True,
+            "parts": ["list", "template", "update"],
+            "states": [],
+            "team_visibility": False,
+            "list_url": "/documents/1.0/projects/{project_id}/containers",
+            "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}",
+            "template_url": "/documents/1.0/projects/{project_id}/container-template",
+            "presets": ["neutral", "sv-exempel"],
+        }, "no states and no visibility by team until steps b and c are built"
+        for url in (announced["list_url"], announced["template_url"]):
+            refused = client.get(url.format(project_id="0" * 32))
+            assert refused.status_code == 401 and refused.json()["code"] == "unauthenticated", "mounted, guarded"
+    with TestClient(create_app(make_settings(tmp_path), startup_wait_seconds=0)) as client:
+        assert client.get("/.well-known/dataregium").json()["extensions"]["containers"] == {"enabled": False}

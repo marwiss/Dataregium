@@ -17,6 +17,12 @@ are in the commit history.
   `extensions.kpl`.
 - The admin API makes a project from the `kontrollplan-pbl` template, and a publication takes the committee's
   `decision_case` and `decision_date`.
+- Information containers on the documents, the first part (ADR 0035), with PostgreSQL: a project's template for its
+  containers (the information identifier's fields and code lists, status codes, revision rule, classification system
+  and container types; `neutral` and `sv-exempel` to start from), a list of the containers a member sees by path,
+  type, classification and team with pages and an ETag, and a container's identifier, title, description, type,
+  classification and path changed under `If-Match`. The Documents API 1.0 is unchanged. The capabilities name it
+  under `extensions.containers` with the parts that are built.
 
 ## 0.4.0 — 2026-11-30
 

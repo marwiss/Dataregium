@@ -11,6 +11,7 @@ from typing import Any
 
 from opencde.accounts.templates import TEMPLATES
 from opencde.documents.changes import FILE_SNIPPET_TYPE, MAX_CHANGES, OPS_FORM, OPS_TOOLS, SCHEMA_PATH, SNIPPET_TYPE
+from opencde.documents.containers import PRESETS as CONTAINER_PRESETS
 from opencde.foundation.routes import BCF_OLDER_VERSION, BCF_VERSION, DOCUMENTS_VERSION, FOUNDATION_VERSION
 from opencde.ifcgraph.diff import MAX_ENTRIES as DIFF_MAX_ENTRIES
 from opencde.ifcgraph.gltf import LODS
@@ -88,6 +89,22 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                     "roles": ["commenter", "performer"],
                 }
                 if settings.offers("bcf-3.0") and settings.store_url is not None
+                else {"enabled": False}
+            ),
+            # information containers on the documents (ADR 0035, B-103), with PostgreSQL (F232 a); a client turns on
+            # each part only when it is listed in `parts` (SA-200)
+            "containers": (
+                {
+                    "enabled": True,
+                    "parts": ["list", "template", "update"],
+                    "states": [],
+                    "team_visibility": False,
+                    "list_url": "/documents/1.0/projects/{project_id}/containers",
+                    "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}",
+                    "template_url": "/documents/1.0/projects/{project_id}/container-template",
+                    "presets": sorted(CONTAINER_PRESETS),
+                }
+                if settings.offers("documents") and settings.store_url is not None
                 else {"enabled": False}
             ),
             "headless_uploads": {

@@ -1,7 +1,7 @@
 # This file was generated with the assistance of an AI coding tool.
 """ETag support (Foundation API 1.2).
 
-Every JSON ``GET`` response gets an ``ETag`` derived from its body. A client
+Every JSON ``GET`` response gets an ``ETag`` derived from its body, unless its route set one of its own. A client
 that sends the same value in ``If-None-Match`` receives ``304 Not Modified``
 without a body. Implemented as ASGI middleware so no route has to think about
 it; binary downloads (not JSON) pass through untouched.
@@ -54,9 +54,11 @@ class ETagMiddleware:
             if start is None:
                 return
             body = b"".join(chunks)
-            etag = etag_for(body)
+            # a route's own ETag stands: it names what an If-Match on the same address is checked against
+            own = [v for k, v in start.get("headers", []) if k.lower() == b"etag"]
+            etag = own[0].decode("latin-1") if own else etag_for(body)
             headers = [(k, v) for k, v in start.get("headers", []) if k.lower() != b"etag"]
-            headers.append((b"etag", etag.encode("ascii")))
+            headers.append((b"etag", etag.encode("latin-1")))
             if matches(if_none_match, etag):
                 headers = [(k, v) for k, v in headers if k.lower() not in (b"content-length", b"content-type")]
                 await send({"type": "http.response.start", "status": 304, "headers": headers})
