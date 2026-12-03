@@ -51,7 +51,7 @@ of probing:
     "ifc_clash": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ifc-clash", "modes": ["intersection", "clearance"], "max_clashes": 10000},
     "project_administration": {"enabled": true, "url": "/manage/1.0/projects", "teams_url": "/manage/1.0/projects/{project_id}/teams", "scope": "project", "roles": ["viewer", "commenter", "performer", "contributor", "editor", "manager"], "for": "managers of a project"},
     "publication": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/publication", "roles": ["manager"], "formats": ["ifczip", "zip"]},
-    "containers": {"enabled": true, "parts": ["list", "template", "update"], "states": [], "team_visibility": false, "list_url": "/documents/1.0/projects/{project_id}/containers", "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}", "template_url": "/documents/1.0/projects/{project_id}/container-template", "presets": ["neutral", "sv-exempel"]},
+    "containers": {"enabled": true, "parts": ["list", "template", "update", "create", "versions", "transitions", "revisions", "journal"], "states": ["wip", "shared", "published"], "team_visibility": false, "list_url": "/documents/1.0/projects/{project_id}/containers", "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}", "template_url": "/documents/1.0/projects/{project_id}/container-template", "presets": ["neutral", "sv-exempel"]},
     "headless_uploads": {"enabled": true, "url": "/documents/1.0/upload-documents", "for": "confidential clients an administrator approved"},
     "ifc_diff": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-diff/{other_index}", "max_entries": 10000},
     "ifc_geometry": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-geometry", "format": "model/gltf-binary", "lods": ["full", "box"]},
@@ -452,8 +452,8 @@ missing. Nothing in the server is called compliant with ISO 19650 until its chec
 ```json
 "containers": {
   "enabled": true,
-  "parts": ["list", "template", "update"],
-  "states": [],
+  "parts": ["list", "template", "update", "create", "versions", "transitions", "revisions", "journal"],
+  "states": ["wip", "shared", "published"],
   "team_visibility": false,
   "list_url": "/documents/1.0/projects/{project_id}/containers",
   "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}",
@@ -469,6 +469,11 @@ missing. Nothing in the server is called compliant with ISO 19650 until its chec
 | `GET …/containers` | The containers a member sees: `path` (itself and what is below), `container_type`, `classification`, `team_id`; `$top` (at most 1000) and `$skip`, `X-Total-Count`, `Link: rel="next"`, and an `ETag` that answers `If-None-Match` with 304 |
 | `GET …/containers/{document_id}` | One container, with an `ETag` |
 | `PATCH …/containers/{document_id}` | An editor or a manager changes `fields`, `title`, `description`, `container_type`, `classification` or `path` (moving it); a manager also `team_id`. `If-Match` with the container's ETag is required: 428 without it, 412 when it is stale |
+| `POST …/containers` | An editor or a manager creates a container with a `title` and the fields of a `PATCH`, and `file: {file_name, size_in_bytes}` and `message` for its first version. 201 with `Location` and `{container, upload}`: `upload` is the Documents API's instructions (`documents_to_upload` with the parts, `upload_completion` and `upload_cancellation`), for the user's own token and without the browser step. Without `file` the container is empty until a version is uploaded. The team is the uploader's one team; in a project with teams, one who is in several or in none names `team_id` (400 otherwise) |
+| `POST …/containers/{document_id}/versions` | The instructions for the next version: `{file, base_version_index?, message?}` with `If-Match`; merging and 412 as in the Documents API. Answers with the container's `ETag` |
+| `POST …/containers/{document_id}/transitions` | `{to, outcome?, reason?, status?}` with `If-Match`: `shared` from `wip` (an editor or a manager, when the revision has a version), `published` from `shared` (a manager), and `wip` after a shared or published revision, which opens a new one. `outcome: "rejected"` is kept in the journal and moves nothing. Answers with the container and its new `ETag`; 409 with `state` when the state does not allow the move |
+| `GET …/containers/{document_id}/revisions` | The revisions, the oldest first: `revision_id`, `number`, `code`, `status`, `state`, when and by whom they were made and changed, and `version_indexes` |
+| `GET …/containers/{document_id}/journal` | Who moved the container's revisions and when, the oldest first, for every member: `at`, `username`, `action` (`created`, `opened`, `transition`, `rejected`, `migrated`), `from_state`, `to_state`, `revision_number`, `code`, `status`, `outcome`, `reason`, `version_index`, `commit` and `tag`; `$top` and `$skip` |
 
 A container in the list:
 
@@ -485,7 +490,8 @@ A container in the list:
   "team": {"team_id": "…", "name": "Architecture"},
   "latest_version": {"version_index": 4, "commit": "9b1e…",
                      "files": [{"file_name": "ark.ifc", "size_in_bytes": 1048576, "sha256": "…"}]},
-  "actions": ["update"],
+  "revision": {"revision_id": "…", "number": 2, "code": "P01", "status": "S1", "state": "shared"},
+  "actions": ["update", "upload", "revise"],
   "links": {"document_versions": "https://cde.example/documents/1.0/documents/3f0c…/versions"}
 }
 ```
@@ -495,10 +501,17 @@ list, a running number of the wrong length, a type the template does not list, o
 or `..` is 400 naming what is wrong, and an information identifier another container of the project has is 409. A
 document uploaded through the Documents API has no identifier until its fields are set, and its path is `/`.
 
-Planned and not built yet, announced in `parts` and `states` when they are: revisions with the states `wip`,
-`shared` and `published`, a status code and a revision code; creating a container and uploading its versions
-directly with the user's own token in the Documents API's parts; transitions with outcome and reason; the journal of
-who moved a revision and when; and a work in progress that only the container's team and the project's managers see.
+`revision` is the container's latest revision, and `actions` can be `update`, `upload`, `share`, `publish` and
+`revise`. A revision in `wip` takes new versions. A version of a revision in `shared` or `published`, also through the
+Documents API 1.0, opens a new revision in `wip`, so that what was shared never changes. The revision code follows the
+template's revision rule: `P01`, `P02` … when a revision is shared and `C01`, `C02` … when it is published. The
+publication (`…/versions/{n}/publication`) moves the revision to `published`, through `shared` when it was in `wip`.
+When the server keeps a repository per project, a shared or published version's commit gets an annotated tag,
+`containers/{document_id}/{code}-{state}`, which the journal names. Documents from before the revisions became one
+revision in `shared`, or in `published` where a version was published.
+
+Planned and not built yet, announced when it is (`team_visibility`): a work in progress that only the container's
+team and the project's managers see.
 
 ### Geodata (extension)
 

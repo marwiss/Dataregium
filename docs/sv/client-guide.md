@@ -51,7 +51,7 @@ anpassar sig i stället för att prova sig fram:
     "ifc_clash": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ifc-clash", "modes": ["intersection", "clearance"], "max_clashes": 10000},
     "project_administration": {"enabled": true, "url": "/manage/1.0/projects", "teams_url": "/manage/1.0/projects/{project_id}/teams", "scope": "project", "roles": ["viewer", "commenter", "performer", "contributor", "editor", "manager"], "for": "managers of a project"},
     "publication": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/publication", "roles": ["manager"], "formats": ["ifczip", "zip"]},
-    "containers": {"enabled": true, "parts": ["list", "template", "update"], "states": [], "team_visibility": false, "list_url": "/documents/1.0/projects/{project_id}/containers", "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}", "template_url": "/documents/1.0/projects/{project_id}/container-template", "presets": ["neutral", "sv-exempel"]},
+    "containers": {"enabled": true, "parts": ["list", "template", "update", "create", "versions", "transitions", "revisions", "journal"], "states": ["wip", "shared", "published"], "team_visibility": false, "list_url": "/documents/1.0/projects/{project_id}/containers", "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}", "template_url": "/documents/1.0/projects/{project_id}/container-template", "presets": ["neutral", "sv-exempel"]},
     "headless_uploads": {"enabled": true, "url": "/documents/1.0/upload-documents", "for": "confidential clients an administrator approved"},
     "ifc_diff": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-diff/{other_index}", "max_entries": 10000},
     "ifc_geometry": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-geometry", "format": "model/gltf-binary", "lods": ["full", "box"]},
@@ -461,8 +461,8 @@ förenligt med ISO 19650 förrän dess kontrollista är byggd och prövad.
 ```json
 "containers": {
   "enabled": true,
-  "parts": ["list", "template", "update"],
-  "states": [],
+  "parts": ["list", "template", "update", "create", "versions", "transitions", "revisions", "journal"],
+  "states": ["wip", "shared", "published"],
   "team_visibility": false,
   "list_url": "/documents/1.0/projects/{project_id}/containers",
   "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}",
@@ -478,6 +478,11 @@ förenligt med ISO 19650 förrän dess kontrollista är byggd och prövad.
 | `GET …/containers` | Containrarna en medlem ser: `path` (den själv och det som ligger under), `container_type`, `classification`, `team_id`; `$top` (högst 1000) och `$skip`, `X-Total-Count`, `Link: rel="next"`, och en `ETag` som svarar `If-None-Match` med 304 |
 | `GET …/containers/{document_id}` | En container, med en `ETag` |
 | `PATCH …/containers/{document_id}` | En editor eller manager ändrar `fields`, `title`, `description`, `container_type`, `classification` eller `path` (flyttar den); en manager också `team_id`. `If-Match` med containerns ETag krävs: 428 utan, 412 när den är inaktuell |
+| `POST …/containers` | En editor eller manager skapar en container med `title` och samma fält som i `PATCH`, och `file: {file_name, size_in_bytes}` och `message` för den första versionen. 201 med `Location` och `{container, upload}`: `upload` är Documents API:s instruktioner (`documents_to_upload` med delarna, `upload_completion` och `upload_cancellation`), för användarens egen token och utan webbläsarsteget. Utan `file` är containern tom tills en version laddas upp. Teamet är uppladdarens enda team; är hen med i flera eller i inget, i ett projekt med team, anges `team_id` (400 annars) |
+| `POST …/containers/{document_id}/versions` | Instruktionerna för nästa version: `{file, base_version_index?, message?}` med `If-Match`; sammanfogningen och 412 som i Documents API. Svarar med containerns `ETag` |
+| `POST …/containers/{document_id}/transitions` | `{to, outcome?, reason?, status?}` med `If-Match`: `shared` från `wip` (en editor eller manager, när revisionen har en version), `published` från `shared` (en manager), och `wip` efter en delad eller publicerad revision, vilket öppnar en ny. `outcome: "rejected"` antecknas i journalen och flyttar inget. Svarar med containern och dess nya `ETag`; 409 med `state` när tillståndet inte tillåter flytten |
+| `GET …/containers/{document_id}/revisions` | Revisionerna, äldst först: `revision_id`, `number`, `code`, `status`, `state`, när och av vem de skapades och ändrades, och `version_indexes` |
+| `GET …/containers/{document_id}/journal` | Vem som flyttade containerns revisioner och när, äldst först, för varje medlem: `at`, `username`, `action` (`created`, `opened`, `transition`, `rejected`, `migrated`), `from_state`, `to_state`, `revision_number`, `code`, `status`, `outcome`, `reason`, `version_index`, `commit` och `tag`; `$top` och `$skip` |
 
 En container i listan:
 
@@ -494,7 +499,8 @@ En container i listan:
   "team": {"team_id": "…", "name": "Arkitekt"},
   "latest_version": {"version_index": 4, "commit": "9b1e…",
                      "files": [{"file_name": "ark.ifc", "size_in_bytes": 1048576, "sha256": "…"}]},
-  "actions": ["update"],
+  "revision": {"revision_id": "…", "number": 2, "code": "P01", "status": "S1", "state": "shared"},
+  "actions": ["update", "upload", "revise"],
   "links": {"document_versions": "https://cde.example/documents/1.0/documents/3f0c…/versions"}
 }
 ```
@@ -504,10 +510,17 @@ löpnummer av fel längd, en typ som mallen inte har, eller en sökväg med ett 
 säger vad som är fel, och en informationsidentifierare som en annan container i projektet har ger 409. Ett dokument
 som laddats upp genom Documents API har ingen identifierare förrän dess fält är satta, och dess sökväg är `/`.
 
-Planerat och inte byggt, och annonserat i `parts` och `states` när det är byggt: revisioner med tillstånden `wip`,
-`shared` och `published`, en statuskod och en revisionskod; att skapa en container och ladda upp dess versioner
-direkt med användarens egen token i Documents API:s delar; övergångar med utfall och skäl; journalen över vem som
-flyttade en revision och när; och ett pågående arbete som bara containerns team och projektets managers ser.
+`revision` är containerns senaste revision, och `actions` kan vara `update`, `upload`, `share`, `publish` och
+`revise`. En revision i `wip` tar emot nya versioner. En version till en revision i `shared` eller `published`, också
+genom Documents API 1.0, öppnar en ny revision i `wip`, så att det som delats aldrig ändras. Revisionskoden följer
+mallens revisionsregel: `P01`, `P02` … när en revision delas och `C01`, `C02` … när den publiceras. Publiceringen
+(`…/versions/{n}/publication`) för revisionen till `published`, genom `shared` om den stod i `wip`. När servern håller
+ett repo per projekt får en delad eller publicerad versions commit en annoterad tagg,
+`containers/{document_id}/{code}-{state}`, som journalen nämner. Dokument från före revisionerna blev en revision i
+`shared`, eller i `published` om någon version var publicerad.
+
+Planerat och inte byggt, och annonserat när det är byggt (`team_visibility`): ett pågående arbete som bara
+containerns team och projektets managers ser.
 
 ### Geodata (tillägg)
 
