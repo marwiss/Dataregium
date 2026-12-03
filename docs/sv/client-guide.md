@@ -51,7 +51,7 @@ anpassar sig i stället för att prova sig fram:
     "ifc_clash": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ifc-clash", "modes": ["intersection", "clearance"], "max_clashes": 10000},
     "project_administration": {"enabled": true, "url": "/manage/1.0/projects", "teams_url": "/manage/1.0/projects/{project_id}/teams", "scope": "project", "roles": ["viewer", "commenter", "performer", "contributor", "editor", "manager"], "for": "managers of a project"},
     "publication": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/publication", "roles": ["manager"], "formats": ["ifczip", "zip"]},
-    "containers": {"enabled": true, "parts": ["list", "template", "update", "create", "versions", "transitions", "revisions", "journal", "information_models", "requirements"], "states": ["wip", "shared", "published"], "team_visibility": true, "list_url": "/documents/1.0/projects/{project_id}/containers", "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}", "template_url": "/documents/1.0/projects/{project_id}/container-template", "information_models_url": "/documents/1.0/projects/{project_id}/information-models", "information_model_url": "/documents/1.0/projects/{project_id}/information-models/{model_id}", "requirements_url": "/documents/1.0/projects/{project_id}/information-requirements", "requirement_url": "/documents/1.0/projects/{project_id}/information-requirements/{requirement_id}", "container_requirements_url": "/documents/1.0/projects/{project_id}/containers/{document_id}/requirements", "presets": ["neutral", "sv-exempel"]},
+    "containers": {"enabled": true, "parts": ["list", "template", "update", "create", "versions", "transitions", "revisions", "journal", "information_models", "requirements", "organisations"], "states": ["wip", "shared", "published"], "team_visibility": true, "list_url": "/documents/1.0/projects/{project_id}/containers", "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}", "template_url": "/documents/1.0/projects/{project_id}/container-template", "information_models_url": "/documents/1.0/projects/{project_id}/information-models", "information_model_url": "/documents/1.0/projects/{project_id}/information-models/{model_id}", "requirements_url": "/documents/1.0/projects/{project_id}/information-requirements", "requirement_url": "/documents/1.0/projects/{project_id}/information-requirements/{requirement_id}", "container_requirements_url": "/documents/1.0/projects/{project_id}/containers/{document_id}/requirements", "organisations_url": "/documents/1.0/organisations", "organisation_url": "/documents/1.0/organisations/{organisation_id}", "organisation_requirements_url": "/documents/1.0/organisations/{organisation_id}/information-requirements", "organisation_requirement_url": "/documents/1.0/organisations/{organisation_id}/information-requirements/{requirement_id}", "project_organisation_url": "/documents/1.0/projects/{project_id}/organisation", "presets": ["neutral", "sv-exempel"]},
     "headless_uploads": {"enabled": true, "url": "/documents/1.0/upload-documents", "for": "confidential clients an administrator approved"},
     "ifc_diff": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-diff/{other_index}", "max_entries": 10000},
     "ifc_geometry": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-geometry", "format": "model/gltf-binary", "lods": ["full", "box"]},
@@ -580,6 +580,27 @@ sitt eget svar har `requirements_summary`: hur många av dess gällande krav som
 och `not_applicable`, och hur många som är `removed`, för den senaste revision anroparen ser. En IDS-container som
 anroparen inte får se nämns inte, och dess krav är `not_checked` för den anroparen.
 
+Med `organisations` i `parts` kommer kraven också från organisationen som projektet görs för (OIR) och från dess
+förvaltningsobjekt (AIR). Serverns administratör håller organisationerna och deras förvaltningsobjekt, gör användare
+till `member` eller `manager` i dem och kopplar ett projekt till en organisation och, om det finns, ett av dess
+förvaltningsobjekt (avsnitt 7). En organisations managers håller dess OIR och förvaltningsobjektens AIR; de når varje
+container i organisationens projekt (OIR) eller i förvaltningsobjektets projekt (AIR), avgränsade med
+`container_types` och `classifications`, och fungerar som ett PIR: teamet tar bort ett med skäl i `wip`, delning
+fryser dem och `requirements_summary` räknar dem. I det här steget är deras prövningar `ifc_schema`, `step` och
+`gherkin`, inte `ids`. En organisations manager ser dess krav, aldrig projektens innehåll eller resultat.
+
+| Rutt | Vad den gör |
+|---|---|
+| `GET /documents/1.0/organisations` | Anroparens organisationer efter namn: `organisation_id`, `name`, `description`, `role` (`member`, `manager`), `assets` (`asset_id`, `name`, `description`) och `actions` (`requirements` för en manager); `$top`, `$skip`, `X-Total-Count`, `Link`, ETag och 304 |
+| `GET /documents/1.0/organisations/{organisation_id}` | En, för dess medlemmar (annars 404) |
+| `GET`/`POST …/organisations/{organisation_id}/information-requirements` | Dess OIR och AIR, OIR först, efter kod, för dess medlemmar, `?retired=true` med de avvecklade; en manager skapar ett med `{level: "OIR"\|"AIR", asset_id (bara AIR), code, title, description?, check: {kind}, container_types?, classifications?}`. 400 med `field: "asset_id"` för ett AIR utan ett av organisationens förvaltningsobjekt eller ett OIR med ett, `field: "check"` för `ids`; 409 med `field: "code"` |
+| `GET`/`PATCH`/`DELETE …/information-requirements/{requirement_id}` | Som för ett projekts krav: en `ETag` på `GET`, ändras och avvecklas av en manager under `If-Match` |
+| `GET /documents/1.0/projects/{project_id}/organisation` | `{organisation, asset}`, vart och ett `null` eller `{…_id, name}`, för varje medlem i projektet |
+
+Varje kravrad, i projektets lista och i en containers, har `organisation` och `asset` (`null` för ett PIR eller ett
+EIR). Ett projekts lista har organisationens OIR och förvaltningsobjektets AIR, i ordningen OIR, AIR, PIR, EIR efter
+kod, med `actions: []`: de ändras i organisationen.
+
 ### Geodata (tillägg)
 
 När servern har geodatamodulen säger kapabiliteterna det i `extensions.geo`;
@@ -775,6 +796,11 @@ också):
 | `PUT /admin/api/clients/{id}` `{name?, description?, url?, redirect_uris?, disabled?}` | ändrar en klient; inaktivering återkallar dess tokens |
 | `POST /admin/api/clients/{id}/rotate-secret` | en ny hemlighet, returnerad en gång (farlig) |
 | `POST /admin/api/clients/{id}/revoke` · `DELETE /admin/api/clients/{id}` | återkallar varje token för klienten · tar bort klienten med dess tokens (farlig) |
+| `GET`/`POST /admin/api/organisations` `{name, description?}` · `GET`/`PATCH /admin/api/organisations/{id}` | organisationer med `members`, `teams`, `assets` och `projects` (med PostgreSQL); 409 med `field: "name"` för ett upptaget namn |
+| `DELETE /admin/api/organisations/{id}` | tar bort en organisation med dess förvaltningsobjekt, medlemmar och team; 409 medan ett projekt eller ett krav nämner den (farlig) |
+| `PUT /admin/api/organisations/{id}/members/{user_id}` `{role: member\|manager}` · `DELETE …` · `PUT`/`DELETE …/teams/{team_id}` | sätter eller tar bort en medlem, eller ett team |
+| `POST /admin/api/organisations/{id}/assets` `{name, description?}` · `PATCH /admin/api/assets/{id}` · `DELETE /admin/api/assets/{id}` | skapar, ändrar eller tar bort ett förvaltningsobjekt; borttagning är 409 medan ett projekt eller ett krav nämner det (farlig) |
+| `GET`/`PUT /admin/api/projects/{id}/organisation` `{organisation_id, asset_id?}` | projektets organisation och förvaltningsobjekt; `null` för båda kopplar loss det; 400 med `field` för ett förvaltningsobjekt som inte är organisationens |
 | `DELETE /admin/api/sessions/{id}` · `DELETE /admin/api/sessions?user=` | avslutar en session via listans `id` · avslutar varje session och token för en användare |
 
 Farliga operationer kräver en **färsk inloggning**: tokenfamiljens

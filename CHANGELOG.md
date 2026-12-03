@@ -44,6 +44,11 @@ are in the commit history.
   and a scope by team, container type and classification. A container's revision has those of its scope with their
   results; its team adds one or takes one out with a reason while in `wip`, sharing freezes the set, and the next
   revision inherits the choices. Each container has a `requirements_summary`, and its revision a `changed_at`.
+- Organisations and assets (`organisations` in `extensions.containers.parts`): the administrator keeps them, with
+  members (`member`, `manager`) and teams, on the administration pages and in `/admin/api`, and links a project to an
+  organisation and one of its assets. An organisation's managers keep its OIR and its assets' AIR under
+  `/documents/1.0/organisations/{organisation_id}/information-requirements`; they reach the containers of its
+  projects as the project's own requirements do. A member reads its organisations and a project's organisation.
   Migration 0016 makes every document's versions one shared revision, or a published one where a version was
   published.
 

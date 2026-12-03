@@ -51,7 +51,7 @@ of probing:
     "ifc_clash": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ifc-clash", "modes": ["intersection", "clearance"], "max_clashes": 10000},
     "project_administration": {"enabled": true, "url": "/manage/1.0/projects", "teams_url": "/manage/1.0/projects/{project_id}/teams", "scope": "project", "roles": ["viewer", "commenter", "performer", "contributor", "editor", "manager"], "for": "managers of a project"},
     "publication": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/publication", "roles": ["manager"], "formats": ["ifczip", "zip"]},
-    "containers": {"enabled": true, "parts": ["list", "template", "update", "create", "versions", "transitions", "revisions", "journal", "information_models", "requirements"], "states": ["wip", "shared", "published"], "team_visibility": true, "list_url": "/documents/1.0/projects/{project_id}/containers", "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}", "template_url": "/documents/1.0/projects/{project_id}/container-template", "information_models_url": "/documents/1.0/projects/{project_id}/information-models", "information_model_url": "/documents/1.0/projects/{project_id}/information-models/{model_id}", "requirements_url": "/documents/1.0/projects/{project_id}/information-requirements", "requirement_url": "/documents/1.0/projects/{project_id}/information-requirements/{requirement_id}", "container_requirements_url": "/documents/1.0/projects/{project_id}/containers/{document_id}/requirements", "presets": ["neutral", "sv-exempel"]},
+    "containers": {"enabled": true, "parts": ["list", "template", "update", "create", "versions", "transitions", "revisions", "journal", "information_models", "requirements", "organisations"], "states": ["wip", "shared", "published"], "team_visibility": true, "list_url": "/documents/1.0/projects/{project_id}/containers", "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}", "template_url": "/documents/1.0/projects/{project_id}/container-template", "information_models_url": "/documents/1.0/projects/{project_id}/information-models", "information_model_url": "/documents/1.0/projects/{project_id}/information-models/{model_id}", "requirements_url": "/documents/1.0/projects/{project_id}/information-requirements", "requirement_url": "/documents/1.0/projects/{project_id}/information-requirements/{requirement_id}", "container_requirements_url": "/documents/1.0/projects/{project_id}/containers/{document_id}/requirements", "organisations_url": "/documents/1.0/organisations", "organisation_url": "/documents/1.0/organisations/{organisation_id}", "organisation_requirements_url": "/documents/1.0/organisations/{organisation_id}/information-requirements", "organisation_requirement_url": "/documents/1.0/organisations/{organisation_id}/information-requirements/{requirement_id}", "project_organisation_url": "/documents/1.0/projects/{project_id}/organisation", "presets": ["neutral", "sv-exempel"]},
     "headless_uploads": {"enabled": true, "url": "/documents/1.0/upload-documents", "for": "confidential clients an administrator approved"},
     "ifc_diff": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-diff/{other_index}", "max_entries": 10000},
     "ifc_geometry": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-geometry", "format": "model/gltf-binary", "lods": ["full", "box"]},
@@ -571,6 +571,27 @@ answer has `requirements_summary`: how many of its requirements that apply are `
 `not_applicable`, and how many were `removed`, for the latest revision the caller sees. An IDS container the caller
 may not see is not named, and its requirement is `not_checked` for that caller.
 
+With `organisations` in `parts`, requirements also come from the organisation a project is for (OIR) and from its
+asset (AIR). The server's administrator keeps the organisations and their assets, makes users `member` or `manager`
+of them, and links a project to an organisation and, optionally, one of its assets (section 7). An organisation's
+managers keep its OIR and its assets' AIR; these reach every container of the organisation's projects (OIR) or of the
+asset's projects (AIR), narrowed by `container_types` and `classifications`, and behave as a PIR does: the team takes
+one out with a reason in `wip`, sharing freezes them, and `requirements_summary` counts them. In this step their
+checks are `ifc_schema`, `step` and `gherkin`, not `ids`. An organisation's manager sees its requirements, never its
+projects' content or results.
+
+| Route | What it does |
+|---|---|
+| `GET /documents/1.0/organisations` | The caller's organisations by name: `organisation_id`, `name`, `description`, `role` (`member`, `manager`), `assets` (`asset_id`, `name`, `description`) and `actions` (`requirements` for a manager); `$top`, `$skip`, `X-Total-Count`, `Link`, ETag and 304 |
+| `GET /documents/1.0/organisations/{organisation_id}` | One, for its members (404 otherwise) |
+| `GET`/`POST …/organisations/{organisation_id}/information-requirements` | Its OIR and AIR, OIR first, by code, for its members, `?retired=true` with the retired; a manager makes one with `{level: "OIR"\|"AIR", asset_id (AIR only), code, title, description?, check: {kind}, container_types?, classifications?}`. 400 with `field: "asset_id"` for an AIR without one of the organisation's assets or an OIR with one, `field: "check"` for `ids`; 409 with `field: "code"` |
+| `GET`/`PATCH`/`DELETE …/information-requirements/{requirement_id}` | As a project's: an `ETag` on `GET`, changed and retired by a manager under `If-Match` |
+| `GET /documents/1.0/projects/{project_id}/organisation` | `{organisation, asset}`, each `null` or `{…_id, name}`, for every member of the project |
+
+Every requirement entry, the project's list and a container's, carries `organisation` and `asset` (`null` for a PIR or
+an EIR). A project's list has its organisation's OIR and its asset's AIR, OIR, AIR, PIR, EIR by code, with `actions:
+[]`: they are changed in the organisation.
+
 ### Geodata (extension)
 
 When the server has the geodata module, the capabilities say so in
@@ -764,6 +785,11 @@ alike; `name` is the full name, `full_name` works as well):
 | `PUT /admin/api/clients/{id}` `{name?, description?, url?, redirect_uris?, disabled?}` | changes a client; disabling revokes its tokens |
 | `POST /admin/api/clients/{id}/rotate-secret` | a new secret, returned once (dangerous) |
 | `POST /admin/api/clients/{id}/revoke` · `DELETE /admin/api/clients/{id}` | revokes every token of the client · deletes the client with its tokens (dangerous) |
+| `GET`/`POST /admin/api/organisations` `{name, description?}` · `GET`/`PATCH /admin/api/organisations/{id}` | organisations with their `members`, `teams`, `assets` and `projects` (with PostgreSQL); 409 with `field: "name"` for a name in use |
+| `DELETE /admin/api/organisations/{id}` | deletes an organisation with its assets, members and teams; 409 while a project or a requirement names it (dangerous) |
+| `PUT /admin/api/organisations/{id}/members/{user_id}` `{role: member\|manager}` · `DELETE …` · `PUT`/`DELETE …/teams/{team_id}` | sets or removes a member, or a team |
+| `POST /admin/api/organisations/{id}/assets` `{name, description?}` · `PATCH /admin/api/assets/{id}` · `DELETE /admin/api/assets/{id}` | creates, changes or deletes an asset; deleting is 409 while a project or a requirement names it (dangerous) |
+| `GET`/`PUT /admin/api/projects/{id}/organisation` `{organisation_id, asset_id?}` | the project's organisation and asset; `null` for both unlinks it; 400 with `field` for an asset that is not the organisation's |
 | `DELETE /admin/api/sessions/{id}` · `DELETE /admin/api/sessions?user=` | ends one session by the `id` of the listing · ends every session and token of a user |
 
 Dangerous operations require a **fresh sign-in**: the token family's
