@@ -170,6 +170,14 @@ CONTAINER_TEMPLATES_OUT = (
 CONTAINER_TEMPLATES_IN = """
 INSERT INTO container_templates SELECT * FROM jsonb_populate_recordset(NULL::container_templates, $1::jsonb)
 """
+DOCUMENT_REVISIONS_OUT = "SELECT to_jsonb(t) AS data FROM document_revisions t ORDER BY t.id OFFSET $1 LIMIT $2"
+DOCUMENT_REVISIONS_IN = """
+INSERT INTO document_revisions SELECT * FROM jsonb_populate_recordset(NULL::document_revisions, $1::jsonb)
+"""
+CONTAINER_JOURNAL_OUT = "SELECT to_jsonb(t) AS data FROM container_journal t ORDER BY t.id OFFSET $1 LIMIT $2"
+CONTAINER_JOURNAL_IN = """
+INSERT INTO container_journal SELECT * FROM jsonb_populate_recordset(NULL::container_journal, $1::jsonb)
+"""
 PROJECT_REPOS_OUT = "SELECT to_jsonb(t) AS data FROM project_repos t ORDER BY t.project_id OFFSET $1 LIMIT $2"
 PROJECT_REPOS_IN = """
 INSERT INTO project_repos SELECT * FROM jsonb_populate_recordset(NULL::project_repos, $1::jsonb)
@@ -219,6 +227,8 @@ TABLES: tuple[Table, ...] = (
     Table("kpl_signing_keys", 14, KPL_SIGNING_KEYS_OUT, KPL_SIGNING_KEYS_IN),
     Table("kpl_signatures", 14, KPL_SIGNATURES_OUT, KPL_SIGNATURES_IN),
     Table("container_templates", 15, CONTAINER_TEMPLATES_OUT, CONTAINER_TEMPLATES_IN),
+    Table("document_revisions", 16, DOCUMENT_REVISIONS_OUT, DOCUMENT_REVISIONS_IN),
+    Table("container_journal", 16, CONTAINER_JOURNAL_OUT, CONTAINER_JOURNAL_IN),
 )
 BY_NAME = {table.name: table for table in TABLES}
 #: Every table at once, for ``restore --force`` and ``seed --reset``, into a database with every migration.
@@ -228,7 +238,8 @@ TRUNCATE users, projects, memberships, teams, team_members, web_sessions, oauth_
          selection_sessions, topics, related_topics, header_files, document_references, comments, viewpoints,
          components, bitmaps, bcf_documents, bcf_events, conversions, validations, proposals, clashes, merges,
          change_set_drafts, audit_events, request_log_entries, sign_in_throttles, project_repos, ifc_copies,
-         project_remotes, project_performers, kpl_properties, kpl_signing_keys, kpl_signatures, container_templates
+         project_remotes, project_performers, kpl_properties, kpl_signing_keys, kpl_signatures, container_templates,
+         document_revisions, container_journal
 CASCADE
 """
 #: The tables of the database's own schema, but those an extension owns (PostGIS's spatial_ref_sys, ADR 0033).

@@ -5,15 +5,21 @@ from the template's code lists (K1, K2), the path as metadata (B-108), and the D
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+import asyncio
+from collections.abc import AsyncIterator, Iterator
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 import pytest
 from fastapi.testclient import TestClient
 
 from opencde.main import create_app
+from opencde.postgres.database import Postgres
+from opencde.postgres.schema import migrate
+from opencde.repos.git import Git
 from opencde.settings import Settings
-from tests.integration.conftest_accounts import World, build_world, login_as
+from tests.integration.conftest import PostgresTarget
+from tests.integration.conftest_accounts import World, build_world, login_as, login_with_scope
 from tests.integration.helpers import Session
 from tests.integration.test_document_base_version import _instructions
 from tests.integration.test_documents_api import upload_file
@@ -107,7 +113,7 @@ def test_containers_are_listed_and_changed_under_the_template(made: tuple[TestCl
 
     url = f"{base}/containers/{first}"
     read = client.get(url, headers=editor.headers)
-    assert read.json()["actions"] == ["update"]
+    assert read.json()["actions"] == ["update", "upload", "share"]
     change = {"fields": {"project": "PRJ", "type": "M", "number": "001"}, "path": "Modeller/Arkitekt/"}
     assert client.patch(url, json=change, headers=editor.headers).status_code == 428, "If-Match is required"
     assert client.patch(url, json=change, headers={**viewer, "If-Match": read.headers["ETag"]}).status_code == 403
@@ -155,3 +161,224 @@ def test_containers_are_listed_and_changed_under_the_template(made: tuple[TestCl
     outsider = login_as(client, world, "outsider").headers
     assert client.get(url, headers=outsider).status_code == 404
     assert client.get(f"{base}/containers/not-a-uuid", headers=viewer).status_code == 404
+
+
+@pytest.fixture
+def with_git(settings: Settings, clean_database: None) -> Iterator[tuple[TestClient, World, Settings]]:
+    on = settings.model_copy(update={"git_enabled": True})
+    world = build_world(on)
+    with TestClient(create_app(on, startup_wait_seconds=30)) as client:
+        yield client, world, on
+
+
+def _uploaded(client: TestClient, session: Session, upload: dict[str, Any], data: bytes) -> dict[str, Any]:
+    (plan,) = upload["documents_to_upload"]
+    return upload_file(client, session, plan, data)
+
+
+def _tags(settings: Settings, project_id: str) -> list[str]:
+    git = Git(settings.data_dir / "git", settings.git_path)
+    return asyncio.run(git.run(git.repository(project_id), "tag", "--list")).decode("ascii").split()
+
+
+@pytest.mark.parametrize("store_kind", ["postgres"], indirect=True)
+def test_a_container_is_created_uploaded_shared_and_published(with_git: tuple[TestClient, World, Settings]) -> None:
+    client, world, settings = with_git
+    manager = login_as(client, world, "manager")
+    editor = login_as(client, world, "editor")
+    viewer = login_as(client, world, "viewer").headers
+    base = f"/documents/1.0/projects/{world.project_id}"
+
+    assert client.post(f"{base}/containers", json={"title": "x"}, headers=viewer).status_code == 403
+    body = {"title": "Notes", "path": "/Text", "file": {"file_name": "notes.txt", "size_in_bytes": 3}}
+    made = client.post(f"{base}/containers", json=body, headers=editor.headers)
+    assert made.status_code == 201, made.text
+    container = made.json()["container"]
+    url = made.headers["Location"].removeprefix("http://testserver")
+    assert container["revision"]["state"] == "wip" and container["revision"]["number"] == 1
+    assert container["latest_version"] is None and container["team"] is None, "a project without teams"
+    version = _uploaded(client, editor, made.json()["upload"], b"one")
+    assert version["version_index"] == 1
+
+    read = client.get(url, headers=editor.headers)
+    assert read.json()["actions"] == ["update", "upload", "share"]
+    move = f"{url}/transitions"
+    assert client.post(move, json={"to": "shared"}, headers=editor.headers).status_code == 428
+    too_early = client.post(
+        move, json={"to": "published"}, headers={**manager.headers, "If-Match": read.headers["ETag"]}
+    )
+    assert too_early.status_code == 409 and too_early.json()["state"] == "wip", too_early.text
+    rejected = client.post(
+        move,
+        json={"to": "shared", "outcome": "rejected", "reason": "The title block is missing"},
+        headers={**editor.headers, "If-Match": read.headers["ETag"]},
+    )
+    assert rejected.status_code == 200 and rejected.json()["revision"]["state"] == "wip"
+    shared = client.post(
+        move, json={"to": "shared", "status": "S1"}, headers={**editor.headers, "If-Match": rejected.headers["ETag"]}
+    )
+    assert shared.status_code == 200, shared.text
+    assert shared.json()["revision"] == {**shared.json()["revision"], "code": "P01", "status": "S1", "state": "shared"}
+    assert shared.json()["actions"] == ["update", "upload", "revise"], "an editor does not publish"
+    refused = client.post(
+        move, json={"to": "published"}, headers={**editor.headers, "If-Match": shared.headers["ETag"]}
+    )
+    assert refused.status_code == 403
+
+    # A version of a shared revision opens a new one in wip; the shared one stays as it was (K10).
+    next_upload = client.post(
+        f"{url}/versions", json={"file": {"file_name": "notes.txt", "size_in_bytes": 3}}, headers=editor.headers
+    )
+    assert next_upload.status_code == 428
+    next_upload = client.post(
+        f"{url}/versions",
+        json={"file": {"file_name": "notes.txt", "size_in_bytes": 3}, "base_version_index": 1},
+        headers={**editor.headers, "If-Match": shared.headers["ETag"]},
+    )
+    assert next_upload.status_code == 200 and next_upload.headers["ETag"] == shared.headers["ETag"], next_upload.text
+    assert _uploaded(client, editor, next_upload.json()["upload"], b"two")["version_index"] == 2
+    revised = client.get(url, headers=manager.headers)
+    assert revised.json()["revision"]["number"] == 2 and revised.json()["revision"]["state"] == "wip"
+    shared = client.post(move, json={"to": "shared"}, headers={**editor.headers, "If-Match": revised.headers["ETag"]})
+    assert shared.json()["revision"]["code"] == "P02"
+    etag = client.get(url, headers=manager.headers).headers["ETag"]
+    published = client.post(
+        move,
+        json={"to": "published", "reason": "Approved by the client"},
+        headers={**manager.headers, "If-Match": etag},
+    )
+    assert published.status_code == 200, published.text
+    assert published.json()["revision"]["code"] == "C01" and published.json()["revision"]["state"] == "published"
+
+    revisions = client.get(f"{url}/revisions", headers=viewer)
+    assert [(r["number"], r["code"], r["state"], r["version_indexes"]) for r in revisions.json()] == [
+        (1, "P01", "shared", [1]),
+        (2, "C01", "published", [2]),
+    ]
+    journal = client.get(f"{url}/journal", headers=viewer).json()
+    assert [(j["action"], j["from_state"], j["to_state"], j["code"]) for j in journal] == [
+        ("created", None, "wip", None),
+        ("rejected", "wip", "shared", None),
+        ("transition", "wip", "shared", "P01"),
+        ("opened", "shared", "wip", None),
+        ("transition", "wip", "shared", "P02"),
+        ("transition", "shared", "published", "C01"),
+    ]
+    assert journal[1]["reason"] == "The title block is missing" and journal[0]["username"] == "editor"
+    assert journal[-1]["tag"] == f"containers/{container['document_id']}/C01-published" and journal[-1]["commit"]
+    assert sorted(_tags(settings, world.project_id)) == sorted(
+        f"containers/{container['document_id']}/{name}" for name in ("P01-shared", "P02-shared", "C01-published")
+    ), "an annotated tag on each shared and published version's commit (F238 a)"
+
+    etag = client.get(url, headers=editor.headers).headers["ETag"]
+    reopened = client.post(move, json={"to": "wip"}, headers={**editor.headers, "If-Match": etag})
+    assert reopened.json()["revision"]["number"] == 3 and reopened.json()["actions"] == ["update", "upload"]
+    empty = client.post(move, json={"to": "shared"}, headers={**editor.headers, "If-Match": reopened.headers["ETag"]})
+    assert empty.status_code == 409, "a revision without a version is not shared"
+
+    outsider = login_as(client, world, "outsider").headers
+    for address in (f"{url}/revisions", f"{url}/journal"):
+        assert client.get(address, headers=outsider).status_code == 404
+
+
+@pytest.mark.parametrize("store_kind", ["postgres"], indirect=True)
+def test_a_publication_publishes_the_containers_revision(made: tuple[TestClient, World]) -> None:
+    client, world = made
+    manager = login_as(client, world, "manager")
+    editor = login_as(client, world, "editor")
+    web_sign_in(client, world, "editor")
+    document = _document(client, world, editor, "plan.pdf")
+    url = f"/documents/1.0/projects/{world.project_id}/containers/{document}"
+    assert client.get(url, headers=editor.headers).json()["revision"]["state"] == "wip", "a new document is in wip"
+    published = client.post(f"/documents/1.0/documents/{document}/versions/1/publication", headers=manager.headers)
+    assert published.status_code == 201, published.text
+    container = client.get(url, headers=editor.headers).json()
+    assert (container["revision"]["code"], container["revision"]["state"]) == ("C01", "published")
+    journal = client.get(f"{url}/journal", headers=editor.headers).json()
+    assert [(j["to_state"], j["reason"], j["tag"]) for j in journal[1:]] == [
+        ("shared", "publication", None),
+        ("published", "publication", None),
+    ], "through shared; no tag without the repositories"
+
+
+@pytest.mark.parametrize("store_kind", ["postgres"], indirect=True)
+def test_a_new_containers_team_is_the_uploaders_one(made: tuple[TestClient, World]) -> None:
+    client, world = made
+    manager = login_as(client, world, "manager")
+    editor = login_as(client, world, "editor")
+    web_sign_in(client, world, "editor")
+    ids = _document(client, world, editor, "walls.ids")
+    administrator = login_with_scope(client, world, "manager", "profile bcf project")
+    teams = f"/manage/1.0/projects/{world.project_id}/teams"
+    walls = {"name": "Walls", "responsible": "editor", "members": [], "ids_document_id": ids}
+    first = client.post(teams, json=walls, headers=administrator.headers).json()["team_id"]
+    base = f"/documents/1.0/projects/{world.project_id}/containers"
+    mine = client.post(base, json={"title": "A"}, headers=editor.headers)
+    assert mine.status_code == 201 and mine.json()["container"]["team"]["team_id"] == first, mine.text
+    nobody = client.post(base, json={"title": "B"}, headers=manager.headers)
+    assert nobody.status_code == 400 and "team_id" in nobody.json()["message"], "a manager in no team names one"
+    named = client.post(base, json={"title": "B", "team_id": first}, headers=manager.headers)
+    assert named.status_code == 201
+    roofs = {**walls, "name": "Roofs"}
+    second = client.post(teams, json=roofs, headers=administrator.headers).json()["team_id"]
+    assert client.post(base, json={"title": "C"}, headers=editor.headers).status_code == 400, "in two teams"
+    assert client.post(base, json={"title": "C", "team_id": second}, headers=editor.headers).status_code == 201
+
+
+@pytest.fixture
+async def at_fifteen(pg: Postgres, postgres_target: PostgresTarget) -> AsyncIterator[Postgres]:
+    """A new database beside the session's, migrated up to 0015: a server from before the revisions."""
+    await pg.execute("CREATE DATABASE before_revisions")
+    parts = urlsplit(postgres_target.url)
+    url = urlunsplit(parts._replace(path="/before_revisions"))
+    older = Postgres(url, postgres_target.password, connect_timeout_seconds=10)
+    try:
+        await migrate(older, until=15)
+        yield older
+    finally:
+        await older.close()
+        await pg.execute("DROP DATABASE before_revisions")
+
+
+VERSION_ROW = """
+INSERT INTO document_versions (id, document_id, version_index, version_number, creation_date, title, file_name,
+                               size_in_bytes, sha256, storage_key, author)
+VALUES ($1, $2, $3::integer, $5, $4, 't', 'a.txt', 1, 'x', 'k', 'a')
+"""
+
+
+async def test_the_documents_there_become_shared_or_published(at_fifteen: Postgres) -> None:
+    """F234 a: every document with versions gets one revision holding them, published where one was published."""
+    when = "2026-12-01T00:00:00.000Z"
+    await at_fifteen.execute("INSERT INTO projects (project_id, name, created_at) VALUES ('p', 'P', $1)", when)
+    for document_id in ("shared", "published", "empty"):
+        await at_fifteen.execute(
+            "INSERT INTO documents (document_id, project_id, title, created_at, latest_index) VALUES ($1, 'p', 't', $2, 2)",
+            document_id,
+            when,
+        )
+    for document_id in ("shared", "published"):
+        for index in (1, 2):
+            await at_fifteen.execute(VERSION_ROW, f"{document_id}-{index}", document_id, index, when, str(index))
+    await at_fifteen.execute(
+        "INSERT INTO publications (id, version_id, storage_key, file_name, size_in_bytes, sha256, published_at,"
+        " published_by) VALUES ('pub', 'published-1', 'k', 'a.zip', 1, 'x', $1, 'm')",
+        when,
+    )
+    await migrate(at_fifteen)
+    revisions = await at_fifteen.run(
+        "SELECT document_id, number, code, state FROM document_revisions ORDER BY document_id"
+    )
+    assert [(r["document_id"], r["number"], r["code"], r["state"]) for r in revisions] == [
+        ("published", 1, "C01", "published"),
+        ("shared", 1, "P01", "shared"),
+    ], "an empty document gets its first revision with its first version"
+    held = await at_fifteen.run(
+        "SELECT v.id FROM document_versions v JOIN document_revisions r ON r.id = v.revision_id ORDER BY v.id"
+    )
+    assert [row["id"] for row in held] == ["published-1", "published-2", "shared-1", "shared-2"]
+    journal = await at_fifteen.run("SELECT document_id, seq, action, to_state FROM container_journal ORDER BY 1")
+    assert [(j["document_id"], j["seq"], j["action"], j["to_state"]) for j in journal] == [
+        ("published", 1, "migrated", "published"),
+        ("shared", 1, "migrated", "shared"),
+    ]

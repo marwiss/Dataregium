@@ -96,8 +96,17 @@ def capabilities(settings: Settings) -> dict[str, Any]:
             "containers": (
                 {
                     "enabled": True,
-                    "parts": ["list", "template", "update"],
-                    "states": [],
+                    "parts": [
+                        "list",
+                        "template",
+                        "update",
+                        "create",
+                        "versions",
+                        "transitions",
+                        "revisions",
+                        "journal",
+                    ],
+                    "states": ["wip", "shared", "published"],
                     "team_visibility": False,
                     "list_url": "/documents/1.0/projects/{project_id}/containers",
                     "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}",

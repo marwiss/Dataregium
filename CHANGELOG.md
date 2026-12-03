@@ -23,6 +23,13 @@ are in the commit history.
   type, classification and team with pages and an ETag, and a container's identifier, title, description, type,
   classification and path changed under `If-Match`. The Documents API 1.0 is unchanged. The capabilities name it
   under `extensions.containers` with the parts that are built.
+- The information containers' revisions: a container is created with the Documents API's part instructions for its
+  first version, with the user's own token; a version goes into the revision in work in progress, or opens a new one
+  after a shared or published revision; a revision is shared after review and published after approval, with its
+  code by the project's rule (P01, C01), an outcome and a reason, and an annotated tag on the version's commit; the
+  journal says who moved it and when, for every member. The publication publishes the container's revision with it.
+  Migration 0016 makes every document's versions one shared revision, or a published one where a version was
+  published.
 
 ## 0.4.0 — 2026-11-30
 

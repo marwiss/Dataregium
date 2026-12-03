@@ -27,7 +27,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from opencde.accounts.roles import Role, at_least
 from opencde.auth.dependencies import DocumentsPrincipal
 from opencde.bcf.binary import file_response
-from opencde.deps import SettingsDep, StorageDep, UsersDep, client_ip
+from opencde.deps import PostgresDep, SettingsDep, StorageDep, UsersDep, client_ip
+from opencde.documents import revisions
 from opencde.documents.links import api_base, publication_url
 from opencde.ids import is_uuid, new_id, normalize_guid
 from opencde.repos.deps import GitDep
@@ -139,6 +140,7 @@ async def publish_version(
     storage: StorageDep,
     settings: SettingsDep,
     git: GitDep,
+    postgres: PostgresDep,
     body: PublicationPOST | None = None,
 ) -> Publication:
     """A `manager` publishes the version: the server keeps its file as one archive, `.ifczip` for an IFC file and
@@ -182,15 +184,19 @@ async def publish_version(
         "ip": client_ip(request),
         "details": {"document_id": record.document_id, "version_index": record.version_index},
     }
+    tags: list[revisions.Tagging] | None = [] if git is not None else None
     if not await documents.publish(
         user_id=principal.user_id,
         document_id=record.document_id,
         version_index=record.version_index,
         publication=published,
         audit_event=event,
+        tags=tags,
     ):
         storage.delete(key)  # another request published it meanwhile
         raise HTTPException(409, "This version is published already")
+    if tags and postgres is not None:  # the container's revision is published with it (ADR 0035, F238 a)
+        await revisions.tag(git, postgres, tags, principal.username, principal.user_id)
     return _answer(published, publication_url(api_base(settings), record.document_id, record.version_index))
 
 

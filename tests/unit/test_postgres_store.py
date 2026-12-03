@@ -24,6 +24,7 @@ from opencde.auth import pkce
 from opencde.auth.dependencies import get_tokens
 from opencde.bcf.schemas import CommentPOST, TopicPOST
 from opencde.deps import get_clients, get_projects, get_users
+from opencde.documents import revisions
 from opencde.graph.cleanup import ExpiryCleaner
 from opencde.ids import hash_secret
 from opencde.logging import REDACTED
@@ -209,6 +210,7 @@ def test_the_migrations_are_numbered_from_one_without_gaps(tmp_path: Path) -> No
         (13, "0013_performers"),
         (14, "0014_kpl"),
         (15, "0015_containers"),
+        (16, "0016_container_revisions"),
     ], "every area's, in order"
     for names, words in ((["0001_a.sql", "0003_c.sql"], "without gaps"), (["1_a.sql"], "NNNN_name.sql")):
         folder = tmp_path / names[0]
@@ -912,7 +914,20 @@ def _created(query: str, args: tuple[Any, ...]) -> Any:
         return {"index": 4 if query == documents.DOCUMENT_NEXT else 1}
     if query == documents.VERSION_INSERT:
         return {**VERSION_ROW, "document_id": args[1], "id": args[2], "version_index": args[4], "metadata": args[12]}
+    if query == revisions.REVISION_INSERT:
+        return {"id": args[0], "number": 1, "code": None, "status": None, "state": "wip"}
     return None
+
+
+#: A version's container gets its first revision, in wip, when it has none (ADR 0035).
+FIRST_REVISION = [
+    revisions.DOCUMENT_LOCK,
+    revisions.UNREVISED,
+    revisions.LATEST,
+    revisions.REVISION_INSERT,
+    revisions.JOURNAL_ADD,
+    revisions.VERSION_REVISION,
+]
 
 
 async def test_a_version_is_made_in_one_transaction_with_the_next_index_and_its_lineage() -> None:
@@ -929,6 +944,7 @@ async def test_a_version_is_made_in_one_transaction_with_the_next_index_and_its_
         documents.DOCUMENT_INSERT,
         documents.VERSION_INSERT,
         documents.DOCUMENT_MAX_STEP_ID,
+        *FIRST_REVISION,
     ], "the document's highest STEP id is read back with the version, also when the version brings none"
     assert record.document_id == "d-9" and record.version_index == 1 and record.metadata[0]["name"] == "file_name"
     made = fake.statements[1][1]
@@ -943,6 +959,7 @@ async def test_a_version_is_made_in_one_transaction_with_the_next_index_and_its_
         documents.DOCUMENT_NEXT,
         documents.VERSION_INSERT,
         documents.DOCUMENT_MAX_STEP_ID,
+        *FIRST_REVISION,
     ]
     assert fake.statements[0][1] == ("p-1", "d-9", "Plan") and record.version_index == 4
     assert fake.statements[1][1][13:] == (3, "manager", "t-1", "x", None)
@@ -968,7 +985,8 @@ async def test_a_version_is_published_once_and_audited_with_it_in_one_transactio
         user_id="u-1", document_id="d-1", version_index=1, publication=PUBLISHED, audit_event=event
     )
     assert fake.transactions == 1
-    (publish, published), (recorded, args) = fake.statements
+    (publish, published), (recorded, args), (container, _) = fake.statements
+    assert container == documents.DOCUMENT_PROJECT, "then its container's revision, when it has one (ADR 0035)"
     assert (publish, published) == (documents.PUBLISH, ("u-1", "d-1", 1, *PUBLISHED.values(), None, None))
     assert recorded == logbook.AUDIT_INSERT and args[1] == "documents.publish" and args[3] == "u-1"
     assert json.loads(args[6]) == {"token": REDACTED}, "masked as every event is"

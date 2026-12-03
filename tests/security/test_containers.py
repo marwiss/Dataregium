@@ -14,6 +14,7 @@ from pydantic import ValidationError
 from opencde.documents import containers
 from opencde.documents.containers import Template, TemplateError
 from opencde.main import create_app
+from opencde.repos.git import Git, Person
 from tests.conftest import test_settings as make_settings
 
 pytestmark = pytest.mark.security
@@ -46,3 +47,13 @@ def test_the_routes_need_postgresql(tmp_path: Path) -> None:
         assert client.get("/.well-known/dataregium").json()["extensions"]["containers"] == {"enabled": False}
         url = f"/documents/1.0/projects/{'0' * 32}/containers"
         assert client.get(url).status_code == 401, "a token first, whatever the store"
+
+
+async def test_a_tag_is_named_by_the_server_alone(tmp_path: Path) -> None:
+    """A container's tag name is checked again where git is called, so that no option or ref of a client's reaches
+    it (F238 a)."""
+    git = Git(tmp_path)
+    person = Person("a", "a@users.invalid", "2026-12-03T00:00:00Z")
+    for hostile in ("--delete", "containers/../main", "refs/heads/main", "containers/x/P01-shared"):
+        with pytest.raises(ValueError, match="named by the server"):
+            await git.tag(tmp_path / "r.git", hostile, "0" * 40, "m", person)

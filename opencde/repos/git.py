@@ -294,6 +294,20 @@ class Git:
         """Point a ref at ``new`` only while it still names ``old`` (none: while it does not exist)."""
         await self.run(repository, "update-ref", name, new, old or ZERO)
 
+    async def tag(self, repository: Path, name: str, commit: str, message: str, tagger: Person) -> None:
+        """An annotated tag ``name`` on ``commit`` (an information container's revision, ADR 0035, F238 a). The name
+        is the server's own; a tag that is there already is left as it is, as a repeated move names the same."""
+        if not re.fullmatch(r"containers/[0-9a-f-]{36}/[A-Z]{1,3}[0-9]{1,6}-(shared|published)", name):
+            raise ValueError("a container's tag is named by the server")
+        if await self.ref(repository, f"refs/tags/{name}") is not None:
+            return
+        extra = {
+            "GIT_COMMITTER_NAME": tagger.name,
+            "GIT_COMMITTER_EMAIL": tagger.email,
+            "GIT_COMMITTER_DATE": tagger.date,
+        }
+        await self.run(repository, "tag", "-a", "-F", "-", name, commit, stdin=message.encode("utf-8"), extra=extra)
+
     async def delete_ref(self, repository: Path, name: str, old: str) -> None:
         """Take a ref away while it still names ``old``; its commits stay while another ref reaches them."""
         await self.run(repository, "update-ref", "-d", name, old)

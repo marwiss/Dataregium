@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Header, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -28,12 +28,16 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from opencde import audit
 from opencde.accounts.roles import Role, may_upload
 from opencde.auth.dependencies import DocumentsPrincipal
-from opencde.deps import AuditLogDep, PostgresDep, SettingsDep, UsersDep, client_ip
-from opencde.documents import containers
+from opencde.deps import AuditLogDep, PostgresDep, SettingsDep, StorageDep, UsersDep, client_ip
+from opencde.documents import containers, revisions
 from opencde.documents.containers import Template, TemplateError
-from opencde.errors import CODE_CONFLICT, CODE_VALIDATION, ApiError
-from opencde.ids import is_uuid, normalize_guid
+from opencde.documents.routes_api import plan_upload
+from opencde.documents.schemas import MAX_MESSAGE, MAX_NAME, UploadFileDetail, UploadFileDetails
+from opencde.errors import CODE_CONFLICT, CODE_UPLOAD_TOO_LARGE, CODE_VALIDATION, ApiError
+from opencde.ids import is_uuid, new_id, normalize_guid
 from opencde.postgres.database import Postgres, Tx
+from opencde.repos.deps import GitDep
+from opencde.store.documents.sessions import STATE_METADATA, UploadSessionsDep
 from opencde.store.oauth2.tokens import Principal
 from opencde.store.protocols import UserStore
 from opencde.timeutil import now_iso
@@ -58,7 +62,9 @@ RETURNING etag
 CONTAINERS = """
 SELECT d.document_id, d.title, d.information_id, d.fields, d.description, d.container_type, d.classification,
        coalesce(d.path, '/') AS path, d.team_id, t.name AS team_name, v.version_index, v.commit, v.file_name,
-       v.size_in_bytes, v.sha256, count(*) OVER () AS total
+       v.size_in_bytes, v.sha256, r.id AS revision_id, r.number AS revision_number, r.code AS revision_code,
+       r.status AS revision_status, r.state AS revision_state, r.versions AS revision_versions,
+       count(*) OVER () AS total
 FROM documents d
 JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
 LEFT JOIN teams t ON t.id = d.team_id
@@ -66,6 +72,11 @@ LEFT JOIN LATERAL (
     SELECT x.version_index, x.commit, x.file_name, x.size_in_bytes, x.sha256 FROM document_versions x
     WHERE x.document_id = d.document_id ORDER BY x.version_index DESC LIMIT 1
 ) v ON true
+LEFT JOIN LATERAL (
+    SELECT y.id, y.number, y.code, y.status, y.state,
+           (SELECT count(*) FROM document_versions z WHERE z.revision_id = y.id) AS versions
+    FROM document_revisions y WHERE y.document_id = d.document_id ORDER BY y.number DESC LIMIT 1
+) r ON true
 WHERE d.project_id = $2
   AND ($3 = '/' OR coalesce(d.path, '/') = $3 OR starts_with(coalesce(d.path, '/'), $3 || '/'))
   AND ($4::text IS NULL OR d.container_type = $4)
@@ -110,18 +121,21 @@ class TemplatePUT(BaseModel):
         return self
 
 
-class ContainerPATCH(BaseModel):
-    """The fields to change; what is left out stays. ``null`` clears an optional field."""
-
+class _Metadata(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     fields: dict[str, str] | None = Field(None, max_length=containers.MAX_FIELDS)
-    title: str | None = Field(None, min_length=1, max_length=containers.TITLE, pattern=r"^[^\x00-\x1f\x7f]+$")
     description: str | None = Field(None, max_length=4000)
     container_type: str | None = Field(None, max_length=40)
     classification: str | None = Field(None, max_length=60)
     path: str | None = Field(None, max_length=containers.PATH)
     team_id: str | None = Field(None, max_length=64)
+
+
+class ContainerPATCH(_Metadata):
+    """The fields to change; what is left out stays. ``null`` clears an optional field."""
+
+    title: str | None = Field(None, min_length=1, max_length=containers.TITLE, pattern=r"^[^\x00-\x1f\x7f]+$")
 
 
 def _database(postgres: Postgres | None) -> Postgres:
@@ -158,7 +172,29 @@ async def _template(postgres: Postgres | Tx, project_id: str) -> tuple[Template,
     return Template.model_validate(row["body"]), row["etag"]
 
 
+def _actions(role: Role, revision: dict[str, Any] | None, versions: int) -> list[str]:
+    """What the caller may do with the container now (K8 by role; by team in step c)."""
+    state = revision["state"] if revision else None
+    found = ["update", "upload"] if may_upload(role) else []
+    if may_upload(role) and state == revisions.WIP and versions:
+        found.append("share")
+    if role is Role.MANAGER and state == revisions.SHARED:
+        found.append("publish")
+    if may_upload(role) and state in (revisions.SHARED, revisions.PUBLISHED):
+        found.append("revise")
+    return found
+
+
 def _container(row: dict[str, Any], base: str, role: Role) -> dict[str, Any]:
+    revision = None
+    if row["revision_id"] is not None:
+        revision = {
+            "revision_id": row["revision_id"],
+            "number": row["revision_number"],
+            "code": row["revision_code"],
+            "status": row["revision_status"],
+            "state": row["revision_state"],
+        }
     latest = None
     if row["version_index"] is not None:
         latest = {
@@ -177,7 +213,8 @@ def _container(row: dict[str, Any], base: str, role: Role) -> dict[str, Any]:
         "path": row["path"],
         "team": {"team_id": row["team_id"], "name": row["team_name"]} if row["team_id"] else None,
         "latest_version": latest,
-        "actions": ["update"] if may_upload(role) else [],
+        "revision": revision,
+        "actions": _actions(role, revision, int(row["revision_versions"] or 0)),
         "links": {"document_versions": f"{base}/documents/{row['document_id']}/versions"},
     }
 
@@ -313,7 +350,7 @@ async def container_get(
     return found
 
 
-def _checked(template: Template, current: dict[str, Any], body: ContainerPATCH) -> dict[str, Any]:
+def _checked(template: Template, current: dict[str, Any], body: ContainerPATCH | ContainerPOST) -> dict[str, Any]:
     """The container's columns after the change, the given ones held to the template; a TemplateError names what is
     wrong. What is left out stays as it is, also when the template has changed since it was set."""
     given = body.model_dump(exclude_unset=True)
@@ -436,3 +473,416 @@ async def container_patch(
     found = await _one(database, principal, pid, did, role, base)
     response.headers["ETag"] = _etag(found)
     return found
+
+
+# -- step b: creating, uploading, moving and the journal (K6, K7, K10 to K13; F237 b, F238 a) ---------------------
+
+CONTAINER_INSERT = """
+INSERT INTO documents (document_id, project_id, title, created_at, latest_index, information_id, fields, description,
+                       container_type, classification, path, team_id)
+SELECT $1, p.project_id, $3, $4, 0, $5, $6::jsonb, $7, $8, $9, $10, $11 FROM projects p WHERE p.project_id = $2
+RETURNING document_id
+"""
+#: The teams of the project a user is in, as a member or as the responsible.
+TEAMS_OF_MEMBER = """
+SELECT t.id FROM teams t
+WHERE t.project_id = $1
+  AND (t.responsible_user_id = $2 OR EXISTS (SELECT 1 FROM team_members tm WHERE tm.team_id = t.id AND tm.user_id = $2))
+ORDER BY t.id COLLATE "C"
+"""
+TEAMS_IN_PROJECT = "SELECT count(*) AS n FROM teams WHERE project_id = $1"
+REVISIONS = """
+SELECT r.id AS revision_id, r.number, r.code, r.status, r.state, r.created_at, r.created_by, r.changed_at, r.changed_by,
+       coalesce(array_agg(v.version_index ORDER BY v.version_index) FILTER (WHERE v.version_index IS NOT NULL),
+                '{}'::integer[]) AS version_indexes
+FROM documents d
+JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
+JOIN document_revisions r ON r.document_id = d.document_id
+LEFT JOIN document_versions v ON v.revision_id = r.id
+WHERE d.project_id = $2 AND d.document_id = $3
+GROUP BY r.id
+ORDER BY r.number
+"""
+JOURNAL = """
+SELECT j.at, j.username, j.action, j.from_state, j.to_state, j.revision_number, j.code, j.status, j.outcome, j.reason,
+       j.version_index, j.commit, j.tag
+FROM documents d
+JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
+JOIN container_journal j ON j.document_id = d.document_id
+WHERE d.project_id = $2 AND d.document_id = $3
+ORDER BY j.seq
+LIMIT $4 OFFSET $5
+"""
+REASON = 2000
+FILE_ID = "file"  # the session_file_id of a container's one file
+
+
+class FileGiven(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    file_name: str = Field(min_length=1, max_length=MAX_NAME, pattern=r"^[^\x00-\x1f\x7f]+$")
+    size_in_bytes: int = Field(ge=1)
+
+
+class ContainerPOST(_Metadata):
+    """A new container: its metadata as in a change, a title, and the file of its first version if it has one."""
+
+    title: str = Field(min_length=1, max_length=containers.TITLE, pattern=r"^[^\x00-\x1f\x7f]+$")
+    file: FileGiven | None = None
+    message: str | None = Field(None, max_length=MAX_MESSAGE)
+
+
+class VersionPOST(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    file: FileGiven
+    base_version_index: int | None = Field(None, ge=1, le=1_000_000_000)
+    message: str | None = Field(None, max_length=MAX_MESSAGE)
+
+
+class TransitionPOST(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    to: Literal["wip", "shared", "published"]
+    outcome: Literal["approved", "rejected"] = "approved"
+    reason: str | None = Field(None, max_length=REASON)
+    status: str | None = Field(None, pattern=containers.CODE)
+
+
+async def _team(database: Postgres, pid: str, user_id: str, given: str | None, role: Role) -> str | None:
+    """The new container's team (F235 a): the one named, by a member of it or a manager; else the uploader's one
+    team; a project without teams has none. 400 when it cannot be told."""
+    if given is not None:
+        if await database.one(TEAM_OF_PROJECT, given, pid) is None:
+            raise _invalid("the project has no such team")
+        mine = [row["id"] for row in await database.run(TEAMS_OF_MEMBER, pid, user_id)]
+        if role is not Role.MANAGER and given not in mine:
+            raise HTTPException(403, "Only a manager gives a container to a team the uploader is not in")
+        return given
+    if not int((await database.one(TEAMS_IN_PROJECT, pid) or {"n": 0})["n"]):
+        return None
+    mine = [row["id"] for row in await database.run(TEAMS_OF_MEMBER, pid, user_id)]
+    if len(mine) != 1:
+        raise _invalid("name the container's team with team_id: you are in " + ("no team" if not mine else "several"))
+    return mine[0]
+
+
+async def _upload(
+    principal: Principal,
+    pid: str,
+    container: dict[str, Any],
+    file: FileGiven,
+    *,
+    sessions: UploadSessionsDep,
+    storage: StorageDep,
+    settings: Any,
+    base_version_index: int | None,
+    message: str | None,
+) -> dict[str, Any]:
+    """The Documents API's part instructions for the container's next version, with the user's own token and without
+    the browser step (F237 b); the completion makes the version, merging or answering 412 as the API does."""
+    if file.size_in_bytes > settings.max_upload_bytes:
+        raise ApiError(
+            413, f"The file exceeds the maximum of {settings.max_upload_bytes} bytes", code=CODE_UPLOAD_TOO_LARGE
+        )
+    latest = container["latest_version"]
+    if base_version_index is not None and latest is None:
+        raise _invalid("base_version_index needs a version to build on")
+    entry = {
+        "session_file_id": FILE_ID,
+        "file_name": file.file_name,
+        "document_id": container["document_id"],
+        "existing_title": container["title"],
+        "title": container["title"],
+        "version_number": str((latest["version_index"] if latest else 0) + 1),
+        "size_in_bytes": None,
+        "state": "pending",
+        "version_index": None,
+        "base_version_index": base_version_index,
+        "message": message,
+        "project_id": pid,
+    }
+    session_id, _ = await sessions.create(
+        user_id=principal.user_id,
+        username=principal.username,
+        callback_url="",
+        callback_expires_in=settings.documents_session_ttl_seconds,
+        server_context=None,
+        files=[entry],
+    )
+    await sessions.update(session_id, state=STATE_METADATA, project_id=pid, files=[entry])
+    session = await sessions.by_id(session_id)
+    if session is None:
+        raise HTTPException(500, "The upload session was not kept")
+    details = UploadFileDetails(files=[UploadFileDetail(session_file_id=FILE_ID, size_in_bytes=file.size_in_bytes)])
+    planned = await plan_upload(session, details, sessions, storage, settings)
+    return planned.model_dump(exclude_none=True)
+
+
+async def _held(
+    database: Postgres, principal: Principal, pid: str, document_id: str, role: Role, base: str, if_match: str | None
+) -> dict[str, Any]:
+    """The container as the caller read it: 428 without If-Match, 412 when it has changed since."""
+    current = await _one(database, principal, pid, document_id, role, base)
+    if if_match is None:
+        raise HTTPException(428, "Send If-Match with the container's ETag")
+    if if_match != _etag(current):
+        raise HTTPException(412, "The container has changed since it was read")
+    return current
+
+
+@router.post(
+    "/projects/{project_id}/containers",
+    summary="Information containers (extension): create one",
+    status_code=201,
+)
+async def container_post(
+    request: Request,
+    principal: DocumentsPrincipal,
+    project_id: ProjectId,
+    body: ContainerPOST,
+    users: UsersDep,
+    postgres: PostgresDep,
+    settings: SettingsDep,
+    sessions: UploadSessionsDep,
+    storage: StorageDep,
+    audit_log: AuditLogDep,
+    response: Response,
+) -> dict[str, Any]:
+    """An editor or a manager creates a container with its first revision in wip. With ``file`` the answer has the
+    Documents API's instructions to upload its first version in parts; without, the container is empty until one is
+    uploaded (``…/versions``). The team is the uploader's one team, or ``team_id`` (F235 a)."""
+    database = _database(postgres)
+    pid, role = await _role(users, principal, project_id)
+    if not may_upload(role):
+        raise HTTPException(403, "Your role does not add containers to the project")
+    template, _ = await _template(database, pid)
+    empty = {
+        "fields": {},
+        "information_id": None,
+        "title": body.title,
+        "description": "",
+        "container_type": None,
+        "classification": None,
+        "path": "/",
+        "team": None,
+    }
+    try:
+        wanted = _checked(template, empty, body)
+    except TemplateError as exc:
+        raise _invalid(str(exc)) from None
+    team_id = await _team(database, pid, principal.user_id, body.team_id, role)
+    did = new_id()
+
+    async def work(tx: Tx) -> None:
+        if wanted["information_id"] is not None and await tx.one(IDENTIFIER_TAKEN, pid, wanted["information_id"], did):
+            raise ApiError(409, "Another container has this information identifier", code=CODE_CONFLICT)
+        made = await tx.one(
+            CONTAINER_INSERT,
+            did,
+            pid,
+            wanted["title"],
+            now_iso(),
+            wanted["information_id"],
+            wanted["fields"],
+            wanted["description"],
+            wanted["container_type"],
+            wanted["classification"],
+            wanted["path"],
+            team_id,
+        )
+        if made is None:
+            raise HTTPException(404, "Project not found")
+        await revisions.opened(tx, did, principal.username, created=True)
+
+    await _write(database, work)
+    await audit.record(
+        audit_log,
+        "containers.create",
+        actor=principal.user_id,
+        client_id=principal.client_id,
+        ip=client_ip(request),
+        details={"project_id": pid, "document_id": did},
+    )
+    base = _base(settings)
+    found = await _one(database, principal, pid, did, role, base)
+    answer: dict[str, Any] = {"container": found}
+    if body.file is not None:
+        answer["upload"] = await _upload(
+            principal,
+            pid,
+            found,
+            body.file,
+            sessions=sessions,
+            storage=storage,
+            settings=settings,
+            base_version_index=None,
+            message=body.message,
+        )
+    response.headers["Location"] = f"{base}/projects/{pid}/containers/{did}"
+    response.headers["ETag"] = _etag(found)
+    return answer
+
+
+async def _write(database: Postgres, work: Any) -> None:
+    try:
+        await database.write(work)
+    except Exception as exc:  # two writes at once to the same identifier: the unique index decides
+        if not any(kind.__name__ == "UniqueViolationError" for kind in type(exc).__mro__):
+            raise
+        raise ApiError(409, "Another container has this information identifier", code=CODE_CONFLICT) from None
+
+
+@router.post(
+    "/projects/{project_id}/containers/{document_id}/versions",
+    summary="Information containers (extension): upload its next version",
+)
+async def container_version(
+    principal: DocumentsPrincipal,
+    project_id: ProjectId,
+    document_id: DocumentId,
+    body: VersionPOST,
+    users: UsersDep,
+    postgres: PostgresDep,
+    settings: SettingsDep,
+    sessions: UploadSessionsDep,
+    storage: StorageDep,
+    response: Response,
+    if_match: Annotated[str | None, Header(alias="If-Match", max_length=100)] = None,
+) -> dict[str, Any]:
+    """The Documents API's instructions to upload the container's next version in parts with the caller's token. The
+    version goes into the revision in wip, or opens one after a shared or published revision (K10)."""
+    database = _database(postgres)
+    pid, role = await _role(users, principal, project_id)
+    current = await _held(database, principal, pid, document_id, role, _base(settings), if_match)
+    if not may_upload(role):
+        raise HTTPException(403, "Your role does not add versions to the project's containers")
+    upload = await _upload(
+        principal,
+        pid,
+        current,
+        body.file,
+        sessions=sessions,
+        storage=storage,
+        settings=settings,
+        base_version_index=body.base_version_index,
+        message=body.message,
+    )
+    response.headers["ETag"] = _etag(current)
+    return {"upload": upload}
+
+
+@router.post(
+    "/projects/{project_id}/containers/{document_id}/transitions",
+    summary="Information containers (extension): move its revision",
+)
+async def container_transition(
+    request: Request,
+    principal: DocumentsPrincipal,
+    project_id: ProjectId,
+    document_id: DocumentId,
+    body: TransitionPOST,
+    users: UsersDep,
+    postgres: PostgresDep,
+    settings: SettingsDep,
+    audit_log: AuditLogDep,
+    git: GitDep,
+    response: Response,
+    if_match: Annotated[str | None, Header(alias="If-Match", max_length=100)] = None,
+) -> dict[str, Any]:
+    """wip → shared after check and review (an editor or a manager), shared → published by approval (a manager), and
+    a new revision in wip after a shared or published one. ``rejected`` is kept in the journal and moves nothing.
+    409 for a move the state does not allow."""
+    database = _database(postgres)
+    pid, role = await _role(users, principal, project_id)
+    base = _base(settings)
+    current = await _held(database, principal, pid, document_id, role, base, if_match)
+    if not may_upload(role) or (body.to == revisions.PUBLISHED and role is not Role.MANAGER):
+        raise HTTPException(403, "Your role does not make this move")
+    if body.status is not None:
+        template, _ = await _template(database, pid)
+        if body.status not in {entry.code for entry in template.status_codes}:
+            raise _invalid(f"the template has no status code {body.status!r}")
+    did = current["document_id"]
+
+    async def work(tx: Tx) -> revisions.Tagging | None:
+        return await revisions.move(
+            tx,
+            project_id=pid,
+            document_id=did,
+            to=body.to,
+            username=principal.username,
+            outcome=body.outcome,
+            reason=body.reason,
+            status=body.status,
+            git_on=git is not None,
+        )
+
+    try:
+        tagging = await database.write(work)
+    except revisions.TransitionError as exc:
+        state = (current["revision"] or {}).get("state")
+        raise ApiError(409, str(exc), code=CODE_CONFLICT, details={"state": state}) from None
+    if tagging is not None:
+        await revisions.tag(git, database, [tagging], principal.username, principal.user_id)
+    await audit.record(
+        audit_log,
+        "containers.transition",
+        actor=principal.user_id,
+        client_id=principal.client_id,
+        ip=client_ip(request),
+        details={"project_id": pid, "document_id": did, "to": body.to, "outcome": body.outcome},
+    )
+    found = await _one(database, principal, pid, did, role, base)
+    response.headers["ETag"] = _etag(found)
+    return found
+
+
+@router.get(
+    "/projects/{project_id}/containers/{document_id}/revisions",
+    summary="Information containers (extension): its revisions",
+)
+async def container_revisions(
+    principal: DocumentsPrincipal,
+    project_id: ProjectId,
+    document_id: DocumentId,
+    users: UsersDep,
+    postgres: PostgresDep,
+) -> list[dict[str, Any]]:
+    """The container's revisions, the oldest first, each with its code, status, state and versions."""
+    database = _database(postgres)
+    pid, _ = await _role(users, principal, project_id)
+    did = _did(document_id)
+    rows = await database.run(REVISIONS, principal.user_id, pid, did)
+    if not rows and not await database.run(CONTAINERS, principal.user_id, pid, "/", None, None, None, did, 1, 0):
+        raise HTTPException(404, "Container not found")
+    return [{**row, "version_indexes": list(row["version_indexes"])} for row in rows]
+
+
+@router.get(
+    "/projects/{project_id}/containers/{document_id}/journal",
+    summary="Information containers (extension): who moved it and when",
+)
+async def container_journal(
+    principal: DocumentsPrincipal,
+    project_id: ProjectId,
+    document_id: DocumentId,
+    users: UsersDep,
+    postgres: PostgresDep,
+    top: Annotated[int, Query(alias="$top", ge=1, le=MAX_PAGE)] = MAX_PAGE,
+    skip: Annotated[int, Query(alias="$skip", ge=0, le=10_000_000)] = 0,
+) -> list[dict[str, Any]]:
+    """The container's journal (K7), the oldest first, for every member of the project."""
+    database = _database(postgres)
+    pid, _ = await _role(users, principal, project_id)
+    did = _did(document_id)
+    rows = await database.run(JOURNAL, principal.user_id, pid, did, top, skip)
+    if not rows and not await database.run(CONTAINERS, principal.user_id, pid, "/", None, None, None, did, 1, 0):
+        raise HTTPException(404, "Container not found")
+    return rows
+
+
+def _did(document_id: str) -> str:
+    if not is_uuid(document_id):
+        raise HTTPException(404, "Container not found")
+    return normalize_guid(document_id)

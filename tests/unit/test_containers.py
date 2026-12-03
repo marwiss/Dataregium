@@ -11,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from opencde.documents import containers
+from opencde.documents import containers, revisions
 from opencde.documents.containers import Template, TemplateError
 from opencde.main import create_app
 from tests.conftest import test_settings as make_settings
@@ -103,16 +103,28 @@ def test_the_containers_are_announced_with_postgresql_alone(tmp_path: Path) -> N
         announced = client.get("/.well-known/dataregium").json()["extensions"]["containers"]
         assert announced == {
             "enabled": True,
-            "parts": ["list", "template", "update"],
-            "states": [],
+            "parts": ["list", "template", "update", "create", "versions", "transitions", "revisions", "journal"],
+            "states": ["wip", "shared", "published"],
             "team_visibility": False,
             "list_url": "/documents/1.0/projects/{project_id}/containers",
             "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}",
             "template_url": "/documents/1.0/projects/{project_id}/container-template",
             "presets": ["neutral", "sv-exempel"],
-        }, "no states and no visibility by team until steps b and c are built"
+        }, "no visibility by team until step c is built"
         for url in (announced["list_url"], announced["template_url"]):
             refused = client.get(url.format(project_id="0" * 32))
             assert refused.status_code == 401 and refused.json()["code"] == "unauthenticated", "mounted, guarded"
     with TestClient(create_app(make_settings(tmp_path), startup_wait_seconds=0)) as client:
         assert client.get("/.well-known/dataregium").json()["extensions"]["containers"] == {"enabled": False}
+
+
+def test_a_revision_code_follows_the_projects_rule() -> None:
+    rule = containers.RevisionRule()
+    assert (revisions.code(rule, "shared", 1), revisions.code(rule, "published", 12)) == ("P01", "C12")
+    other = containers.RevisionRule(preliminary="PRE", contractual="K", digits=3)
+    assert (revisions.code(other, "shared", 7), revisions.code(other, "published", 1)) == ("PRE007", "K001")
+    document_id = "3f0c0000-0000-4000-8000-000000000000"
+    assert revisions.tag_name(document_id, "P01", "shared") == f"containers/{document_id}/P01-shared"
+    for wrong in (("p01", "shared"), ("P01", "wip"), ("P01;rm", "shared")):
+        with pytest.raises(ValueError, match="revision code and a state"):
+            revisions.tag_name(document_id, *wrong)

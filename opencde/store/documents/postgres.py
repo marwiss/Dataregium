@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any
 from fastapi import HTTPException
 
 from opencde import audit
+from opencde.documents import revisions
 from opencde.ids import hash_secret, new_id, new_secret
 from opencde.store.documents.sessions import (
     STATE_NEW,
@@ -173,6 +174,7 @@ UPDATE documents d SET latest_index = d.latest_index + 1, title = $3
 WHERE d.project_id = $1 AND d.document_id = $2 AND d.latest_index = $4
 RETURNING d.latest_index AS index
 """
+DOCUMENT_PROJECT = "SELECT project_id FROM documents WHERE document_id = $1"
 DOCUMENT_LATEST = "SELECT latest_index AS index FROM documents WHERE project_id = $1 AND document_id = $2"
 #: The project's lock while its main moves (ADR 0030): a transaction-scoped advisory lock on a number from its id.
 PROJECT_LOCK = "SELECT pg_advisory_xact_lock(hashtextextended($1, 30))"
@@ -434,6 +436,7 @@ class PostgresDocumentRepository:
             if row is None:
                 raise HTTPException(404, "Project not found")
             raised = await tx.one(DOCUMENT_MAX_STEP_ID, project_id, new_document_id, max_step_id)
+            await revisions.attach(tx, new_document_id, version_id, author)  # its container's revision (ADR 0035)
             if commit is not None and made is not None:
                 await tx.execute(PROJECT_HEAD_SET, project_id, made, now)
                 await commit.move(new=made, old=head)
@@ -462,9 +465,11 @@ class PostgresDocumentRepository:
         version_index: int,
         publication: dict[str, Any],
         audit_event: dict[str, Any],
+        tags: list[revisions.Tagging] | None = None,
     ) -> bool:
         """Mark a version published with its stored archive, as the graph's ``publish``, and the audit event with it
-        in the same transaction; False when it already was, also when two publish at once."""
+        in the same transaction; False when it already was, also when two publish at once. Its container's latest
+        revision moves to published with it (ADR 0035); the tags to set then are added to ``tags``."""
 
         async def work(tx: Tx) -> bool:
             row = await tx.one(
@@ -485,6 +490,18 @@ class PostgresDocumentRepository:
             if row is None:
                 return False
             await add_in(tx, audit.event(**audit_event))
+            project = await tx.one(DOCUMENT_PROJECT, document_id)
+            if project is not None:
+                made = await revisions.published(
+                    tx,
+                    project_id=project["project_id"],
+                    document_id=document_id,
+                    version_index=version_index,
+                    username=publication["published_by"],
+                    git_on=tags is not None,
+                )
+                if tags is not None:
+                    tags.extend(made)
             return True
 
         return await self.postgres.write(work)

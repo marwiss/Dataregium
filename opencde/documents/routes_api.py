@@ -243,6 +243,14 @@ async def upload_instructions(
         raise HTTPException(400, "The document metadata has not been saved in the browser yet")
     if session.state == STATE_CANCELLED:
         raise HTTPException(400, "The upload was cancelled")
+    return await plan_upload(session, body, sessions, storage, settings)
+
+
+async def plan_upload(
+    session: UploadSession, body: UploadFileDetails, sessions: UploadSessionsDep, storage: StorageDep, settings: Any
+) -> DocumentsToUpload:
+    """The parts of each named file of a session ready for them, as the instructions answer them; also what an
+    information container's own upload answers (ADR 0035, F237 b)."""
     base = api_base(settings)
     files = list(session.files)
     by_id = {item["session_file_id"]: index for index, item in enumerate(files)}

@@ -484,10 +484,12 @@ class DocumentRepository:
         version_index: int,
         publication: dict[str, Any],
         audit_event: dict[str, Any],
+        tags: list[Any] | None = None,
     ) -> bool:
         """Mark a version published with its stored archive (``id``, ``storage_key``, ``file_name``,
         ``size_in_bytes``, ``sha256``, ``published_at``, ``published_by``), and the audit event with it in the same
-        transaction; False when it already was."""
+        transaction; False when it already was. The graph keeps no containers' revisions (F232 a): ``tags`` stays
+        as it is."""
 
         async def work(tx: Tx) -> bool:
             rows = await tx.run(
