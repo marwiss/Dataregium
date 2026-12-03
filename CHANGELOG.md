@@ -28,6 +28,11 @@ are in the commit history.
   after a shared or published revision; a revision is shared after review and published after approval, with its
   code by the project's rule (P01, C01), an outcome and a reason, and an annotated tag on the version's commit; the
   journal says who moved it and when, for every member. The publication publishes the container's revision with it.
+- A container's work in progress is its team's (`team_visibility`): a new container, also one uploaded through the
+  Documents API 1.0, gets its uploader's team when there is exactly one; its versions in `wip` are seen only by that
+  team and the project's managers, wherever a version is shown, and only they add versions to it or approve a change
+  set into it (403 otherwise). The others see a container once a revision is shared. A precheck is read by its author
+  and the managers only.
   Migration 0016 makes every document's versions one shared revision, or a published one where a version was
   published.
 

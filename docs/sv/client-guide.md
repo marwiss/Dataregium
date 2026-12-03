@@ -51,7 +51,7 @@ anpassar sig i stället för att prova sig fram:
     "ifc_clash": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ifc-clash", "modes": ["intersection", "clearance"], "max_clashes": 10000},
     "project_administration": {"enabled": true, "url": "/manage/1.0/projects", "teams_url": "/manage/1.0/projects/{project_id}/teams", "scope": "project", "roles": ["viewer", "commenter", "performer", "contributor", "editor", "manager"], "for": "managers of a project"},
     "publication": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/publication", "roles": ["manager"], "formats": ["ifczip", "zip"]},
-    "containers": {"enabled": true, "parts": ["list", "template", "update", "create", "versions", "transitions", "revisions", "journal"], "states": ["wip", "shared", "published"], "team_visibility": false, "list_url": "/documents/1.0/projects/{project_id}/containers", "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}", "template_url": "/documents/1.0/projects/{project_id}/container-template", "presets": ["neutral", "sv-exempel"]},
+    "containers": {"enabled": true, "parts": ["list", "template", "update", "create", "versions", "transitions", "revisions", "journal"], "states": ["wip", "shared", "published"], "team_visibility": true, "list_url": "/documents/1.0/projects/{project_id}/containers", "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}", "template_url": "/documents/1.0/projects/{project_id}/container-template", "presets": ["neutral", "sv-exempel"]},
     "headless_uploads": {"enabled": true, "url": "/documents/1.0/upload-documents", "for": "confidential clients an administrator approved"},
     "ifc_diff": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-diff/{other_index}", "max_entries": 10000},
     "ifc_geometry": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-geometry", "format": "model/gltf-binary", "lods": ["full", "box"]},
@@ -463,7 +463,7 @@ förenligt med ISO 19650 förrän dess kontrollista är byggd och prövad.
   "enabled": true,
   "parts": ["list", "template", "update", "create", "versions", "transitions", "revisions", "journal"],
   "states": ["wip", "shared", "published"],
-  "team_visibility": false,
+  "team_visibility": true,
   "list_url": "/documents/1.0/projects/{project_id}/containers",
   "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}",
   "template_url": "/documents/1.0/projects/{project_id}/container-template",
@@ -519,8 +519,15 @@ ett repo per projekt får en delad eller publicerad versions commit en annoterad
 `containers/{document_id}/{code}-{state}`, som journalen nämner. Dokument från före revisionerna blev en revision i
 `shared`, eller i `published` om någon version var publicerad.
 
-Planerat och inte byggt, och annonserat när det är byggt (`team_visibility`): ett pågående arbete som bara
-containerns team och projektets managers ser.
+Med `team_visibility` är en revision i `wip` containerns teams (K9, K14). En container får teamet hos den medlem som
+skapar den, när medlemmen är med i precis ett team; en container utan team är hela projektets. Dess versioner i `wip`
+ses bara av teamet (dess medlemmar och dess ansvarige) och projektets managers, överallt där servern visar en version:
+Documents API, containrarna, BCF:s `files_information`, IFC-rutterna, historiken, geodatan och MCP-verktygen. Övriga i
+projektet ser containern när en revision har delats, och då bara dess delade och publicerade versioner; journalen visar
+dem bara flyttarna ut ur `wip`. Bara teamet och managers lägger till versioner, genom båda API:erna, och bara de
+godkänner en ändringsmängd in i den (annars 403); en förhandskontroll läses bara av den som gjorde den och av managers.
+Det gäller också uppladdningar genom Documents API 1.0: i ett projekt med team är ett nytt dokument uppladdarens teams
+pågående arbete tills det delas.
 
 ### Geodata (tillägg)
 

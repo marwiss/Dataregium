@@ -51,7 +51,7 @@ of probing:
     "ifc_clash": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ifc-clash", "modes": ["intersection", "clearance"], "max_clashes": 10000},
     "project_administration": {"enabled": true, "url": "/manage/1.0/projects", "teams_url": "/manage/1.0/projects/{project_id}/teams", "scope": "project", "roles": ["viewer", "commenter", "performer", "contributor", "editor", "manager"], "for": "managers of a project"},
     "publication": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/publication", "roles": ["manager"], "formats": ["ifczip", "zip"]},
-    "containers": {"enabled": true, "parts": ["list", "template", "update", "create", "versions", "transitions", "revisions", "journal"], "states": ["wip", "shared", "published"], "team_visibility": false, "list_url": "/documents/1.0/projects/{project_id}/containers", "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}", "template_url": "/documents/1.0/projects/{project_id}/container-template", "presets": ["neutral", "sv-exempel"]},
+    "containers": {"enabled": true, "parts": ["list", "template", "update", "create", "versions", "transitions", "revisions", "journal"], "states": ["wip", "shared", "published"], "team_visibility": true, "list_url": "/documents/1.0/projects/{project_id}/containers", "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}", "template_url": "/documents/1.0/projects/{project_id}/container-template", "presets": ["neutral", "sv-exempel"]},
     "headless_uploads": {"enabled": true, "url": "/documents/1.0/upload-documents", "for": "confidential clients an administrator approved"},
     "ifc_diff": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-diff/{other_index}", "max_entries": 10000},
     "ifc_geometry": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-geometry", "format": "model/gltf-binary", "lods": ["full", "box"]},
@@ -454,7 +454,7 @@ missing. Nothing in the server is called compliant with ISO 19650 until its chec
   "enabled": true,
   "parts": ["list", "template", "update", "create", "versions", "transitions", "revisions", "journal"],
   "states": ["wip", "shared", "published"],
-  "team_visibility": false,
+  "team_visibility": true,
   "list_url": "/documents/1.0/projects/{project_id}/containers",
   "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}",
   "template_url": "/documents/1.0/projects/{project_id}/container-template",
@@ -510,8 +510,15 @@ When the server keeps a repository per project, a shared or published version's 
 `containers/{document_id}/{code}-{state}`, which the journal names. Documents from before the revisions became one
 revision in `shared`, or in `published` where a version was published.
 
-Planned and not built yet, announced when it is (`team_visibility`): a work in progress that only the container's
-team and the project's managers see.
+With `team_visibility` a revision in `wip` is its container's team's (K9, K14). A container gets the team of the member
+who makes it, when that member is in exactly one team; a container without a team is the whole project's. Its
+versions in `wip` are seen only by the team (its members and its responsible) and the project's managers, everywhere
+the server shows a version: the Documents API, the containers, the BCF `files_information`, the IFC routes, the
+history, the geodata and the MCP tools. Anyone else in the project sees the container once a revision is shared, and
+then only its shared and published versions; the journal shows them only the moves out of `wip`. Only the team and
+the managers add versions to it, through either API, and only they approve a change set into it (403 otherwise); a
+precheck is read only by its author and the managers. This holds for uploads through the Documents API 1.0 too: in a
+project with teams, a new document is its uploader's team's work in progress until it is shared.
 
 ### Geodata (extension)
 
