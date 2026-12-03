@@ -325,6 +325,103 @@ def test_a_new_containers_team_is_the_uploaders_one(made: tuple[TestClient, Worl
     assert client.post(base, json={"title": "C", "team_id": second}, headers=editor.headers).status_code == 201
 
 
+@pytest.mark.parametrize("store_kind", ["postgres"], indirect=True)
+def test_a_teams_work_in_progress_is_the_teams(made: tuple[TestClient, World]) -> None:
+    """K9, K14 (step 10 c): the team and the managers see a revision in wip and write to the container; the rest of
+    the project sees it once shared, and then only what was shared, wherever a version is read."""
+    client, world = made
+    manager = login_as(client, world, "manager").headers
+    editor = login_as(client, world, "editor")
+    contributor = login_as(client, world, "contributor").headers
+    viewer = login_as(client, world, "viewer").headers
+    web_sign_in(client, world, "editor")
+    ids = _document(client, world, editor, "walls.ids")
+    administrator = login_with_scope(client, world, "manager", "profile bcf project")
+    teams = f"/manage/1.0/projects/{world.project_id}/teams"
+    walls = {"name": "Walls", "responsible": "editor", "members": [], "ids_document_id": ids}
+    assert client.post(teams, json=walls, headers=administrator.headers).status_code == 201
+    base = f"/documents/1.0/projects/{world.project_id}"
+    body = {"title": "Notes", "file": {"file_name": "notes.txt", "size_in_bytes": 3}}
+    made_ = client.post(f"{base}/containers", json=body, headers=editor.headers)
+    assert made_.status_code == 201 and made_.json()["container"]["team"]["name"] == "Walls", made_.text
+    document = made_.json()["container"]["document_id"]
+    _uploaded(client, editor, made_.json()["upload"], b"one")
+    url = f"{base}/containers/{document}"
+    api = f"/documents/1.0/documents/{document}"
+
+    def listed(headers: dict[str, str]) -> set[str]:
+        return {item["document_id"] for item in client.get(f"{base}/containers", headers=headers).json()}
+
+    def informed(headers: dict[str, str]) -> dict[str, str]:
+        """The version index files_information gives each Documents API document."""
+        found = client.get(f"/bcf/3.0/projects/{world.project_id}/files_information", headers=headers)
+        assert found.status_code == 200, found.text
+        fields = [{f["field_display_name"]: f["field_value"] for f in e["display_information"]} for e in found.json()]
+        return {entry["Document id"]: entry["Version index"] for entry in fields}
+
+    assert document in listed(manager) and client.get(url, headers=manager).status_code == 200, "a manager sees it"
+    for outside in (viewer, contributor):
+        assert document not in listed(outside), "wip is the team's"
+        assert document not in informed(outside), "nor in the BCF API's files"
+        for path in ("", "/revisions", "/journal"):
+            assert client.get(f"{url}{path}", headers=outside).status_code == 404, path
+        for path in ("/versions", "/versions/1", "/versions/1/download"):
+            assert client.get(f"{api}{path}", headers=outside).status_code == 404, path
+    refused = client.post(
+        "/documents/1.0/upload-documents",
+        json={
+            "callback": {"url": "http://127.0.0.1/cb", "expires_in": 600},
+            "files": [{"file_name": "notes.txt", "session_file_id": "f", "document_id": document}],
+        },
+        headers=contributor,
+    )
+    assert refused.status_code == 400, "a document in another team's wip is not one the contributor sees"
+
+    read = client.get(url, headers=editor.headers)
+    shared = client.post(
+        f"{url}/transitions", json={"to": "shared"}, headers={**editor.headers, "If-Match": read.headers["ETag"]}
+    )
+    assert shared.status_code == 200, shared.text
+    assert document in listed(viewer)
+    seen = client.get(url, headers=contributor)
+    assert seen.status_code == 200 and seen.json()["actions"] == [], "the others read, and do not write"
+    journal = client.get(f"{url}/journal", headers=viewer).json()
+    assert [(j["action"], j["to_state"]) for j in journal] == [("transition", "shared")], "only the moves out of wip"
+    for writing in (
+        client.post(
+            f"{url}/versions",
+            json={"file": {"file_name": "notes.txt", "size_in_bytes": 3}, "base_version_index": 1},
+            headers={**contributor, "If-Match": seen.headers["ETag"]},
+        ),
+        client.post(
+            "/documents/1.0/upload-documents",
+            json={
+                "callback": {"url": "http://127.0.0.1/cb", "expires_in": 600},
+                "files": [{"file_name": "notes.txt", "session_file_id": "f", "document_id": document}],
+            },
+            headers=contributor,
+        ),
+    ):
+        assert writing.status_code == 403, writing.text
+
+    # The team's next version opens a revision in wip: the others still see version 1 only.
+    held = client.get(url, headers=editor.headers).headers["ETag"]
+    upload = client.post(
+        f"{url}/versions",
+        json={"file": {"file_name": "notes.txt", "size_in_bytes": 3}, "base_version_index": 1},
+        headers={**editor.headers, "If-Match": held},
+    )
+    assert upload.status_code == 200, upload.text
+    assert _uploaded(client, editor, upload.json()["upload"], b"two")["version_index"] == 2
+    assert [v["version_index"] for v in client.get(f"{api}/versions", headers=viewer).json()["documents"]] == [1]
+    assert client.get(f"{api}/versions/2", headers=viewer).status_code == 404
+    assert client.get(url, headers=viewer).json()["latest_version"]["version_index"] == 1
+    assert [r["number"] for r in client.get(f"{url}/revisions", headers=viewer).json()] == [1]
+    assert [r["number"] for r in client.get(f"{url}/revisions", headers=manager).json()] == [1, 2]
+    assert client.get(url, headers=manager).json()["latest_version"]["version_index"] == 2
+    assert (informed(viewer)[document], informed(manager)[document]) == ("1", "2")
+
+
 @pytest.fixture
 async def at_fifteen(pg: Postgres, postgres_target: PostgresTarget) -> AsyncIterator[Postgres]:
     """A new database beside the session's, migrated up to 0015: a server from before the revisions."""

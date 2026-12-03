@@ -208,13 +208,16 @@ async def _side(
         raise HTTPException(404, "No such commit of the document")
     if not await git.holds(repository, value, where):
         raise HTTPException(404, "No such commit of the document")
-    target = folder / f"{value}.ifc"
-    await git.blob_to(repository, value, where, target)
     versions = {
         record.commit: record.version_index
         for record in await documents.versions(user_id=user_id, document_id=latest.document_id)
         if record.commit
     }
+    # Outside the container's team a commit is one of a version seen (K9), as in the history.
+    if value not in versions and not await documents.may_change(user_id=user_id, document_id=latest.document_id):
+        raise HTTPException(404, "No such commit of the document")
+    target = folder / f"{value}.ifc"
+    await git.blob_to(repository, value, where, target)
     return IfcDiffSide(document_id=latest.document_id, version_index=versions.get(value), commit=value), target
 
 

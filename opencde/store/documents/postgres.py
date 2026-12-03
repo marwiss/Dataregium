@@ -84,7 +84,7 @@ SELECT d.document_id, p.project_id, p.name AS project_name, d.max_step_id, v.com
 FROM documents d
 JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
 JOIN projects p ON p.project_id = d.project_id
-JOIN document_versions v ON v.document_id = d.document_id
+JOIN document_versions v ON v.document_id = d.document_id AND version_visible(v.revision_id, d.team_id, m.role, m.user_id)
 WHERE d.document_id = $2
 ORDER BY v.version_index DESC
 LIMIT 1
@@ -95,7 +95,7 @@ SELECT d.document_id, p.project_id, p.name AS project_name, d.max_step_id, v.com
 FROM documents d
 JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
 JOIN projects p ON p.project_id = d.project_id
-JOIN document_versions v ON v.document_id = d.document_id AND v.version_index = $3
+JOIN document_versions v ON v.document_id = d.document_id AND v.version_index = $3 AND version_visible(v.revision_id, d.team_id, m.role, m.user_id)
 WHERE d.document_id = $2
 """
 VERSIONS = """
@@ -104,7 +104,7 @@ SELECT d.document_id, p.project_id, p.name AS project_name, d.max_step_id, v.com
 FROM documents d
 JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
 JOIN projects p ON p.project_id = d.project_id
-JOIN document_versions v ON v.document_id = d.document_id
+JOIN document_versions v ON v.document_id = d.document_id AND version_visible(v.revision_id, d.team_id, m.role, m.user_id)
 WHERE d.document_id = $2
 ORDER BY v.version_index
 """
@@ -116,7 +116,7 @@ SELECT h.* FROM (
     FROM documents d
     JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
     JOIN projects p ON p.project_id = d.project_id
-    JOIN document_versions v ON v.document_id = d.document_id
+    JOIN document_versions v ON v.document_id = d.document_id AND version_visible(v.revision_id, d.team_id, m.role, m.user_id)
     WHERE d.document_id = ANY($2::text[])
     ORDER BY d.document_id, v.version_index DESC
 ) h
@@ -130,7 +130,7 @@ SELECT h.* FROM (
     FROM documents d
     JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
     JOIN projects p ON p.project_id = d.project_id
-    JOIN document_versions v ON v.document_id = d.document_id
+    JOIN document_versions v ON v.document_id = d.document_id AND version_visible(v.revision_id, d.team_id, m.role, m.user_id)
     ORDER BY d.document_id, v.version_index DESC
 ) h
 ORDER BY h.project_name COLLATE "C", h.project_id COLLATE "C", h.title COLLATE "C", h.document_id COLLATE "C"
@@ -142,7 +142,7 @@ SELECT r.state, r.issue_count, r.error_count, r.truncated, r.checked_at, r.rules
        CASE WHEN $4::boolean THEN g.graph_report END AS graph_report
 FROM documents d
 JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
-JOIN document_versions v ON v.document_id = d.document_id AND v.version_index = $3
+JOIN document_versions v ON v.document_id = d.document_id AND v.version_index = $3 AND version_visible(v.revision_id, d.team_id, m.role, m.user_id)
 JOIN LATERAL (
     SELECT c.state, c.issue_count, c.error_count, c.truncated, c.checked_at, c.ruleset, c.checks, c.report, c.rooms
     FROM version_validations c WHERE c.version_id = v.id
@@ -157,9 +157,17 @@ LEFT JOIN LATERAL (
 ) g ON true
 WHERE d.document_id = $2
 """
+#: A new document is a container of the uploader's team when the uploader is in exactly one (ADR 0035, F235 a).
 DOCUMENT_INSERT = """
-INSERT INTO documents (document_id, project_id, title, created_at, latest_index)
-SELECT $1, p.project_id, $3, $4, 1 FROM projects p WHERE p.project_id = $2
+INSERT INTO documents (document_id, project_id, title, created_at, latest_index, team_id)
+SELECT $1, p.project_id, $3, $4, 1, (
+    SELECT min(t.id) FROM teams t JOIN users u ON u.username = $5
+    WHERE t.project_id = p.project_id
+      AND (t.responsible_user_id = u.id
+           OR EXISTS (SELECT 1 FROM team_members tm WHERE tm.team_id = t.id AND tm.user_id = u.id))
+    HAVING count(*) = 1
+)
+FROM projects p WHERE p.project_id = $2
 RETURNING latest_index AS index
 """
 DOCUMENT_NEXT = """
@@ -173,6 +181,12 @@ DOCUMENT_NEXT_ON = """
 UPDATE documents d SET latest_index = d.latest_index + 1, title = $3
 WHERE d.project_id = $1 AND d.document_id = $2 AND d.latest_index = $4
 RETURNING d.latest_index AS index
+"""
+#: Whether a member is inside a document's container (ADR 0035, K14): its team or a manager, or anyone without one.
+MAY_CHANGE = """
+SELECT container_insider(d.team_id, m.role, m.user_id) AS inside
+FROM documents d JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
+WHERE d.document_id = $2
 """
 DOCUMENT_PROJECT = "SELECT project_id FROM documents WHERE document_id = $1"
 DOCUMENT_LATEST = "SELECT latest_index AS index FROM documents WHERE project_id = $1 AND document_id = $2"
@@ -212,7 +226,7 @@ VERSIONS_SINCE = """
 SELECT v.version_index, v.author, v.approved_by, v.change_set_id, v.change_set
 FROM documents d
 JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
-JOIN document_versions v ON v.document_id = d.document_id
+JOIN document_versions v ON v.document_id = d.document_id AND version_visible(v.revision_id, d.team_id, m.role, m.user_id)
 WHERE d.document_id = $2 AND v.version_index > $3 AND v.version_index <= $4
 ORDER BY v.version_index
 """
@@ -220,7 +234,7 @@ CHANGE_SET = """
 SELECT v.change_set, v.change_set_id, v.parent_version_index AS parent, v.approved_by, v.author
 FROM documents d
 JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
-JOIN document_versions v ON v.document_id = d.document_id AND v.version_index = $3
+JOIN document_versions v ON v.document_id = d.document_id AND v.version_index = $3 AND version_visible(v.revision_id, d.team_id, m.role, m.user_id)
 WHERE d.document_id = $2
 """
 PUBLICATION = """
@@ -228,7 +242,7 @@ SELECT pub.id, pub.storage_key, pub.file_name, pub.size_in_bytes, pub.sha256, pu
        pub.decision_case, pub.decision_date
 FROM documents d
 JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
-JOIN document_versions v ON v.document_id = d.document_id AND v.version_index = $3
+JOIN document_versions v ON v.document_id = d.document_id AND v.version_index = $3 AND version_visible(v.revision_id, d.team_id, m.role, m.user_id)
 JOIN publications pub ON pub.version_id = v.id
 WHERE d.document_id = $2
 """
@@ -240,7 +254,7 @@ INSERT INTO publications (
 SELECT $4, v.id, $5, $6, $7::bigint, $8, $9, $10, $11, $12
 FROM documents d
 JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
-JOIN document_versions v ON v.document_id = d.document_id AND v.version_index = $3
+JOIN document_versions v ON v.document_id = d.document_id AND v.version_index = $3 AND version_visible(v.revision_id, d.team_id, m.role, m.user_id)
 WHERE d.document_id = $2
 ON CONFLICT (version_id) DO NOTHING
 RETURNING version_id
@@ -310,7 +324,7 @@ SELECT h.* FROM (
     FROM documents d
     JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
     JOIN projects p ON p.project_id = d.project_id
-    JOIN document_versions v ON v.document_id = d.document_id
+    JOIN document_versions v ON v.document_id = d.document_id AND version_visible(v.revision_id, d.team_id, m.role, m.user_id)
     WHERE d.project_id = ANY($2::text[])
     ORDER BY d.document_id, v.version_index DESC
 ) h
@@ -393,7 +407,7 @@ class PostgresDocumentRepository:
                 held = await tx.one(PROJECT_HEAD, project_id)
                 head = held["head"] if held else None
             if document_id is None:
-                taken = await tx.one(DOCUMENT_INSERT, new_document_id, project_id, title, now)
+                taken = await tx.one(DOCUMENT_INSERT, new_document_id, project_id, title, now, author)
             elif on_latest is None:
                 taken = await tx.one(DOCUMENT_NEXT, project_id, document_id, title)
             else:
@@ -447,6 +461,11 @@ class PostgresDocumentRepository:
     async def versions_since(self, *, user_id: str, document_id: str, since: int, until: int) -> list[dict[str, Any]]:
         """The versions after `since` up to `until`, each with its change set unpacked, or none for a whole file."""
         return [_change(row) for row in await self.postgres.run(VERSIONS_SINCE, user_id, document_id, since, until)]
+
+    async def may_change(self, *, user_id: str, document_id: str) -> bool:
+        """Whether the user adds versions to the document: inside its container's team, or a manager (K14)."""
+        row = await self.postgres.one(MAY_CHANGE, user_id, document_id)
+        return bool(row and row["inside"])
 
     async def change_set(self, *, user_id: str, document_id: str, version_index: int) -> dict[str, Any] | None:
         """The change set a version was approved from (ADR 0021), unpacked; None when it has none."""

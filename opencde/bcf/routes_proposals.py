@@ -317,6 +317,8 @@ async def proposal_approve(
     latest = await documents.latest(user_id=topic.user_id, document_id=document_id)
     if latest is None:
         raise HTTPException(404, "The base document is gone")
+    if not await documents.may_change(user_id=topic.user_id, document_id=document_id):
+        raise HTTPException(403, "Only the container's team and the project's managers add its versions")
     based = latest
     if latest.version_index != base_index:
         found = await documents.version(user_id=topic.user_id, document_id=document_id, version_index=base_index)

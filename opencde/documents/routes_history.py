@@ -145,16 +145,22 @@ async def document_history(
     `X-Total-Count` and `Link: <…>; rel="next"`, as the other lists do."""
     found_git, latest, where = await _document(documents, git, principal.user_id, document_id)
     repository = found_git.repository(latest.project_id)
-    commits = await found_git.log(repository, where, skip=skip, limit=top)
-    if len(commits) == top and (total := await found_git.count(repository, where)) > skip + top:
+    seen = await documents.versions(user_id=principal.user_id, document_id=latest.document_id)
+    versions = {record.commit: record.version_index for record in seen if record.commit}
+    if await documents.may_change(user_id=principal.user_id, document_id=latest.document_id):
+        commits = await found_git.log(repository, where, skip=skip, limit=top)
+        total = await found_git.count(repository, where) if len(commits) == top else 0
+    else:
+        # Outside the container's team only the versions seen, newest first: the branches beside them may hold the
+        # team's work in progress (K9).
+        mine = sorted((r for r in seen if r.commit), key=lambda r: r.version_index, reverse=True)
+        shown = [await found_git.show(repository, str(r.commit)) for r in mine[skip : skip + top]]
+        commits = [found for found in shown if found is not None]
+        total = len(mine)
+    if total > skip + top:
         following = request.url.include_query_params(**{"$skip": str(skip + top)})
         response.headers["X-Total-Count"] = str(total)
         response.headers["Link"] = f'<{following}>; rel="next"'
-    versions = {
-        record.commit: record.version_index
-        for record in await documents.versions(user_id=principal.user_id, document_id=latest.document_id)
-        if record.commit
-    }
     bcf = f"{settings.public_url}/bcf/3.0"
     return [_entry(found, versions, bcf, latest.project_id) for found in commits]
 

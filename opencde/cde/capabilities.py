@@ -107,7 +107,7 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                         "journal",
                     ],
                     "states": ["wip", "shared", "published"],
-                    "team_visibility": False,
+                    "team_visibility": True,
                     "list_url": "/documents/1.0/projects/{project_id}/containers",
                     "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}",
                     "template_url": "/documents/1.0/projects/{project_id}/container-template",

@@ -134,7 +134,7 @@ CONVERSION_FOR_MEMBER = """
 SELECT c.*, c.id AS model_id
 FROM conversions c JOIN memberships m ON m.project_id = c.project_id AND m.user_id = $1
 WHERE c.document_id = $2 AND c.version_index = $3 AND ($4::text IS NULL OR c.project_id = $4)
-  AND (NOT $5::boolean OR c.state = $6)
+  AND (NOT $5::boolean OR c.state = $6) AND index_visible(c.document_id, c.version_index, m.role, m.user_id)
 ORDER BY c.created_at COLLATE "C" DESC
 LIMIT 1
 """
@@ -177,6 +177,7 @@ FROM unnest($2::text[], $3::text[], $4::integer[]) WITH ORDINALITY AS w (project
 JOIN conversions c ON c.project_id = w.project_id AND c.document_id = w.document_id
                   AND c.version_index = w.version_index
 JOIN memberships m ON m.project_id = c.project_id AND m.user_id = $1
+WHERE index_visible(c.document_id, c.version_index, m.role, m.user_id)
 ORDER BY w.place, c.created_at COLLATE "C" DESC
 """
 
@@ -348,9 +349,12 @@ PRECHECK_KEEP = """
 INSERT INTO validations (id, project_id, storage_key, file_name, author, state, created_at, expires_at, fields)
 SELECT $1, p.project_id, $3, $4, $5, $6, $7, $8, $9::jsonb FROM projects p WHERE p.project_id = $2
 """
+#: A precheck is its author's, and the project managers': it may be a refused upload to a team's container (K9).
 PRECHECK_FOR_MEMBER = """
-SELECT r.* FROM validations r JOIN memberships m ON m.project_id = r.project_id AND m.user_id = $1
-WHERE r.project_id = $2 AND r.id = $3 AND r.version_id IS NULL
+SELECT r.* FROM validations r
+JOIN memberships m ON m.project_id = r.project_id AND m.user_id = $1
+JOIN users u ON u.id = m.user_id
+WHERE r.project_id = $2 AND r.id = $3 AND r.version_id IS NULL AND (r.author = u.username OR m.role = 'manager')
 """
 
 
@@ -457,6 +461,9 @@ JOIN memberships m ON m.project_id = r.project_id AND m.user_id = $1
 JOIN documents d ON d.document_id = r.base_document_id AND d.project_id = r.project_id
 JOIN topics t ON t.guid = r.topic_guid AND t.project_id = r.project_id
 WHERE r.base_document_id = $2
+  AND (r.base_version_index IS NULL OR index_visible(r.base_document_id, r.base_version_index, m.role, m.user_id))
+  AND (r.fields ->> 'version_index' IS NULL
+       OR index_visible(r.base_document_id, (r.fields ->> 'version_index')::integer, m.role, m.user_id))
 ORDER BY r.created_at COLLATE "C" DESC, r.id COLLATE "C"
 OFFSET $3 LIMIT $4
 """
@@ -467,6 +474,9 @@ JOIN memberships m ON m.project_id = r.project_id AND m.user_id = $1
 JOIN documents d ON d.document_id = r.base_document_id AND d.project_id = r.project_id
 JOIN topics t ON t.guid = r.topic_guid AND t.project_id = r.project_id
 WHERE r.base_document_id = $2
+  AND (r.base_version_index IS NULL OR index_visible(r.base_document_id, r.base_version_index, m.role, m.user_id))
+  AND (r.fields ->> 'version_index' IS NULL
+       OR index_visible(r.base_document_id, (r.fields ->> 'version_index')::integer, m.role, m.user_id))
 """
 PROPOSALS_OF_TOPIC_DELETE = "DELETE FROM proposals WHERE project_id = $1 AND topic_guid = $2 RETURNING storage_key"
 # The topic must be the project's: the trial takes both from the topic's row.
@@ -491,6 +501,7 @@ PROPOSALS_OPEN = "SELECT id FROM proposals WHERE id = ANY($1::text[]) AND state 
 PROPOSAL_OF_TOPIC = """
 SELECT r.* FROM proposals r JOIN memberships m ON m.project_id = r.project_id AND m.user_id = $1
 WHERE r.project_id = $2 AND r.topic_guid = $3
+  AND (r.base_version_index IS NULL OR index_visible(r.base_document_id, r.base_version_index, m.role, m.user_id))
 ORDER BY r.created_at COLLATE "C" DESC LIMIT 1
 """
 PROPOSALS_INTERRUPTED = "SELECT id, state FROM proposals WHERE state = $1 OR (state = $2 AND running_at < $3)"
@@ -588,6 +599,7 @@ COPY_GET = """
 SELECT c.copy_id, c.project_id, c.document_id, c.version_index, c.storage_key, c.topic_guid, c.expires_at
 FROM ifc_copies c JOIN memberships m ON m.project_id = c.project_id AND m.user_id = c.user_id
 WHERE c.copy_id = $2 AND c.user_id = $1 AND c.expires_at > $3
+  AND index_visible(c.document_id, c.version_index, m.role, m.user_id)
 """
 COPY_TOUCH = "UPDATE ifc_copies SET expires_at = $3 WHERE copy_id = $2 AND user_id = $1"
 COPY_TOPIC = "UPDATE ifc_copies SET topic_guid = $3 WHERE copy_id = $2 AND user_id = $1"
@@ -669,6 +681,7 @@ SELECT d.changeset_id, d.user_id, d.project_id, d.document_id, d.version_index, 
        d.created_at, d.expires_at
 FROM change_set_drafts d JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
 WHERE d.changeset_id = $2 AND d.user_id = $1 AND d.expires_at > $3
+  AND index_visible(d.document_id, d.version_index, m.role, m.user_id)
 """
 # Writing first takes the draft's row, so that two calls at once add their steps one after the other; the read
 # that follows the lock sees what the other call wrote.
@@ -677,6 +690,7 @@ SELECT d.changeset_id, d.user_id, d.project_id, d.document_id, d.version_index, 
        d.created_at, d.expires_at
 FROM change_set_drafts d JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
 WHERE d.changeset_id = $2 AND d.user_id = $1 AND d.expires_at > $3
+  AND index_visible(d.document_id, d.version_index, m.role, m.user_id)
 FOR UPDATE OF d
 """
 DRAFT_SAVE = """
@@ -749,12 +763,16 @@ CLASH_STATE = "UPDATE clashes SET state = $2, fields = jsonb_strip_nulls(fields 
 CLASHES_OF_PROJECT = """
 SELECT c.* FROM clashes c JOIN memberships m ON m.project_id = c.project_id AND m.user_id = $1
 WHERE c.project_id = $2
+  AND side_visible(c.request::jsonb -> 'a', m.role, m.user_id)
+  AND side_visible(c.request::jsonb -> 'b', m.role, m.user_id)
 ORDER BY c.created_at COLLATE "C" DESC, c.id COLLATE "C"
 LIMIT $3
 """
 CLASH_FOR_MEMBER = """
 SELECT c.* FROM clashes c JOIN memberships m ON m.project_id = c.project_id AND m.user_id = $1
 WHERE c.project_id = $2 AND c.id = $3
+  AND side_visible(c.request::jsonb -> 'a', m.role, m.user_id)
+  AND side_visible(c.request::jsonb -> 'b', m.role, m.user_id)
 """
 CLASHES_OPEN = """
 SELECT count(*) AS n FROM clashes c JOIN memberships m ON m.project_id = c.project_id AND m.user_id = $1
@@ -828,7 +846,7 @@ WHERE j.project_id = $2 AND j.id = $3 AND j.kind = $4 AND j.state = $5 AND j.exp
 """
 MERGE_FOR_MEMBER = """
 SELECT j.* FROM merges j JOIN memberships m ON m.project_id = j.project_id AND m.user_id = $1
-WHERE j.project_id = $2 AND j.id = $3
+WHERE j.project_id = $2 AND j.id = $3 AND side_visible(j.request::jsonb -> 'base', m.role, m.user_id)
 """
 MERGES_EXPIRED = "SELECT id, model_id FROM merges WHERE kind = $1 AND state = $2 AND expires_at <= $3"
 MERGES_INTERRUPTED = """

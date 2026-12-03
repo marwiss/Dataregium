@@ -105,7 +105,7 @@ def test_the_containers_are_announced_with_postgresql_alone(tmp_path: Path) -> N
             "enabled": True,
             "parts": ["list", "template", "update", "create", "versions", "transitions", "revisions", "journal"],
             "states": ["wip", "shared", "published"],
-            "team_visibility": False,
+            "team_visibility": True,
             "list_url": "/documents/1.0/projects/{project_id}/containers",
             "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}",
             "template_url": "/documents/1.0/projects/{project_id}/container-template",

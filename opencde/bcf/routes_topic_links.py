@@ -94,6 +94,12 @@ async def snippet_put(
         if found:
             storage.delete(received)
             raise HTTPException(400, "The snippet is not a change set: " + "; ".join(found))
+        tried = ifcgraph is not None  # the trial reads the base: one the user does not see is not tried
+        if tried and not await _base_seen(
+            documents, topic, await anyio.to_thread.run_sync(_read_json, storage, received)
+        ):
+            storage.delete(received)
+            raise HTTPException(400, "The change set's base is not a version of a document of this project")
     if kind == FILE_SNIPPET_TYPE and not await anyio.to_thread.run_sync(_is_step_file, storage, received):
         storage.delete(received)
         raise HTTPException(400, "The snippet is not an IFC file in STEP")
@@ -147,6 +153,31 @@ async def _file_base(
     if record is None or record.project_id != topic.project_id or not is_step(record.file_name):
         raise HTTPException(400, "The base is not a version of an IFC document of this project")
     return {"document_id": record.document_id, "version_index": record.version_index}
+
+
+async def _base_seen(documents: Any, topic: TopicCtx, change_set: dict[str, Any]) -> bool:
+    """Whether the user sees the change set's base, and with ``keep_theirs`` the latest version it is tried on:
+    a team's work in progress is only for the team (K9)."""
+    base = change_set["base"]
+    document_id = str(base["document_id"])
+    if not is_uuid(document_id):
+        return False
+    document_id = normalize_guid(document_id)
+    record = await documents.version(
+        user_id=topic.user_id, document_id=document_id, version_index=base["version_index"]
+    )
+    if record is None or record.project_id != topic.project_id:
+        return False
+    if change_set.get("keep_theirs"):
+        seen = await documents.latest(user_id=topic.user_id, document_id=document_id)
+        head = await documents.head(project_id=topic.project_id, document_id=document_id)
+        return seen is not None and head is not None and seen.version_index == head.version_index
+    return True
+
+
+def _read_json(storage: LocalStorage, key: str) -> dict[str, Any]:
+    with storage.open_read(key) as handle:
+        return json.loads(handle.read().decode("utf-8"))
 
 
 def _is_step_file(storage: LocalStorage, key: str) -> bool:

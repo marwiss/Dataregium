@@ -59,7 +59,8 @@ FORMATS = frozenset({"json", "geojson"})
 _FEATURE_ID = re.compile(r"[0-9]{1,18}")
 _COLLECTION = re.compile(r"^(?P<document>[0-9a-fA-F-]{36})\.(?P<layer>.+)$")
 
-#: The layers of the latest version the module has read of each document of the project, if the caller is a member.
+#: The layers of the latest version the module has read of each document of the project, if the caller is a member,
+#: of the versions the member sees (ADR 0035, version_visible).
 LAYERS = """
 SELECT l.id, l.document_id, l.version_index, l.name, l.title, l.srid, l.geometry_type, l.bbox, l.feature_count,
        l.fid_key,
@@ -68,7 +69,10 @@ FROM memberships m
 JOIN geo.layers l ON l.project_id = m.project_id
 JOIN documents d ON d.document_id = l.document_id
 WHERE m.user_id = $1 AND m.project_id = $2
-  AND l.version_index = (SELECT max(o.version_index) FROM geo.layers o WHERE o.document_id = l.document_id)
+  AND l.version_index = (
+      SELECT max(o.version_index) FROM geo.layers o JOIN document_versions ov ON ov.id = o.version_id
+      WHERE o.document_id = l.document_id AND version_visible(ov.revision_id, d.team_id, m.role, m.user_id)
+  )
 ORDER BY d.title, l.document_id, l.name
 """
 MEMBER = "SELECT 1 FROM memberships WHERE user_id = $1 AND project_id = $2"
@@ -80,15 +84,22 @@ SELECT l.id, l.document_id, l.version_index, l.name, l.title, l.srid, l.geometry
 FROM memberships m
 JOIN geo.layers l ON l.project_id = m.project_id
 JOIN documents d ON d.document_id = l.document_id
+JOIN document_versions v ON v.id = l.version_id AND version_visible(v.revision_id, d.team_id, m.role, m.user_id)
 WHERE m.user_id = $1 AND m.project_id = $2 AND l.document_id = $3 AND l.name = $4
-  AND l.version_index = coalesce($5::integer,
-      (SELECT max(o.version_index) FROM geo.layers o WHERE o.document_id = l.document_id))
+  AND l.version_index = coalesce($5::integer, (
+      SELECT max(o.version_index) FROM geo.layers o JOIN document_versions ov ON ov.id = o.version_id
+      WHERE o.document_id = l.document_id AND version_visible(ov.revision_id, d.team_id, m.role, m.user_id)
+  ))
 """
 #: The versions read of a document that have the layer, newest first.
 VERSIONS = """
-SELECT version_index, created_at FROM geo.layers
-WHERE project_id = $1 AND document_id = $2 AND name = $3
-ORDER BY version_index DESC
+SELECT l.version_index, l.created_at
+FROM memberships m
+JOIN geo.layers l ON l.project_id = m.project_id
+JOIN documents d ON d.document_id = l.document_id
+JOIN document_versions v ON v.id = l.version_id AND version_visible(v.revision_id, d.team_id, m.role, m.user_id)
+WHERE m.user_id = $4 AND l.project_id = $1 AND l.document_id = $2 AND l.name = $3
+ORDER BY l.version_index DESC
 """
 #: The objects of the layer ($1) within the box ($2); a filter adds its condition, whose names and values are the
 #: parameters after these: CQL2's tree written with numbers alone, never the filter's text (opencde.geo.cql2).
@@ -260,7 +271,7 @@ async def _layer(
     )
     if layer is None:
         raise HTTPException(404, "Collection not found")
-    rows = await database.run(VERSIONS, project_id, layer["document_id"], layer["name"])
+    rows = await database.run(VERSIONS, project_id, layer["document_id"], layer["name"], user_id)
     return {**layer, "versions": [{"version_index": r["version_index"], "created_at": r["created_at"]} for r in rows]}
 
 

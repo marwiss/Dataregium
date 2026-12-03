@@ -55,10 +55,15 @@ INSERT INTO documents (document_id, project_id, title, created_at, latest_index)
 SELECT $1, p.project_id, $3, $4, 1 FROM projects p WHERE p.project_id = $2
 RETURNING latest_index AS index
 """
-#: The next version of a file of the project, its row locked while the number is taken.
+#: The next version of a file of the project, its row locked while the number is taken; only by a member inside its
+#: container's team, or a manager (ADR 0035, K14).
 DOCUMENT_NEXT = """
 UPDATE documents d SET latest_index = d.latest_index + 1
 WHERE d.project_id = $1 AND d.document_id = $2
+  AND EXISTS (
+      SELECT 1 FROM memberships m
+      WHERE m.project_id = d.project_id AND m.user_id = $3 AND container_insider(d.team_id, m.role, m.user_id)
+  )
 RETURNING d.latest_index AS index, d.title
 """
 VERSION_INSERT = """
@@ -87,13 +92,17 @@ WHERE m.user_id = $1 AND m.project_id = $2 AND u.key = $3 AND u.expires_at > $4
 """
 #: The uploads whose day is over, which the module's round deletes.
 EXPIRED = "DELETE FROM geo.uploads WHERE expires_at <= $1"
-#: A project's geodata files with their latest version, as the caller, a member, sees them.
+#: A project's geodata files with their latest version, as the caller, a member, sees them (ADR 0035).
 FILES = r"""
 SELECT d.document_id, d.title, d.created_at, v.id AS version_id, v.version_index, v.file_name, v.size_in_bytes,
        v.sha256, v.creation_date, i.state, i.error
 FROM memberships m
 JOIN documents d ON d.project_id = m.project_id
-JOIN document_versions v ON v.document_id = d.document_id AND v.version_index = d.latest_index
+JOIN LATERAL (
+    SELECT x.id, x.version_index, x.file_name, x.size_in_bytes, x.sha256, x.creation_date FROM document_versions x
+    WHERE x.document_id = d.document_id AND version_visible(x.revision_id, d.team_id, m.role, m.user_id)
+    ORDER BY x.version_index DESC LIMIT 1
+) v ON true
 LEFT JOIN geo.imports i ON i.version_id = v.id
 WHERE m.user_id = $1 AND m.project_id = $2
   AND (lower(v.file_name) LIKE '%.gpkg' OR lower(v.file_name) LIKE '%.geojson')
@@ -107,6 +116,7 @@ SELECT d.document_id, d.title, d.created_at, v.id AS version_id, v.version_index
 FROM memberships m
 JOIN documents d ON d.project_id = m.project_id
 JOIN document_versions v ON v.document_id = d.document_id
+    AND version_visible(v.revision_id, d.team_id, m.role, m.user_id)
 LEFT JOIN geo.imports i ON i.version_id = v.id
 WHERE m.user_id = $1 AND m.project_id = $2 AND d.document_id = $3
   AND (lower(v.file_name) LIKE '%.gpkg' OR lower(v.file_name) LIKE '%.geojson')
@@ -115,6 +125,8 @@ ORDER BY v.version_index DESC
 LAYERS = """
 SELECT l.version_id, l.name, l.srid, l.feature_count, l.bbox
 FROM memberships m JOIN geo.layers l ON l.project_id = m.project_id
+JOIN documents d ON d.document_id = l.document_id
+JOIN document_versions v ON v.id = l.version_id AND version_visible(v.revision_id, d.team_id, m.role, m.user_id)
 WHERE m.user_id = $1 AND m.project_id = $2 AND l.document_id = $3
 ORDER BY l.version_index DESC, l.name
 """
@@ -122,6 +134,7 @@ ORDER BY l.version_index DESC, l.name
 DELETE = """
 DELETE FROM documents d USING memberships m
 WHERE m.user_id = $1 AND m.project_id = d.project_id AND d.project_id = $2 AND d.document_id = $3
+  AND container_insider(d.team_id, m.role, m.user_id)
 """
 
 FileId = Annotated[str, "the file's id"]
@@ -333,7 +346,7 @@ async def _stored(
         if file_id is None:
             taken = await tx.one(DOCUMENT_INSERT, document_id, project_id, named, now)
         else:
-            taken = await tx.one(DOCUMENT_NEXT, project_id, document_id)
+            taken = await tx.one(DOCUMENT_NEXT, project_id, document_id, principal.user_id)
         if taken is None:
             raise HTTPException(404, "File not found")
         index = int(taken["index"])

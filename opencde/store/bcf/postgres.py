@@ -1164,14 +1164,17 @@ INSERT INTO bcf_documents AS d (guid, project_id, filename, storage_key, size, c
 SELECT $1, p.project_id, $3, $4, $5, $6, $7 FROM projects p JOIN users u ON u.username = $7 WHERE p.project_id = $2
 RETURNING d.guid, d.filename
 """
-#: The latest version of each of the project's Documents API documents, with the IFC project of its finished
-#: conversion (the jobs area's view).
+#: The latest version the member sees of each of the project's Documents API documents (a team's work in progress
+#: only to the team, K9), with the IFC project of its finished conversion (the jobs area's view).
 LATEST_VERSIONS = """
 SELECT d.document_id, v.version_index, v.file_name, v.creation_date, v.author, c.ifc_project_guid AS ifc_project
 FROM documents d
 JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
-JOIN document_heads h ON h.document_id = d.document_id
-JOIN document_versions v ON v.document_id = h.document_id AND v.version_index = h.version_index
+JOIN LATERAL (
+    SELECT v.* FROM document_versions v
+    WHERE v.document_id = d.document_id AND version_visible(v.revision_id, d.team_id, m.role, m.user_id)
+    ORDER BY v.version_index DESC LIMIT 1
+) v ON true
 LEFT JOIN conversion_ifc_projects c ON c.document_id = d.document_id AND c.version_index = v.version_index
 WHERE d.project_id = $2
 ORDER BY v.creation_date, d.document_id COLLATE "C"

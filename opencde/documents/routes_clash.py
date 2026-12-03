@@ -182,6 +182,12 @@ async def start_check(
         if not is_uuid(spec[side]["document_id"]):
             raise HTTPException(404, "Document version not found")
         spec[side]["document_id"] = normalize_guid(spec[side]["document_id"])
+        # A version the user does not see (a team's work in progress, K9) is not there for the check either.
+        seen = await service.documents.version(
+            user_id=user_id, document_id=spec[side]["document_id"], version_index=spec[side]["version_index"]
+        )
+        if seen is None:
+            raise HTTPException(404, "Document version not found")
     clash_id = await service.schedule_clash(project_id=project_id, author=author, request=spec)
     row = await service.clash_report(user_id=user_id, project_id=project_id, clash_id=clash_id, with_clashes=False)
     if row is None:  # the project vanished under us

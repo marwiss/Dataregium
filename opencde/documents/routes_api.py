@@ -188,6 +188,8 @@ async def upload_documents(
             latest = await documents.latest(user_id=principal.user_id, document_id=_document_id(item.document_id))
             if latest is None:
                 raise HTTPException(400, f"document_id of '{item.session_file_id}' is not a document you can see")
+            if not await documents.may_change(user_id=principal.user_id, document_id=latest.document_id):
+                raise HTTPException(403, f"Only the team of '{item.session_file_id}' or a manager adds its versions")
             entry.update(
                 document_id=latest.document_id,
                 existing_title=latest.title,
@@ -469,6 +471,10 @@ async def _complete(
     project_id = session.project_id or item.get("project_id")
     if not project_id:
         raise HTTPException(400, "No project was chosen for this upload")
+    if item.get("document_id") and not await documents.may_change(
+        user_id=session.user_id, document_id=str(item["document_id"])
+    ):
+        raise HTTPException(403, "Only the container's team or a manager adds its versions")
     base_version = item.get("base_version_index")
     merging: tuple[VersionRecord, VersionRecord] | None = None  # the base and the latest, for the merge
     if base_version is not None:

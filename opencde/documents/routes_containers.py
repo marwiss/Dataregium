@@ -64,20 +64,23 @@ SELECT d.document_id, d.title, d.information_id, d.fields, d.description, d.cont
        coalesce(d.path, '/') AS path, d.team_id, t.name AS team_name, v.version_index, v.commit, v.file_name,
        v.size_in_bytes, v.sha256, r.id AS revision_id, r.number AS revision_number, r.code AS revision_code,
        r.status AS revision_status, r.state AS revision_state, r.versions AS revision_versions,
-       count(*) OVER () AS total
+       container_insider(d.team_id, m.role, m.user_id) AS insider, count(*) OVER () AS total
 FROM documents d
 JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
 LEFT JOIN teams t ON t.id = d.team_id
 LEFT JOIN LATERAL (
     SELECT x.version_index, x.commit, x.file_name, x.size_in_bytes, x.sha256 FROM document_versions x
-    WHERE x.document_id = d.document_id ORDER BY x.version_index DESC LIMIT 1
+    WHERE x.document_id = d.document_id AND version_visible(x.revision_id, d.team_id, m.role, m.user_id)
+    ORDER BY x.version_index DESC LIMIT 1
 ) v ON true
 LEFT JOIN LATERAL (
     SELECT y.id, y.number, y.code, y.status, y.state,
            (SELECT count(*) FROM document_versions z WHERE z.revision_id = y.id) AS versions
-    FROM document_revisions y WHERE y.document_id = d.document_id ORDER BY y.number DESC LIMIT 1
+    FROM document_revisions y
+    WHERE y.document_id = d.document_id AND (y.state <> 'wip' OR container_insider(d.team_id, m.role, m.user_id))
+    ORDER BY y.number DESC LIMIT 1
 ) r ON true
-WHERE d.project_id = $2
+WHERE d.project_id = $2 AND container_visible(d.document_id, d.team_id, m.role, m.user_id)
   AND ($3 = '/' OR coalesce(d.path, '/') = $3 OR starts_with(coalesce(d.path, '/'), $3 || '/'))
   AND ($4::text IS NULL OR d.container_type = $4)
   AND ($5::text IS NULL OR d.classification = $5)
@@ -172,15 +175,17 @@ async def _template(postgres: Postgres | Tx, project_id: str) -> tuple[Template,
     return Template.model_validate(row["body"]), row["etag"]
 
 
-def _actions(role: Role, revision: dict[str, Any] | None, versions: int) -> list[str]:
-    """What the caller may do with the container now (K8 by role; by team in step c)."""
+def _actions(role: Role, insider: bool, revision: dict[str, Any] | None, versions: int) -> list[str]:
+    """What the caller may do with the container now: by role (K8), and only in the container's team or as a
+    manager (K14); the routes ask this list before a change."""
     state = revision["state"] if revision else None
-    found = ["update", "upload"] if may_upload(role) else []
-    if may_upload(role) and state == revisions.WIP and versions:
+    writer = may_upload(role) and insider
+    found = ["update", "upload"] if writer else []
+    if writer and state == revisions.WIP and versions:
         found.append("share")
     if role is Role.MANAGER and state == revisions.SHARED:
         found.append("publish")
-    if may_upload(role) and state in (revisions.SHARED, revisions.PUBLISHED):
+    if writer and state in (revisions.SHARED, revisions.PUBLISHED):
         found.append("revise")
     return found
 
@@ -214,7 +219,7 @@ def _container(row: dict[str, Any], base: str, role: Role) -> dict[str, Any]:
         "team": {"team_id": row["team_id"], "name": row["team_name"]} if row["team_id"] else None,
         "latest_version": latest,
         "revision": revision,
-        "actions": _actions(role, revision, int(row["revision_versions"] or 0)),
+        "actions": _actions(role, bool(row["insider"]), revision, int(row["revision_versions"] or 0)),
         "links": {"document_versions": f"{base}/documents/{row['document_id']}/versions"},
     }
 
@@ -401,8 +406,8 @@ async def container_patch(
     pid, role = await _role(users, principal, project_id)
     base = _base(settings)
     current = await _one(database, principal, pid, document_id, role, base)
-    if not may_upload(role):
-        raise HTTPException(403, "Your role does not change the project's containers")
+    if "update" not in current["actions"]:
+        raise HTTPException(403, "Only the container's team or a manager changes it, with an editor's role")
     if "team_id" in body.model_fields_set and role is not Role.MANAGER:
         raise HTTPException(403, "Only a manager names a container's team")
     if if_match is None:
@@ -500,6 +505,7 @@ JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
 JOIN document_revisions r ON r.document_id = d.document_id
 LEFT JOIN document_versions v ON v.revision_id = r.id
 WHERE d.project_id = $2 AND d.document_id = $3
+  AND (r.state <> 'wip' OR container_insider(d.team_id, m.role, m.user_id))
 GROUP BY r.id
 ORDER BY r.number
 """
@@ -510,6 +516,8 @@ FROM documents d
 JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
 JOIN container_journal j ON j.document_id = d.document_id
 WHERE d.project_id = $2 AND d.document_id = $3
+  AND (container_insider(d.team_id, m.role, m.user_id)
+       OR (j.action IN ('transition', 'migrated') AND j.to_state <> 'wip'))
 ORDER BY j.seq
 LIMIT $4 OFFSET $5
 """
@@ -755,8 +763,8 @@ async def container_version(
     database = _database(postgres)
     pid, role = await _role(users, principal, project_id)
     current = await _held(database, principal, pid, document_id, role, _base(settings), if_match)
-    if not may_upload(role):
-        raise HTTPException(403, "Your role does not add versions to the project's containers")
+    if "upload" not in current["actions"]:
+        raise HTTPException(403, "Only the container's team or a manager adds its versions, with an editor's role")
     upload = await _upload(
         principal,
         pid,
@@ -797,7 +805,8 @@ async def container_transition(
     pid, role = await _role(users, principal, project_id)
     base = _base(settings)
     current = await _held(database, principal, pid, document_id, role, base, if_match)
-    if not may_upload(role) or (body.to == revisions.PUBLISHED and role is not Role.MANAGER):
+    allowed = role is Role.MANAGER if body.to == revisions.PUBLISHED else "upload" in current["actions"]
+    if not allowed:
         raise HTTPException(403, "Your role does not make this move")
     if body.status is not None:
         template, _ = await _template(database, pid)

@@ -183,6 +183,13 @@ def pair(name: str | None = "Wall 1", storey: str | None = "Level 1") -> dict[st
     }
 
 
+class SeenVersions:
+    """The service's document store as far as the clash check asks it: every version is the user's to see."""
+
+    async def version(self, *, user_id: str, document_id: str, version_index: int) -> object:
+        return {"document_id": document_id, "version_index": version_index}
+
+
 class FakeService:
     """The IFC-DB module's service as far as the tools ask it: its IFC graph, the working copy, its conversions (none
     until ``tools`` gives it the graph's), and the clash checks, whose reports come back in the order given and the
@@ -197,6 +204,7 @@ class FakeService:
     ) -> None:
         self.graph = ifc or IfcGraph()
         self.conversions: MemberConversions = MemberConversions(None)
+        self.documents = SeenVersions()
         self.workcopy = workcopy
         self.held = held
         self.reports = list(reports or [])
