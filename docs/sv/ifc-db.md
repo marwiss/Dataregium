@@ -334,8 +334,8 @@ Content-Disposition: attachment; filename="model.ifc"
 
 Kroppen är filen. Svaret är `202` med rapportens `url`, `pending` tills
 kontrollerna är klara; sedan har den samma form som en versions rapport, med
-filens namn och när förhandskontrollen går ut. Varje medlem läser den, i ett
-dygn. Kapabilitetsdokumentet annonserar förhandskontrollen som `ifc_precheck`.
+filens namn och när förhandskontrollen går ut. Den som gjorde den och
+projektets managers läser den, i ett dygn. Kapabilitetsdokumentet annonserar förhandskontrollen som `ifc_precheck`.
 
 ## Grafen
 

@@ -116,11 +116,11 @@ def test_a_change_set_is_tried_on_its_base_and_judged_against_its_findings(
     assert [key for key in storage.iter_keys("proposals")] != kept, "a new snippet replaces the trial and its file"
     assert len(list(storage.iter_keys("proposals"))) == 1
 
-    # A base that is not in the project cannot be tried.
+    # A base that is not a version the proposer sees in the project is refused before it is tried (K9).
     elsewhere = change_set("11111111-2222-4333-8444-555555555555", rename)
-    assert client.put(snippet, content=elsewhere, headers=editor.headers).status_code == 200
-    report = tried(client, viewer, proposal)
-    assert report["state"] == "failed" and "not in this project" in report["error"]
+    refused = client.put(snippet, content=elsewhere, headers=editor.headers)
+    assert refused.status_code == 400 and "base" in refused.json()["message"], refused.text
+    assert tried(client, viewer, proposal)["state"] == "issues", "the trial before stays"
 
     # The trial goes with the topic, file and all.
     assert client.delete(f"{topics}/{topic['guid']}", headers=editor.headers).status_code == 200

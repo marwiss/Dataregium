@@ -193,6 +193,7 @@ async def conversions_from_queued_to_pruned(jobs: Jobs) -> None:
     pid, document = project.project_id, new_id()
     first, second, failed, running, bcf = (new_id() for _ in range(5))
     for model_id, index in ((first, 1), (second, 2), (failed, 3), (running, 4)):
+        await jobs.world.version(pid, document, index)
         await conversions.create(
             project_id=pid,
             model_id=model_id,
@@ -307,14 +308,14 @@ async def checks_of_versions_and_prechecks(jobs: Jobs) -> None:
         project_id=pid,
         storage_key="prechecks/c.ifc",
         file_name="c.ifc",
-        author="member",
+        author=member.username,
         checked={"state": "done", "issue_count": 0, "report": pack_report([])},
     )
     node = await checks.precheck(user_id=member.id, project_id=pid, precheck_id=kept)
     assert node is not None and (node["id"], node["state"], node["author"], node["issue_count"]) == (
         kept,
         "done",
-        "member",
+        member.username,
         0,
     )
     assert node["expires_at"] > node["created_at"] and node["done_at"] and node["storage_key"] == "prechecks/c.ifc"
@@ -382,6 +383,7 @@ async def trials_of_change_sets(jobs: Jobs) -> None:
     assert await proposals.count(user_id=outsider.id, document_id=document, compiled=PAGE) == 0
 
     assert await proposals.open_among([first, new_id()]) == {first}, "an open trial keeps its branch"
+    await jobs.world.version(pid, document, 2)
     await proposals.set_state(first, "approved", approved_by="manager", version_index=2)
     (approved,) = await proposals.of_document(user_id=member.id, document_id=document, compiled=PAGE)
     assert approved["state"] == "approved" and approved["version_index"] == 2
@@ -466,7 +468,12 @@ async def clash_checks(jobs: Jobs) -> None:
     clashes = jobs.clashes
     member, outsider, project = await _project(jobs)
     pid = project.project_id
-    request = json.dumps({"a": {"document_id": "a", "version_index": 1}, "b": {"document_id": "b", "version_index": 1}})
+    side_a, side_b = new_id(), new_id()
+    await jobs.world.version(pid, side_a, 1)
+    await jobs.world.version(pid, side_b, 1)
+    request = json.dumps(
+        {"a": {"document_id": side_a, "version_index": 1}, "b": {"document_id": side_b, "version_index": 1}}
+    )
     done, failed = new_id(), new_id()
     await clashes.create(clash_id=done, project_id=pid, author="member", request=request)
     await _tick()
@@ -505,7 +512,15 @@ async def merges_and_preparations(jobs: Jobs) -> None:
     merges = jobs.merges
     member, outsider, project = await _project(jobs)
     pid = project.project_id
-    request = json.dumps({"base": {"model_id": "a"}, "other": {"model_id": "b"}, "building": "x"})
+    base = new_id()
+    await jobs.world.version(pid, base, 1)
+    request = json.dumps(
+        {
+            "base": {"document_id": base, "version_index": 1, "model_id": "a"},
+            "other": {"model_id": "b"},
+            "building": "x",
+        }
+    )
     merge, prepare, made, prepared = new_id(), new_id(), new_id(), new_id()
     await merges.create(merge_id=merge, project_id=pid, kind="merge", author="member", request=request)
     await merges.create(merge_id=prepare, project_id=pid, kind="prepare", author="member", request=request)
@@ -695,7 +710,7 @@ async def test_on_postgresql_the_cleaner_deletes_expired_prechecks_with_their_fi
         storage.write_bytes(key, b"ISO-10303-21;")
     kept = new_id()
     await jobs.validations.open_precheck(
-        precheck_id=kept, project_id=pid, storage_key="prechecks/new.ifc", file_name="n.ifc", author="member"
+        precheck_id=kept, project_id=pid, storage_key="prechecks/new.ifc", file_name="n.ifc", author=member.username
     )
     kept_draft = await jobs.drafts.open(user_id=member.id, project_id=pid, document_id=document, version_index=1)
     monkeypatch.setattr(jobs_postgres, "PRECHECK_SECONDS", -60)

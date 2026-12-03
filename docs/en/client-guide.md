@@ -473,7 +473,7 @@ missing. Nothing in the server is called compliant with ISO 19650 until its chec
 | `POST …/containers/{document_id}/versions` | The instructions for the next version: `{file, base_version_index?, message?}` with `If-Match`; merging and 412 as in the Documents API. Answers with the container's `ETag` |
 | `POST …/containers/{document_id}/transitions` | `{to, outcome?, reason?, status?}` with `If-Match`: `shared` from `wip` (an editor or a manager, when the revision has a version), `published` from `shared` (a manager), and `wip` after a shared or published revision, which opens a new one. `outcome: "rejected"` is kept in the journal and moves nothing. Answers with the container and its new `ETag`; 409 with `state` when the state does not allow the move |
 | `GET …/containers/{document_id}/revisions` | The revisions, the oldest first: `revision_id`, `number`, `code`, `status`, `state`, when and by whom they were made and changed, and `version_indexes` |
-| `GET …/containers/{document_id}/journal` | Who moved the container's revisions and when, the oldest first, for every member: `at`, `username`, `action` (`created`, `opened`, `transition`, `rejected`, `migrated`), `from_state`, `to_state`, `revision_number`, `code`, `status`, `outcome`, `reason`, `version_index`, `commit` and `tag`; `$top` and `$skip` |
+| `GET …/containers/{document_id}/journal` | Who moved the container's revisions and when, the oldest first, for every member (outside the team only the moves out of `wip`): `at`, `username`, `action` (`created`, `opened`, `transition`, `rejected`, `migrated`), `from_state`, `to_state`, `revision_number`, `code`, `status`, `outcome`, `reason`, `version_index`, `commit` and `tag`; `$top` and `$skip` |
 
 A container in the list:
 

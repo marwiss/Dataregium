@@ -482,7 +482,7 @@ förenligt med ISO 19650 förrän dess kontrollista är byggd och prövad.
 | `POST …/containers/{document_id}/versions` | Instruktionerna för nästa version: `{file, base_version_index?, message?}` med `If-Match`; sammanfogningen och 412 som i Documents API. Svarar med containerns `ETag` |
 | `POST …/containers/{document_id}/transitions` | `{to, outcome?, reason?, status?}` med `If-Match`: `shared` från `wip` (en editor eller manager, när revisionen har en version), `published` från `shared` (en manager), och `wip` efter en delad eller publicerad revision, vilket öppnar en ny. `outcome: "rejected"` antecknas i journalen och flyttar inget. Svarar med containern och dess nya `ETag`; 409 med `state` när tillståndet inte tillåter flytten |
 | `GET …/containers/{document_id}/revisions` | Revisionerna, äldst först: `revision_id`, `number`, `code`, `status`, `state`, när och av vem de skapades och ändrades, och `version_indexes` |
-| `GET …/containers/{document_id}/journal` | Vem som flyttade containerns revisioner och när, äldst först, för varje medlem: `at`, `username`, `action` (`created`, `opened`, `transition`, `rejected`, `migrated`), `from_state`, `to_state`, `revision_number`, `code`, `status`, `outcome`, `reason`, `version_index`, `commit` och `tag`; `$top` och `$skip` |
+| `GET …/containers/{document_id}/journal` | Vem som flyttade containerns revisioner och när, äldst först, för varje medlem (utanför teamet bara flyttarna ut ur `wip`): `at`, `username`, `action` (`created`, `opened`, `transition`, `rejected`, `migrated`), `from_state`, `to_state`, `revision_number`, `code`, `status`, `outcome`, `reason`, `version_index`, `commit` och `tag`; `$top` och `$skip` |
 
 En container i listan:
 

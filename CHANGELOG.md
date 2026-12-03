@@ -32,7 +32,8 @@ are in the commit history.
   Documents API 1.0, gets its uploader's team when there is exactly one; its versions in `wip` are seen only by that
   team and the project's managers, wherever a version is shown, and only they add versions to it or approve a change
   set into it (403 otherwise). The others see a container once a revision is shared. A precheck is read by its author
-  and the managers only.
+  and the managers only, and a change set whose base the proposer does not see is refused with 400 when it is
+  uploaded, instead of failing its trial.
   Migration 0016 makes every document's versions one shared revision, or a published one where a version was
   published.
 

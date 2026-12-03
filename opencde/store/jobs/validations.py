@@ -171,11 +171,13 @@ class ValidationRepository:
         )
 
     async def precheck(self, *, user_id: str, project_id: str, precheck_id: str) -> dict[str, Any] | None:
-        """A precheck of a project the user is a member of, as it is kept (its report packed); None without one."""
+        """A precheck of a project the user is a member of, as it is kept (its report packed); None without one. It is
+        its author's and the project managers' (K9), as on PostgreSQL."""
         row = await self.graph.one(
             """
-            MATCH (:User {id: $user_id})-[:MEMBER_OF]->(:Project {project_id: $project_id})
+            MATCH (u:User {id: $user_id})-[m:MEMBER_OF]->(:Project {project_id: $project_id})
                   -[:HAS_PRECHECK]->(r:Precheck {id: $id})
+            WHERE r.author = u.username OR m.role = 'manager'
             RETURN properties(r) AS node
             """,
             user_id=user_id,

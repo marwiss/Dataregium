@@ -94,10 +94,12 @@ def test_a_member_checks_a_file_first_and_a_project_can_refuse_errors(ifc_client
     assert started.headers["Location"] == url and url.startswith(f"http://testserver{base}/")
     assert started.json()["status"] == "pending" and started.json()["file_name"] == "twice.ifc"
     assert started.json()["expires_at"] > started.json()["created_at"]
-    report = wait_for(client, viewer, url)
+    report = wait_for(client, editor, url)
     assert report["status"] == "issues" and report["error_count"] >= 1
     assert any(issue["global_id"] == WALLS[0] and "IfcRoot.UR1" in issue["message"] for issue in report["issues"])
     assert client.get(url, headers=outsider.headers).status_code == 404
+    assert client.get(url, headers=viewer.headers).status_code == 404, "a precheck is its author's and the managers'"
+    assert client.get(url, headers=login_as(client, world, "manager").headers).status_code == 200
     assert client.get(url).status_code == 401
     assert client.get(base + "/not-an-id", headers=editor.headers).status_code == 404
     assert documents_in(client, admin, world.project_id) == 0, "a precheck is not a document"
@@ -111,7 +113,8 @@ def test_a_member_checks_a_file_first_and_a_project_can_refuse_errors(ifc_client
     assert refused.status_code in (422, 200), refused.text  # 200 once the keep-alive whitespace has started
     body = refused.json()
     assert body["code"] == "ifc_validation_failed" and "does not accept" in body["message"]
-    assert client.get(body["report"], headers=viewer.headers).json()["status"] == "issues"
+    assert client.get(body["report"], headers=editor.headers).json()["status"] == "issues"
+    assert client.get(body["report"], headers=viewer.headers).status_code == 404, "a refused upload is the uploader's"
     assert documents_in(client, admin, world.project_id) == 0, "the refused file made no version"
 
     # A clean file goes through, checked once: its result is there as soon as the version is.

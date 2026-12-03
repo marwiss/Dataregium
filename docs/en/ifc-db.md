@@ -332,7 +332,7 @@ Content-Disposition: attachment; filename="model.ifc"
 
 The body is the file. The answer is `202` with the report's `url`, `pending`
 until the checks are done; then it has the form of a version's report, with the
-file's name and when the precheck expires. Every member reads it, for a day.
+file's name and when the precheck expires. Its author and the project's managers read it, for a day.
 The capabilities document announces the precheck as `ifc_precheck`.
 
 ## The graph
