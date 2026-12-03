@@ -51,7 +51,7 @@ of probing:
     "ifc_clash": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ifc-clash", "modes": ["intersection", "clearance"], "max_clashes": 10000},
     "project_administration": {"enabled": true, "url": "/manage/1.0/projects", "teams_url": "/manage/1.0/projects/{project_id}/teams", "scope": "project", "roles": ["viewer", "commenter", "performer", "contributor", "editor", "manager"], "for": "managers of a project"},
     "publication": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/publication", "roles": ["manager"], "formats": ["ifczip", "zip"]},
-    "containers": {"enabled": true, "parts": ["list", "template", "update", "create", "versions", "transitions", "revisions", "journal"], "states": ["wip", "shared", "published"], "team_visibility": true, "list_url": "/documents/1.0/projects/{project_id}/containers", "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}", "template_url": "/documents/1.0/projects/{project_id}/container-template", "presets": ["neutral", "sv-exempel"]},
+    "containers": {"enabled": true, "parts": ["list", "template", "update", "create", "versions", "transitions", "revisions", "journal", "information_models"], "states": ["wip", "shared", "published"], "team_visibility": true, "list_url": "/documents/1.0/projects/{project_id}/containers", "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}", "template_url": "/documents/1.0/projects/{project_id}/container-template", "information_models_url": "/documents/1.0/projects/{project_id}/information-models", "information_model_url": "/documents/1.0/projects/{project_id}/information-models/{model_id}", "presets": ["neutral", "sv-exempel"]},
     "headless_uploads": {"enabled": true, "url": "/documents/1.0/upload-documents", "for": "confidential clients an administrator approved"},
     "ifc_diff": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-diff/{other_index}", "max_entries": 10000},
     "ifc_geometry": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-geometry", "format": "model/gltf-binary", "lods": ["full", "box"]},
@@ -519,6 +519,27 @@ then only its shared and published versions; the journal shows them only the mov
 the managers add versions to it, through either API, and only they approve a change set into it (403 otherwise); a
 precheck is read only by its author and the managers. This holds for uploads through the Documents API 1.0 too: in a
 project with teams, a new document is its uploader's team's work in progress until it is shared.
+
+With `information_models` in `parts`, the containers make up information models (K16): a model is the project's,
+with a name, a description and a responsible team, and any container can be in several models, whatever its files
+(IFC models, GeoPackage and GeoJSON layers, drawings). Membership belongs to the container, not to its revision: it
+changes without a new revision, and each change is in the model's journal. `information_models_url` and
+`information_model_url` are the addresses:
+
+| Route | What it does |
+|---|---|
+| `GET …/information-models` | The project's models by name, for every member: `model_id`, `name`, `description`, `team`, `member_count`, `created_at`, `created_by`, `updated_at`, `updated_by` and `actions` (`update`, `add`, `remove`, `delete`); `$top`, `$skip`, `X-Total-Count`, `Link`, ETag and 304 |
+| `POST …/information-models` | `{name, description?, team_id?}` by an editor or a manager; the team as a container's. 201 with `Location`, the model and its `ETag`; 409 `conflict` with `field: "name"` when the project has a model of that name |
+| `GET …/information-models/{model_id}` | The model with `members`: `document_id`, `information_id`, `title`, `container_type`, `path`, `revision`, `latest_version`, `added_at`, `added_by` |
+| `PATCH …/information-models/{model_id}` | `{name?, description?, team_id?}` under `If-Match`; the team by a manager only |
+| `PUT`/`DELETE …/information-models/{model_id}/members/{document_id}` | A container in or out, under `If-Match`; the answer is the model with its new `ETag`, and one already there keeps it |
+| `DELETE …/information-models/{model_id}` | A manager deletes the model under `If-Match` (204); its containers stay |
+| `GET …/information-models/{model_id}/journal` | `at`, `username`, `action` (`created`, `changed`, `added`, `removed`) and `document_id`, the oldest first |
+
+The model's team and the managers change it, and any editor when it has no team. A member sees in a model only the
+containers it may see, in `members`, `member_count` and the journal alike, and the ETag is of what the caller sees.
+A container's own answer (`GET …/containers/{document_id}`) names its models in `information_models`. A container that
+is deleted leaves its models without a journal row; one the caller can no longer see only drops out of its view.
 
 ### Geodata (extension)
 

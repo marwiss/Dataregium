@@ -36,6 +36,9 @@ are in the commit history.
   uploaded, instead of failing its trial.
 - A browser can write under `If-Match`: CORS allows the `If-Match` header and the `PATCH` method, so that the
   containers, their template and the control plans' properties can be changed from a web client.
+- Information models (`information_models` in `extensions.containers.parts`): a project's named sets of containers,
+  each with a description and a responsible team, a container in as many as it belongs to, its members added and
+  taken out under `If-Match` without a new revision, and a journal; a container names its models.
   Migration 0016 makes every document's versions one shared revision, or a published one where a version was
   published.
 

@@ -51,7 +51,7 @@ anpassar sig i stället för att prova sig fram:
     "ifc_clash": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ifc-clash", "modes": ["intersection", "clearance"], "max_clashes": 10000},
     "project_administration": {"enabled": true, "url": "/manage/1.0/projects", "teams_url": "/manage/1.0/projects/{project_id}/teams", "scope": "project", "roles": ["viewer", "commenter", "performer", "contributor", "editor", "manager"], "for": "managers of a project"},
     "publication": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/publication", "roles": ["manager"], "formats": ["ifczip", "zip"]},
-    "containers": {"enabled": true, "parts": ["list", "template", "update", "create", "versions", "transitions", "revisions", "journal"], "states": ["wip", "shared", "published"], "team_visibility": true, "list_url": "/documents/1.0/projects/{project_id}/containers", "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}", "template_url": "/documents/1.0/projects/{project_id}/container-template", "presets": ["neutral", "sv-exempel"]},
+    "containers": {"enabled": true, "parts": ["list", "template", "update", "create", "versions", "transitions", "revisions", "journal", "information_models"], "states": ["wip", "shared", "published"], "team_visibility": true, "list_url": "/documents/1.0/projects/{project_id}/containers", "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}", "template_url": "/documents/1.0/projects/{project_id}/container-template", "information_models_url": "/documents/1.0/projects/{project_id}/information-models", "information_model_url": "/documents/1.0/projects/{project_id}/information-models/{model_id}", "presets": ["neutral", "sv-exempel"]},
     "headless_uploads": {"enabled": true, "url": "/documents/1.0/upload-documents", "for": "confidential clients an administrator approved"},
     "ifc_diff": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-diff/{other_index}", "max_entries": 10000},
     "ifc_geometry": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-geometry", "format": "model/gltf-binary", "lods": ["full", "box"]},
@@ -528,6 +528,27 @@ dem bara flyttarna ut ur `wip`. Bara teamet och managers lägger till versioner,
 godkänner en ändringsmängd in i den (annars 403); en förhandskontroll läses bara av den som gjorde den och av managers.
 Det gäller också uppladdningar genom Documents API 1.0: i ett projekt med team är ett nytt dokument uppladdarens teams
 pågående arbete tills det delas.
+
+Med `information_models` i `parts` bygger containrarna informationsmodeller (K16): en modell är projektets, med namn,
+beskrivning och ansvarigt team, och en container kan ingå i flera modeller, vilka filer den än har (IFC-modeller,
+GeoPackage- och GeoJSON-lager, ritningar). Medlemskapet hör till containern, inte till dess revision: det ändras utan
+ny revision, och varje ändring står i modellens journal. `information_models_url` och `information_model_url` är
+adresserna:
+
+| Rutt | Vad den gör |
+|---|---|
+| `GET …/information-models` | Projektets modeller efter namn, för varje medlem: `model_id`, `name`, `description`, `team`, `member_count`, `created_at`, `created_by`, `updated_at`, `updated_by` och `actions` (`update`, `add`, `remove`, `delete`); `$top`, `$skip`, `X-Total-Count`, `Link`, ETag och 304 |
+| `POST …/information-models` | `{name, description?, team_id?}` av en editor eller manager; teamet som för en container. 201 med `Location`, modellen och dess `ETag`; 409 `conflict` med `field: "name"` när projektet har en modell med namnet |
+| `GET …/information-models/{model_id}` | Modellen med `members`: `document_id`, `information_id`, `title`, `container_type`, `path`, `revision`, `latest_version`, `added_at`, `added_by` |
+| `PATCH …/information-models/{model_id}` | `{name?, description?, team_id?}` under `If-Match`; teamet bara av en manager |
+| `PUT`/`DELETE …/information-models/{model_id}/members/{document_id}` | En container in eller ut, under `If-Match`; svaret är modellen med dess nya `ETag`, och en som redan är med behåller den |
+| `DELETE …/information-models/{model_id}` | En manager tar bort modellen under `If-Match` (204); containrarna står kvar |
+| `GET …/information-models/{model_id}/journal` | `at`, `username`, `action` (`created`, `changed`, `added`, `removed`) och `document_id`, äldst först |
+
+Modellens team och managers ändrar den, och varje editor när den saknar team. En medlem ser i en modell bara de
+containrar den får se, i `members`, `member_count` och journalen, och ETag:en gäller det anroparen ser. En containers
+eget svar (`GET …/containers/{document_id}`) nämner dess modeller i `information_models`. En container som tas bort
+lämnar sina modeller utan journalrad; en som anroparen inte längre får se faller bara ur dess vy.
 
 ### Geodata (tillägg)
 
