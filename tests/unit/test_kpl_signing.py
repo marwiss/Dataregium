@@ -37,7 +37,8 @@ def test_a_signature_verifies_with_the_public_key_and_fails_on_any_change(tmp_pa
     signature = signing.sign(key, text)
     assert signing.verify(public, text, signature)
     assert not signing.verify(public, text.replace("ab", "ac"), signature)
-    assert not signing.verify(public, text, signature[:-2] + "AA")
+    changed = ("B" if signature[0] == "A" else "A") + signature[1:]  # the first character carries six whole bits
+    assert not signing.verify(public, text, changed)
     assert not signing.verify("bm90IGEga2V5", text, signature), "not a key at all"
 
 
