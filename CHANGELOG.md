@@ -39,6 +39,11 @@ are in the commit history.
 - Information models (`information_models` in `extensions.containers.parts`): a project's named sets of containers,
   each with a description and a responsible team, a container in as many as it belongs to, its members added and
   taken out under `If-Match` without a new revision, and a journal; a container names its models.
+- Information requirements (`requirements` in `extensions.containers.parts`): the project's (PIR) and a team's
+  (EIR), each with a check for IFC (the schema, STEP, buildingSMART's rules or one of the project's IDS containers)
+  and a scope by team, container type and classification. A container's revision has those of its scope with their
+  results; its team adds one or takes one out with a reason while in `wip`, sharing freezes the set, and the next
+  revision inherits the choices. Each container has a `requirements_summary`, and its revision a `changed_at`.
   Migration 0016 makes every document's versions one shared revision, or a published one where a version was
   published.
 

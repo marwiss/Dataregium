@@ -51,7 +51,7 @@ of probing:
     "ifc_clash": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ifc-clash", "modes": ["intersection", "clearance"], "max_clashes": 10000},
     "project_administration": {"enabled": true, "url": "/manage/1.0/projects", "teams_url": "/manage/1.0/projects/{project_id}/teams", "scope": "project", "roles": ["viewer", "commenter", "performer", "contributor", "editor", "manager"], "for": "managers of a project"},
     "publication": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/publication", "roles": ["manager"], "formats": ["ifczip", "zip"]},
-    "containers": {"enabled": true, "parts": ["list", "template", "update", "create", "versions", "transitions", "revisions", "journal", "information_models"], "states": ["wip", "shared", "published"], "team_visibility": true, "list_url": "/documents/1.0/projects/{project_id}/containers", "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}", "template_url": "/documents/1.0/projects/{project_id}/container-template", "information_models_url": "/documents/1.0/projects/{project_id}/information-models", "information_model_url": "/documents/1.0/projects/{project_id}/information-models/{model_id}", "presets": ["neutral", "sv-exempel"]},
+    "containers": {"enabled": true, "parts": ["list", "template", "update", "create", "versions", "transitions", "revisions", "journal", "information_models", "requirements"], "states": ["wip", "shared", "published"], "team_visibility": true, "list_url": "/documents/1.0/projects/{project_id}/containers", "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}", "template_url": "/documents/1.0/projects/{project_id}/container-template", "information_models_url": "/documents/1.0/projects/{project_id}/information-models", "information_model_url": "/documents/1.0/projects/{project_id}/information-models/{model_id}", "requirements_url": "/documents/1.0/projects/{project_id}/information-requirements", "requirement_url": "/documents/1.0/projects/{project_id}/information-requirements/{requirement_id}", "container_requirements_url": "/documents/1.0/projects/{project_id}/containers/{document_id}/requirements", "presets": ["neutral", "sv-exempel"]},
     "headless_uploads": {"enabled": true, "url": "/documents/1.0/upload-documents", "for": "confidential clients an administrator approved"},
     "ifc_diff": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-diff/{other_index}", "max_entries": 10000},
     "ifc_geometry": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-geometry", "format": "model/gltf-binary", "lods": ["full", "box"]},
@@ -540,6 +540,36 @@ The model's team and the managers change it, and any editor when it has no team.
 containers it may see, in `members`, `member_count` and the journal alike, and the ETag is of what the caller sees.
 A container's own answer (`GET …/containers/{document_id}`) names its models in `information_models`. A container that
 is deleted leaves its models without a journal row; one the caller can no longer see only drops out of its view.
+
+With `requirements` in `parts`, the containers carry information requirements (K15). A requirement is there only
+where its owner is: the project's (`PIR`) or a team's as the appointed party (`EIR`); those of organisations and
+assets (OIR, AIR) come later. Each has a check, which names the file types it is for: `ifc_schema` (the IFC schema
+without issues), `step` (the file reads as STEP), `gherkin` (buildingSMART's rules without errors) and `ids` (no
+failing specification of one of the project's IDS containers), all four for IFC (`.ifc`, `.ifczip`). A requirement
+reaches the containers of its scope, as ISO 19650 has it: a PIR every container of the project, an EIR its team's,
+either narrowed by `container_types` and `classifications` where it names them. `requirements_url`,
+`requirement_url` and `container_requirements_url` are the addresses:
+
+| Route | What it does |
+|---|---|
+| `GET …/information-requirements` | The project's requirements, PIR before EIR, by code, for every member: `requirement_id`, `level`, `team`, `code`, `title`, `description`, `check` (`kind`, `ids_document_id` for `ids`), `file_types`, `container_types`, `classifications`, `retired`, `retired_at`, `created_at`, `created_by`, `updated_at`, `updated_by` and `actions` (`update`, `retire`); `?retired=true` with the retired ones; `$top`, `$skip`, `X-Total-Count`, `Link`, ETag and 304 |
+| `POST …/information-requirements` | `{level, team_id (EIR only), code, title, description?, check, container_types?, classifications?}` by a manager. 201 with `Location`, the requirement and its `ETag`; 409 `conflict` with `field: "code"` when the project has one with that code, retired ones included |
+| `GET`/`PATCH …/information-requirements/{requirement_id}` | One; a manager changes it under `If-Match`, and revisions in `wip` follow it |
+| `DELETE …/information-requirements/{requirement_id}` | A manager retires it under `If-Match` (204): revisions in `wip` no longer have it, frozen ones keep their copy |
+| `GET …/containers/{document_id}/requirements[?revision=n]` | The requirements of the latest revision the caller sees, or of revision `n`: `{revision: {number, code, state}, frozen, frozen_at, requirements}`, each with `requirement_id`, `level`, `code`, `title`, `check`, `file_types`, `source` (`scope`, `added`), `applies`, `reason`, `status`, `detail`, `checked_at` and `version_index`. The `ETag` is the container's |
+| `PUT …/containers/{document_id}/requirements/{requirement_id}` | `{applies, reason?}` under the container's `If-Match`, by the container's team or a manager while the revision is in `wip` (`requirements` in its `actions`); `reason` is required when `applies` is false, and outside `wip` the answer is 409 with `state`. The answer is as `GET`, with the container's new `ETag`; a choice that changes nothing keeps it |
+
+`status` is judged on the latest check of the revision's latest version: `passed`, `failed` (with a short `detail`:
+the number of schema issues or rule errors, or the failing specifications' names), `not_checked` (no version yet, a
+check not finished or not made, no gherkin rules on the server, or an IDS check against an older version of the IDS)
+and `not_applicable` for a file type the check is not for. A requirement taken out stays in the list with `applies:
+false` and its reason. Each choice is a row in the container's journal (`requirement_added`, `requirement_removed`,
+with `requirement_id` and `reason`), and sets the revision's `changed_at`, so that the container's `ETag` changes.
+When the revision is shared its set is frozen on it with each requirement as it was and its result then
+(`frozen: true`); a new revision inherits the additions and the removals. Each container in the list and in its own
+answer has `requirements_summary`: how many of its requirements that apply are `passed`, `failed`, `not_checked` and
+`not_applicable`, and how many were `removed`, for the latest revision the caller sees. An IDS container the caller
+may not see is not named, and its requirement is `not_checked` for that caller.
 
 ### Geodata (extension)
 

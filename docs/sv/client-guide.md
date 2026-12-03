@@ -51,7 +51,7 @@ anpassar sig i stället för att prova sig fram:
     "ifc_clash": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ifc-clash", "modes": ["intersection", "clearance"], "max_clashes": 10000},
     "project_administration": {"enabled": true, "url": "/manage/1.0/projects", "teams_url": "/manage/1.0/projects/{project_id}/teams", "scope": "project", "roles": ["viewer", "commenter", "performer", "contributor", "editor", "manager"], "for": "managers of a project"},
     "publication": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/publication", "roles": ["manager"], "formats": ["ifczip", "zip"]},
-    "containers": {"enabled": true, "parts": ["list", "template", "update", "create", "versions", "transitions", "revisions", "journal", "information_models"], "states": ["wip", "shared", "published"], "team_visibility": true, "list_url": "/documents/1.0/projects/{project_id}/containers", "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}", "template_url": "/documents/1.0/projects/{project_id}/container-template", "information_models_url": "/documents/1.0/projects/{project_id}/information-models", "information_model_url": "/documents/1.0/projects/{project_id}/information-models/{model_id}", "presets": ["neutral", "sv-exempel"]},
+    "containers": {"enabled": true, "parts": ["list", "template", "update", "create", "versions", "transitions", "revisions", "journal", "information_models", "requirements"], "states": ["wip", "shared", "published"], "team_visibility": true, "list_url": "/documents/1.0/projects/{project_id}/containers", "container_url": "/documents/1.0/projects/{project_id}/containers/{document_id}", "template_url": "/documents/1.0/projects/{project_id}/container-template", "information_models_url": "/documents/1.0/projects/{project_id}/information-models", "information_model_url": "/documents/1.0/projects/{project_id}/information-models/{model_id}", "requirements_url": "/documents/1.0/projects/{project_id}/information-requirements", "requirement_url": "/documents/1.0/projects/{project_id}/information-requirements/{requirement_id}", "container_requirements_url": "/documents/1.0/projects/{project_id}/containers/{document_id}/requirements", "presets": ["neutral", "sv-exempel"]},
     "headless_uploads": {"enabled": true, "url": "/documents/1.0/upload-documents", "for": "confidential clients an administrator approved"},
     "ifc_diff": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-diff/{other_index}", "max_entries": 10000},
     "ifc_geometry": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-geometry", "format": "model/gltf-binary", "lods": ["full", "box"]},
@@ -549,6 +549,36 @@ Modellens team och managers ändrar den, och varje editor när den saknar team. 
 containrar den får se, i `members`, `member_count` och journalen, och ETag:en gäller det anroparen ser. En containers
 eget svar (`GET …/containers/{document_id}`) nämner dess modeller i `information_models`. En container som tas bort
 lämnar sina modeller utan journalrad; en som anroparen inte längre får se faller bara ur dess vy.
+
+Med `requirements` i `parts` bär containrarna informationskrav (K15). Ett krav finns bara där dess ägare finns:
+projektets (`PIR`) eller ett teams som utsedd part (`EIR`); organisationernas och förvaltningsobjektens (OIR, AIR)
+kommer senare. Varje krav har en prövning, som säger vilka filtyper den gäller: `ifc_schema` (IFC-schemat utan
+avvikelser), `step` (filen läses som STEP), `gherkin` (buildingSMART:s regler utan fel) och `ids` (ingen underkänd
+specifikation i en av projektets IDS-containrar), alla fyra för IFC (`.ifc`, `.ifczip`). Ett krav når containrarna i
+sin omfattning, som i ISO 19650: ett PIR projektets alla containrar, ett EIR teamets, båda avgränsade med
+`container_types` och `classifications` där de anges. `requirements_url`, `requirement_url` och
+`container_requirements_url` är adresserna:
+
+| Rutt | Vad den gör |
+|---|---|
+| `GET …/information-requirements` | Projektets krav, PIR före EIR, efter kod, för varje medlem: `requirement_id`, `level`, `team`, `code`, `title`, `description`, `check` (`kind`, `ids_document_id` för `ids`), `file_types`, `container_types`, `classifications`, `retired`, `retired_at`, `created_at`, `created_by`, `updated_at`, `updated_by` och `actions` (`update`, `retire`); `?retired=true` med de avvecklade; `$top`, `$skip`, `X-Total-Count`, `Link`, ETag och 304 |
+| `POST …/information-requirements` | `{level, team_id (bara EIR), code, title, description?, check, container_types?, classifications?}` av en manager. 201 med `Location`, kravet och dess `ETag`; 409 `conflict` med `field: "code"` när projektet har ett med koden, avvecklade medräknade |
+| `GET`/`PATCH …/information-requirements/{requirement_id}` | Ett krav; en manager ändrar det under `If-Match`, och revisioner i `wip` följer med |
+| `DELETE …/information-requirements/{requirement_id}` | En manager avvecklar kravet under `If-Match` (204): revisioner i `wip` har det inte längre, frysta behåller sin kopia |
+| `GET …/containers/{document_id}/requirements[?revision=n]` | Kraven på den senaste revision anroparen ser, eller på revision `n`: `{revision: {number, code, state}, frozen, frozen_at, requirements}`, vart och ett med `requirement_id`, `level`, `code`, `title`, `check`, `file_types`, `source` (`scope`, `added`), `applies`, `reason`, `status`, `detail`, `checked_at` och `version_index`. `ETag` är containerns |
+| `PUT …/containers/{document_id}/requirements/{requirement_id}` | `{applies, reason?}` under containerns `If-Match`, av containerns team eller en manager medan revisionen är i `wip` (`requirements` i dess `actions`); `reason` krävs när `applies` är false, och utanför `wip` blir svaret 409 med `state`. Svaret är som för `GET`, med containerns nya `ETag`; ett val som inte ändrar något behåller den |
+
+`status` bedöms på den senaste kontrollen av revisionens senaste version: `passed`, `failed` (med en kort `detail`:
+antalet schemaavvikelser eller regelfel, eller namnen på de underkända specifikationerna), `not_checked` (ingen
+version ännu, en kontroll som inte är klar eller inte gjordes, inga gherkin-regler på servern, eller en IDS-kontroll
+mot en äldre version av IDS:en) och `not_applicable` för en filtyp som prövningen inte gäller. Ett krav som tagits
+bort står kvar i listan med `applies: false` och sitt skäl. Varje val är en rad i containerns journal
+(`requirement_added`, `requirement_removed`, med `requirement_id` och `reason`) och sätter revisionens `changed_at`,
+så att containerns `ETag` ändras. När revisionen delas fryses dess uppsättning på den, varje krav som det var och med
+sitt resultat då (`frozen: true`); en ny revision ärver tilläggen och borttagningarna. Varje container i listan och i
+sitt eget svar har `requirements_summary`: hur många av dess gällande krav som är `passed`, `failed`, `not_checked`
+och `not_applicable`, och hur många som är `removed`, för den senaste revision anroparen ser. En IDS-container som
+anroparen inte får se nämns inte, och dess krav är `not_checked` för den anroparen.
 
 ### Geodata (tillägg)
 
