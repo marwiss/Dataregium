@@ -106,6 +106,7 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                         "revisions",
                         "journal",
                         "information_models",
+                        "requirements",
                     ],
                     "states": ["wip", "shared", "published"],
                     "team_visibility": True,
@@ -114,6 +115,10 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                     "template_url": "/documents/1.0/projects/{project_id}/container-template",
                     "information_models_url": "/documents/1.0/projects/{project_id}/information-models",
                     "information_model_url": "/documents/1.0/projects/{project_id}/information-models/{model_id}",
+                    "requirements_url": "/documents/1.0/projects/{project_id}/information-requirements",
+                    "requirement_url": "/documents/1.0/projects/{project_id}/information-requirements/{requirement_id}",
+                    "container_requirements_url": "/documents/1.0/projects/{project_id}/containers/{document_id}"
+                    "/requirements",
                     "presets": sorted(CONTAINER_PRESETS),
                 }
                 if settings.offers("documents") and settings.store_url is not None

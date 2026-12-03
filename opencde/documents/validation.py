@@ -242,6 +242,9 @@ class IfcValidationCheck(_Report):
     state: Literal["done", "failed"] = Field(description="`failed` when the check could not be made at all.")
     ruleset: str = Field(description="What the check ran, and which version of it.")
     issue_count: int = Field(description="How many issues this check found.")
+    error_count: int | None = Field(
+        None, description="For `gherkin`: how many of them are errors, the rest warnings (as of step 10 d2)."
+    )
     error: str | None = Field(
         None, description="For a `failed` check that says why, as `bsdd` does: how bSDD was out of reach."
     )

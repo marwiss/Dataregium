@@ -29,6 +29,7 @@ from opencde.documents import routes_precheck as documents_precheck
 from opencde.documents import routes_proposals as documents_proposals
 from opencde.documents import routes_publication as documents_publication
 from opencde.documents import routes_queries as documents_queries
+from opencde.documents import routes_requirements as documents_requirements
 from opencde.documents import routes_ui as documents_ui
 from opencde.documents import routes_unreachable as documents_unreachable
 from opencde.documents import routes_validation as documents_validation
@@ -96,6 +97,7 @@ def routers(settings: Settings) -> list[APIRouter]:
             documents_ai_policy.router,
             documents_containers.router,
             documents_models.router,
+            documents_requirements.router,
             documents_ui.router,
         ]
     # The teams, whose IDS documents say who approves a change set, and a project's mirror at a forge (ADR 0032),

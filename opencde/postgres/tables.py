@@ -196,6 +196,17 @@ INFORMATION_MODEL_JOURNAL_IN = """
 INSERT INTO information_model_journal
 SELECT * FROM jsonb_populate_recordset(NULL::information_model_journal, $1::jsonb)
 """
+INFORMATION_REQUIREMENTS_OUT = (
+    "SELECT to_jsonb(t) AS data FROM information_requirements t ORDER BY t.id OFFSET $1 LIMIT $2"
+)
+INFORMATION_REQUIREMENTS_IN = """
+INSERT INTO information_requirements
+SELECT * FROM jsonb_populate_recordset(NULL::information_requirements, $1::jsonb)
+"""
+REVISION_REQUIREMENTS_OUT = "SELECT to_jsonb(t) AS data FROM revision_requirements t ORDER BY t.revision_id, t.requirement_id OFFSET $1 LIMIT $2"
+REVISION_REQUIREMENTS_IN = """
+INSERT INTO revision_requirements SELECT * FROM jsonb_populate_recordset(NULL::revision_requirements, $1::jsonb)
+"""
 PROJECT_REPOS_OUT = "SELECT to_jsonb(t) AS data FROM project_repos t ORDER BY t.project_id OFFSET $1 LIMIT $2"
 PROJECT_REPOS_IN = """
 INSERT INTO project_repos SELECT * FROM jsonb_populate_recordset(NULL::project_repos, $1::jsonb)
@@ -250,6 +261,8 @@ TABLES: tuple[Table, ...] = (
     Table("information_models", 18, INFORMATION_MODELS_OUT, INFORMATION_MODELS_IN),
     Table("information_model_members", 18, INFORMATION_MODEL_MEMBERS_OUT, INFORMATION_MODEL_MEMBERS_IN),
     Table("information_model_journal", 18, INFORMATION_MODEL_JOURNAL_OUT, INFORMATION_MODEL_JOURNAL_IN),
+    Table("information_requirements", 19, INFORMATION_REQUIREMENTS_OUT, INFORMATION_REQUIREMENTS_IN),
+    Table("revision_requirements", 19, REVISION_REQUIREMENTS_OUT, REVISION_REQUIREMENTS_IN),
 )
 BY_NAME = {table.name: table for table in TABLES}
 #: Every table at once, for ``restore --force`` and ``seed --reset``, into a database with every migration.
@@ -261,7 +274,7 @@ TRUNCATE users, projects, memberships, teams, team_members, web_sessions, oauth_
          change_set_drafts, audit_events, request_log_entries, sign_in_throttles, project_repos, ifc_copies,
          project_remotes, project_performers, kpl_properties, kpl_signing_keys, kpl_signatures, container_templates,
          document_revisions, container_journal, information_models, information_model_members,
-         information_model_journal
+         information_model_journal, information_requirements, revision_requirements
 CASCADE
 """
 #: The tables of the database's own schema, but those an extension owns (PostGIS's spatial_ref_sys, ADR 0033).

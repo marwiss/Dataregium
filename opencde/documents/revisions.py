@@ -18,6 +18,7 @@ import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from opencde.documents import requirements
 from opencde.documents.containers import RevisionRule, Template
 from opencde.ids import new_id
 from opencde.logging import get_logger
@@ -66,8 +67,8 @@ WHERE v.document_id = $1 AND v.version_index = $2
 """
 JOURNAL_ADD = """
 INSERT INTO container_journal (id, document_id, seq, at, username, action, from_state, to_state, revision_number,
-                               code, status, outcome, reason, version_index, commit, tag)
-SELECT $1, $2, coalesce(max(j.seq), 0) + 1, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15
+                               code, status, outcome, reason, version_index, commit, tag, requirement_id)
+SELECT $1, $2, coalesce(max(j.seq), 0) + 1, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16
 FROM container_journal j WHERE j.document_id = $2
 """
 JOURNAL_UNTAG = "UPDATE container_journal SET tag = NULL WHERE document_id = $1 AND tag = $2"
@@ -124,6 +125,7 @@ async def journal(tx: Tx, document_id: str, username: str, action: str, **fields
         fields.get("version_index"),
         fields.get("commit"),
         fields.get("tag"),
+        fields.get("requirement_id"),
     )
 
 
@@ -150,6 +152,8 @@ async def opened(tx: Tx, document_id: str, username: str, *, created: bool = Fal
     """A new revision in ``wip``, journalled as the container's first or as the one after the latest."""
     previous = None if created else await latest(tx, document_id)
     made = await _inserted(tx, document_id, WIP, username)
+    if previous is not None:
+        await requirements.inherit(tx, previous["id"], made["id"])
     await journal(
         tx,
         document_id,
@@ -217,6 +221,7 @@ async def move(
     counted = int((await tx.one(COUNT_CODED, document_id, prefix) or {"n": 0})["n"])
     new_code = code(revision_rule, to, counted + 1)
     await tx.execute(REVISION_MOVE, current["id"], to, new_code, kept, now_iso(), username)
+    await requirements.freeze(tx, project_id, current["id"])
     tagging = None
     if git_on and version["commit"]:
         name = tag_name(document_id, new_code, to)

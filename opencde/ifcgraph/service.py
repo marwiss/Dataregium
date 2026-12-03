@@ -1389,6 +1389,7 @@ class IfcGraphService:
                 "state": STATE_DONE,
                 "ruleset": str(report["ruleset"]),
                 "issue_count": int(report["issue_count"]),
+                "error_count": int(report["error_count"]),
                 "rules_not_run": report["rules_not_run"],
             },
             "issues": report["issues"],

@@ -29,7 +29,7 @@ from opencde import audit
 from opencde.accounts.roles import Role, may_upload
 from opencde.auth.dependencies import DocumentsPrincipal
 from opencde.deps import AuditLogDep, PostgresDep, SettingsDep, StorageDep, UsersDep, client_ip
-from opencde.documents import containers, revisions
+from opencde.documents import containers, requirements, revisions
 from opencde.documents.containers import Template, TemplateError
 from opencde.documents.routes_api import plan_upload
 from opencde.documents.schemas import MAX_MESSAGE, MAX_NAME, UploadFileDetail, UploadFileDetails
@@ -63,7 +63,8 @@ CONTAINERS = """
 SELECT d.document_id, d.title, d.information_id, d.fields, d.description, d.container_type, d.classification,
        coalesce(d.path, '/') AS path, d.team_id, t.name AS team_name, v.version_index, v.commit, v.file_name,
        v.size_in_bytes, v.sha256, r.id AS revision_id, r.number AS revision_number, r.code AS revision_code,
-       r.status AS revision_status, r.state AS revision_state, r.versions AS revision_versions,
+       r.status AS revision_status, r.state AS revision_state, r.changed_at AS revision_changed_at,
+       r.versions AS revision_versions,
        container_insider(d.team_id, m.role, m.user_id) AS insider, count(*) OVER () AS total
 FROM documents d
 JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
@@ -74,7 +75,7 @@ LEFT JOIN LATERAL (
     ORDER BY x.version_index DESC LIMIT 1
 ) v ON true
 LEFT JOIN LATERAL (
-    SELECT y.id, y.number, y.code, y.status, y.state,
+    SELECT y.id, y.number, y.code, y.status, y.state, y.changed_at,
            (SELECT count(*) FROM document_versions z WHERE z.revision_id = y.id) AS versions
     FROM document_revisions y
     WHERE y.document_id = d.document_id AND (y.state <> 'wip' OR container_insider(d.team_id, m.role, m.user_id))
@@ -196,10 +197,12 @@ def _actions(role: Role, insider: bool, revision: dict[str, Any] | None, version
         found.append("publish")
     if writer and state in (revisions.SHARED, revisions.PUBLISHED):
         found.append("revise")
+    if writer and state == revisions.WIP:
+        found.append("requirements")
     return found
 
 
-def _container(row: dict[str, Any], base: str, role: Role) -> dict[str, Any]:
+def _container(row: dict[str, Any], base: str, role: Role, summary: dict[str, int] | None = None) -> dict[str, Any]:
     revision = None
     if row["revision_id"] is not None:
         revision = {
@@ -208,6 +211,7 @@ def _container(row: dict[str, Any], base: str, role: Role) -> dict[str, Any]:
             "code": row["revision_code"],
             "status": row["revision_status"],
             "state": row["revision_state"],
+            "changed_at": row["revision_changed_at"],
         }
     latest = None
     if row["version_index"] is not None:
@@ -229,8 +233,15 @@ def _container(row: dict[str, Any], base: str, role: Role) -> dict[str, Any]:
         "latest_version": latest,
         "revision": revision,
         "actions": _actions(role, bool(row["insider"]), revision, int(row["revision_versions"] or 0)),
+        "requirements_summary": summary or requirements.counted([]),
         "links": {"document_versions": f"{base}/documents/{row['document_id']}/versions"},
     }
+
+
+async def _summaries(database: Postgres, user_id: str, pid: str, rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Each listed container's requirements, counted on the latest revision the caller sees (step 10 d2)."""
+    found = await requirements.for_caller(database, user_id, pid, rows)
+    return {rid: requirements.counted(entries) for rid, (_, entries) in found.items()}
 
 
 def _base(settings: Any) -> str:
@@ -324,7 +335,8 @@ async def containers_list(
         CONTAINERS, principal.user_id, pid, prefix, container_type, classification, team_id, None, top, skip
     )
     base = _base(settings)
-    items = [_container(row, base, role) for row in rows]
+    counts = await _summaries(database, principal.user_id, pid, rows)
+    items = [_container(row, base, role, counts.get(row["revision_id"])) for row in rows]
     total = int(rows[0]["total"]) if rows else 0
     etag = _etag([items, total])
     if if_none_match == etag:
@@ -345,7 +357,8 @@ async def _one(database: Postgres, principal: Principal, pid: str, document_id: 
     if not rows:
         raise HTTPException(404, "Container not found")
     models = await database.run(MODELS_OF_DOCUMENT, principal.user_id, did)
-    return {**_container(rows[0], base, role), "information_models": models}
+    counts = await _summaries(database, principal.user_id, pid, rows)
+    return {**_container(rows[0], base, role, counts.get(rows[0]["revision_id"])), "information_models": models}
 
 
 @router.get("/projects/{project_id}/containers/{document_id}", summary="Information containers (extension): one")
@@ -521,7 +534,7 @@ ORDER BY r.number
 """
 JOURNAL = """
 SELECT j.at, j.username, j.action, j.from_state, j.to_state, j.revision_number, j.code, j.status, j.outcome, j.reason,
-       j.version_index, j.commit, j.tag
+       j.version_index, j.commit, j.tag, j.requirement_id
 FROM documents d
 JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
 JOIN container_journal j ON j.document_id = d.document_id
