@@ -84,6 +84,7 @@ table { border-collapse: collapse; }
 .small { font-size: var(--dm-text-sm); }
 .stack > * + * { margin-top: var(--dm-s-3); }
 .cluster { display: flex; flex-wrap: wrap; gap: var(--dm-s-2); align-items: center; }
+.cluster--line { flex-wrap: nowrap; }
 .facts { display: grid; grid-template-columns: minmax(96px, max-content) 1fr; gap: var(--dm-s-1) var(--dm-s-3); margin: 0 0 var(--dm-s-4); font-size: var(--dm-text-sm); }
 .facts dt { color: var(--dm-text-muted); }
 .facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }

@@ -46,7 +46,7 @@
   {% else %}
   <p class="muted">{{ t("admin.organisation.no_assets") }}</p>
   {% endif %}
-  <form method="post" data-inline action="{{ page }}" class="form-grid form-grid--end">
+  <form method="post" data-inline action="{{ page }}" class="form-grid form-grid--line">
     <input type="hidden" name="form_token" value="{{ form_token }}">
     <input type="hidden" name="action" value="asset">
     {{ field("asset_name", t("admin.organisation.asset_name"), required=true, maxlength=200) }}
@@ -95,7 +95,7 @@
   <p class="muted">{{ t("admin.project.no_members") }}</p>
   {% endif %}
   {% if other_users %}
-  <form method="post" data-inline action="{{ page }}" class="form-grid form-grid--end">
+  <form method="post" data-inline action="{{ page }}" class="form-grid form-grid--line">
     <input type="hidden" name="form_token" value="{{ form_token }}">
     <input type="hidden" name="action" value="member">
     {{ select_field("user_id", t("admin.project.add_member"), other_users|map(attribute="id")|zip(other_users|map(attribute="username"))|list) }}
@@ -125,7 +125,7 @@
   <p class="muted">{{ t("admin.organisation.no_teams") }}</p>
   {% endif %}
   {% if other_teams %}
-  <form method="post" data-inline action="{{ page }}" class="form-grid form-grid--end">
+  <form method="post" data-inline action="{{ page }}" class="form-grid form-grid--line">
     <input type="hidden" name="form_token" value="{{ form_token }}">
     <input type="hidden" name="action" value="team">
     {{ select_field("team_id", t("admin.organisation.add_team"), other_teams|map(attribute="team_id")|zip(other_teams|map(attribute="label"))|list) }}

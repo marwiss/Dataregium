@@ -88,6 +88,7 @@
 .table th[aria-sort="descending"]::after { content: " ↓"; color: var(--dm-accent); }
 .table .input, .table .select { min-height: 26px; font-size: var(--dm-text-xs); }
 .table td label { cursor: pointer; }
+.table .cluster--line .select { width: auto; min-height: 32px; font-size: var(--dm-text-sm); }  /* level with its button */
 .table .checkbox { width: 1rem; height: 1rem; }
 .table .num { font-variant-numeric: tabular-nums; text-align: right; }
 .table-tools { display: block; max-width: 20rem; margin-bottom: var(--dm-s-3); }
@@ -113,7 +114,9 @@
 .admin-content > .card { margin-top: 0; }
 .admin-content h1 { margin-bottom: 0; }
 .form-grid { display: grid; gap: var(--dm-s-3); grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
-.form-grid--end { align-items: end; }
+/* The controls and the button share one line; a hint hangs below its own control. */
+.form-grid--line { align-items: start; }
+.table-wrap + .form-grid { margin-top: var(--dm-s-4); }
 .details summary { cursor: pointer; color: var(--dm-text-muted); font-size: var(--dm-text-sm); }
 .details[open] summary { margin-bottom: var(--dm-s-3); }
 .toolbar { display: flex; flex-wrap: wrap; gap: var(--dm-s-2); align-items: center; justify-content: space-between; margin-bottom: var(--dm-s-4); }
@@ -123,6 +126,7 @@
   .sidenav { position: static; }
   .sidenav__list { flex-direction: row; flex-wrap: wrap; }
   .btn, .input, .select { min-height: 44px; }  /* touch targets in the narrow layout, as in Dataspatium */
+  .table .cluster--line .select { min-height: 44px; }
 }
 
 /* Stat tiles on the overview */
