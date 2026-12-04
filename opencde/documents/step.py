@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import zlib
 from array import array
 from bisect import bisect_left
 from dataclasses import dataclass, field
@@ -38,6 +39,11 @@ _GUARD = re.compile(
 )
 _SCHEMA = re.compile(rb"FILE_SCHEMA\s*\(\s*\(\s*'([A-Za-z0-9_]+)'")
 _HEADER = 1 << 16  # the most of a file's start searched for its schema
+#: What an instance is (F247 a): its GlobalId where its first attribute is one, else its class.
+_KIND = re.compile(rb"^\s*#([0-9]+)\s*=\s*([A-Za-z0-9_]+)\s*\(\s*(?:'([0-9A-Za-z_$]{22})'\s*[,)])?")
+#: The highest id whose kind is kept, 4 bytes an id (64 MiB a file at the most); above it an id that both an upload and
+#: its parent have is taken as the same instance, as before F247 a.
+MAX_KIND_ID = 1 << 24
 
 
 def _number(digits: bytes) -> int:
@@ -66,6 +72,44 @@ class IdSet:
         return int.from_bytes(self.bits, "little")
 
 
+class Kinds:
+    """What each instance of a file is (F247 a): a CRC-32 of its GlobalId, or of its class where it has none, by id (0
+    for no instance), up to ``MAX_KIND_ID``; ``over`` says that one above it was left out."""
+
+    def __init__(self) -> None:
+        self.kinds = array("I")
+        self.over = False
+
+    def put(self, value: int, found: re.Match[bytes]) -> None:
+        """``found``: the instance's line as ``_KIND`` matched it."""
+        if value > MAX_KIND_ID:
+            self.over = True
+            return
+        guid = found.group(3)
+        key = b"G" + guid if guid else b"C" + found.group(2).upper()
+        if value >= len(self.kinds):
+            size = min(max(value + 1, 2 * len(self.kinds)), MAX_KIND_ID + 1)
+            self.kinds.frombytes(bytes(4 * (size - len(self.kinds))))
+        self.kinds[value] = zlib.crc32(key) or 1
+
+    def changed(self, other: Kinds, both: int) -> int:
+        """The ids of ``both`` (a number, bit ``n`` for id ``n``) at which the two files hold different instances: another
+        GlobalId, a GlobalId on one side alone, or another class where neither has one; 0 when either left one out."""
+        if self.over or other.over:
+            return 0
+        ours, theirs = self.kinds, other.kinds
+        top = min(len(ours), len(theirs))
+        bits = both.to_bytes((both.bit_length() + 7) // 8, "little")[: (top + 7) // 8]
+        found = bytearray(len(bits))
+        for match in _SET.finditer(bits):
+            byte = match.start()
+            for bit in range(8):
+                value = byte * 8 + bit
+                if bits[byte] >> bit & 1 and value < top and ours[value] != theirs[value]:
+                    found[byte] |= 1 << bit
+        return int.from_bytes(found, "little")
+
+
 @dataclass(frozen=True)
 class StepIds:
     """What a file says of its ids: its highest instance, the guards among them and the ids they protect."""
@@ -80,9 +124,9 @@ class StepIds:
         return max([self.highest, *self.guards.values()])
 
 
-def scan(stream: IO[bytes], limit: int, into: IdSet | None = None) -> StepIds:
+def scan(stream: IO[bytes], limit: int, into: IdSet | None = None, kinds: Kinds | None = None) -> StepIds:
     """The ids of the file in ``stream``, read up to ``limit`` bytes; with ``into``, every instance id but a guard's is
-    put there as well. A file that is not STEP has none."""
+    put there as well, and with ``kinds`` what each of them is. A file that is not STEP has none."""
     highest = 0
     guards: dict[int, int] = {}
     schema: str | None = None
@@ -95,13 +139,17 @@ def scan(stream: IO[bytes], limit: int, into: IdSet | None = None) -> StepIds:
             header += line[: _HEADER - len(header)]
             if named := _SCHEMA.search(header):
                 schema = named.group(1).decode("ascii").upper()
-        if starts and (found := _INSTANCE.match(line)):
+        kind = _KIND.match(line) if starts and kinds is not None else None
+        if starts and (found := kind or _INSTANCE.match(line)):
             value = _number(found.group(1))
             highest = max(highest, value)
             if guard := _GUARD.match(line):
                 guards[value] = _number(guard.group(2))
-            elif into is not None:
-                into.add(value)
+            else:
+                if into is not None:
+                    into.add(value)
+                if kind is not None and kinds is not None:
+                    kinds.put(value, kind)
         starts = line.endswith(b"\n")
     return StepIds(highest=highest, guards=guards, schema=schema)
 
@@ -177,10 +225,20 @@ class Plan:
     guard: tuple[int, int] | None  # the guard's own id and the id it protects; None when none is added
 
 
-def plan(upload: IdSet, ids: StepIds, parent: IdSet | None, parent_ids: StepIds | None, known: int | None) -> Plan:
+def plan(
+    upload: IdSet,
+    ids: StepIds,
+    parent: IdSet | None,
+    parent_ids: StepIds | None,
+    known: int | None,
+    upload_kinds: Kinds | None = None,
+    parent_kinds: Kinds | None = None,
+) -> Plan:
     """An instance the upload has and its parent has not, at or below the highest the document has given (its own
     value, or for a document from before it was kept, the parent's highest), is at an id a version deleted or the
-    parent's guard held, and moves above everything (LD-61); guards are no instances. A file whose highest is then
+    parent's guard held, and moves above everything (LD-61); guards are no instances. So does one at an id the parent
+    has too, when the two are different instances (F247 a: a file restored and added to gives new instances ids that
+    the parent still has). A file whose highest is then
     below the history gets a guard (F98 a): the parent's own again when it is the one at the top, so that a client
     which leaves it out gets the same back, and otherwise a new one of the history at the id above it. Without a
     parent, a new document's file, nothing changes."""
@@ -188,7 +246,10 @@ def plan(upload: IdSet, ids: StepIds, parent: IdSet | None, parent_ids: StepIds 
         return Plan(None, max(known or 0, ids.history), None)
     given = max(known or 0, parent_ids.history)
     history = max(given, ids.history)
-    reused = upload.number() & ~parent.number() & ((2 << given) - 1)
+    below = (2 << given) - 1
+    reused = upload.number() & ~parent.number() & below
+    if upload_kinds is not None and parent_kinds is not None:
+        reused |= upload_kinds.changed(parent_kinds, upload.number() & parent.number() & below)
     moved = Moved(reused.to_bytes((reused.bit_length() + 7) // 8, "little"), max(history, ids.highest) + 1)
     if moved:
         return Plan(moved, moved.top, None)
@@ -293,19 +354,19 @@ def protect_stored(
     """The safety net on a stored upload, in its place: ``Protection()`` when nothing had to change, else the file
     rewritten beside it (``<key>.tmp``, which no sweep takes) and moved over it, and what was done. A parent that is
     not IFC in STEP counts as none. Blocking: run it in a thread."""
-    upload = IdSet()
+    upload, upload_kinds = IdSet(), Kinds()
     with storage.open_read(key) as stream:
-        ids = scan(stream, ALL, into=upload)
+        ids = scan(stream, ALL, into=upload, kinds=upload_kinds)
     if ids.highest == 0 or upload.over or max(known or 0, ids.history) > MAX_ID:
         return Protection()  # nothing read as STEP, for the check to refuse, or ids no tool gives
-    parent = parent_ids = None
+    parent = parent_ids = parent_kinds = None
     if parent_key is not None and parent_name is not None and is_step(parent_name):
-        parent = IdSet()
+        parent, parent_kinds = IdSet(), Kinds()
         with storage.open_read(parent_key) as stream:
-            parent_ids = scan(stream, ALL, into=parent)
+            parent_ids = scan(stream, ALL, into=parent, kinds=parent_kinds)
         if parent.over or parent_ids.history > MAX_ID:
             return Protection()
-    planned = plan(upload, ids, parent, parent_ids, known)
+    planned = plan(upload, ids, parent, parent_ids, known, upload_kinds, parent_kinds)
     if planned.moved is None and planned.guard is None:
         return Protection()
     path = storage.path(key)

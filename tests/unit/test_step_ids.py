@@ -198,6 +198,47 @@ def test_an_upload_that_reuses_nothing_is_kept_as_it_came(tmp_path: Path) -> Non
     assert _protect(tmp_path, upload, parent, known=9, parent_name="m.ifczip") == (upload, Protection())
 
 
+WALL, DOOR = b"2O2Fr$t4X7Zf8NOew3FLOH", b"0YvctVUKr0kugbFTf53O9L"
+
+
+def test_an_id_the_parent_has_for_another_instance_is_moved(tmp_path: Path) -> None:
+    """F247 a: a file restored to an older state and added to gives new instances ids the latest version still has.
+    One with another GlobalId, or with none where the parent's had one, or of another class where neither has one,
+    moves above the history; the same GlobalId edited, even reclassed, keeps its id, and so does an instance of the
+    same class without a GlobalId, which the text cannot tell from an edit."""
+    parent = _model(
+        b"#1=IFCPROJECT($);",
+        b"#5=IFCWALL('" + WALL + b"',$,'Wall',$,$,$,$,$,$);",
+        b"#6=IFCDIRECTION((1.,0.,0.));",
+        b"#7=IFCCARTESIANPOINT((0.,0.,0.));",
+        b"#8= IFCWALL('" + DOOR + b"',$,'Old name',$,$,$,$,$,$);",
+        b"#9=IFCWALL('" + WALL[:-1] + b"A',$,$,$,$,$,$,$,$);",
+    )
+    upload = _model(
+        b"#1=IFCPROJECT($);",
+        b"#5=IFCDOOR('" + DOOR[:-1] + b"Q',$,'Door',$,$,$,$,$,$,$,$,$,$);",
+        b"#6=IFCCARTESIANPOINT((1.,2.,0.));",
+        b"#7=IFCCARTESIANPOINT((3.,4.,0.));",
+        b"#8=IFCWALLSTANDARDCASE('" + DOOR + b"',$,'New name',$,$,$,$,$,$);",
+        b"#9=IFCPROPERTYSINGLEVALUE('Name',$,$,$);",
+        b"#10=IFCRELX((#5,#6,#7,#9));",
+    )
+    written, done = _protect(tmp_path, upload, parent, known=9)
+    assert done.renumbered == [(5, 11), (6, 12), (9, 13)], "#10 is above the history and new"
+    assert b"#10=IFCRELX((#11,#12,#7,#13));" in written
+    assert b"#8=IFCWALLSTANDARDCASE('" + DOOR + b"'" in written and b"#7=IFCCARTESIANPOINT((3." in written
+
+
+def test_the_same_instances_edited_are_kept_as_they_came(tmp_path: Path) -> None:
+    parent = _model(
+        b"#1=IFCPROJECT($);", b"#5=IFCWALL('" + WALL + b"',$,'A',$,$,$,$,$,$);", b"#6=IFCDIRECTION((1.,0.));"
+    )
+    upload = _model(
+        b"#1=IFCPROJECT($);", b"#5=IFCWALL('" + WALL + b"',$,'B',$,$,$,$,$,$);", b"#6=IFCDIRECTION((0.,1.));"
+    )
+    assert _protect(tmp_path, upload, parent, known=6) == (upload, Protection())
+
+
 @pytest.mark.parametrize("line", [b"#%d=IFCWALL($);" % (MAX_ID + 1), b"#" + b"9" * 5000 + b"=IFCWALL($);"])
 def test_ids_no_tool_gives_are_kept_as_they_came(tmp_path: Path, line: bytes) -> None:
     upload = _model(b"#1=IFCPROJECT($);", line)
