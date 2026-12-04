@@ -131,6 +131,20 @@ def test_a_refused_change_set_leaves_the_one_before(client: TestClient, links: L
         assert handle.read() == CHANGE_SET
 
 
+def test_operations_outside_the_write_tools_limits_are_refused(client: TestClient, links: Links) -> None:
+    """A change set from a client other than the AI's tools still meets the write tools' limits (SA-218): an
+    operation the tool would not make is refused before a byte is kept, and the answer does not repeat it."""
+    ops = [
+        {"tool": "create_storeys_and_grid", "storeys": [{"name": "Level 1", "elevation": 0}], "grid": None},
+        {"tool": "delete_elements", "ids": list(range(1, 10_001)), "confirm": True},
+    ]
+    body = json.dumps(change_set(ops_form="dataspatium-tools/1", ops=ops, changes=[])).encode("utf-8")
+    refused = put(client, "3.0", Role.EDITOR, SNIPPET_TYPE, body)
+    assert refused.status_code == 400 and "step 2 (delete_elements)" in refused.text, refused.text
+    assert "9999" not in refused.text
+    assert not list(client.app.state.storage.iter_keys("snippets")) and not links.stored  # type: ignore[attr-defined]
+
+
 def test_a_snippet_kept_under_the_topics_guid_goes_with_the_next_upload(client: TestClient, links: Links) -> None:
     """A topic whose snippet was kept under its own guid, before the server gave snippets keys of their own, gets the
     server's key with its next upload, and the old file goes."""

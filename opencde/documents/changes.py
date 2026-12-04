@@ -13,14 +13,19 @@ checks the form here; what the changes do to the model is checked when a proposa
 A change set may also carry Dataspatium's write tools as ``ops`` in the form ``dataspatium-tools/1`` (``ops_form``):
 each operation names its tool and holds the tool's arguments beside it, and the trial applies them with the app's own
 code (``ifcgraph/ops.py``) before the changes, which then may be none, since they describe what the operations do to
-existing instances. ``keep_theirs`` lists the keys of conflicts the proposer gave up, as the server named them.
+existing instances. Each operation is checked as the write tools check a call (``mcp/write_tools.py``), in order on
+an empty change set: the tool must make it, within its limits, and every field it carries must be one the tool gives
+that value, or null. ``keep_theirs`` lists the keys of conflicts the proposer gave up, as the server named them.
 """
 
 from __future__ import annotations
 
+import copy
 from typing import Annotated, Any, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+from opencde.mcp import write_tools
 
 SNIPPET_TYPE = "DataregiumIfcChangeSet"
 #: A whole IFC file proposed on a base version (F204 a, F124 a, ADR 0031), tried and approved as a change set is.
@@ -245,7 +250,48 @@ class IfcChangeSet(_Strict):
             raise ValueError("a change set holds at least one change, unless ops carries operations")
         if self.ops is not None and self.ops_form != OPS_FORM:
             raise ValueError(f"ops needs ops_form {OPS_FORM}")
+        if self.ops is not None:
+            problem = ops_problem([op.model_dump() for op in self.ops])
+            if problem:
+                raise ValueError(problem)
         return self
+
+
+#: What a malformed operation may raise in the write tools' checks, which were written for a model's calls.
+_REFUSED = (write_tools.WriteToolError, TypeError, ValueError, KeyError, IndexError, AttributeError, ArithmeticError)
+
+
+def ops_problem(ops: list[dict[str, Any]]) -> str | None:
+    """Why the operations are not ones the write tools make, or None (SA-218): each is built again from its own
+    fields, in order on an empty change set with the refs counted as ``write_tools.call`` counts them, so that the
+    limits of the tools (ids, rooms, lengths, corners, texts) hold for a change set from any client. The words never
+    repeat the operation's data."""
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+    for step, given in enumerate(ops, 1):
+        name = given.get("tool")
+        if not isinstance(name, str) or name not in OPS_TOOLS:
+            return f"ops: step {step} names no write tool"
+        arguments = {key: value for key, value in given.items() if key != "tool"}
+        if name == "set_properties" and isinstance(arguments.get("properties"), dict):
+            # The wheel's form is an object; the call's a list of {name, value}.
+            arguments["properties"] = [{"name": k, "value": v} for k, v in arguments["properties"].items()]
+        try:
+            built = write_tools.build(cs, name, copy.deepcopy(arguments))
+        except _REFUSED:
+            return f"ops: step {step} ({name}) is not one the write tool makes: a value outside its limits or form"
+        # A field left null is one not given: the wheel reads it as the tool's default.
+        if any(value is not None and (key not in built or built[key] != value) for key, value in given.items()):
+            return f"ops: step {step} ({name}) holds a field or a value the write tool would not give it"
+        if name == "create_spaces":
+            built["refs"] = []
+            for _room in built.get("rooms") or []:
+                cs["refs"] += 1
+                built["refs"].append(f"new-{cs['refs']}")
+        elif name in write_tools.CREATES:
+            cs["refs"] += 1
+            built["ref"] = f"new-{cs['refs']}"
+        cs["ops"].append(built)
+    return None
 
 
 def change_set_schema(public_url: str) -> dict[str, Any]:

@@ -130,8 +130,7 @@ def test_a_change_set_carries_the_write_tools_operations_beside_its_changes() ->
     may then be none, since the operations carry the change."""
     assert problems(change_set(ops_form=OPS_FORM, ops=OPS, changes=[])) == []
     assert problems(change_set(ops_form=OPS_FORM, ops=OPS)) == [], "and changes beside them"
-    every_tool = [{"tool": tool} for tool in OPS_TOOLS]
-    assert problems(change_set(ops_form=OPS_FORM, ops=every_tool, changes=[])) == [], "arguments are the tools' own"
+    assert len(OPS_TOOLS) == 16
     assert problems(change_set(ops_form=OPS_FORM, changes=[])) == [
         "change set: Value error, a change set holds at least one change, unless ops carries operations"
     ]
@@ -155,6 +154,33 @@ def test_an_unknown_tool_or_another_form_is_refused_without_the_data() -> None:
     assert problems(change_set(ops=OPS)) == ["change set: Value error, ops needs ops_form dataspatium-tools/1"]
     too_many = change_set(ops_form=OPS_FORM, ops=[OPS[0]] * (MAX_OPS + 1))
     assert problems(too_many) == [f"ops: List should have at most {MAX_OPS} items after validation, not {MAX_OPS + 1}"]
+
+
+def test_each_operation_is_one_its_write_tool_makes_within_its_limits() -> None:
+    """The write tools' limits hold for a change set from any client, not only for the calls of an AI (SA-218): each
+    operation is built again in order, and the refused one is named by its step, never by its data."""
+    wall = OPS[1]
+
+    def refused(*ops: dict[str, Any]) -> list[str]:
+        return problems(change_set(ops_form=OPS_FORM, ops=[OPS[0], *ops], changes=[]))
+
+    assert refused({"tool": "create_wall"}) == [
+        "change set: Value error, ops: step 2 (create_wall) is not one the write tool makes: a value outside its "
+        "limits or form"
+    ]
+    assert refused({**wall, "end": [0, 0.001]}), "a wall at least 0.01 m long"
+    assert refused({**wall, "height": -3}), "a positive height"
+    assert refused({**wall, "start": [0, float("inf")]}), "finite coordinates"
+    assert refused({**wall, "name": "x" * 201}), "texts of at most 200 characters"
+    assert refused({**wall, "script": "import os"}), "no field the tool does not give"
+    assert refused({**wall, "thickness": 0.3, "type": None}) == [], "null takes the tool's default"
+    assert refused({"tool": "delete_elements", "ids": list(range(1, 502)), "confirm": True}), "at most 500 ids"
+    assert refused({"tool": "delete_elements", "ids": list(range(1, 501)), "confirm": True}) == []
+    assert refused({"tool": "create_opening", **{k: v for k, v in OPS[2].items() if k != "tool"}}), "no wall new-1 yet"
+    rooms = [{"name": f"R{n}", "outline": [[0, 0], [1, 0], [1, 1], [0, 1]]} for n in range(201)]
+    assert refused({"tool": "create_spaces", "storey": "Level 1", "rooms": rooms}), "at most 200 rooms"
+    secret = refused({**wall, "name": "hunter2" * 40})
+    assert secret and "hunter2" not in secret[0], "the words never repeat the data"
 
 
 def test_the_keys_given_up_are_named_as_the_servers_conflicts_name_them() -> None:
