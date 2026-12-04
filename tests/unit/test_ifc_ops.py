@@ -239,6 +239,45 @@ def test_properties_a_classification_a_storey_and_a_material() -> None:
     assert ifcopenshell.util.element.get_material(wall).Name == "Concrete"
 
 
+def test_the_core_s_operations_since_catalogue_1_1_0_apply_on_the_server() -> None:
+    """ifc-model-ops's core applies the server's operations (ADR 0036): a material's facts (set_material), a class in
+    its system's hierarchy (set_classification's parents) and a class taken off again (remove_classification), as
+    its catalogue 1.3.0 gives them."""
+    model = new_model()
+    resource = {"library": "Climate database", "version": "2", "date": "2026-01-01", "library_uri": None,
+                "code": "C30", "name": "Concrete C30/37", "uri": None}  # fmt: skip
+    parents = [{"code": "2", "name": "Building elements", "uri": None}]
+    answer = run(
+        model,
+        [
+            STOREYS,
+            WALL,
+            {"tool": "assign", "ids": ["new-1"], "storey": None, "material": "Concrete"},
+            {"tool": "set_material", "material": "Concrete", "category": "concrete", "density": 2400,
+             "resource": resource},
+            {"tool": "set_classification", "ids": ["new-1"], "system": "CoClass", "name": "Walls", "code": "21",
+             "uri": None, "parents": parents},
+        ],
+        proposer="anna",
+    )  # fmt: skip
+    assert answer["failed"] is None, answer
+    wall = model.by_guid(answer["created"]["new-1"])
+    material = ifcopenshell.util.element.get_material(wall)
+    assert material.Category == "concrete"
+    assert ifcopenshell.util.element.get_psets(material)["Pset_MaterialCommon"]["MassDensity"] == pytest.approx(2400)
+    (library,) = model.by_type("IfcLibraryReference")
+    assert (library.Identification, library.Name) == ("C30", "Concrete C30/37")
+    (wall_class,) = [r for r in model.by_type("IfcClassificationReference") if r.Identification == "21"]
+    assert wall_class.ReferencedSource.Identification == "2", "hung under its parent"
+    taken = run(
+        model,
+        [{"tool": "remove_classification", "ids": [wall.GlobalId], "system": "CoClass", "code": "21", "name": None}],
+        proposer="anna",
+    )
+    assert taken["failed"] is None, taken
+    assert not [r for r in model.by_type("IfcClassificationReference") if r.Identification in ("2", "21")]
+
+
 @pytest.mark.parametrize(("schema", "address"), [("IFC4", "Location"), ("IFC4X3", "Specification"), ("IFC2X3", None)])
 def test_a_classification_carries_its_systems_facts_and_reuses_only_the_same_class(
     schema: str, address: str | None

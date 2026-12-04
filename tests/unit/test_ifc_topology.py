@@ -19,6 +19,7 @@ import pytest
 pytest.importorskip("shapely", reason="the ifc-db extra is not installed")
 pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
 
+import ifc_model_ops
 import ifcopenshell
 import ifcopenshell.api.root
 import ifcopenshell.api.spatial
@@ -197,6 +198,6 @@ def test_the_worker_answers_on_stdout_and_its_errors_without_the_files_words(
     assert worker.main([str(broken)]) == 0
     said = json.loads(capsys.readouterr().out)
     assert set(said) == {"error"} and "secret" not in said["error"], "only what was raised"
-    monkeypatch.setattr(ops, "TOPOLOGY_MAX_WALLS", 3)
+    monkeypatch.setattr(ifc_model_ops, "TOPOLOGY_MAX_WALLS", 3)  # the core's limit (ADR 0036)
     assert worker.main([str(path)]) == 0
     assert json.loads(capsys.readouterr().out) == {"error": "the topology reads at most 3 walls; there are 4"}
