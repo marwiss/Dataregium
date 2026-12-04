@@ -40,6 +40,22 @@ ProjectDeletion = Callable[[Any, "ProjectStore", str], Awaitable[Afterwards]]
 
 
 @dataclass(frozen=True)
+class RequirementCheck:
+    """A check of information requirements that a module gives (ADR 0035, F245 a): its kind, the file types it is
+    for, and how it reads its options and judges a version. It is judged wherever a requirement names it, also in a
+    process that does not serve the module; it is offered for new requirements where the module is installed."""
+
+    kind: str
+    file_types: tuple[str, ...]
+    #: The options of a request's ``check`` object besides ``kind``, normalised; ValueError says what is wrong.
+    options: Callable[[dict[str, Any]], dict[str, Any]]
+    #: What the judge reads of each of the versions, by version id; one it knows nothing of is left out.
+    facts: Callable[[Any, list[str]], Awaitable[dict[str, Any]]]
+    #: ``(status, detail, checked_at)`` of the options on a version's facts (None when it has none yet).
+    judge: Callable[[dict[str, Any], dict[str, Any] | None], tuple[str, str | None, str | None]]
+
+
+@dataclass(frozen=True)
 class Module:
     """What a module gives the core: its routes and the paths they need, and its part of the process's life."""
 
@@ -73,6 +89,8 @@ class Module:
     repositories: Callable[[Settings], Any] | None = None
     #: Its rows of the doctor, given the settings and the server's PostgreSQL when it has one.
     doctor: Callable[[Settings, Postgres | None], Awaitable[list[Check]]] | None = None
+    #: Its checks of information requirements.
+    requirement_checks: tuple[RequirementCheck, ...] = ()
 
 
 def load(name: str) -> Module:
@@ -86,6 +104,13 @@ def load(name: str) -> Module:
     if not isinstance(module, Module) or module.name != name:
         raise LookupError(f"{target} is not the module {name!r}")
     return module
+
+
+def available() -> list[Module]:
+    """Every module that can be loaded here, installed in OPENCDE_MODULES or not: the entry points and the ones
+    shipped here."""
+    names = dict.fromkeys([*SHIPPED, *(point.name for point in entry_points(group=GROUP))])
+    return [load(name) for name in names]
 
 
 def commands() -> list[Callable[[typer.Typer], None]]:

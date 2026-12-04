@@ -42,7 +42,7 @@ from opencde.documents.routes_containers import (
     _one,
     _role,
 )
-from opencde.errors import CODE_CONFLICT, ApiError
+from opencde.errors import CODE_CONFLICT, CODE_VALIDATION, ApiError
 from opencde.ids import is_uuid, new_id, normalize_guid
 from opencde.postgres.database import Postgres, Tx
 from opencde.store.oauth2.tokens import Principal
@@ -63,7 +63,7 @@ LIST = """
 SELECT q.id AS requirement_id, q.level, q.team_id, t.name AS team_name, q.code, q.title, q.description, q.check_kind,
        q.ids_document_id, q.container_types, q.classifications, q.retired_at, q.created_at, q.created_by,
        q.updated_at, q.updated_by, q.organisation_id, o.name AS organisation_name, q.asset_id, a.name AS asset_name,
-       count(*) OVER () AS total
+       q.check_options, count(*) OVER () AS total
 FROM projects p
 JOIN memberships m ON m.project_id = p.project_id AND m.user_id = $1
 JOIN information_requirements q
@@ -81,15 +81,15 @@ LOCK = "SELECT id FROM information_requirements WHERE id = $1 AND project_id = $
 INSERT = """
 INSERT INTO information_requirements (id, project_id, level, team_id, code, title, description, check_kind,
                                       ids_document_id, container_types, classifications, created_at, created_by,
-                                      updated_at, updated_by)
-SELECT $1, p.project_id, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11::jsonb, $12, $13, $12, $13
+                                      updated_at, updated_by, check_options)
+SELECT $1, p.project_id, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11::jsonb, $12, $13, $12, $13, $14::jsonb
 FROM projects p WHERE p.project_id = $2
 RETURNING id
 """
 UPDATE = """
 UPDATE information_requirements SET level = $2, team_id = $3, code = $4, title = $5, description = $6,
     check_kind = $7, ids_document_id = $8, container_types = $9::jsonb, classifications = $10::jsonb,
-    updated_at = $11, updated_by = $12
+    updated_at = $11, updated_by = $12, check_options = $13::jsonb
 WHERE id = $1
 """
 RETIRE = "UPDATE information_requirements SET retired_at = $2, updated_at = $2, updated_by = $3 WHERE id = $1"
@@ -116,10 +116,21 @@ CHOICE_CLEAR = "DELETE FROM revision_requirements WHERE revision_id = $1 AND req
 
 
 class CheckGiven(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    """A check: ``kind`` is one of the server's ``check_kinds`` in the capabilities, and the geodata module's take
+    options of their own (``crs`` for ``geodata_crs``, ``layers`` for ``geodata_layers``)."""
 
-    kind: Literal["ifc_schema", "step", "gherkin", "ids"]
+    model_config = ConfigDict(extra="allow")
+
+    kind: str = Field(min_length=1, max_length=40, pattern=r"^[a-z_]+$")
     ids_document_id: str | None = Field(None, max_length=64, description="For `ids`: an IDS container of the project.")
+
+    def options(self, settings: Any) -> dict[str, Any] | None:
+        """The check's options, normalised; 400 with ``field: "check"`` for a check the server does not offer or
+        options that do not hold."""
+        try:
+            return requirements.options_of(settings, self.kind, dict(self.model_extra or {}))
+        except ValueError as exc:
+            raise ApiError(400, str(exc), code=CODE_VALIDATION, details={"field": "check"}) from None
 
 
 class RequirementPOST(BaseModel):
@@ -171,7 +182,7 @@ def requirement_view(row: dict[str, Any], manager: bool, seen: set[str]) -> dict
     """A requirement as a member reads it; ``manager`` when the caller keeps it (the project's or the
     organisation's manager)."""
     named = row["ids_document_id"]
-    check = requirements.check_of(row["check_kind"], named if named in seen else None)
+    check = requirements.check_of(row["check_kind"], named if named in seen else None, row["check_options"])
     if row["check_kind"] == "ids" and named not in seen:
         check.pop("ids_document_id")
     retired = row["retired_at"] is not None
@@ -184,7 +195,7 @@ def requirement_view(row: dict[str, Any], manager: bool, seen: set[str]) -> dict
         "title": row["title"],
         "description": row["description"] or "",
         "check": check,
-        "file_types": list(requirements.FILE_TYPES[row["check_kind"]]),
+        "file_types": list(requirements.file_types_of(row["check_kind"])),
         "container_types": list(row["container_types"] or []),
         "classifications": list(row["classifications"] or []),
         "retired": retired,
@@ -309,6 +320,7 @@ async def requirement_post(
     pid, role = await _role(users, principal, project_id)
     if role is not Role.MANAGER:
         raise HTTPException(403, "Only a manager of the project sets its information requirements")
+    options = body.check.options(settings)
     wanted = {
         "level": body.level,
         "team_id": body.team_id,
@@ -338,6 +350,7 @@ async def requirement_post(
             sorted(set(body.classifications)),
             now_iso(),
             principal.username,
+            options,
         )
         if made is None:
             raise HTTPException(404, "Project not found")
@@ -406,6 +419,7 @@ async def requirement_patch(
     body: RequirementPATCH,
     users: UsersDep,
     postgres: PostgresDep,
+    settings: SettingsDep,
     audit_log: AuditLogDep,
     response: Response,
     if_match: Annotated[str | None, Header(alias="If-Match", max_length=100)] = None,
@@ -425,6 +439,7 @@ async def requirement_patch(
         raise HTTPException(404, "Information requirement not found")
     check = body.check if "check" in given and body.check is not None else None
     named = check.ids_document_id if check else held["ids_document_id"]
+    options = check.options(settings) if check else held["check_options"]
     wanted = {
         "level": given.get("level", current["level"]),
         "team_id": given.get("team_id", (current["team"] or {}).get("team_id")),
@@ -455,6 +470,7 @@ async def requirement_patch(
             wanted["classifications"],
             now_iso(),
             principal.username,
+            options,
         )
 
     await _guarded(database, principal, pid, rid, role, if_match, change)

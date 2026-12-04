@@ -133,7 +133,8 @@ def test_the_containers_are_announced_with_postgresql_alone(tmp_path: Path) -> N
             "{requirement_id}",
             "project_organisation_url": "/documents/1.0/projects/{project_id}/organisation",
             "presets": ["neutral", "sv-exempel"],
-        }, "every part that is built"
+            "check_kinds": {"ifc_schema": ["ifc"], "step": ["ifc"], "gherkin": ["ifc"], "ids": ["ifc"]},
+        }, "every part that is built; the geodata's checks only with the geodata module"
         for url in (announced["list_url"], announced["template_url"], announced["information_models_url"]):
             refused = client.get(url.format(project_id="0" * 32))
             assert refused.status_code == 401 and refused.json()["code"] == "unauthenticated", "mounted, guarded"

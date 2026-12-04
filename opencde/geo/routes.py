@@ -54,13 +54,15 @@ JSON_SCHEMA_TYPES = {"INTEGER": "integer", "INT": "integer", "BIGINT": "integer"
                      "FLOAT": "number", "BOOLEAN": "boolean"}  # fmt: skip
 OTHER_PARAMETERS = frozenset({"f"})
 ONE_PARAMETERS = frozenset({"f", "version"})
+#: The layers may be limited to an information model's (step 10 d4).
+COLLECTIONS_PARAMETERS = frozenset({"f", "model"})
 FORMATS = frozenset({"json", "geojson"})
 #: A feature's id: an ASCII whole number within PostgreSQL's bigint.
 _FEATURE_ID = re.compile(r"[0-9]{1,18}")
 _COLLECTION = re.compile(r"^(?P<document>[0-9a-fA-F-]{36})\.(?P<layer>.+)$")
 
 #: The layers of the latest version the module has read of each document of the project, if the caller is a member,
-#: of the versions the member sees (ADR 0035, version_visible).
+#: of the versions the member sees (ADR 0035, version_visible); of an information model's members alone with $3.
 LAYERS = """
 SELECT l.id, l.document_id, l.version_index, l.name, l.title, l.srid, l.geometry_type, l.bbox, l.feature_count,
        l.fid_key,
@@ -69,6 +71,8 @@ FROM memberships m
 JOIN geo.layers l ON l.project_id = m.project_id
 JOIN documents d ON d.document_id = l.document_id
 WHERE m.user_id = $1 AND m.project_id = $2
+  AND ($3::text IS NULL
+       OR l.document_id IN (SELECT mm.document_id FROM information_model_members mm WHERE mm.model_id = $3))
   AND l.version_index = (
       SELECT max(o.version_index) FROM geo.layers o JOIN document_versions ov ON ov.id = o.version_id
       WHERE o.document_id = l.document_id AND version_visible(ov.revision_id, d.team_id, m.role, m.user_id)
@@ -76,6 +80,7 @@ WHERE m.user_id = $1 AND m.project_id = $2
 ORDER BY d.title, l.document_id, l.name
 """
 MEMBER = "SELECT 1 FROM memberships WHERE user_id = $1 AND project_id = $2"
+MODEL = "SELECT 1 FROM information_models WHERE id = $1 AND project_id = $2"
 #: One layer of one document, of a version or of the latest version read, if the caller is a member of its project.
 LAYER = """
 SELECT l.id, l.document_id, l.version_index, l.name, l.title, l.srid, l.geometry_type, l.bbox, l.feature_count,
@@ -161,11 +166,19 @@ def _database(postgres: Postgres | None) -> Postgres:
     return postgres
 
 
-async def _layers(postgres: Postgres | None, user_id: str, project_id: str) -> list[dict[str, Any]]:
+async def _layers(
+    postgres: Postgres | None, user_id: str, project_id: str, model: str | None = None
+) -> list[dict[str, Any]]:
+    """The layers the member sees, of an information model's members alone when ``model`` names one of the
+    project's (404 else)."""
     postgres = _database(postgres)
     if not await postgres.one(MEMBER, user_id, project_id):
         raise HTTPException(404, "Project not found")
-    return await postgres.run(LAYERS, user_id, project_id)
+    if model is not None:
+        if not is_uuid(model) or not await postgres.one(MODEL, normalize_guid(model), project_id):
+            raise HTTPException(404, "Information model not found")
+        model = normalize_guid(model)
+    return await postgres.run(LAYERS, user_id, project_id, model)
 
 
 def _collection_id(layer: dict[str, Any]) -> str:
@@ -352,13 +365,16 @@ async def conformance(
 async def collections(
     request: Request, project_id: str, principal: DocumentsPrincipal, postgres: PostgresDep, settings: SettingsDep
 ) -> JSONResponse:
-    _checked(request, OTHER_PARAMETERS)
+    """The layers, or with ``?model={model_id}`` those of the information model's member containers (step 10 d4)."""
+    _checked(request, COLLECTIONS_PARAMETERS)
     project_id = _project(project_id)
-    layers = await _layers(postgres, principal.user_id, project_id)
+    model = request.query_params.get("model")
+    layers = await _layers(postgres, principal.user_id, project_id, model)
     base = _base(settings, project_id)
+    self_href = f"{base}/collections" + (f"?model={normalize_guid(model)}" if model else "")
     return JSONResponse(
         {
-            "links": [{"rel": "self", "type": "application/json", "href": f"{base}/collections"}],
+            "links": [{"rel": "self", "type": "application/json", "href": self_href}],
             "collections": [
                 _collection(base, layer, files="cde" not in settings.modules)
                 for layer in layers

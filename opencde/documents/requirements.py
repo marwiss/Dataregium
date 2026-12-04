@@ -4,7 +4,8 @@
 A requirement is there only where its owner is: the project's (PIR) or a team's as the appointed party (EIR); the
 organisations' and assets' (OIR, AIR) follow with the organisations. Its check says the file types it is for: the
 four of IFC first, the schema (``ifc_schema``), STEP (``step``), buildingSMART's rules (``gherkin``) and one of the
-project's IDS containers (``ids``). A requirement reaches the containers in its scope (ISO 19650): a PIR the project's,
+project's IDS containers (``ids``); the geodata module gives the geodata's for GeoPackage and GeoJSON
+(``opencde.modules.RequirementCheck``, F245 a), with options of their own. A requirement reaches the containers in its scope (ISO 19650): a PIR the project's,
 an EIR its team's, narrowed by container type and classification where it names them.
 
 While a revision is in ``wip`` its set is the scope's requirements and those the team added, less those it took out
@@ -17,6 +18,7 @@ The functions read the server's view; the routes hide what the caller may not se
 
 from __future__ import annotations
 
+import functools
 import json
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal
@@ -24,15 +26,18 @@ from typing import TYPE_CHECKING, Any, Literal
 from opencde.timeutil import now_iso
 
 if TYPE_CHECKING:
+    from opencde.modules import RequirementCheck
     from opencde.postgres.database import Postgres, Tx
+    from opencde.settings import Settings
 
 Status = Literal["passed", "failed", "not_checked", "not_applicable"]
 STATUSES: tuple[Status, ...] = ("passed", "failed", "not_checked", "not_applicable")
+#: The core's checks, all for IFC; the modules give others.
 KINDS = ("ifc_schema", "step", "gherkin", "ids")
 LEVELS = ("OIR", "AIR", "PIR", "EIR")
-#: The file types each check is for, by the extension of the version's file (d4 adds the geodata's).
+#: The file types each of the core's checks is for, by the extension of the version's file.
 FILE_TYPES: dict[str, tuple[str, ...]] = {kind: ("ifc",) for kind in KINDS}
-SUFFIXES = {".ifc": "ifc", ".ifczip": "ifc"}
+SUFFIXES = {".ifc": "ifc", ".ifczip": "ifc", ".gpkg": "gpkg", ".geojson": "geojson"}
 DETAIL = 500
 
 #: The requirements that reach a project, the retired among them: its own (PIR, EIR) and those of its organisation
@@ -40,7 +45,8 @@ DETAIL = 500
 REQUIREMENTS = """
 SELECT q.id AS requirement_id, q.level, q.team_id, t.name AS team_name, q.code, q.title, q.description, q.check_kind,
        q.ids_document_id, q.container_types, q.classifications, q.retired_at, q.created_at, q.created_by,
-       q.updated_at, q.updated_by, q.organisation_id, o.name AS organisation_name, q.asset_id, a.name AS asset_name
+       q.updated_at, q.updated_by, q.organisation_id, o.name AS organisation_name, q.asset_id, a.name AS asset_name,
+       q.check_options
 FROM projects p
 JOIN information_requirements q
   ON q.project_id = p.project_id
@@ -54,7 +60,7 @@ ORDER BY q.code COLLATE "C", q.id COLLATE "C"
 CHOICES = """
 SELECT c.revision_id, c.requirement_id, c.source, c.applies, c.reason, c.level, c.code, c.title, c.check_kind,
        c.ids_document_id, c.status, c.detail, c.checked_at, c.version_index, q.organisation_id,
-       o.name AS organisation_name, q.asset_id, a.name AS asset_name
+       o.name AS organisation_name, q.asset_id, a.name AS asset_name, c.check_options
 FROM revision_requirements c
 JOIN information_requirements q ON q.id = c.requirement_id
 LEFT JOIN organisations o ON o.id = q.organisation_id
@@ -63,7 +69,7 @@ WHERE c.revision_id = ANY($1::text[])
 """
 #: Each revision's latest version and that version's latest check.
 FACTS = """
-SELECT r.id AS revision_id, r.requirements_frozen_at AS frozen_at, v.version_index, v.file_name,
+SELECT r.id AS revision_id, r.requirements_frozen_at AS frozen_at, v.id AS version_id, v.version_index, v.file_name,
        c.state AS check_state, c.checked_at, c.checks
 FROM document_revisions r
 LEFT JOIN LATERAL (
@@ -93,12 +99,13 @@ FROZEN_CLEAR = "DELETE FROM revision_requirements WHERE revision_id = $1"
 FROZEN_MARK = "UPDATE document_revisions SET requirements_frozen_at = $2 WHERE id = $1"
 FROZEN_ADD = """
 INSERT INTO revision_requirements (revision_id, requirement_id, source, applies, reason, level, code, title,
-                                   check_kind, ids_document_id, status, detail, checked_at, version_index)
+                                   check_kind, ids_document_id, status, detail, checked_at, version_index,
+                                   check_options)
 SELECT $1, x.requirement_id, x.source, x.applies, x.reason, x.level, x.code, x.title, x.check_kind,
-       x.ids_document_id, x.status, x.detail, x.checked_at, x.version_index
+       x.ids_document_id, x.status, x.detail, x.checked_at, x.version_index, x.check_options
 FROM jsonb_to_recordset($2::jsonb) AS x(requirement_id text, source text, applies boolean, reason text, level text,
                                          code text, title text, check_kind text, ids_document_id text, status text,
-                                         detail text, checked_at text, version_index integer)
+                                         detail text, checked_at text, version_index integer, check_options jsonb)
 JOIN information_requirements q ON q.id = x.requirement_id
 """
 #: A new revision keeps the previous one's additions and removals (F244).
@@ -117,6 +124,54 @@ class Judged:
     checked_at: str | None = None
 
 
+@functools.cache
+def module_checks() -> dict[str, RequirementCheck]:
+    """The modules' checks by kind, of every module that can be loaded here, so that a requirement is judged in each
+    of the server's processes; ``offered`` says which a new requirement may name."""
+    from opencde import modules
+
+    return {check.kind: check for module in modules.available() for check in module.requirement_checks}
+
+
+def offered(settings: Settings) -> dict[str, tuple[str, ...]]:
+    """The checks a new requirement may name on this server, with the file types each is for: the core's and those
+    of the installed modules."""
+    from opencde import modules
+
+    found = dict(FILE_TYPES)
+    for module in modules.installed(settings):
+        found.update({check.kind: check.file_types for check in module.requirement_checks})
+    return found
+
+
+def file_types_of(kind: str) -> tuple[str, ...]:
+    if kind in FILE_TYPES:
+        return FILE_TYPES[kind]
+    check = module_checks().get(kind)
+    return check.file_types if check is not None else ()
+
+
+def options_of(settings: Settings, kind: str, given: dict[str, Any]) -> dict[str, Any] | None:
+    """A request's options for a check, normalised, or None for a check without any; ValueError when the server
+    does not offer the check or the options do not hold."""
+    if kind not in offered(settings):
+        raise ValueError(f"the server offers no check {kind!r}")
+    if kind in FILE_TYPES:
+        if given:
+            raise ValueError(f"the check {kind} takes no {', '.join(sorted(given))}")
+        return None
+    return module_checks()[kind].options(given) or None
+
+
+def _options(raw: Any) -> dict[str, Any]:
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except ValueError:
+            return {}
+    return dict(raw) if isinstance(raw, dict) else {}
+
+
 def file_type(file_name: str | None) -> str | None:
     if not file_name:
         return None
@@ -133,10 +188,28 @@ def _checks(facts: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return {str(check.get("name")): check for check in found if isinstance(check, dict)}
 
 
-def judge(kind: str, ids_document_id: str | None, facts: dict[str, Any] | None, ids_latest: dict[str, int]) -> Judged:
-    """A requirement's result on a revision's latest version (``facts``): see the module and the guide."""
+def judge(
+    kind: str,
+    ids_document_id: str | None,
+    facts: dict[str, Any] | None,
+    ids_latest: dict[str, int],
+    options: dict[str, Any] | None = None,
+    found: dict[str, Any] | None = None,
+) -> Judged:
+    """A requirement's result on a revision's latest version (``facts``): see the module and the guide. A module's
+    check judges its ``options`` on what it found of the version (``found``)."""
     if facts is None or facts.get("version_index") is None:
         return Judged("not_checked", "the revision has no version yet")
+    if kind not in FILE_TYPES:
+        check = module_checks().get(kind)
+        if check is None:
+            return Judged("not_checked", "the server has not this check")
+        if file_type(facts.get("file_name")) not in check.file_types:
+            return Judged("not_applicable")
+        status, detail, at = check.judge(options or {}, found)
+        if status not in STATUSES:
+            return Judged("not_checked", None, at)
+        return Judged(status, detail[:DETAIL] if detail else None, at)  # type: ignore[arg-type]
     if file_type(facts.get("file_name")) not in FILE_TYPES[kind]:
         return Judged("not_applicable")
     state, at = facts.get("check_state"), facts.get("checked_at")
@@ -198,8 +271,8 @@ def in_scope(requirement: dict[str, Any], container: dict[str, Any]) -> bool:
     return not classes or container["classification"] in classes
 
 
-def check_of(kind: str, ids_document_id: str | None) -> dict[str, Any]:
-    return {"kind": kind, **({"ids_document_id": ids_document_id} if kind == "ids" else {})}
+def check_of(kind: str, ids_document_id: str | None, options: Any = None) -> dict[str, Any]:
+    return {"kind": kind, **({"ids_document_id": ids_document_id} if kind == "ids" else {}), **_options(options)}
 
 
 def owners(row: dict[str, Any]) -> dict[str, Any]:
@@ -218,8 +291,8 @@ def _entry(requirement: dict[str, Any], source: str, applies: bool, reason: str 
         "level": requirement["level"],
         "code": requirement["code"],
         "title": requirement["title"],
-        "check": check_of(requirement["check_kind"], requirement["ids_document_id"]),
-        "file_types": list(FILE_TYPES[requirement["check_kind"]]),
+        "check": check_of(requirement["check_kind"], requirement["ids_document_id"], requirement["check_options"]),
+        "file_types": list(file_types_of(requirement["check_kind"])),
         **owners(requirement),
         "source": source,
         "applies": applies,
@@ -233,8 +306,8 @@ def _frozen(row: dict[str, Any]) -> dict[str, Any]:
         "level": row["level"],
         "code": row["code"],
         "title": row["title"],
-        "check": check_of(row["check_kind"], row["ids_document_id"]),
-        "file_types": list(FILE_TYPES.get(row["check_kind"], ())),
+        "check": check_of(row["check_kind"], row["ids_document_id"], row["check_options"]),
+        "file_types": list(file_types_of(row["check_kind"])),
         **owners(row),
         "source": row["source"],
         "applies": row["applies"],
@@ -273,6 +346,7 @@ async def assess(database: Postgres | Tx, project_id: str, revisions: list[dict[
     facts = {row["revision_id"]: row for row in await database.run(FACTS, ids)}
     named = sorted({r["ids_document_id"] for r in requirements if r["ids_document_id"]})
     ids_latest = {row["document_id"]: int(row["latest_index"]) for row in await database.run(IDS_LATEST, named)}
+    found_by_kind = await _module_facts(database, requirements, facts)
     found: dict[str, Assessed] = {}
     for revision in revisions:
         rid = revision.get("revision_id")
@@ -294,8 +368,12 @@ async def assess(database: Postgres | Tx, project_id: str, revisions: list[dict[
                 entries.append(_entry(requirement, "scope", applies, row["reason"] if row else None))
             elif row is not None and row["source"] == "added":
                 entries.append(_entry(requirement, "added", bool(row["applies"]), row["reason"]))
+        version_id = (fact or {}).get("version_id")
         for entry in entries:
-            judged = judge(entry["check"]["kind"], by_id[entry["requirement_id"]]["ids_document_id"], fact, ids_latest)
+            held = by_id[entry["requirement_id"]]
+            kind = held["check_kind"]
+            known = found_by_kind.get(kind, {}).get(version_id) if version_id else None
+            judged = judge(kind, held["ids_document_id"], fact, ids_latest, _options(held["check_options"]), known)
             entry.update(
                 status=judged.status,
                 detail=judged.detail,
@@ -303,6 +381,29 @@ async def assess(database: Postgres | Tx, project_id: str, revisions: list[dict[
                 version_index=(fact or {}).get("version_index"),
             )
         found[rid] = Assessed(_sorted(entries), None)
+    return found
+
+
+async def _module_facts(
+    database: Postgres | Tx, requirements: list[dict[str, Any]], facts: dict[str, dict[str, Any]]
+) -> dict[str, dict[str, Any]]:
+    """What each module check that a requirement names found of the revisions' latest versions, by kind and version
+    id; asked once for checks that share their facts."""
+    versions = sorted({f["version_id"] for f in facts.values() if f.get("version_id")})
+    kinds = sorted(
+        {r["check_kind"] for r in requirements if r["retired_at"] is None and r["check_kind"] not in FILE_TYPES}
+    )
+    if not versions or not kinds:
+        return {}
+    asked: dict[Any, dict[str, Any]] = {}
+    found: dict[str, dict[str, Any]] = {}
+    for kind in kinds:
+        check = module_checks().get(kind)
+        if check is None:
+            continue
+        if check.facts not in asked:
+            asked[check.facts] = await check.facts(database, versions)
+        found[kind] = asked[check.facts]
     return found
 
 
@@ -342,6 +443,7 @@ async def freeze(tx: Tx, project_id: str, revision_id: str) -> None:
             "title": e["title"],
             "check_kind": e["check"]["kind"],
             "ids_document_id": e["check"].get("ids_document_id"),
+            "check_options": {k: v for k, v in e["check"].items() if k not in ("kind", "ids_document_id")} or None,
             "status": e["status"],
             "detail": e["detail"],
             "checked_at": e["checked_at"],

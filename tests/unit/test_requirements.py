@@ -4,12 +4,14 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 from opencde.documents import requirements
 from opencde.documents.requirements import Assessed, Judged, judge
+from tests.conftest import test_settings as make_settings  # aliased so pytest does not collect it as a test
 
 AT = "2026-12-03T10:00:00.000Z"
 IDS = "11111111-1111-4111-8111-111111111111"
@@ -140,4 +142,111 @@ def test_the_summary_counts_what_applies_and_what_was_taken_out() -> None:
         "not_checked": 1,
         "not_applicable": 0,
         "removed": 1,
+    }
+
+
+READ = {
+    "state": "done",
+    "error": None,
+    "finished_at": AT,
+    "layers": [
+        {"name": "plangrans", "srid": 3006, "fields": [{"name": "id", "type": "INTEGER"}]},
+        {"name": "egenskapsgrans", "srid": 3010, "fields": [{"name": "beteckning", "type": "TEXT"}]},
+    ],
+}
+
+
+@pytest.mark.parametrize(
+    ("kind", "options", "found", "file_name", "expected"),
+    [
+        ("geodata_readable", {}, READ, "plan.gpkg", Judged("passed", None, AT)),
+        (
+            "geodata_readable",
+            {},
+            None,
+            "plan.geojson",
+            Judged("not_checked", "the geodata module has not read the file yet"),
+        ),
+        (
+            "geodata_readable",
+            {},
+            {"state": "failed", "error": "not a GeoPackage", "finished_at": AT, "layers": []},
+            "plan.gpkg",
+            Judged("failed", "not a GeoPackage", AT),
+        ),
+        ("geodata_readable", {}, READ, "house.ifc", Judged("not_applicable")),
+        ("geodata_crs", {"crs": "EPSG:3006"}, READ, "plan.gpkg", Judged("failed", "egenskapsgrans (EPSG:3010)", AT)),
+        (
+            "geodata_crs",
+            {"crs": "EPSG:3006"},
+            {**READ, "layers": READ["layers"][:1]},
+            "plan.gpkg",
+            Judged("passed", None, AT),
+        ),
+        (
+            "geodata_crs",
+            {"crs": "EPSG:3006"},
+            {"state": "failed", "error": "x", "finished_at": AT, "layers": []},
+            "plan.gpkg",
+            Judged("not_checked", "the file could not be read", AT),
+        ),
+        (
+            "geodata_layers",
+            {"layers": [{"name": "plangrans", "fields": ["id"]}, {"name": "egenskapsgrans", "fields": ["beteckning"]}]},
+            READ,
+            "plan.gpkg",
+            Judged("passed", None, AT),
+        ),
+        (
+            "geodata_layers",
+            {"layers": [{"name": "plangrans", "fields": ["id", "namn"]}, {"name": "anvandning", "fields": []}]},
+            {**READ, "layers": json.dumps(READ["layers"])},
+            "plan.gpkg",
+            Judged("failed", "field namn in plangrans; layer anvandning", AT),
+        ),
+    ],
+)
+def test_the_geodata_modules_checks_are_judged_on_what_it_read(
+    kind: str, options: dict[str, Any], found: Any, file_name: str, expected: Judged
+) -> None:
+    version = {"version_index": 1, "file_name": file_name}
+    assert judge(kind, None, version, {}, options, found) == expected
+
+
+def test_a_geodata_checks_options_are_normalised_and_bounded() -> None:
+    checks = requirements.module_checks()
+    crs = checks["geodata_crs"].options
+    for named in ("EPSG:3006", "3006", "urn:ogc:def:crs:EPSG::3006", "http://www.opengis.net/def/crs/EPSG/0/3006"):
+        assert crs({"crs": named}) == {"crs": "EPSG:3006"}
+    for wrong in ({"crs": "SWEREF"}, {"crs": 3006}, {}, {"crs": "EPSG:3006", "x": 1}):
+        with pytest.raises(ValueError):
+            crs(wrong)
+    layers = checks["geodata_layers"].options
+    assert layers({"layers": [{"name": "a", "fields": ["x", "x"]}]}) == {"layers": [{"name": "a", "fields": ["x"]}]}
+    for wrong in (
+        {"layers": []},
+        {"layers": [{"name": ""}]},
+        {"layers": [{"name": "a"}, {"name": "a"}]},
+        {"layers": [{"name": "a", "other": 1}]},
+        {"layers": [{"name": "a", "fields": ["\n"]}]},
+    ):
+        with pytest.raises(ValueError):
+            layers(wrong)
+    with pytest.raises(ValueError):
+        checks["geodata_readable"].options({"crs": "EPSG:3006"})
+
+
+def test_a_server_offers_the_geodata_checks_where_the_module_is_installed(tmp_path: Path) -> None:
+    plain = make_settings(tmp_path, modules=["cde"])
+    with_geo = make_settings(tmp_path, modules=["cde", "geo"], store_url="postgresql://u@localhost/x")
+    assert set(requirements.offered(plain)) == set(requirements.KINDS)
+    assert requirements.offered(with_geo)["geodata_crs"] == ("gpkg", "geojson")
+    with pytest.raises(ValueError, match="offers no check"):
+        requirements.options_of(plain, "geodata_crs", {"crs": "EPSG:3006"})
+    with pytest.raises(ValueError, match="takes no crs"):
+        requirements.options_of(with_geo, "step", {"crs": "EPSG:3006"})
+    assert requirements.options_of(with_geo, "geodata_crs", {"crs": "3006"}) == {"crs": "EPSG:3006"}
+    assert requirements.check_of("geodata_crs", None, '{"crs": "EPSG:3006"}') == {
+        "kind": "geodata_crs",
+        "crs": "EPSG:3006",
     }

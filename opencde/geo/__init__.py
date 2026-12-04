@@ -13,7 +13,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from opencde.admin.doctor import Check
-from opencde.geo import imports, schema
+from opencde.geo import imports, requirements, schema
 from opencde.modules import Module
 from opencde.postgres.database import PostgresUnavailable
 
@@ -48,6 +48,8 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                 "url": "/geo/1.0/projects/{project_id}/",
                 "projects_url": "/geo/1.0/projects",  # the caller's projects, also without the Foundation API (F222 a)
                 "collections_url": "/geo/1.0/projects/{project_id}/collections",
+                # the layers of an information model's member containers (step 10 d4)
+                "model_collections_url": "/geo/1.0/projects/{project_id}/collections?model={model_id}",
                 "conformance": [*routes.CONFORMANCE, *routes.FILTER_CONFORMANCE, *tiles.CONFORMANCE],
                 "filter": {"enabled": True, "lang": ["cql2-text"], "level": "basic-cql2"},
                 "crs": [routes.CRS84],
@@ -123,4 +125,5 @@ module = Module(
     allowed_headers=("If-Match", "Content-Digest", "Idempotency-Key"),
     upload_patterns=(r"^/geo/1\.0/projects/[^/]+/files$", r"^/geo/1\.0/projects/[^/]+/files/[^/]+/versions$"),
     rate_limits=rate_limits,
+    requirement_checks=requirements.CHECKS,
 )

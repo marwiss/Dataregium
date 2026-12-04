@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from opencde.accounts.templates import TEMPLATES
+from opencde.documents import requirements
 from opencde.documents.changes import FILE_SNIPPET_TYPE, MAX_CHANGES, OPS_FORM, OPS_TOOLS, SCHEMA_PATH, SNIPPET_TYPE
 from opencde.documents.containers import PRESETS as CONTAINER_PRESETS
 from opencde.foundation.routes import BCF_OLDER_VERSION, BCF_VERSION, DOCUMENTS_VERSION, FOUNDATION_VERSION
@@ -128,6 +129,8 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                     "/information-requirements/{requirement_id}",
                     "project_organisation_url": "/documents/1.0/projects/{project_id}/organisation",
                     "presets": sorted(CONTAINER_PRESETS),
+                    # the checks a requirement may name here, each with its file types (step 10 d4)
+                    "check_kinds": {kind: list(types) for kind, types in requirements.offered(settings).items()},
                 }
                 if settings.offers("documents") and settings.store_url is not None
                 else {"enabled": False}

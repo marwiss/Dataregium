@@ -12,8 +12,8 @@ its assets' AIR, which reach the containers of its projects as a project's own r
   the organisation's OIR and AIR, for its members; a manager writes, under If-Match; ``DELETE`` retires.
 * ``GET projects/{project_id}/organisation``: the project's organisation and asset, for every member of the project.
 
-An organisation's managers see its requirements, never its projects' content (B-85). In d3 the checks are the IFC
-schema, STEP and the gherkin rules: an organisation holds no IDS files yet. They need PostgreSQL (F232 a).
+An organisation's managers see its requirements, never its projects' content (B-85). The checks are the IFC schema,
+STEP, the gherkin rules and the geodata module's (F245 a): an organisation holds no IDS files yet. They need PostgreSQL (F232 a).
 """
 
 from __future__ import annotations
@@ -27,7 +27,15 @@ from opencde import audit, organisations
 from opencde.auth.dependencies import DocumentsPrincipal
 from opencde.deps import AuditLogDep, PostgresDep, SettingsDep, UsersDep, client_ip
 from opencde.documents.routes_containers import MAX_PAGE, ProjectId, _base, _database, _etag, _role
-from opencde.documents.routes_requirements import CODE, DESCRIPTION, RETIRE, TEXT, TITLE, requirement_view
+from opencde.documents.routes_requirements import (
+    CODE,
+    DESCRIPTION,
+    RETIRE,
+    TEXT,
+    TITLE,
+    CheckGiven,
+    requirement_view,
+)
 from opencde.errors import CODE_CONFLICT, CODE_VALIDATION, ApiError
 from opencde.ids import is_uuid, new_id, normalize_guid
 from opencde.postgres.database import Postgres, Tx
@@ -53,7 +61,7 @@ LIST = """
 SELECT q.id AS requirement_id, q.level, NULL::text AS team_id, NULL::text AS team_name, q.code, q.title,
        q.description, q.check_kind, q.ids_document_id, q.container_types, q.classifications, q.retired_at,
        q.created_at, q.created_by, q.updated_at, q.updated_by, q.organisation_id, o.name AS organisation_name,
-       q.asset_id, a.name AS asset_name, count(*) OVER () AS total
+       q.asset_id, a.name AS asset_name, q.check_options, count(*) OVER () AS total
 FROM organisation_members om
 JOIN organisations o ON o.id = om.organisation_id
 JOIN information_requirements q ON q.organisation_id = o.id AND q.project_id IS NULL
@@ -68,26 +76,21 @@ SELECT id FROM information_requirements WHERE id = $1 AND organisation_id = $2 A
 INSERT = """
 INSERT INTO information_requirements (id, organisation_id, level, asset_id, code, title, description, check_kind,
                                       container_types, classifications, created_at, created_by, updated_at,
-                                      updated_by)
-SELECT $1, o.id, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11, $12, $11, $12 FROM organisations o WHERE o.id = $2
+                                      updated_by, check_options)
+SELECT $1, o.id, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11, $12, $11, $12, $13::jsonb
+FROM organisations o WHERE o.id = $2
 RETURNING id
 """
 UPDATE = """
 UPDATE information_requirements SET level = $2, asset_id = $3, code = $4, title = $5, description = $6,
-    check_kind = $7, container_types = $8::jsonb, classifications = $9::jsonb, updated_at = $10, updated_by = $11
+    check_kind = $7, container_types = $8::jsonb, classifications = $9::jsonb, updated_at = $10, updated_by = $11,
+    check_options = $12::jsonb
 WHERE id = $1
 """
 CODE_TAKEN = """
 SELECT 1 FROM information_requirements WHERE organisation_id = $1 AND project_id IS NULL AND code = $2 AND id <> $3
 """
 ASSET_OF = "SELECT 1 FROM assets WHERE id = $1 AND organisation_id = $2"
-
-
-class CheckGiven(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    kind: Literal["ifc_schema", "step", "gherkin", "ids"]
-    ids_document_id: str | None = Field(None, max_length=64)
 
 
 Kinds = list[Annotated[str, Field(min_length=1, max_length=40)]]
@@ -300,6 +303,7 @@ async def requirement_post(
         raise HTTPException(403, "Only a manager of the organisation sets its requirements")
     oid = organisation["organisation_id"]
     aid = await _owner(database, oid, body.level, body.asset_id, body.check.kind)
+    options = body.check.options(settings)
     rid = new_id()
 
     async def work(tx: Tx) -> None:
@@ -319,6 +323,7 @@ async def requirement_post(
             sorted(set(body.classifications)),
             now_iso(),
             principal.username,
+            options,
         )
         if made is None:
             raise HTTPException(404, "Organisation not found")
@@ -392,6 +397,7 @@ async def requirement_patch(
     requirement_id: RequirementId,
     body: RequirementPATCH,
     postgres: PostgresDep,
+    settings: SettingsDep,
     audit_log: AuditLogDep,
     response: Response,
     if_match: Annotated[str | None, Header(alias="If-Match", max_length=100)] = None,
@@ -410,6 +416,10 @@ async def requirement_patch(
     if "level" in given and level == "OIR" and "asset_id" not in given:
         asset = None
     aid = await _owner(database, oid, level, asset, kind)
+    if body.check is not None:
+        options = body.check.options(settings)
+    else:
+        options = {k: v for k, v in current["check"].items() if k not in ("kind", "ids_document_id")} or None
     wanted = {
         "code": given.get("code", current["code"]),
         "title": given.get("title", current["title"]),
@@ -435,6 +445,7 @@ async def requirement_patch(
             wanted["classifications"],
             now_iso(),
             principal.username,
+            options,
         )
 
     await _write(database, work)
