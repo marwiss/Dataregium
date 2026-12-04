@@ -76,6 +76,7 @@ table { border-collapse: collapse; }
 .page--narrow .site-main { max-width: 32rem; }
 
 .site-footer { min-height: var(--dm-statusbar-h); border-top: 1px solid var(--dm-border); background: var(--dm-surface); color: var(--dm-text-muted); font-size: var(--dm-text-xs); display: flex; align-items: center; gap: var(--dm-s-4); justify-content: center; padding: var(--dm-s-1) var(--dm-s-4); }
+.site-footer .attribution a { text-decoration: underline; }
 
 /* Utilities, named as in Dataspatium's base.css where the same thing exists */
 .muted { color: var(--dm-text-muted); }

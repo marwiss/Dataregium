@@ -35,7 +35,7 @@
   </main>
   <footer class="site-footer">
     <span>{{ product }}</span>
-    <span>{{ t("layout.uses_ifc_model_ops") }} <a href="https://github.com/marwiss/ifc-model-ops">https://github.com/marwiss/ifc-model-ops</a>, {{ t("layout.ifc_model_ops_licence") }}</span>
+    <span class="attribution">{{ t("layout.uses_ifc_model_ops") }} <a href="https://github.com/marwiss/ifc-model-ops">https://github.com/marwiss/ifc-model-ops</a>, {{ t("layout.ifc_model_ops_licence") }}</span>
     {% if docs_enabled %}<a href="/docs">{{ t("layout.api_docs") }}</a>{% endif %}
     <nav class="languages" aria-label="{{ t('layout.language') }}">
       {% for code, name, url in language_links %}
