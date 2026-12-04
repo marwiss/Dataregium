@@ -135,6 +135,12 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                 if settings.offers("documents") and settings.store_url is not None
                 else {"enabled": False}
             ),
+            # going back to an earlier version as a new one, its ids kept and the guard written (ADR 0037, F248 b)
+            "revert": (
+                {"enabled": True, "url": "/documents/1.0/documents/{document_id}/revert"}
+                if settings.offers("documents")
+                else {"enabled": False}
+            ),
             "headless_uploads": {
                 "enabled": settings.offers("documents"),
                 "url": "/documents/1.0/upload-documents",

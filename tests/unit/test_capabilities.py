@@ -34,6 +34,7 @@ def test_capabilities_document_has_the_agreed_shape_and_no_secrets(client: TestC
         "project_administration",
         "publication",
         "headless_uploads",
+        "revert",
         "ifc_diff",
         "git",
         "ifc_geometry",
@@ -46,6 +47,7 @@ def test_capabilities_document_has_the_agreed_shape_and_no_secrets(client: TestC
         "containers",
     }
     assert extensions["containers"] == {"enabled": False}, "the containers need PostgreSQL (F232 a)"
+    assert extensions["revert"] == {"enabled": True, "url": "/documents/1.0/documents/{document_id}/revert"}
     assert extensions["dynamic_client_registration"] == {
         "enabled": False,
         "public_clients": True,
