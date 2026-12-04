@@ -864,7 +864,7 @@ dokument (`editor` eller `manager`):
   gjorde: `202` med `status_url`, som `GET` besvarar med `state` (`running`,
   `done`, `failed`, och `none` igen när stegen ändras) och `result`: `applied`,
   `created` (ett GlobalId per ref), `objects`, `removed`, `notes`, `failed`
-  (`op` från 0, `tool`, `error`, och `global_id` för ett härlett GlobalId som
+  (null, eller operationen som stoppade dem: `op` från 0, `tool`, `error`, och `global_id` för ett härlett GlobalId som
   basen redan har) och ändringarnas `problems`.
 - `POST …/proposals` med `title` (och `description`) lägger ändringssetet på
   ett BCF-ärende som dess snippet, som i [Ändringsset](#ändringsset), samma

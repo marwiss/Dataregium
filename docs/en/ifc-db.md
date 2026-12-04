@@ -860,7 +860,8 @@ documents (`editor` or `manager`):
   they did: `202` with `status_url`, which `GET` answers with `state`
   (`running`, `done`, `failed`, and `none` again when the steps change) and
   `result`: `applied`, `created` (a GlobalId for each ref), `objects`,
-  `removed`, `notes`, `failed` (`op` from 0, `tool`, `error`, and `global_id`
+  `removed`, `notes`, `failed` (null, or the operation that stopped them: `op`
+  from 0, `tool`, `error`, and `global_id`
   for a derived GlobalId the base holds already) and the changes' `problems`.
 - `POST …/proposals` with `title` (and `description`) puts the change set on a
   BCF topic as its snippet, as in [Change sets](#change-sets), the same topic

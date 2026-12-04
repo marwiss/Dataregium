@@ -133,7 +133,7 @@ class TrialModel(BaseModel):
     result: dict[str, Any] | None = Field(
         None,
         description="What the operations did to the base: `count`, `applied`, `created` (a GlobalId per ref), "
-        "`objects`, `removed`, `notes`, `failed` (`op` from 0, `tool`, `error`, and `global_id` for a derived "
+        "`objects`, `removed`, `notes`, `failed` (null, or the operation that stopped them: `op` from 0, `tool`, `error`, and `global_id` for a derived "
         "GlobalId the base holds already) and the changes' `problems`.",
     )
     status_url: str

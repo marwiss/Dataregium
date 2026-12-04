@@ -108,7 +108,7 @@ def test_a_change_set_is_opened_tried_and_proposed_with_derived_global_ids(
     trial = _trial(client, editor, handle)
     assert trial["state"] == "done", trial
     result = trial["result"]
-    assert result["failed"] == [] and result["applied"] == 2
+    assert result["failed"] is None and result["applied"] == 2
     assert result["created"]["new-1"] == ifc_model_ops.derived_global_id(handle, 1, 1), "derived from the id"
     assert set(result["created"]) == {"new-1", "new-2"}
 
