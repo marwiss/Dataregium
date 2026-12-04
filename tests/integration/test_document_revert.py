@@ -5,6 +5,7 @@ repositories, and the answers a client acts on."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from typing import Any
 
@@ -110,3 +111,28 @@ def test_a_server_without_repositories_reverts_as_well(settings: Settings, clean
         metadata = _metadata(client, editor, response.json())
         assert metadata["reverted_from_version_index"] == ["1"] and "git_commit" not in metadata
         assert metadata["ifc_max_step_id"] == ["9"]
+
+
+@POSTGRES
+def test_the_version_page_goes_back_with_a_form_for_who_may(
+    git_client: tuple[TestClient, World, Settings],
+) -> None:
+    client, world, _settings = git_client
+    editor = login_as(client, world, "editor")
+    web_sign_in(client, world, "editor")
+    document_id = _two_versions(client, world, editor)
+    page = client.get(f"/documents/1.0/documents/{document_id}/versions/1/details")
+    token = re.search(r'name="form_token" value="([^"]+)"', page.text)
+    assert page.status_code == 200 and token is not None
+    assert "/2/details/revert" not in client.get(f"/documents/1.0/documents/{document_id}/versions/2/details").text
+    action = f"/documents/1.0/documents/{document_id}/versions/1/details/revert"
+    other = client.post(action.replace("/1/", "/2/"), data={"form_token": token.group(1)}, follow_redirects=False)
+    assert other.status_code == 403, "the token is for version 1"
+    done = client.post(action, data={"form_token": token.group(1)}, follow_redirects=False)
+    assert done.status_code == 303 and done.headers["location"].endswith(f"/{document_id}/versions/3/details")
+    again = client.post(action, data={"form_token": token.group(1)}, follow_redirects=False)
+    assert again.status_code == 412, "the page was shown with version 2 as the latest"
+    client.cookies.clear()
+    web_sign_in(client, world, "viewer")
+    assert "details/revert" not in client.get(f"/documents/1.0/documents/{document_id}/versions/1/details").text
+    assert client.post(action, data={"form_token": token.group(1)}, follow_redirects=False).status_code == 403

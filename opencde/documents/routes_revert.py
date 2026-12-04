@@ -12,7 +12,7 @@ version, whose ``reverted_from_version_index`` says that the revert is done.
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Any
 
 import anyio
 from fastapi import APIRouter, HTTPException, Path, Request, Response
@@ -26,13 +26,15 @@ from opencde.documents.schemas import DocumentMetadataEntry, DocumentVersion
 from opencde.documents.step import protect_stored, stored_history
 from opencde.errors import CODE_VALIDATION, CODE_VERSION_CONFLICT, ApiError
 from opencde.ids import new_id
-from opencde.ifcgraph.service import IfcGraphDep
+from opencde.ifcgraph.service import IfcGraphDep, IfcGraphService
 from opencde.ratelimit import RATE_UPLOAD, limiter
 from opencde.repos.deps import GitDep
+from opencde.repos.git import Git
 from opencde.repos.reading import restore_record
 from opencde.repos.writer import prepare
-from opencde.storage import make_key
-from opencde.store.documents.versions import DocumentsDep, default_metadata
+from opencde.storage import LocalStorage, make_key
+from opencde.store.cde import DocumentStore
+from opencde.store.documents.versions import DocumentsDep, VersionRecord, default_metadata
 
 TAG = "Document revert (extension)"
 router = APIRouter(prefix="/documents/1.0", tags=[TAG])
@@ -82,19 +84,50 @@ async def revert(
     `ifc_max_step_id`, which never drops. For whoever may add the document's versions (its container's team or a
     manager, 403 otherwise); 404 for a document or version the caller cannot see; 412 when `base_version_index` is no
     longer the latest; 422 `validation_error` on `version_index` for the latest version itself."""
-    latest = await documents.latest(user_id=principal.user_id, document_id=document_id)
-    earlier = await documents.version(
-        user_id=principal.user_id, document_id=document_id, version_index=body.version_index
+    record = await reverted(
+        user_id=principal.user_id,
+        username=principal.username,
+        document_id=document_id,
+        version_index=body.version_index,
+        base_version_index=body.base_version_index,
+        message=body.message,
+        documents=documents,
+        projects=projects,
+        users=users,
+        storage=storage,
+        ifcgraph=ifcgraph,
+        git=git,
     )
+    return record.to_model(api_base(settings))
+
+
+async def reverted(
+    *,
+    user_id: str,
+    username: str,
+    document_id: str,
+    version_index: int,
+    base_version_index: int,
+    message: str | None,
+    documents: DocumentStore,
+    projects: Any,
+    users: Any,
+    storage: LocalStorage,
+    ifcgraph: IfcGraphService | None,
+    git: Git | None,
+) -> VersionRecord:
+    """The revert, for the API and the version's page alike: the new version, or the HTTP error the API answers."""
+    latest = await documents.latest(user_id=user_id, document_id=document_id)
+    earlier = await documents.version(user_id=user_id, document_id=document_id, version_index=version_index)
     if latest is None or earlier is None:
         raise HTTPException(404, "Document version not found")
-    await _may_upload(users, principal.user_id, latest.project_id)
-    if not await documents.may_change(user_id=principal.user_id, document_id=latest.document_id):
+    await _may_upload(users, user_id, latest.project_id)
+    if not await documents.may_change(user_id=user_id, document_id=latest.document_id):
         raise HTTPException(403, "Only the container's team or a manager adds its versions")
-    if latest.version_index != body.base_version_index:
+    if latest.version_index != base_version_index:
         raise ApiError(
             412,
-            f"The revert builds on version {body.base_version_index}, but the document's latest version is "
+            f"The revert builds on version {base_version_index}, but the document's latest version is "
             f"{latest.version_index}",
             code=CODE_VERSION_CONFLICT,
         )
@@ -122,9 +155,9 @@ async def revert(
             path=storage.path(target),
             file_name=earlier.file_name,
             title=earlier.title,
-            author=principal.username,
-            author_id=principal.user_id,
-            message=body.message or f"Revert to version {earlier.version_index}",
+            author=username,
+            author_id=user_id,
+            message=message or f"Revert to version {earlier.version_index}",
             base=latest.version_index,
         )
         record = await documents.create_version(
@@ -136,13 +169,13 @@ async def revert(
             size_in_bytes=size,
             sha256=sha256,
             storage_key=target,
-            author=principal.username,
+            author=username,
             metadata=[
                 *default_metadata(
                     file_name=earlier.file_name,
                     size_in_bytes=size,
                     sha256=sha256,
-                    author=principal.username,
+                    author=username,
                     project_name=project["name"],
                 ),
                 DocumentMetadataEntry(
@@ -168,4 +201,4 @@ async def revert(
             version_id=record.version_id,
             checked=None,
         )
-    return record.to_model(api_base(settings))
+    return record

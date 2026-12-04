@@ -66,6 +66,8 @@ are in the commit history.
   earlier file as it was, its STEP ids kept and the guard of the document's history written, with
   `reverted_from_version_index`; 412 when a newer version has come since `base_version_index`. The capabilities name
   it under `extensions.revert`.
+- A version's page has "Go back to this version" for whoever may add the document's versions, on any version but the
+  latest; it works without JavaScript.
 
 ## 0.4.0 — 2026-11-30
 

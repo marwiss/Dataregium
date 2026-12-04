@@ -30,6 +30,13 @@
     <a class="btn btn--primary" href="{{ download_url }}">{{ t("docs.details.download") }}</a>
     {% if dataspatium_link %}<a class="btn btn--secondary" href="{{ dataspatium_link }}" rel="noopener">{{ t("common.open_in_dataspatium") }}</a>{% endif %}
   </div>
+  {% if revert_url %}
+  <form method="post" action="{{ revert_url }}" class="cluster">
+    <input type="hidden" name="form_token" value="{{ revert_token }}">
+    <button class="btn btn--secondary" type="submit">{{ t("docs.details.revert") }}</button>
+    <p class="muted">{{ t("docs.details.revert_hint") }}</p>
+  </form>
+  {% endif %}
   {% if diff_url and other_versions %}
   <form method="get" action="{{ diff_url }}" class="cluster">
     <label for="other">{{ t("docs.diff.compare_with") }}</label>

@@ -14,7 +14,7 @@ from __future__ import annotations
 from typing import Annotated, Any
 
 import anyio
-from fastapi import APIRouter, HTTPException, Path, Query, Request
+from fastapi import APIRouter, Form, HTTPException, Path, Query, Request
 from fastapi.responses import RedirectResponse, Response
 
 from opencde.accounts.roles import may_upload
@@ -23,6 +23,7 @@ from opencde.bcf.binary import file_response, sanitize_filename
 from opencde.deps import ProjectsDep, SettingsDep, StorageDep, UsersDep
 from opencde.documents.assembly import store_stream
 from opencde.documents.links import api_base, with_query
+from opencde.documents.routes_revert import reverted
 from opencde.documents.schemas import MAX_TITLE, MAX_VERSION_NUMBER
 from opencde.documents.step import stored_history
 from opencde.documents.validation import report as validation_report
@@ -60,6 +61,7 @@ from opencde.web.dependencies import (
 )
 
 router = APIRouter(prefix="/documents/1.0", include_in_schema=False)
+REVERT_PURPOSE = "docs.revert"
 
 Token = Annotated[str, Path(alias="token", max_length=128)]
 DocumentId = Annotated[str, Path(alias="document_id", max_length=64)]
@@ -541,6 +543,7 @@ async def document_details(
     documents: DocumentsDep,
     settings: SettingsDep,
     ifcgraph: IfcGraphDep,
+    users: UsersDep,
 ) -> Response:
     if web_user is None:
         return signin_redirect(request)
@@ -562,6 +565,8 @@ async def document_details(
             status_code=404,
         )
     versions = await documents.versions(user_id=web_user.user.id, document_id=record.document_id)
+    latest = max((v.version_index for v in versions), default=record.version_index)
+    revert_token = await _revert_token(request, web_user, record, latest, documents, users)
     validation = await documents.validation(
         user_id=web_user.user.id,
         document_id=record.document_id,
@@ -594,7 +599,74 @@ async def document_details(
                 document_id=record.document_id,
                 version_index=record.version_index,
             ),
+            revert_url=f"{request.url.path}/revert" if revert_token else None,
+            revert_token=revert_token,
         ),
+    )
+
+
+async def _revert_token(
+    request: Request, web_user: WebUser, record: VersionRecord, latest: int, documents: Any, users: Any
+) -> str | None:
+    """The form token of going back to this version (ADR 0037), for whoever may add the document's versions, on a
+    version that is not the latest: bound to the user, the version and the latest it was shown with."""
+    if record.version_index == latest:
+        return None
+    role = await users.project_role(web_user.user.id, record.project_id)
+    if not may_upload(role) or not await documents.may_change(user_id=web_user.user.id, document_id=record.document_id):
+        return None
+    payload = {"user": web_user.user.id, "document": record.document_id, "version": record.version_index}
+    return form_tokens(request).sign(REVERT_PURPOSE, {**payload, "base": latest})
+
+
+@router.post("/documents/{document_id}/versions/{version_index}/details/revert")
+async def document_revert(
+    request: Request,
+    document_id: DocumentId,
+    version_index: VersionIndex,
+    web_user: WebUserDep,
+    documents: DocumentsDep,
+    projects: ProjectsDep,
+    users: UsersDep,
+    storage: StorageDep,
+    ifcgraph: IfcGraphDep,
+    git: GitDep,
+    form_token: Annotated[str | None, Form(max_length=4096)] = None,
+) -> Response:
+    """Going back to this version from its page (ADR 0037): the same as the API's revert, then the new version's page."""
+    if web_user is None:
+        return signin_redirect(request)
+    require_same_origin(request)
+    try:
+        data = form_tokens(request).load(form_token, REVERT_PURPOSE)
+    except FormTokenError:
+        data = {}
+    if not is_uuid(document_id) or data.get("user") != web_user.user.id or data.get("version") != version_index:
+        raise HTTPException(403, "The form has expired; open the page again")
+    if data.get("document") != normalize_guid(document_id):
+        raise HTTPException(403, "The form has expired; open the page again")
+    try:
+        record = await reverted(
+            user_id=web_user.user.id,
+            username=web_user.user.username,
+            document_id=normalize_guid(document_id),
+            version_index=version_index,
+            base_version_index=int(data["base"]),
+            message=None,
+            documents=documents,
+            projects=projects,
+            users=users,
+            storage=storage,
+            ifcgraph=ifcgraph,
+            git=git,
+        )
+    except HTTPException as exc:
+        key = "docs.revert.conflict" if exc.status_code == 412 else "docs.revert.failed"
+        return _message(
+            request, web_user, tr(request, "docs.revert.title"), tr(request, key), status_code=exc.status_code
+        )
+    return RedirectResponse(
+        f"/documents/1.0/documents/{record.document_id}/versions/{record.version_index}/details", status_code=303
     )
 
 
