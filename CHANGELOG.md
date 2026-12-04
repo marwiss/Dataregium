@@ -49,13 +49,16 @@ are in the commit history.
   organisation and one of its assets. An organisation's managers keep its OIR and its assets' AIR under
   `/documents/1.0/organisations/{organisation_id}/information-requirements`; they reach the containers of its
   projects as the project's own requirements do. A member reads its organisations and a project's organisation.
+  Migration 0016 makes every document's versions one shared revision, or a published one where a version was
+  published.
 - Checks of geodata for information requirements, with the geodata module: a GeoPackage or GeoJSON file can be read
   (`geodata_readable`), its layers are in the coordinate system the requirement names (`geodata_crs`), and it has the
   layers and fields the requirement lists (`geodata_layers`). `check_kinds` in `extensions.containers` lists the
   checks a server offers with their file types. `GET /geo/1.0/projects/{project_id}/collections?model={model_id}` gives
   the layers of an information model's containers (`model_collections_url`).
-  Migration 0016 makes every document's versions one shared revision, or a published one where a version was
-  published.
+- A change set's `ops` are checked as Dataspatium's write tools check a call, whoever sends them: each operation must
+  be one its tool makes, within its limits (ids, rooms, lengths, corners, texts), with each field the value the tool
+  gives it or null; otherwise the change set is refused with 400, naming the step.
 
 ## 0.4.0 — 2026-11-30
 

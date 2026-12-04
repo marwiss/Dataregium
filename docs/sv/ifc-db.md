@@ -622,7 +622,10 @@ Ett ändringsset som gjorts med Dataspatiums skrivverktyg bär också deras oper
 `dataspatium-tools/1`, så att nya element, raderingar och samband kommer med i förslaget. Varje operation anger sitt
 verktyg som `tool` och har verktygets argument bredvid sig, längder i meter: `create_storeys_and_grid`, `define_type`,
 `create_wall`, `create_slab`, `create_roof`, `create_opening`, `create_element`, `create_spaces`, `set_properties`,
-`set_classification`, `assign`, `edit_element`, `transform_elements`, `delete_elements`, `set_site` och `set_responsible_party`. Servern kör
+`set_classification`, `assign`, `edit_element`, `transform_elements`, `delete_elements`, `set_site` och `set_responsible_party`. Servern
+prövar först varje operation som skrivverktygen prövar ett anrop, i ordning: verktyget ska göra den, inom sina
+gränser (id, rum, längder, hörn, texter), och varje fält ska ha det värde verktyget ger det, eller null för dess
+standardvärde; annars vägras ändringssetet med 400, med steget utpekat. Den kör
 dem med en kopia av appens egen kod (`opencde/ifcgraph/ops.py`), så att samma operationer ger samma modell i appen och
 på servern, i filens enhet, med den som föreslog och servern i de ägarhistoriker som IfcOpenShell gör. Det som typ-,
 vägg-, bjälklags-, tak-, öppnings- och elementoperationerna skapar heter `new-1`, `new-2` … i deras ordning, och så
