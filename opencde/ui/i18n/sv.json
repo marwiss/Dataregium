@@ -2,6 +2,8 @@
   "product.name": "OpenCDE-server",
   "layout.skip": "Hoppa till innehållet",
   "layout.api_docs": "API-dokumentation",
+  "layout.uses_ifc_model_ops": "Uses ifc-model-ops,",
+  "layout.ifc_model_ops_licence": "licensed under AGPL-3.0-or-later.",
   "layout.language": "Språk",
   "layout.signed_in_as": "Inloggad som",
   "nav.account": "Konto",

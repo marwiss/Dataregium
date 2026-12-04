@@ -70,6 +70,8 @@ Server implementation of the buildingSMART OpenCDE APIs:
 
 The server's own data lives in PostgreSQL, or in a graph database (Neo4j or Memgraph); IFC-DB's models live in
 the graph. Source: https://github.com/marwiss/Dataregium
+
+Uses ifc-model-ops, https://github.com/marwiss/ifc-model-ops, licensed under AGPL-3.0-or-later.
 """
 
 OPENAPI_TAGS = [

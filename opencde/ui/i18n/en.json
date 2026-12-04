@@ -2,6 +2,8 @@
   "product.name": "OpenCDE server",
   "layout.skip": "Skip to content",
   "layout.api_docs": "API documentation",
+  "layout.uses_ifc_model_ops": "Uses ifc-model-ops,",
+  "layout.ifc_model_ops_licence": "licensed under AGPL-3.0-or-later.",
   "layout.language": "Language",
   "layout.signed_in_as": "Signed in as",
   "nav.account": "Account",
