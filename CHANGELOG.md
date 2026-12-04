@@ -77,6 +77,9 @@ are in the commit history.
 - ifc-model-ops 1.9.0 (catalogue 1.5.0): the new operation `set_document` refers elements to a document outside the
   model (an IfcDocumentReference), in a change set's `ops` and as an MCP write tool.
 - `OPENCDE_DATASPATIUM_URL` must be an http(s) address, since the pages make it a link.
+- A change set may carry `changeset_id`: the GlobalIds its operations make are then derived from it as
+  ifc-model-ops's core derives them, so that the app's preview and the server's trial agree. The MCP endpoint's
+  change sets carry their handle.
 - A completion that answers after its keep-alive spaces is documented in the client guide: the error body's `code`
   decides, as the status was sent first.
 

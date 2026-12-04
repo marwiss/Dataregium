@@ -220,6 +220,16 @@ class IfcChangeSet(_Strict):
         description="The write tools' operations, applied in order to the base with Dataspatium's own code before "
         "the changes.",
     )
+    changeset_id: str | None = Field(
+        None,
+        min_length=1,
+        max_length=200,
+        pattern=r"\S",
+        description="The change set's id, where its client gave it one: the GlobalIds `ops` make are then derived "
+        "from it (ifc-model-ops's `derived_global_id`: SHA-256 of `<changeset_id>:<step>:<n>`), so that the app's "
+        "preview and the server's trial give an element the same GlobalId; a derived GlobalId the base holds already "
+        "fails the trial. Without it they are random.",
+    )
     keep_theirs: list[Key] | None = Field(
         None,
         max_length=MAX_CHANGES,

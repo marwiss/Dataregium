@@ -1125,3 +1125,21 @@ def test_a_curtain_wall_with_its_parts_a_responsible_party_and_a_deletion_that_t
     deleted = run(model, [{"tool": "delete_elements", "ids": [wall.GlobalId], "confirm": True}], proposer="anna")
     assert deleted["failed"] is None, deleted
     assert not model.by_type("IfcCurtainWall") and not model.by_type("IfcPlate"), "the parts went with it"
+
+
+def test_a_change_set_s_id_derives_its_global_ids_and_refuses_a_second_run() -> None:
+    """With a change set's id the core derives the GlobalIds its steps make (ifc-model-ops's ``derived_global_id``),
+    so that the app's preview and the server's trial agree; run again on the model that holds them, the change set
+    fails, naming the GlobalId."""
+    import ifc_model_ops
+
+    model = new_model()
+    answer = run(model, [STOREYS, WALL], proposer="anna", changeset_id="cs-1")
+    assert answer["failed"] is None, answer
+    derived = {ifc_model_ops.derived_global_id("cs-1", 2, n) for n in range(1, 50)}
+    assert answer["created"]["new-1"] in derived, "the wall's GlobalId is the second step's"
+    again = run(model, [STOREYS, WALL], proposer="anna", changeset_id="cs-1")
+    assert again["failed"] is not None and again["failed"]["global_id"] in {
+        ifc_model_ops.derived_global_id("cs-1", 1, n) for n in range(1, 50)
+    }
+    assert run(new_model(), [STOREYS, WALL], proposer="anna")["created"]["new-1"] not in derived, "random without"

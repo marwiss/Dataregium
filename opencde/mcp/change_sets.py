@@ -468,8 +468,8 @@ async def propose_changes(context: ToolContext, arguments: ProposeChangesArgumen
         },
         "changes": changes,
     }
-    if ops:
-        change_set |= {"ops_form": OPS_FORM, "ops": ops}
+    if ops:  # its GlobalIds derived from the draft's handle, as the app's are from its change set's id
+        change_set |= {"ops_form": OPS_FORM, "ops": ops, "changeset_id": draft.changeset_id}
     found = change_set_problems(change_set)
     if found:
         raise ToolRefusal("The change set is not one: " + "; ".join(found))

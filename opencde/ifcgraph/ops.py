@@ -67,8 +67,8 @@ class ServerChangeSet(_ChangeSet):
     application, which IfcOpenShell's defaults would name; a file without owners gets none, as in the app. What the
     copy itself makes still gets the file's first owner history (``self.owner``), as in the app."""
 
-    def __init__(self, model: Any, proposer: str) -> None:
-        super().__init__(model)
+    def __init__(self, model: Any, proposer: str, changeset_id: str | None = None) -> None:
+        super().__init__(model, changeset_id=changeset_id)
         self.proposer = str(proposer or "unknown")[:255]
         self._owning: tuple[Any, Any] | None = None
 
@@ -129,7 +129,7 @@ class ServerChangeSet(_ChangeSet):
         return self._owning
 
 
-def run(model: Any, ops: list[dict[str, Any]], *, proposer: str) -> dict[str, Any]:
+def run(model: Any, ops: list[dict[str, Any]], *, proposer: str, changeset_id: str | None = None) -> dict[str, Any]:
     """The operations applied to ``model`` in their order, as the app applies them.
 
     The answer says how many operations there are and how many applied, the GlobalId of each created element by its
@@ -137,13 +137,20 @@ def run(model: Any, ops: list[dict[str, Any]], *, proposer: str) -> dict[str, An
     deleted (``removed``), the notes on what an operation could not do in the file's schema, and in ``failed`` the
     operation that failed: its index from 0, its tool and why, in the words of the copy, which may quote its
     arguments and the names in the file. The operations after it are not applied, as in the app.
+
+    With ``changeset_id`` the GlobalIds the operations make are derived from it as the core's formula says, so that the
+    app's preview, a replay and the server give an element the same GlobalId; one the model holds already fails the
+    change set, and ``failed`` then names it as ``global_id``.
     """
-    changeset = ServerChangeSet(model, proposer)
+    changeset = ServerChangeSet(model, proposer, changeset_id)
     failed: dict[str, Any] | None = None
     try:
         changeset.apply(ops)
     except DataspatiumError as exc:
         failed = _failed(str(exc))
+        held = getattr(exc, "global_id", None)
+        if held:
+            failed["global_id"] = str(held)
     removed = {str(record["guid"]) for record in changeset.deleted if record.get("guid")}
     made = [*changeset.created, *changeset.changed.values()]
     return {

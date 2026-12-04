@@ -387,6 +387,7 @@ def apply_all(
     keep_theirs: list[str] | None = None,
     proposer: str = "",
     max_step_id: int = 0,
+    changeset_id: str | None = None,
 ) -> dict[str, Any]:
     import ifcopenshell
 
@@ -402,7 +403,7 @@ def apply_all(
     if ops:
         from opencde.ifcgraph.ops import run
 
-        made = run(model, ops, proposer=proposer)
+        made = run(model, ops, proposer=proposer, changeset_id=changeset_id)
     already = 0
     if made is None or made["failed"] is None:
         for index, change in enumerate(changes):
@@ -457,6 +458,7 @@ def main(argv: list[str] | None = None) -> int:
                 keep_theirs=change_set.get("keep_theirs"),
                 proposer=args.proposer,
                 max_step_id=args.max_step_id,
+                changeset_id=change_set.get("changeset_id"),
             )
     except Exception as exc:  # the caller reads the last line of stderr
         sys.stderr.write(json.dumps({"error": f"{type(exc).__name__}: {exc}"[:300]}) + "\n")

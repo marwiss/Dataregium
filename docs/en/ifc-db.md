@@ -631,7 +631,10 @@ operations give the same model in the app and on the server, in the file's unit,
 the owner histories that IfcOpenShell makes. What the type, wall, slab, roof, opening and element operations create
 is named `new-1`, `new-2` … in their order, and so is each room that `create_spaces` lists. An operation names an
 element or a type by its GlobalId, by its STEP id only where no GlobalId reaches it, or by such a ref, and a storey
-by its name. `create_wall` gives a wall its centre line as an `Axis` representation, and `create_spaces` makes the
+by its name. A change set with `changeset_id` (at most 200 characters) gets the GlobalIds its operations make
+derived from it, as ifc-model-ops's `derived_global_id` gives them, so that the app's preview and the server's trial
+give an element the same GlobalId; one the base holds already fails the trial, naming it. The MCP endpoint's
+change sets carry their handle as it. `create_wall` gives a wall its centre line as an `Axis` representation, and `create_spaces` makes the
 rooms the walls enclose, found as the report's `rooms` are, spaces (`IfcSpace`) of their storey, from the file as it
 stands at that step: each with the room's outline up to the next storey, `Qto_SpaceBaseQuantities`, and physical
 space boundaries to the walls along its edge and to the doors and windows in them; a door or window made later in

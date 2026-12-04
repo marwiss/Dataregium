@@ -636,7 +636,11 @@ dem med kärnan i ifc-model-ops, samma kod som appen kör, ett låst beroende (A
 på servern, i filens enhet, med den som föreslog och servern i de ägarhistoriker som IfcOpenShell gör. Det som typ-,
 vägg-, bjälklags-, tak-, öppnings- och elementoperationerna skapar heter `new-1`, `new-2` … i deras ordning, och så
 gör varje rum som `create_spaces` listar. En operation anger ett element eller en typ med dess GlobalId, med dess
-STEP-id bara där inget GlobalId når det, eller med en sådan ref, och en våning med dess namn. `create_wall` ger en
+STEP-id bara där inget GlobalId når det, eller med en sådan ref, och en våning med dess namn. Ett ändringsset med
+`changeset_id` (högst 200 tecken) får de GlobalId som dess operationer gör härledda ur det, så som ifc-model-ops
+`derived_global_id` ger dem, så att appens förhandsvisning och serverns prövning ger ett element samma GlobalId; ett
+som basen redan har gör att prövningen misslyckas och namnger det. MCP-ändpunktens ändringsset bär sitt handtag som
+det. `create_wall` ger en
 vägg dess mittlinje som en `Axis`-representation, och `create_spaces` gör rummen som väggarna sluter, funna så som
 rapportens `rooms` finns, till utrymmen (`IfcSpace`) på sin våning, ur filen som den är vid det steget: vart och ett
 med rummets kontur upp till nästa våning, `Qto_SpaceBaseQuantities` och fysiska utrymmesgränser mot väggarna längs
