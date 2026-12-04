@@ -730,6 +730,15 @@ class Settings(BaseSettings):
             raise ValueError("OPENCDE_BSDD_API_URL must start with http:// or https://")
         return value
 
+    @field_validator("dataspatium_url")
+    @classmethod
+    def _check_dataspatium_url(cls, value: str | None) -> str | None:
+        """The pages make it a link, so only an http(s) address: never another scheme such as javascript:."""
+        value = (value or "").strip() or None
+        if value is not None and not value.lower().startswith(("http://", "https://")):
+            raise ValueError("OPENCDE_DATASPATIUM_URL must start with http:// or https://")
+        return value
+
     @field_validator("graph_public_bolt_url")
     @classmethod
     def _check_public_bolt_url(cls, value: str | None) -> str | None:
