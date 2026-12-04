@@ -278,6 +278,43 @@ def test_the_core_s_operations_since_catalogue_1_1_0_apply_on_the_server() -> No
     assert not [r for r in model.by_type("IfcClassificationReference") if r.Identification in ("2", "21")]
 
 
+def test_a_material_takes_a_class_and_loses_it_on_the_server() -> None:
+    """Catalogue 1.4.0: set_classification and remove_classification name the model's materials beside or instead of
+    ids; the class goes on the material through an IfcExternalReferenceRelationship and comes off again, and a
+    material the model lacks fails the step."""
+    model = new_model()
+    answer = run(
+        model,
+        [
+            STOREYS,
+            WALL,
+            {"tool": "assign", "ids": ["new-1"], "storey": None, "material": "Concrete"},
+            {"tool": "set_classification", "materials": ["Concrete"], "system": "Example system", "name": "Concrete",
+             "code": "M.21", "uri": None},
+        ],
+        proposer="anna",
+    )  # fmt: skip
+    assert answer["failed"] is None, answer
+    (relation,) = model.by_type("IfcExternalReferenceRelationship")
+    assert relation.RelatingReference.Identification == "M.21"
+    assert [m.Name for m in relation.RelatedResourceObjects] == ["Concrete"]
+    taken = run(
+        model,
+        [{"tool": "remove_classification", "materials": ["Concrete"], "system": "Example system", "code": "M.21",
+          "name": None}],
+        proposer="anna",
+    )  # fmt: skip
+    assert taken["failed"] is None, taken
+    assert not model.by_type("IfcExternalReferenceRelationship"), "an empty relationship goes"
+    lacking = run(
+        model,
+        [{"tool": "set_classification", "materials": ["Steel"], "system": "Example system", "name": "Steel",
+          "code": "M.22", "uri": None}],
+        proposer="anna",
+    )  # fmt: skip
+    assert lacking["failed"] is not None, "a material the model lacks is refused"
+
+
 @pytest.mark.parametrize(("schema", "address"), [("IFC4", "Location"), ("IFC4X3", "Specification"), ("IFC2X3", None)])
 def test_a_classification_carries_its_systems_facts_and_reuses_only_the_same_class(
     schema: str, address: str | None

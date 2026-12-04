@@ -1315,6 +1315,7 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
     },
     "set_classification": {
         "ids": [WALL_A],
+        "materials": None,
         "system": "CoClass",
         "name": "Wall",
         "code": "QQB",
@@ -1324,7 +1325,7 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "dictionary_uri": None,
         "parents": None,
     },
-    "remove_classification": {"ids": [WALL_A], "system": "CoClass", "code": "QQB", "name": None},
+    "remove_classification": {"ids": [WALL_A], "materials": None, "system": "CoClass", "code": "QQB", "name": None},
     "assign": {"ids": [WALL_A], "storey": "Plan 1", "material": "Concrete", "category": "concrete"},
     "set_material": {
         "material": "Concrete",
@@ -1400,8 +1401,10 @@ CURTAIN = {"start": [0, 0], "end": [6, 0], "height": 3, "base": None, "bays": 4,
            "row_height": 1.5}  # fmt: skip
 OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
     "set_classification": [
-        ON_A_DRAFT["set_classification"] | {"parents": [{"code": "2", "name": "Building elements", "uri": None}]}
+        ON_A_DRAFT["set_classification"] | {"parents": [{"code": "2", "name": "Building elements", "uri": None}]},
+        ON_A_DRAFT["set_classification"] | {"ids": None, "materials": ["Concrete"]},
     ],
+    "remove_classification": [ON_A_DRAFT["remove_classification"] | {"materials": ["Concrete"]}],
     "create_element": [
         ON_A_DRAFT["create_element"]
         | {"ifc_class": "IfcStair", "predefined_type": None, "shape": None, "stair": STAIR},

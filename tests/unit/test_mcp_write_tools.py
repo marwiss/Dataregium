@@ -918,8 +918,16 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
     assert list(write_tools.tool("assign")["properties"]) == ["ids", "storey", "material", "category"]
     assert list(write_tools.tool("set_site")["properties"])[-1] == "vertical_datum"
     assert list(write_tools.tool("set_classification")["properties"]) == [
-        "ids", "system", "name", "code", "uri", "edition", "source", "dictionary_uri", "parents"
+        "ids", "materials", "system", "name", "code", "uri", "edition", "source", "dictionary_uri", "parents"
     ]  # fmt: skip
+    assert list(write_tools.tool("remove_classification")["properties"]) == [
+        "ids",
+        "materials",
+        "system",
+        "code",
+        "name",
+    ]
+    assert write_tools.tool("set_classification")["properties"]["ids"]["type"] == ["array", "null"]
     assert write_tools.tool("create_wall")["properties"]["partition"] == {"type": ["boolean", "null"]}
 
 
@@ -1035,3 +1043,21 @@ def test_the_catalogue_s_examples_are_what_the_tools_build() -> None:
     assert [tool["name"] for tool in write_tools.TOOLS[:-1]] == [
         op["name"] for op in write_tools.CATALOGUE["operations"]
     ]
+
+
+def test_a_classification_names_materials_beside_or_instead_of_ids() -> None:
+    """Catalogue 1.4.0, as the app's targetsOf: ids, materials or both, each only when given; the names trimmed, cut
+    and without repeats; neither, an empty list or a blank name is refused."""
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+    base = {"system": "Example system", "name": "Concrete", "code": "M.21", "uri": None}
+    step = write_tools.build(cs, "set_classification", {**base, "ids": None, "materials": [" Concrete ", "Concrete"]})
+    assert "ids" not in step and step["materials"] == ["Concrete"]
+    both = write_tools.build(cs, "remove_classification", {"ids": [12], "materials": ["Render"], **base})
+    assert both["ids"] == [12] and both["materials"] == ["Render"]
+    assert write_tools.build(cs, "set_classification", {**base, "ids": [12]}).get("materials") is None
+    for wrong in ({}, {"materials": []}, {"materials": [" "]}, {"materials": "Concrete"}, {"ids": None}):
+        with pytest.raises(write_tools.WriteToolError):
+            write_tools.build(cs, "set_classification", {**base, **wrong})
+    with pytest.raises(write_tools.WriteToolError, match="at most 500 materials"):
+        write_tools.build(cs, "set_classification", {**base, "materials": [f"M{i}" for i in range(501)]})
+    assert write_tools.describe(both) == "Take M.21 of Example system off 12, the material Render"

@@ -733,16 +733,38 @@ def _catalogue_tool(name: str) -> dict[str, Any]:
     return {"name": name, "description": operation["description"], "properties": properties}
 
 
+#: The catalogue's sentence on set_classification's materials (catalogue 1.4.0), after the copy's description.
+_MATERIALS_TEXT = (
+    " materials are names of the model's materials: the class goes on every material of each name too, written as an "
+    "IfcExternalReferenceRelationship from the same IfcClassificationReference (IFC2X3 has no place for it, which a "
+    "note says). Give ids, materials or both; the other null."
+)
+
+
+def _targets(tool: dict[str, Any]) -> dict[str, Any]:
+    """A classification tool with ids or materials or both (catalogue 1.4.0): ids may be null, as every field the
+    strict schema requires and a call may leave out."""
+    properties: dict[str, Any] = {
+        "ids": {**_ids(), "type": ["array", "null"]},
+        "materials": _catalogue_tool(tool["name"])["properties"]["materials"],
+    }
+    properties.update((key, value) for key, value in tool["properties"].items() if key not in properties)
+    return {**tool, "properties": properties}
+
+
 def _with_catalogue(tools: tuple[dict[str, Any], ...]) -> tuple[dict[str, Any], ...]:
-    """The tools with the catalogue's: its new tools in its order, and set_classification's ``parents``."""
+    """The tools with the catalogue's: its new tools in its order, set_classification's ``parents``, and the
+    classification tools' ``materials``."""
     out: list[dict[str, Any]] = []
     for tool in tools:
         if tool["name"] == "set_classification":
             parents = _catalogue_tool("set_classification")["properties"]["parents"]
             tool = {**tool, "properties": {**tool["properties"], "parents": parents}}
+            tool = {**_targets(tool), "description": str(tool["description"]) + _MATERIALS_TEXT}
         out.append(tool)
         if tool["name"] in _FROM_CATALOGUE:
-            out.append(_catalogue_tool(_FROM_CATALOGUE[tool["name"]]))
+            added = _catalogue_tool(_FROM_CATALOGUE[tool["name"]])
+            out.append(_targets(added) if added["name"] == "remove_classification" else added)
     return tuple(out)
 
 
@@ -967,6 +989,31 @@ def _parents(v: Any, code: str | None, name: str | None) -> list[dict[str, Any]]
     marks = [f"c:{x['code']}" if x["code"] else f"n:{x['name']}" for x in out]
     if len(set(marks)) != len(marks) or (f"c:{code}" if code else f"n:{name}") in marks:
         raise WriteToolError("each parent is another class: none may repeat another or the class itself")
+    return out
+
+
+def _targets_of(cs: dict[str, Any], a: dict[str, Any]) -> dict[str, Any]:
+    """set_classification's and remove_classification's targets (catalogue 1.4.0): ids, the names of the model's
+    materials, or both, each only when given. The core finds the materials by name and refuses one the model lacks."""
+    out: dict[str, Any] = {}
+    if _given(a.get("ids")):
+        out["ids"] = _id_list(cs, a["ids"])
+    materials = a.get("materials")
+    if _given(materials):
+        if (
+            not isinstance(materials, list)
+            or not materials
+            or any(not isinstance(m, str) or not _trim(m) for m in materials)
+        ):
+            raise WriteToolError("materials must be a list of the names of the model's materials, or null")
+        if len(materials) > MAX_IDS:
+            raise WriteToolError(f"at most {MAX_IDS} materials in one step")
+        out["materials"] = list(dict.fromkeys(_slice(_trim(m), 200) for m in materials))
+    if not out.get("ids") and not out.get("materials"):
+        raise WriteToolError(
+            "give ids (elements, types or the spatial structure), materials (the names of the model's materials) or "
+            "both"
+        )
     return out
 
 
@@ -2019,7 +2066,7 @@ def build(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[st
         class_name = _text(a, "name", required=True)
         classified = {
             "tool": name,
-            "ids": _id_list(cs, a.get("ids")),
+            **_targets_of(cs, a),
             "system": system,
             "code": _text(a, "code"),
             "name": class_name,
@@ -2036,7 +2083,7 @@ def build(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[st
     if name == "remove_classification":  # the class of the code, else of the name, else every class of the system
         return {
             "tool": name,
-            "ids": _id_list(cs, a.get("ids")),
+            **_targets_of(cs, a),
             "system": _text(a, "system", required=True),
             "code": _text(a, "code"),
             "name": _text(a, "name"),
@@ -2211,6 +2258,8 @@ _TEXTS = {
     "ai.change.set_classification.under": "under {path}",
     "ai.change.remove_classification": "Take {cls} of {system} off {ids}",
     "ai.change.remove_classification.all": "every class",
+    "ai.change.classification.materials": "the materials {names}",
+    "ai.change.classification.materials.one": "the material {names}",
     "ai.change.set_material": "The material {material}: {facts}",
     "ai.change.set_material.category": "category {category}",
     "ai.change.set_material.density": "density {density} kg/m³",
@@ -2340,6 +2389,16 @@ def _fmt(v: Any) -> str:
 
 def _ids_text(ids: list[Any] | None) -> str:
     return ", ".join(_fmt(x) for x in ids or [])
+
+
+def _targets_text(op: dict[str, Any]) -> str:
+    """A classification step's targets: its ids and its materials by name (catalogue 1.4.0)."""
+    materials = op.get("materials") or []
+    named = ""
+    if materials:
+        key = "ai.change.classification.materials" + (".one" if len(materials) == 1 else "")
+        named = _t(key, names=", ".join(materials))
+    return ", ".join(text for text in (_ids_text(op.get("ids")), named) if text)
 
 
 def _thick(op: dict[str, Any]) -> str:
@@ -2606,14 +2665,14 @@ def describe(op: dict[str, Any]) -> str:
         path = " › ".join(p.get("code") or p.get("name") for p in op.get("parents") or [])
         if path:
             cls = f"{cls} ({_t('ai.change.set_classification.under', path=path)})"
-        return _t("ai.change.set_classification", ids=_ids_text(op.get("ids")), system=system, cls=cls)
+        return _t("ai.change.set_classification", ids=_targets_text(op), system=system, cls=cls)
     if tool == "remove_classification":
         cls = (
             " ".join(value for value in (op.get("code"), None if op.get("code") else op.get("name")) if value)
             if op.get("code") or op.get("name")
             else _t("ai.change.remove_classification.all")
         )
-        return _t("ai.change.remove_classification", ids=_ids_text(op.get("ids")), system=op["system"], cls=cls)
+        return _t("ai.change.remove_classification", ids=_targets_text(op), system=op["system"], cls=cls)
     if tool == "set_material":
         r = op.get("resource")
         facts = [

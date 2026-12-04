@@ -72,6 +72,8 @@ are in the commit history.
   applies them (ADR 0036): `set_material`, `remove_classification` and `parents` in `set_classification` are taken
   in a change set's `ops` and by the MCP write tools. Every page and the OpenAPI description show "Uses ifc-model-ops,
   https://github.com/marwiss/ifc-model-ops, licensed under AGPL-3.0-or-later."
+- ifc-model-ops 1.8.0 (catalogue 1.4.0): `set_classification` and `remove_classification` take `materials`, names of
+  the model's materials, beside `ids` or instead, so that a material gets a class of a system and loses it again.
 
 ## 0.4.0 — 2026-11-30
 
