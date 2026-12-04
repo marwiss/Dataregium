@@ -545,7 +545,9 @@ With `requirements` in `parts`, the containers carry information requirements (K
 where its owner is: the project's (`PIR`) or a team's as the appointed party (`EIR`); those of organisations and
 assets (OIR, AIR) come later. Each has a check, which names the file types it is for: `ifc_schema` (the IFC schema
 without issues), `step` (the file reads as STEP), `gherkin` (buildingSMART's rules without errors) and `ids` (no
-failing specification of one of the project's IDS containers), all four for IFC (`.ifc`, `.ifczip`). A requirement
+failing specification of one of the project's IDS containers), all four for IFC (`.ifc`, `.ifczip`); a server with
+the geodata module also has three for GeoPackage and GeoJSON (see below). `check_kinds` in the capabilities lists the
+checks the server offers, each with its file types. A requirement
 reaches the containers of its scope, as ISO 19650 has it: a PIR every container of the project, an EIR its team's,
 either narrowed by `container_types` and `classifications` where it names them. `requirements_url`,
 `requirement_url` and `container_requirements_url` are the addresses:
@@ -571,13 +573,27 @@ answer has `requirements_summary`: how many of its requirements that apply are `
 `not_applicable`, and how many were `removed`, for the latest revision the caller sees. An IDS container the caller
 may not see is not named, and its requirement is `not_checked` for that caller.
 
+The geodata module's checks are judged on what it read of the file (`.gpkg`, `.geojson`), a few minutes after the
+upload; until then they are `not_checked`:
+
+| `check` | Passed when |
+|---|---|
+| `{"kind": "geodata_readable"}` | The module read the file; `failed` with its reason when it could not |
+| `{"kind": "geodata_crs", "crs": "EPSG:3006"}` | Each layer's own coordinate system, the file's before the server's transform, is that one; `failed` lists the others, `name (EPSG:3010)`. `crs` may be given as `EPSG:3006`, `3006`, the OGC URN or the OGC URI, and is kept as `EPSG:3006` |
+| `{"kind": "geodata_layers", "layers": [{"name": "plangrans", "fields": ["id"]}]}` | The file has each of the 1–50 layers with at least its 0–100 fields, names as written; `failed` lists what is missing, `layer plangrans; field id in egenskapsgrans` |
+
+`geodata_crs` and `geodata_layers` are `not_checked` with `the file could not be read` when the module could not read
+it. The options are part of `check` in a requirement, in a container's entry and in a frozen entry; a `PATCH` with a
+new `check` changes them. A check the server does not offer, or options that do not hold, answer 400 with
+`field: "check"`.
+
 With `organisations` in `parts`, requirements also come from the organisation a project is for (OIR) and from its
 asset (AIR). The server's administrator keeps the organisations and their assets, makes users `member` or `manager`
 of them, and links a project to an organisation and, optionally, one of its assets (section 7). An organisation's
 managers keep its OIR and its assets' AIR; these reach every container of the organisation's projects (OIR) or of the
 asset's projects (AIR), narrowed by `container_types` and `classifications`, and behave as a PIR does: the team takes
-one out with a reason in `wip`, sharing freezes them, and `requirements_summary` counts them. In this step their
-checks are `ifc_schema`, `step` and `gherkin`, not `ids`. An organisation's manager sees its requirements, never its
+one out with a reason in `wip`, sharing freezes them, and `requirements_summary` counts them. Their checks are those
+of `check_kinds` but `ids`. An organisation's manager sees its requirements, never its
 projects' content or results.
 
 | Route | What it does |
@@ -605,7 +621,7 @@ its layers as OGC API - Features - Part 1, read-only, with a token of the
 | `GET /geo/1.0/projects` | The signed-in user (`user`: `id`, `name`) and the projects they are a member of |
 | `GET /geo/1.0/projects/{project_id}/` | The landing page, with the links to the API's definition, the conformance and the collections |
 | `GET …/conformance` | Core, GeoJSON and OpenAPI 3.0 |
-| `GET …/collections` | A collection for each layer of the latest version read of each GeoPackage document: `{document_id}.{layer}` |
+| `GET …/collections` | A collection for each layer of the latest version read of each GeoPackage document: `{document_id}.{layer}`; with `?model={model_id}` only those of an information model's member containers (`model_collections_url`), 404 for a model not in the project |
 | `GET …/collections/{collection}/items` | Its objects as GeoJSON in CRS84: `limit` (1–10000, 1000), `bbox`, the next page through `rel="next"` |
 | `GET …/collections/{collection}/items/{fid}` | One object |
 

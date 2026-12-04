@@ -554,7 +554,9 @@ Med `requirements` i `parts` bär containrarna informationskrav (K15). Ett krav 
 projektets (`PIR`) eller ett teams som utsedd part (`EIR`); organisationernas och förvaltningsobjektens (OIR, AIR)
 kommer senare. Varje krav har en prövning, som säger vilka filtyper den gäller: `ifc_schema` (IFC-schemat utan
 avvikelser), `step` (filen läses som STEP), `gherkin` (buildingSMART:s regler utan fel) och `ids` (ingen underkänd
-specifikation i en av projektets IDS-containrar), alla fyra för IFC (`.ifc`, `.ifczip`). Ett krav når containrarna i
+specifikation i en av projektets IDS-containrar), alla fyra för IFC (`.ifc`, `.ifczip`); en server med
+geodatamodulen har också tre för GeoPackage och GeoJSON (se nedan). `check_kinds` i capabilities listar de prövningar
+servern erbjuder, var och en med sina filtyper. Ett krav når containrarna i
 sin omfattning, som i ISO 19650: ett PIR projektets alla containrar, ett EIR teamets, båda avgränsade med
 `container_types` och `classifications` där de anges. `requirements_url`, `requirement_url` och
 `container_requirements_url` är adresserna:
@@ -580,14 +582,26 @@ sitt eget svar har `requirements_summary`: hur många av dess gällande krav som
 och `not_applicable`, och hur många som är `removed`, för den senaste revision anroparen ser. En IDS-container som
 anroparen inte får se nämns inte, och dess krav är `not_checked` för den anroparen.
 
+Geodatamodulens prövningar bedöms på det den läste in ur filen (`.gpkg`, `.geojson`), några minuter efter
+uppladdningen; dessförinnan är de `not_checked`:
+
+| `check` | Godkänd när |
+|---|---|
+| `{"kind": "geodata_readable"}` | Modulen kunde läsa filen; `failed` med skälet när den inte kunde |
+| `{"kind": "geodata_crs", "crs": "EPSG:3006"}` | Varje lagers eget referenssystem, filens före serverns omräkning, är det angivna; `failed` listar de andra, `namn (EPSG:3010)`. `crs` kan anges som `EPSG:3006`, `3006`, OGC:s URN eller OGC:s URI och sparas som `EPSG:3006` |
+| `{"kind": "geodata_layers", "layers": [{"name": "plangrans", "fields": ["id"]}]}` | Filen har vart och ett av de 1–50 lagren med minst sina 0–100 fält, namnen som de skrivs; `failed` listar det som saknas, `layer plangrans; field id in egenskapsgrans` |
+
+`geodata_crs` och `geodata_layers` är `not_checked` med `the file could not be read` när modulen inte kunde läsa
+filen. Alternativen ingår i `check` i ett krav, i en containers rad och i en fryst rad; en `PATCH` med en ny `check`
+ändrar dem. En prövning som servern inte erbjuder, eller alternativ som inte håller, ger 400 med `field: "check"`.
+
 Med `organisations` i `parts` kommer kraven också från organisationen som projektet görs för (OIR) och från dess
 förvaltningsobjekt (AIR). Serverns administratör håller organisationerna och deras förvaltningsobjekt, gör användare
 till `member` eller `manager` i dem och kopplar ett projekt till en organisation och, om det finns, ett av dess
 förvaltningsobjekt (avsnitt 7). En organisations managers håller dess OIR och förvaltningsobjektens AIR; de når varje
 container i organisationens projekt (OIR) eller i förvaltningsobjektets projekt (AIR), avgränsade med
 `container_types` och `classifications`, och fungerar som ett PIR: teamet tar bort ett med skäl i `wip`, delning
-fryser dem och `requirements_summary` räknar dem. I det här steget är deras prövningar `ifc_schema`, `step` och
-`gherkin`, inte `ids`. En organisations manager ser dess krav, aldrig projektens innehåll eller resultat.
+fryser dem och `requirements_summary` räknar dem. Deras prövningar är de i `check_kinds` utom `ids`. En organisations manager ser dess krav, aldrig projektens innehåll eller resultat.
 
 | Rutt | Vad den gör |
 |---|---|
@@ -614,7 +628,7 @@ lager som OGC API - Features - Part 1, bara för läsning, med en token med scop
 | `GET /geo/1.0/projects` | Den inloggade användaren (`user`: `id`, `name`) och de projekt användaren är medlem i |
 | `GET /geo/1.0/projects/{project_id}/` | Landningssidan, med länkarna till API:ets definition, konformansen och samlingarna |
 | `GET …/conformance` | Core, GeoJSON och OpenAPI 3.0 |
-| `GET …/collections` | En samling för varje lager i den senast inlästa versionen av varje GeoPackage-dokument: `{document_id}.{lager}` |
+| `GET …/collections` | En samling för varje lager i den senast inlästa versionen av varje GeoPackage-dokument: `{document_id}.{lager}`; med `?model={model_id}` bara de som hör till en informationsmodells containrar (`model_collections_url`), 404 för en modell som inte finns i projektet |
 | `GET …/collections/{collection}/items` | Dess objekt som GeoJSON i CRS84: `limit` (1–10000, 1000), `bbox`, nästa sida genom `rel="next"` |
 | `GET …/collections/{collection}/items/{fid}` | Ett objekt |
 
