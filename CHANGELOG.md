@@ -76,6 +76,8 @@ are in the commit history.
   the model's materials, beside `ids` or instead, so that a material gets a class of a system and loses it again.
 - ifc-model-ops 1.9.0 (catalogue 1.5.0): the new operation `set_document` refers elements to a document outside the
   model (an IfcDocumentReference), in a change set's `ops` and as an MCP write tool.
+- A completion that answers after its keep-alive spaces is documented in the client guide: the error body's `code`
+  decides, as the status was sent first.
 
 ## 0.4.0 — 2026-11-30
 

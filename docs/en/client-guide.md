@@ -83,7 +83,8 @@ when the operator has deliberately published the graph database
 is on only when the operator has set `OPENCDE_GRAPH_QUERY_ENABLED` and the
 server's own data is in the graph (§7); `links.dataspatium`
 carries the address of a Dataspatium installation when the operator has set
-`OPENCDE_DATASPATIUM_URL`. Nothing in the document is secret.
+`OPENCDE_DATASPATIUM_URL`, an http(s) address (the server refuses to start with another scheme). Nothing in the
+document is secret.
 
 `mcp` is on only when the operator has set `OPENCDE_MCP_ENABLED`, and then gives
 the MCP endpoint, where AI programs read the projects' models and propose change
@@ -364,6 +365,12 @@ approved on an older base is merged the same way ([ifc-db.md](ifc-db.md)). An
 upload that did not merge is kept a day as a commit of its own: the 412 gives it
 as `conflict_commit` with `conflict_expires_at`, for the client to compare it
 with the latest version before it uploads again.
+
+A completion (`POST …/upload-sessions/{id}/files/{n}/complete`) that takes more than 15 seconds, as a large file or a
+merge may, answers `200` at once and keeps the connection open with spaces, one a second, before the JSON; a JSON
+parser skips them. A refusal then comes after the spaces as the error body, with the status already sent: the body's
+`code` decides (`version_conflict` is the 412 above, `ifc_validation_failed` the 422 of a project that refuses uploads
+with errors), and a body without `version_index` is never a version.
 
 With the repositories, `GET /documents/1.0/documents/{id}/history` lists the
 commits that change the document's file, newest first, for a member of its

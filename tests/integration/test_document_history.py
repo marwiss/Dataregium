@@ -15,7 +15,7 @@ from opencde.settings import Settings
 from tests.conftest import FIXTURES_DIR
 from tests.integration.conftest_accounts import World, build_world, login_as
 from tests.integration.helpers import Session
-from tests.integration.test_documents_api import save_metadata, start_upload
+from tests.integration.test_documents_api import completion_status, save_metadata, start_upload
 from tests.integration.test_git_repos import _upload
 from tests.integration.test_ifc_proposal import change_set
 from tests.integration.test_ifc_validation import WALLS
@@ -40,7 +40,7 @@ def _refused(client: TestClient, world: World, editor: Session, file: dict[str, 
         chunk = data[part["content_range_start"] : part["content_range_end"] + 1]
         assert client.put(part["url"], content=chunk, headers=editor.headers).status_code == 200
     refused = client.post(plan["upload_completion"]["url"], headers=editor.headers)
-    assert refused.status_code == 412, refused.text
+    assert completion_status(refused) == 412, refused.text
     return refused.json()
 
 

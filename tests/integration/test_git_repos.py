@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 from opencde.main import create_app
 from opencde.settings import Settings
 from tests.integration.conftest_accounts import World, build_world, login_as, login_with_scope
-from tests.integration.test_documents_api import save_metadata, start_upload, upload_file
+from tests.integration.test_documents_api import completion_status, save_metadata, start_upload, upload_file
 from tests.integration.test_web_signin import web_sign_in
 
 pytestmark = [pytest.mark.integration, pytest.mark.parametrize("store_kind", ["postgres"], indirect=True)]
@@ -245,7 +245,7 @@ def test_an_upload_on_an_older_base_is_merged_with_the_versions_since(settings: 
             chunk = colliding[part["content_range_start"] : part["content_range_end"] + 1]
             assert client.put(part["url"], content=chunk, headers=editor.headers).status_code == 200
         refused = client.post(plan["upload_completion"]["url"], headers=editor.headers)
-        assert refused.status_code == 412, refused.text
+        assert completion_status(refused) == 412, refused.text
         body = refused.json()
         assert body["code"] == "version_conflict" and body["conflicts"] == ["#242.Name"]
         detail = body["conflict_details"][0]
@@ -297,7 +297,7 @@ def test_an_upload_that_changes_a_complex_instance_main_changed_too_is_never_mer
             chunk = mine[part["content_range_start"] : part["content_range_end"] + 1]
             assert client.put(part["url"], content=chunk, headers=editor.headers).status_code == 200
         refused = client.post(plan["upload_completion"]["url"], headers=editor.headers)
-        assert refused.status_code == 412, refused.text
+        assert completion_status(refused) == 412, refused.text
         body = refused.json()
         assert body["conflicts"] == ["#501"] and body["conflict_details"][0]["op"] == "class", body
 

@@ -83,7 +83,8 @@ Ett `404` betyder en server utan tillägg (en annan OpenCDE-server, eller en
 när operatören har satt `OPENCDE_GRAPH_QUERY_ENABLED` och serverns egna data
 finns i grafen (§7); `links.dataspatium` bär
 adressen till en Dataspatium-installation när operatören har satt
-`OPENCDE_DATASPATIUM_URL`. Ingenting i dokumentet är hemligt.
+`OPENCDE_DATASPATIUM_URL`, en http(s)-adress (servern vägrar starta med ett annat schema). Ingenting i dokumentet
+är hemligt.
 
 `mcp` är på bara när operatören har satt `OPENCDE_MCP_ENABLED` och ger då
 MCP-ändpunkten, där AI-program läser projektens modeller och föreslår
@@ -372,6 +373,12 @@ eftersom servern aldrig behåller en sammanfogning som kan tömma en sådan. Ett
 ([ifc-db.md](ifc-db.md)). En uppladdning som inte gick ihop sparas ett dygn som
 en egen commit: 412 ger den som `conflict_commit` med `conflict_expires_at`, så
 att klienten kan jämföra den med den senaste versionen innan den laddar upp igen.
+
+En slutförd uppladdning (`POST …/upload-sessions/{id}/files/{n}/complete`) som tar mer än 15 sekunder, som en stor fil
+eller en sammanfogning kan, svarar `200` direkt och håller förbindelsen öppen med mellanslag, ett i sekunden, före
+JSON-svaret; en JSON-läsare hoppar över dem. En vägran kommer då efter mellanslagen som felkroppen, med statusen redan
+skickad: kroppens `code` avgör (`version_conflict` är 412 ovan, `ifc_validation_failed` 422 i ett projekt som vägrar
+uppladdningar med fel), och en kropp utan `version_index` är aldrig en version.
 
 Med repona listar `GET /documents/1.0/documents/{id}/history` de commits som
 ändrar dokumentets fil, nyast först, för en medlem i projektet: per commit

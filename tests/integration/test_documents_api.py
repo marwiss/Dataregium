@@ -14,6 +14,7 @@ from starlette.datastructures import UploadFile
 
 from opencde.documents import routes_ui
 from opencde.documents.assembly import TooLargeError
+from opencde.errors import CODES_BY_STATUS
 from opencde.settings import Settings
 from tests.conformance.schemas import validate, validate_documents
 from tests.integration.conftest_accounts import World, build_world, login_as
@@ -37,6 +38,18 @@ def callback_params(response: Any) -> dict[str, list[str]]:
     location = response.headers["location"]
     assert location.startswith("http://127.0.0.1:9/callback?app=1&"), location
     return parse_qs(urlsplit(location).query)
+
+
+def completion_status(response: Any) -> int:
+    """The status a completion answers. One that takes more than 15 seconds (a loaded machine merging, say) has sent
+    200 and keeps the connection alive with spaces, so a refusal then comes as an error body after them, whose code
+    decides, as the client guide says."""
+    if response.status_code == 200:
+        body = response.json()
+        if isinstance(body.get("code"), str) and "version_index" not in body:
+            statuses = {code: status for status, code in CODES_BY_STATUS.items()} | {"ifc_validation_failed": 422}
+            return statuses.get(body["code"], 400)
+    return int(response.status_code)
 
 
 def start_upload(client: TestClient, session: Session, files: list[dict[str, Any]], **extra: Any) -> dict[str, Any]:
