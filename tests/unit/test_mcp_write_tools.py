@@ -897,6 +897,7 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
         "delete_elements",
         "set_site",
         "set_responsible_party",
+        "set_document",
         "manage_changeset",
     ]
     assert write_tools.CREATES[-2:] == ("define_type", "create_element"), "the new tools that hand out a ref"
@@ -1061,3 +1062,29 @@ def test_a_classification_names_materials_beside_or_instead_of_ids() -> None:
     with pytest.raises(write_tools.WriteToolError, match="at most 500 materials"):
         write_tools.build(cs, "set_classification", {**base, "materials": [f"M{i}" for i in range(501)]})
     assert write_tools.describe(both) == "Take M.21 of Example system off 12, the material Render"
+
+
+def test_a_document_reference_is_checked_as_the_catalogue_says() -> None:
+    """Catalogue 1.5.0's set_document: the texts trimmed and cut at 255, the location a URI with its scheme and at
+    most 2000 characters, refused rather than cut; at least one of name, identification and location; remove only
+    when true. A message never quotes the call."""
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+    base = {"ids": [12], "name": None, "identification": None, "location": None, "description": None, "remove": None}
+    step = write_tools.build(cs, "set_document", {**base, "name": " Plan ", "description": "x" * 300})
+    assert step == {"tool": "set_document", "ids": [12], "name": "Plan", "identification": None, "location": None,
+                    "description": "x" * 255}  # fmt: skip
+    removed = write_tools.build(cs, "set_document", {**base, "identification": "P1", "remove": True})
+    assert removed["remove"] is True
+    assert write_tools.describe(removed) == "Take the document P1 off 12"
+    assert write_tools.describe(step) == "Refer 12 to the document Plan"
+    for wrong in (
+        {},
+        {"name": " "},
+        {"location": "example.org/plan"},
+        {"location": "https://" + "a" * 2000},
+        {"name": "Plan", "remove": "yes"},
+        {"name": "Plan", "ids": None},
+    ):
+        with pytest.raises(write_tools.WriteToolError) as refused:
+            write_tools.build(cs, "set_document", {**base, **wrong})
+        assert "example.org" not in str(refused.value) and "aaaa" not in str(refused.value)

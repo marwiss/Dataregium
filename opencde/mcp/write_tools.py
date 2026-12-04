@@ -705,9 +705,16 @@ TOOLS: tuple[dict[str, Any], ...] = (
 )
 #: The catalogue of ifc-model-ops (ADR 0036): what the copy above does not have is read from it, never copied.
 CATALOGUE: dict[str, Any] = ifc_model_ops.catalogue()
-#: The tools since catalogue 1.1.0 and 1.2.0, each after the tool the catalogue lists it after.
-_FROM_CATALOGUE = {"set_classification": "remove_classification", "assign": "set_material"}
+#: The tools since catalogue 1.1.0, each after the tool the catalogue lists it after.
+_FROM_CATALOGUE = {
+    "set_classification": "remove_classification",
+    "assign": "set_material",
+    "set_responsible_party": "set_document",
+}
 MAX_PARENTS = int(CATALOGUE["limits"]["max_parents"]["value"])
+DOCUMENT_TEXT = int(CATALOGUE["limits"]["document_text_length"]["value"])  # set_document's texts (catalogue 1.5.0)
+LOCATION_LENGTH = int(CATALOGUE["limits"]["location_length"]["value"])
+_LOCATION = re.compile(r"[a-zA-Z][a-zA-Z0-9+.-]*:\S+\Z")  # a URI with its scheme, as the catalogue's pattern
 MAX_DENSITY = 30000  # set_material's density, kg/m³: the catalogue's maximum, above the densest metal
 RESOURCE_KEYS = ("library", "version", "date", "library_uri", "code", "name", "uri")
 _DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\Z")
@@ -1632,6 +1639,39 @@ def _curtain_type_op(a: dict[str, Any], op: dict[str, Any], predefined: str | No
     return op
 
 
+def _document_op(cs: dict[str, Any], a: dict[str, Any]) -> dict[str, Any]:
+    """The operation set_document (catalogue 1.5.0): elements referred to a document outside the model. The texts are
+    trimmed and cut where the catalogue cuts them; the location is a URI with its scheme, refused rather than cut,
+    since a cut address points elsewhere; at least one of name, identification and location; remove only when true.
+    The server never follows the location: it is data in the model."""
+
+    def clean(key: str) -> str | None:
+        return _slice(_trim(_string(a[key])), DOCUMENT_TEXT) or None if _given(a.get(key)) else None
+
+    location = _trim(_string(a["location"])) if _given(a.get("location")) else None
+    if location is not None:
+        if len(location) > LOCATION_LENGTH:
+            raise WriteToolError(f"location is at most {LOCATION_LENGTH} characters")
+        if not _LOCATION.match(location):
+            raise WriteToolError("location must be an address with its scheme, such as https://..., or null")
+    op: dict[str, Any] = {
+        "tool": "set_document",
+        "ids": _id_list(cs, a.get("ids")),
+        "name": clean("name"),
+        "identification": clean("identification"),
+        "location": location,
+        "description": clean("description"),
+    }
+    if not (op["name"] or op["identification"] or op["location"]):
+        raise WriteToolError("give the document's name, identification, location or more of them")
+    remove = a.get("remove")
+    if _given(remove) and not isinstance(remove, bool):
+        raise WriteToolError("remove must be true, false or null")
+    if remove is True:
+        op["remove"] = True
+    return op
+
+
 def _party_op(a: dict[str, Any], *, person: bool = False) -> dict[str, Any]:
     """The operation set_responsible_party, checked, in the shape the wheel reads (recommendation 8 of the study of
     the IFC and BCF guidelines): organization required, role a value of ROLES or null, user_role only with
@@ -2169,6 +2209,8 @@ def build(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[st
         )
     if name == "set_responsible_party":
         return _party_op(a)
+    if name == "set_document":
+        return _document_op(cs, a)
     raise WriteToolError(f"unknown tool {name}")
 
 
@@ -2258,6 +2300,8 @@ _TEXTS = {
     "ai.change.set_classification.under": "under {path}",
     "ai.change.remove_classification": "Take {cls} of {system} off {ids}",
     "ai.change.remove_classification.all": "every class",
+    "ai.change.set_document": "Refer {ids} to the document {document}",
+    "ai.change.set_document.remove": "Take the document {document} off {ids}",
     "ai.change.classification.materials": "the materials {names}",
     "ai.change.classification.materials.one": "the material {names}",
     "ai.change.set_material": "The material {material}: {facts}",
@@ -2713,6 +2757,10 @@ def describe(op: dict[str, Any]) -> str:
         )
     if tool == "delete_elements":
         return _t("ai.change.delete_elements", ids=_ids_text(op.get("ids")))
+    if tool == "set_document":
+        document = op.get("identification") or op.get("name") or op.get("location") or ""
+        key = "ai.change.set_document.remove" if op.get("remove") else "ai.change.set_document"
+        return _t(key, ids=_ids_text(op.get("ids")), document=document)
     if tool == "set_responsible_party":  # the contact person is said, never named: the line goes to the log
         return (
             _t(

@@ -315,6 +315,29 @@ def test_a_material_takes_a_class_and_loses_it_on_the_server() -> None:
     assert lacking["failed"] is not None, "a material the model lacks is refused"
 
 
+def test_a_document_reference_is_set_reused_and_taken_off_on_the_server() -> None:
+    """Catalogue 1.5.0: set_document refers elements to a document outside the model through an IfcDocumentReference
+    and an IfcRelAssociatesDocument; the same identification is the same reference, changed in place, and with
+    remove the reference comes off, and goes once it is on nothing."""
+    model = new_model()
+    plan = {"tool": "set_document", "ids": ["new-1"], "name": "Detailed plan", "identification": "P2024/1",
+            "location": "https://example.org/plans/P2024-1", "description": None}  # fmt: skip
+    answer = run(model, [STOREYS, WALL, plan], proposer="anna")
+    assert answer["failed"] is None, answer
+    wall = model.by_guid(answer["created"]["new-1"])
+    (reference,) = model.by_type("IfcDocumentReference")
+    assert (reference.Identification, reference.Location) == ("P2024/1", "https://example.org/plans/P2024-1")
+    (relation,) = model.by_type("IfcRelAssociatesDocument")
+    assert relation.RelatedObjects == (wall,) and relation.RelatingDocument == reference
+    renamed = {**plan, "ids": [wall.GlobalId], "name": "Detailed plan, adopted", "description": "Adopted 2025"}
+    assert run(model, [renamed], proposer="anna")["failed"] is None
+    (reference,) = model.by_type("IfcDocumentReference")
+    assert (reference.Name, reference.Description) == ("Detailed plan, adopted", "Adopted 2025"), "changed in place"
+    taken = run(model, [{**renamed, "remove": True}], proposer="anna")
+    assert taken["failed"] is None, taken
+    assert not model.by_type("IfcDocumentReference") and not model.by_type("IfcRelAssociatesDocument")
+
+
 @pytest.mark.parametrize(("schema", "address"), [("IFC4", "Location"), ("IFC4X3", "Specification"), ("IFC2X3", None)])
 def test_a_classification_carries_its_systems_facts_and_reuses_only_the_same_class(
     schema: str, address: str | None

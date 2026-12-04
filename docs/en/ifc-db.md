@@ -621,9 +621,10 @@ its tool as `tool` and holds the tool's arguments beside it, lengths in metres: 
 `define_type`, `create_wall`, `create_slab`, `create_roof`, `create_opening`, `create_element`, `create_spaces`,
 `set_properties`, `set_classification` (with `parents`, the classes above the class, and `materials`, the names of
 the model's materials it also classes, beside `ids` or instead), `remove_classification` (also with `materials`),
-`assign`, `set_material`, `edit_element`, `transform_elements`, `delete_elements`, `set_site` and
-`set_responsible_party`: the operations of the catalogue of [ifc-model-ops](https://github.com/marwiss/ifc-model-ops)
-(1.4.0), which the capabilities list as `ifc_changes.ops_tools`. The server first checks each operation as the write tools check a call, in order:
+`assign`, `set_material`, `edit_element`, `transform_elements`, `delete_elements`, `set_site`,
+`set_responsible_party` and `set_document` (elements referred to a document outside the model, such as the detailed
+plan a site lies in; the server never follows its `location`): the operations of the catalogue of [ifc-model-ops](https://github.com/marwiss/ifc-model-ops)
+(1.5.0), which the capabilities list as `ifc_changes.ops_tools`. The server first checks each operation as the write tools check a call, in order:
 the tool must make it, within its limits (ids, rooms, lengths, corners, texts), and each field must hold the value
 the tool gives it, or null for its default; otherwise the change set is refused with 400, naming the step. It runs them with the core of ifc-model-ops, the code the app runs too, a locked dependency (ADR 0036), so that the same
 operations give the same model in the app and on the server, in the file's unit, with the proposer and the server in

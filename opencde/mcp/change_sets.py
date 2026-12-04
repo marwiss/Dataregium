@@ -78,6 +78,7 @@ TITLES = {
     "delete_elements": "Delete elements",
     "set_site": "Place the model on earth",
     "set_responsible_party": "Name the responsible party",
+    "set_document": "Refer elements to a document",
     "manage_changeset": "List or mend the change set",
 }
 

@@ -1377,6 +1377,14 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "designation": "A",
         "contact_role": "Uppdragsledare",
     },
+    "set_document": {
+        "ids": [WALL_A],
+        "name": "Detaljplan för kvarteret",
+        "identification": "1780K-P2024/1",
+        "location": "https://example.org/plans/1780K-P2024-1",
+        "description": None,
+        "remove": None,
+    },
     "manage_changeset": {"action": "list"},
     "change_attribute": {
         "guid": WALL_A,
@@ -1432,6 +1440,7 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
             "panel_thickness": 0.03,
         },
     ],
+    "set_document": [ON_A_DRAFT["set_document"] | {"remove": True, "description": "The plan the site lies in"}],
     "set_responsible_party": [
         ON_A_DRAFT["set_responsible_party"] | {"role": "USERDEFINED", "user_role": "Acoustician"}
     ],

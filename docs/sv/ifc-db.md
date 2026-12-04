@@ -624,8 +624,10 @@ verktyg som `tool` och har verktygets argument bredvid sig, längder i meter: `c
 `create_wall`, `create_slab`, `create_roof`, `create_opening`, `create_element`, `create_spaces`, `set_properties`,
 `set_classification` (med `parents`, klasserna ovanför klassen, och `materials`, namnen på modellens material som
 också klassas, bredvid `ids` eller i stället), `remove_classification` (också med `materials`), `assign`, `set_material`,
-`edit_element`, `transform_elements`, `delete_elements`, `set_site` och `set_responsible_party`: operationerna i
-katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.4.0), som kapabiliteterna listar som
+`edit_element`, `transform_elements`, `delete_elements`, `set_site`, `set_responsible_party` och `set_document`
+(element som hänvisas till ett dokument utanför modellen, som detaljplanen en tomt ligger i; servern följer aldrig
+dess `location`): operationerna i
+katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.5.0), som kapabiliteterna listar som
 `ifc_changes.ops_tools`. Servern
 prövar först varje operation som skrivverktygen prövar ett anrop, i ordning: verktyget ska göra den, inom sina
 gränser (id, rum, längder, hörn, texter), och varje fält ska ha det värde verktyget ger det, eller null för dess
