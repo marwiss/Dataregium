@@ -59,6 +59,9 @@ are in the commit history.
 - A change set's `ops` are checked as Dataspatium's write tools check a call, whoever sends them: each operation must
   be one its tool makes, within its limits (ids, rooms, lengths, corners, texts), with each field the value the tool
   gives it or null; otherwise the change set is refused with 400, naming the step.
+- An uploaded IFC file's ids are also moved above the document's history where the latest version has the same id for
+  another instance: another GlobalId, a GlobalId on one side only, or another class where neither has one (F247 a), as
+  when a file restored to an older state is added to. The moves are in `ifc_renumbered`, as before.
 
 ## 0.4.0 — 2026-11-30
 

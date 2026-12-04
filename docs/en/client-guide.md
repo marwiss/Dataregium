@@ -319,7 +319,11 @@ instances numbers them above it, so that no id comes back that a version deleted
 The server makes sure of it when a new version of an IFC file is uploaded: an id
 the upload gives that its base (or the latest version) has not, at or below that
 history, is moved above it in the whole file, outside quoted strings and
-comments, and the version's metadata names the moves in `ifc_renumbered` as
+comments. So is an id both have when the two hold different instances: another
+GlobalId, a GlobalId on one side only, or another class where neither has one,
+as when a file restored to an older state is added to. An instance of the same
+class without a GlobalId cannot be told from an edit and keeps its id. The version's
+metadata names the moves in `ifc_renumbered` as
 `old>new` (the first 1000, with `ifc_renumbered_count` when there are more), so
 that the client fetches the version again. A file whose highest instance is below
 the history is kept with the app's guard of it at the end of its data, a loose

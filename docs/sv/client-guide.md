@@ -327,7 +327,11 @@ instanser numrerar dem över det, så att inget id kommer tillbaka som en versio
 raderat. Servern ser till det när en ny version av en IFC-fil laddas upp: ett id
 som uppladdningen ger och som dess bas (eller den senaste versionen) inte har, och
 som ligger vid eller under den historiken, flyttas över den i hela filen, utanför
-citerade strängar och kommentarer, och versionens metadata anger flyttarna i
+citerade strängar och kommentarer. Det gör också ett id som båda har när de har
+olika instanser där: ett annat GlobalId, ett GlobalId på bara ena sidan eller en
+annan klass där ingen har ett, som när en fil som återställts till ett äldre läge
+har fått tillägg. En instans av samma klass utan GlobalId går inte att skilja
+från en ändring och behåller sitt id. Versionens metadata anger flyttarna i
 `ifc_renumbered` som `gammalt>nytt` (de 1000 första, med `ifc_renumbered_count` när
 de är fler), så att klienten hämtar versionen igen. En fil vars högsta instans
 ligger under historiken sparas med appens vakt för den sist i sina data, en lös
