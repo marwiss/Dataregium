@@ -18,9 +18,11 @@ from opencde.ifcgraph.diff import MAX_ENTRIES as DIFF_MAX_ENTRIES
 from opencde.ifcgraph.gltf import LODS
 from opencde.ifcgraph.queries import CHANGED_SINCE, QUERIES
 from opencde.ifcgraph.queries import MAX_ROWS as QUERIES_MAX_ROWS
+from opencde.mcp import write_tools
 from opencde.mcp.protocol import PROTOCOL_VERSIONS as MCP_PROTOCOL_VERSIONS
 from opencde.settings import Settings
 from opencde.store.accounts.projects import DEFAULT_AI_POLICY
+from opencde.store.jobs.drafts import MAX_OPEN, MAX_STEPS
 
 # The MCP endpoint (ADR 0028): the scopes of its tokens; the revisions it answers are its own (newest first).
 MCP_SCOPES = ("mcp", "mcp:propose")
@@ -139,6 +141,21 @@ def capabilities(settings: Settings) -> dict[str, Any]:
             "revert": (
                 {"enabled": True, "url": "/documents/1.0/documents/{document_id}/revert"}
                 if settings.offers("documents")
+                else {"enabled": False}
+            ),
+            # the modelling operations over REST: change sets opened, tried and proposed (ADR 0036 step 2, SA-233)
+            "model_ops": (
+                {
+                    "enabled": True,
+                    "url": "/model-ops/1.0",
+                    "change_sets_url": "/model-ops/1.0/change-sets",
+                    "catalogue": str(write_tools.CATALOGUE["catalogue"]),
+                    "ops_tools": list(OPS_TOOLS),
+                    "max_open": MAX_OPEN,
+                    "max_steps": MAX_STEPS,
+                    "modes": ["propose"],
+                }
+                if settings.bim_on and settings.offers("documents") and settings.offers("bcf-3.0")
                 else {"enabled": False}
             ),
             "headless_uploads": {

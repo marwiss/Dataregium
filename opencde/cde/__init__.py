@@ -24,6 +24,7 @@ from opencde.documents import routes_diff as documents_diff
 from opencde.documents import routes_geometry as documents_geometry
 from opencde.documents import routes_history as documents_history
 from opencde.documents import routes_merge as documents_merge
+from opencde.documents import routes_model_ops as documents_model_ops
 from opencde.documents import routes_models as documents_models
 from opencde.documents import routes_organisations as documents_organisations
 from opencde.documents import routes_precheck as documents_precheck
@@ -100,6 +101,7 @@ def routers(settings: Settings) -> list[APIRouter]:
             documents_ai_policy.router,
             documents_containers.router,
             documents_models.router,
+            documents_model_ops.router,
             documents_requirements.router,
             documents_organisations.router,
             documents_ui.router,

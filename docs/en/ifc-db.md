@@ -833,6 +833,46 @@ still a whole file, downloaded as before; `opencde ifc-db prune` removes the
 graphs of older versions, since the head version and the chain of change sets
 tell what changed.
 
+### Modelling operations over REST (extension)
+
+When the capabilities say `"enabled": true` in `model_ops`, a client builds a
+change set step by step under `/model-ops/1.0` (ADR 0036), with the same token
+as the Documents API, for an IFC version of a project where it may add
+documents (`editor` or `manager`):
+
+- `POST /model-ops/1.0/change-sets` with `document_id` and `version_index`
+  (`null` for the latest) opens one: `201` with its `changeset_id`, `ETag: "0"`
+  and `Location`. A user has at most `max_open` (10) open; the next is `409
+  conflict` with `open`, the ones there are. A change set closes 24 hours after
+  its last use.
+- `POST …/change-sets/{id}/steps` with `ops`, operations of the catalogue
+  `ops_tools` in the form a change set carries them (`tool` and its fields,
+  `new-n` for what an earlier step created), appends them in order, at most
+  `max_steps` (200) in all. Each is checked as the MCP endpoint's write tools
+  check a call; the first that is not one is `400 validation_error` with
+  `field` `ops[i]`, and none is added. The answer gives each step's `index`,
+  `tool` and `refs`; the GlobalIds come from the trial.
+- The ETag counts the steps: `If-Match: "2"` on a call that changes them is
+  `412 version_conflict` with `steps` when the change set holds another count.
+  `DELETE …/steps/last` takes the last step off; `DELETE …/change-sets/{id}`
+  closes it.
+- `POST …/try` runs the operations on the base version, nothing kept but what
+  they did: `202` with `status_url`, which `GET` answers with `state`
+  (`running`, `done`, `failed`, and `none` again when the steps change) and
+  `result`: `applied`, `created` (a GlobalId for each ref), `objects`,
+  `removed`, `notes`, `failed` (`op` from 0, `tool`, `error`, and `global_id`
+  for a derived GlobalId the base holds already) and the changes' `problems`.
+- `POST …/proposals` with `title` (and `description`) puts the change set on a
+  BCF topic as its snippet, as in [Change sets](#change-sets), the same topic
+  again later: `201` with `topic_guid` and `proposal_url`, the trial a person
+  approves. `mode: "commit"` is always `403`.
+
+The GlobalIds the operations make are derived from `changeset_id`, as
+ifc-model-ops's `derived_global_id` gives them, so the trial of `try`, the
+proposal's trial and a client's own preview make the same ones. A change set is
+its user's alone: anyone else gets `404`. The audit log keeps
+`model_ops.opened` and `model_ops.proposed` with identifiers and counts.
+
 ## Comparing two versions
 
 A member compares two IFC versions element by element, with the same bearer

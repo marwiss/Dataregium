@@ -58,6 +58,7 @@ of probing:
     "ifc_validation": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-validation", "bsdd": false, "rooms": false},
     "ifc_precheck": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ifc-precheck"},
     "ifc_changes": {"enabled": true, "schema": "/documents/1.0/ifc-changes/schema", "snippet_type": "DataregiumIfcChangeSet", "max_changes": 10000, "tried": true, "proposal_url": "/bcf/3.0/projects/{project_id}/topics/{topic_guid}/ifc-proposal", "approve_url": "/bcf/3.0/projects/{project_id}/topics/{topic_guid}/ifc-proposal/approve", "ifc_proposals_url": "/documents/1.0/documents/{document_id}/ifc-proposals"},
+    "model_ops": {"enabled": true, "url": "/model-ops/1.0", "change_sets_url": "/model-ops/1.0/change-sets", "catalogue": "1.5.0", "ops_tools": ["create_wall", "…"], "max_open": 10, "max_steps": 200, "modes": ["propose"]},
     "ifc_merge": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ifc-merge", "report_url": "/documents/1.0/projects/{project_id}/ifc-merge/report", "prepare_url": "/documents/1.0/projects/{project_id}/ifc-merge/prepare", "choices": ["a", "b", "new"], "roles": ["manager"]},
     "graph_query": {"enabled": true, "url": "/admin/api/graph/query", "max_rows": 1000, "timeout_seconds": 10.0},
     "ai_policy": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ai-policy", "default": "local"},
@@ -451,6 +452,10 @@ A file can be checked before it is uploaded, an extension announced as
 
 A change to a model is proposed as a BCF topic whose `bim_snippet` is a change
 set, a form announced as `ifc_changes`. See [ifc-db.md](ifc-db.md#change-sets).
+
+A client builds a change set step by step, tries it and proposes it under
+`/model-ops/1.0`, announced as `model_ops`. See
+[ifc-db.md](ifc-db.md#modelling-operations-over-rest-extension).
 
 Two IFC versions are compared element by element with `ifc_diff`, by GlobalId
 and path. See [ifc-db.md](ifc-db.md#comparing-two-versions).

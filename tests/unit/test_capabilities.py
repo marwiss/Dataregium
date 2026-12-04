@@ -35,6 +35,7 @@ def test_capabilities_document_has_the_agreed_shape_and_no_secrets(client: TestC
         "publication",
         "headless_uploads",
         "revert",
+        "model_ops",
         "ifc_diff",
         "git",
         "ifc_geometry",
@@ -48,6 +49,7 @@ def test_capabilities_document_has_the_agreed_shape_and_no_secrets(client: TestC
     }
     assert extensions["containers"] == {"enabled": False}, "the containers need PostgreSQL (F232 a)"
     assert extensions["revert"] == {"enabled": True, "url": "/documents/1.0/documents/{document_id}/revert"}
+    assert extensions["model_ops"] == {"enabled": False}, "the modelling operations need the BIM functions"
     assert extensions["dynamic_client_registration"] == {
         "enabled": False,
         "public_clients": True,
@@ -204,6 +206,14 @@ def test_the_bim_functions_of_tier_2_are_announced_without_a_graph(tmp_path: Pat
         on = ("ifc_validation", "ifc_precheck", "ifc_diff", "ifc_clash")
         assert all(extensions[name]["enabled"] for name in on), {name: extensions[name] for name in on}
         assert extensions["ifc_changes"]["tried"] is True and extensions["ifc_changes"]["unreachable_url"] is None
+        model_ops = extensions["model_ops"]
+        assert model_ops["enabled"] is True and model_ops["url"] == "/model-ops/1.0", (
+            "with the BIM functions on the files"
+        )
+        assert model_ops["modes"] == ["propose"] and model_ops["max_open"] == 10 and model_ops["max_steps"] == 200
+        assert "set_document" in model_ops["ops_tools"] and model_ops["catalogue"]
+        refused = client.post("/model-ops/1.0/change-sets", json={"document_id": "0" * 32})
+        assert refused.status_code == 401 and refused.json()["code"] == "unauthenticated", "mounted, guarded"
         for name in ("ifc_queries", "ifc_geometry", "ifc_merge"):
             assert extensions[name] == {"enabled": False}, name
         assert extensions["ifcgraph"]["enabled"] is False and extensions["ifcgraph"]["graph_store"] is None

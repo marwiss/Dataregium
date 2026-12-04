@@ -103,6 +103,11 @@ OPENAPI_TAGS = [
         "description": "Outside the OpenCDE specifications: the result of checking an uploaded IFC file against the IFC "
         "schema. The version's metadata carries a summary and the address of this report.",
     },
+    {
+        "name": "Modelling operations (extension)",
+        "description": "Outside the OpenCDE specifications: a change set of ifc-model-ops's operations, built step by "
+        "step on an IFC version, tried with GlobalIds derived from its id and proposed on a BCF topic (ADR 0036).",
+    },
 ]
 
 

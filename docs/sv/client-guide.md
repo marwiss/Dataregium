@@ -58,6 +58,7 @@ anpassar sig i stället för att prova sig fram:
     "ifc_validation": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-validation", "bsdd": false, "rooms": false},
     "ifc_precheck": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ifc-precheck"},
     "ifc_changes": {"enabled": true, "schema": "/documents/1.0/ifc-changes/schema", "snippet_type": "DataregiumIfcChangeSet", "max_changes": 10000, "tried": true, "proposal_url": "/bcf/3.0/projects/{project_id}/topics/{topic_guid}/ifc-proposal", "approve_url": "/bcf/3.0/projects/{project_id}/topics/{topic_guid}/ifc-proposal/approve", "ifc_proposals_url": "/documents/1.0/documents/{document_id}/ifc-proposals"},
+    "model_ops": {"enabled": true, "url": "/model-ops/1.0", "change_sets_url": "/model-ops/1.0/change-sets", "catalogue": "1.5.0", "ops_tools": ["create_wall", "…"], "max_open": 10, "max_steps": 200, "modes": ["propose"]},
     "ifc_merge": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ifc-merge", "report_url": "/documents/1.0/projects/{project_id}/ifc-merge/report", "prepare_url": "/documents/1.0/projects/{project_id}/ifc-merge/prepare", "choices": ["a", "b", "new"], "roles": ["manager"]},
     "graph_query": {"enabled": true, "url": "/admin/api/graph/query", "max_rows": 1000, "timeout_seconds": 10.0},
     "ai_policy": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ai-policy", "default": "local"},
@@ -461,6 +462,10 @@ En fil kan kontrolleras innan den laddas upp, ett tillägg som annonseras som
 En ändring av en modell föreslås som ett BCF-ärende vars `bim_snippet` är ett
 ändringsset, en form som annonseras som `ifc_changes`. Se
 [ifc-db.md](ifc-db.md#ändringsset).
+
+En klient bygger ett ändringsset steg för steg, provkör det och föreslår det under
+`/model-ops/1.0`, som annonseras som `model_ops`. Se
+[ifc-db.md](ifc-db.md#modelleringsoperationer-över-rest-tillägg).
 
 Två IFC-versioner jämförs element för element med `ifc_diff`, efter GlobalId
 och sökväg. Se [ifc-db.md](ifc-db.md#jämföra-två-versioner).

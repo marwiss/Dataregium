@@ -82,6 +82,10 @@ are in the commit history.
   change sets carry their handle.
 - A completion that answers after its keep-alive spaces is documented in the client guide: the error body's `code`
   decides, as the status was sent first.
+- The modelling operations over REST under `/model-ops/1.0` (ADR 0036): a change set opened on an IFC version, its
+  steps added as operations of the catalogue and checked as the write tools check them, its step count as the ETag
+  for `If-Match`, tried on demand with the GlobalIds derived from its id, and proposed on a BCF topic; `commit` is
+  always 403. The capabilities name it under `extensions.model_ops`.
 
 ## 0.4.0 — 2026-11-30
 

@@ -837,6 +837,46 @@ hel fil, hämtad som förut; `opencde ifc-db prune` tar bort äldre versioners
 grafer, eftersom huvudversionen och kedjan av ändringsset säger vad som
 ändrades.
 
+### Modelleringsoperationer över REST (tillägg)
+
+När kapabiliteterna säger `"enabled": true` i `model_ops` bygger en klient ett
+ändringsset steg för steg under `/model-ops/1.0` (ADR 0036), med samma token
+som Documents API, för en IFC-version i ett projekt där den får lägga till
+dokument (`editor` eller `manager`):
+
+- `POST /model-ops/1.0/change-sets` med `document_id` och `version_index`
+  (`null` för den senaste) öppnar ett: `201` med dess `changeset_id`,
+  `ETag: "0"` och `Location`. En användare har högst `max_open` (10) öppna;
+  nästa blir `409 conflict` med `open`, de som finns. Ett ändringsset stängs 24
+  timmar efter senaste användningen.
+- `POST …/change-sets/{id}/steps` med `ops`, operationer ur katalogen
+  `ops_tools` i den form ett ändringsset bär dem (`tool` och dess fält, `new-n`
+  för det ett tidigare steg skapade), lägger till dem i ordning, högst
+  `max_steps` (200) totalt. Var och en kontrolleras som MCP-ändpunktens
+  skrivverktyg kontrollerar ett anrop; den första som inte är en sådan ger `400
+  validation_error` med `field` `ops[i]`, och inget läggs till. Svaret ger varje
+  stegs `index`, `tool` och `refs`; GlobalId:na kommer från provkörningen.
+- ETag räknar stegen: `If-Match: "2"` på ett anrop som ändrar dem ger `412
+  version_conflict` med `steps` när ändringssetet har ett annat antal.
+  `DELETE …/steps/last` tar bort det sista steget; `DELETE …/change-sets/{id}`
+  stänger det.
+- `POST …/try` kör operationerna på basversionen, där inget behålls utom vad de
+  gjorde: `202` med `status_url`, som `GET` besvarar med `state` (`running`,
+  `done`, `failed`, och `none` igen när stegen ändras) och `result`: `applied`,
+  `created` (ett GlobalId per ref), `objects`, `removed`, `notes`, `failed`
+  (`op` från 0, `tool`, `error`, och `global_id` för ett härlett GlobalId som
+  basen redan har) och ändringarnas `problems`.
+- `POST …/proposals` med `title` (och `description`) lägger ändringssetet på
+  ett BCF-ärende som dess snippet, som i [Ändringsset](#ändringsset), samma
+  ärende igen senare: `201` med `topic_guid` och `proposal_url`, provkörningen
+  som en person godkänner. `mode: "commit"` är alltid `403`.
+
+GlobalId:na som operationerna skapar härleds ur `changeset_id`, som
+ifc-model-ops `derived_global_id` ger dem, så att provkörningen i `try`,
+förslagets provkörning och en klients egen förhandsvisning skapar samma.
+Ett ändringsset är bara dess användares: alla andra får `404`. Granskningsloggen
+behåller `model_ops.opened` och `model_ops.proposed` med identifierare och antal.
+
 ## Jämföra två versioner
 
 En medlem jämför två IFC-versioner element för element, med samma bearer-token
