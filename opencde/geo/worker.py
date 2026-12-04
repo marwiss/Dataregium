@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import IO, Any
 
 from opencde.confine import confine
-from opencde.geo import geojson, gpkg
+from opencde.geo import detaljplan, geojson, gpkg
 
 
 def limit_memory(megabytes: int) -> None:
@@ -38,15 +38,53 @@ def limit_memory(megabytes: int) -> None:
 
 
 def read_geojson(source: Path, out: IO[str], max_features: int, name: str) -> dict[str, int]:
-    """Write a GeoJSON file's one layer and its objects to ``out``; returns how many of each."""
-    layer, rows = geojson.read(source, name)
+    """Write a GeoJSON file's one layer and its objects to ``out``, or a detailed plan's two and what it breaks of the
+    national specification (step 10 d5); returns how many of each."""
+    document = geojson.load(source)
+    if detaljplan.recognised(document):
+        return read_detaljplan(document, out, max_features)
+    layer, rows = geojson.read_document(document, name)
     counted = {"layers": 1, "features": 0}
+    _layer(out, layer, rows, counted, max_features)
+    return counted
+
+
+def _layer(out: IO[str], layer: gpkg.Layer, rows: Any, counted: dict[str, int], max_features: int) -> None:
     out.write(json.dumps({"layer": layer.__dict__}, ensure_ascii=False) + "\n")
     for fid, properties, geometry in rows:
         counted["features"] += 1
         if counted["features"] > max_features:
             raise gpkg.NotAGeoPackage(f"the file has more than {max_features} objects")
         out.write(json.dumps({"g": [fid, properties, geometry]}, ensure_ascii=False, default=str) + "\n")
+
+
+def read_detaljplan(document: dict[str, Any], out: IO[str], max_features: int) -> dict[str, int]:
+    """A detailed plan's plans and provisions as two layers in its projection, after the record
+    ``{"natspec": {"version": …, "srid": …, "findings": […]}}`` with what its attributes break."""
+    if len(document["features"]) > max_features:
+        raise gpkg.NotAGeoPackage(f"the file has more than {max_features} objects")
+    geojson.no_nul(document["features"])
+    plan = detaljplan.read(document)
+    natspec = {"version": detaljplan.VERSION, "srid": plan.srid, "findings": plan.findings}
+    out.write(json.dumps({"natspec": natspec}, ensure_ascii=False) + "\n")
+    counted = {"layers": 0, "features": 0}
+    for name, rows in ((detaljplan.PLAN_LAYER, plan.plans), (detaljplan.PROVISION_LAYER, plan.provisions)):
+        fields: dict[str, str] = {}
+        for _fid, properties, _geometry in rows:
+            for key, value in properties.items():
+                fields.setdefault(key, geojson.field_type(value))
+        layer = gpkg.Layer(
+            name=name,
+            title=None,
+            description=None,
+            geometry_column="geometry",
+            geometry_type="GEOMETRY",
+            srid=plan.srid,
+            key="rowid",
+            fields=[{"name": key, "type": kind} for key, kind in fields.items()],
+        )
+        counted["layers"] += 1
+        _layer(out, layer, rows, counted, max_features)
     return counted
 
 

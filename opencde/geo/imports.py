@@ -20,6 +20,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from opencde.geo import detaljplan
 from opencde.ids import new_id
 from opencde.logging import get_logger
 from opencde.timeutil import now_iso
@@ -52,7 +53,8 @@ ON CONFLICT (version_id) DO NOTHING RETURNING version_id
 """
 FAILED = "UPDATE geo.imports SET state = 'failed', error = $2, finished_at = $3 WHERE version_id = $1"
 DONE = """
-UPDATE geo.imports SET state = 'done', layers = $2, features = $3, error = NULL, finished_at = $4 WHERE version_id = $1
+UPDATE geo.imports SET state = 'done', layers = $2, features = $3, error = NULL, finished_at = $4, natspec = $5::jsonb
+WHERE version_id = $1
 """
 #: A claim left by a process that stopped: read again on the next round.
 LEFT = "DELETE FROM geo.imports WHERE state = 'running'"
@@ -126,7 +128,7 @@ async def read_version(postgres: Postgres, storage: LocalStorage, settings: Sett
             if not path.is_file():
                 raise RuntimeError("the version's file is not in the storage")
             await _worker(path, records, settings, version["file_name"])
-            layers, features = await postgres.write(lambda tx: _load(tx, version, records))
+            layers, features, natspec = await postgres.write(lambda tx: _load(tx, version, records))
         except (RuntimeError, ValueError, OSError) as exc:
             await postgres.execute(FAILED, version["id"], str(exc)[:500], now_iso())
             log.warning("geo_import_failed", version_id=version["id"], error_type=type(exc).__name__)
@@ -138,7 +140,8 @@ async def read_version(postgres: Postgres, storage: LocalStorage, settings: Sett
             )
             log.warning("geo_import_refused", version_id=version["id"], error_type=type(exc).__name__)
             return False
-    await postgres.execute(DONE, version["id"], layers, features, now_iso())
+    judged = json.dumps(natspec, ensure_ascii=False) if natspec is not None else None
+    await postgres.execute(DONE, version["id"], layers, features, now_iso(), judged)
     log.info("geo_imported", version_id=version["id"], layers=layers, features=features)
     return True
 
@@ -190,10 +193,13 @@ def _records(path: Path) -> Iterator[dict[str, Any]]:
             yield json.loads(line)
 
 
-async def _load(tx: Tx, version: dict[str, Any], records: Path) -> tuple[int, int]:
-    """The layers and objects of the records into PostGIS; called again if PostgreSQL runs the transaction anew."""
+async def _load(tx: Tx, version: dict[str, Any], records: Path) -> tuple[int, int, dict[str, Any] | None]:
+    """The layers and objects of the records into PostGIS, and a detailed plan's findings with those of its
+    geometries; called again if PostgreSQL runs the transaction anew."""
     layer: dict[str, Any] | None = None
     made: list[str] = []
+    named: dict[str, str] = {}
+    natspec: dict[str, Any] | None = None
     batch: list[list[Any]] = []
     texts = False  # the batch holds GeoJSON's geometries as text, not WKB
     features = 0
@@ -212,11 +218,14 @@ async def _load(tx: Tx, version: dict[str, Any], records: Path) -> tuple[int, in
         batch = []
 
     for record in _records(records):
-        if "layer" in record:
+        if "natspec" in record:
+            natspec = dict(record["natspec"])
+        elif "layer" in record:
             await flush()
             facts = record["layer"]
             layer = {"id": new_id(), "srid": int(facts["srid"])}
             made.append(layer["id"])
+            named[str(facts["name"])] = layer["id"]
             await tx.execute(
                 LAYER,
                 layer["id"],
@@ -243,4 +252,19 @@ async def _load(tx: Tx, version: dict[str, Any], records: Path) -> tuple[int, in
     await flush()
     if made:
         await tx.execute(SUMMARY, made)
-    return len(made), features
+    if natspec is not None:
+        natspec["findings"] = await _geometries_judged(tx, natspec, named)
+    return len(made), features, natspec
+
+
+async def _geometries_judged(tx: Tx, natspec: dict[str, Any], named: dict[str, str]) -> list[dict[str, str]]:
+    """A detailed plan's findings with those PostGIS makes of its geometries (``detaljplan.NATSPEC_SQL``)."""
+    findings = [f for f in natspec.get("findings") or [] if isinstance(f, dict)]
+    plans, provisions = named.get(detaljplan.PLAN_LAYER), named.get(detaljplan.PROVISION_LAYER)
+    if plans is None or provisions is None:
+        return findings
+    for row in await tx.run(detaljplan.NATSPEC_SQL, plans, provisions, int(natspec.get("srid") or 3006)):
+        found = detaljplan.finding(str(row["requirement"]), detaljplan.subject_of(row["id"]))
+        if found not in findings and len(findings) < detaljplan.MAX_FINDINGS:
+            findings.append(found)
+    return findings

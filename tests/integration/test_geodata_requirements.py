@@ -159,3 +159,59 @@ def test_an_information_models_layers_are_a_list_of_their_own(
     assert client.get(geo, params={"model": new_id()}, headers=viewer).status_code == 404
     assert client.get(geo, params={"model": "x"}, headers=viewer).status_code == 404
     assert client.get(geo, params={"other": "x"}, headers=viewer).status_code == 400
+
+
+def test_a_detailed_plan_is_judged_against_the_national_specification(
+    geodata: tuple[TestClient, World, Settings],
+) -> None:
+    """Step 10 d5 (F245 b, F249 a): the geometries are checked in PostGIS in the plan's own projection; a gap in the
+    plan and a provision outside it stop, a sliver between two provisions warns, and the plan shows as two layers."""
+    import copy
+    import json
+
+    from tests.conftest import FIXTURES_DIR
+
+    client, world, settings = geodata
+    manager = login_as(client, world, "manager").headers
+    editor = login_as(client, world, "editor")
+    base = f"/documents/1.0/projects/{world.project_id}"
+    kinds = client.get("/.well-known/dataregium").json()["extensions"]["containers"]["check_kinds"]
+    assert kinds["detaljplan_natspec"] == ["geojson"]
+    body = {"level": "PIR", "code": "DP", "title": "Detaljplan 4.1", "check": {"kind": "detaljplan_natspec"}}
+    made = client.post(f"{base}/information-requirements", json=body, headers=manager)
+    assert made.status_code == 201 and made.json()["check"] == {"kind": "detaljplan_natspec", "version": "4.1"}
+
+    clean = json.loads((FIXTURES_DIR / "detaljplan_4.1.geojson").read_text(encoding="utf-8"))
+    broken = copy.deepcopy(clean)
+    park = broken["features"][2]["properties"]["bestammelsegeometri"][0]["geometri"]["position"]
+    x, y = 674000.0, 6580000.0
+    park["coordinates"] = [[[x + 61, y], [x + 120, y], [x + 120, y + 100], [x + 61, y + 100], [x + 61, y]]]
+    sliver = copy.deepcopy(clean)
+    homes = sliver["features"][1]["properties"]["bestammelsegeometri"][0]["geometri"]["position"]
+    homes["coordinates"] = [[[x, y], [x + 60.02, y], [x + 60.02, y + 100], [x, y + 100], [x, y]]]
+
+    urls = {}
+    for name, plan in (("ren", clean), ("trasig", broken), ("glapp", sliver)):
+        data = json.dumps(plan, ensure_ascii=False).encode("utf-8")
+        body = {"title": name, "file": {"file_name": f"{name}.geojson", "size_in_bytes": len(data)}}
+        container = client.post(f"{base}/containers", json=body, headers=editor.headers).json()
+        _uploaded(client, editor, container["upload"], data)
+        urls[name] = f"{base}/containers/{container['container']['document_id']}/requirements"
+    assert asyncio.run(_read_all(settings)) == 3
+
+    def judged(name: str) -> tuple[str, str | None]:
+        entry = client.get(urls[name], headers=editor.headers).json()["requirements"][0]
+        return entry["status"], entry["detail"]
+
+    plan_id = clean["features"][0]["properties"]["objektidentitet"]
+    park_id = clean["features"][2]["properties"]["objektidentitet"]
+    homes_id = clean["features"][1]["properties"]["objektidentitet"]
+    assert judged("ren") == ("passed", None)
+    status, detail = judged("trasig")
+    assert status == "failed" and f"stop: DP-0003 ({park_id})" in (detail or "")
+    assert f"stop: DP-0002 ({plan_id})" in (detail or ""), "the gap between the two provisions"
+    assert judged("glapp") == ("passed", f"warning: DP-Krav-0013 ({homes_id})")
+
+    collections = client.get(f"/geo/1.0/projects/{world.project_id}/collections", headers=editor.headers).json()
+    names = sorted(c["id"].split(".", 1)[1] for c in collections["collections"])
+    assert names == ["detaljplan"] * 3 + ["planbestammelse"] * 3

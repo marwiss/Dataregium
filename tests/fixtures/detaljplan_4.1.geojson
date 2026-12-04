@@ -1,0 +1,232 @@
+{
+ "type": "FeatureCollection",
+ "feature:mediatyp": "application/vnd.lm.detaljplan.v4+json",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": null,
+   "properties": {
+    "feature:typ": "detaljplan",
+    "objektidentitet": "6f1c1e1a-0000-4000-8000-000000000001",
+    "versionGiltigFran": "2024-01-15T00:00:00Z",
+    "kommun": "Exempelkommun",
+    "beteckning": "DP-2024-01",
+    "namn": "Kvarteret Exemplet",
+    "syfte": "Bostäder och en park",
+    "status": "laga kraft",
+    "typ": "detaljplan",
+    "kvalitetsbeskrivning": {
+     "digitaliseringsniva": "komplett",
+     "korrigeradeGranser": false,
+     "kontrolleratPlaneringsunderlag": true
+    },
+    "plangeometri": [
+     {
+      "geometri": {
+       "typ": "yta",
+       "koordinatsystemPlan": "EPSG:3006",
+       "hojdsystem": "EPSG:5613",
+       "dimension": 2,
+       "position": {
+        "type": "Polygon",
+        "coordinates": [
+         [
+          [
+           674000.0,
+           6580000.0
+          ],
+          [
+           674100.0,
+           6580000.0
+          ],
+          [
+           674100.0,
+           6580100.0
+          ],
+          [
+           674000.0,
+           6580100.0
+          ],
+          [
+           674000.0,
+           6580000.0
+          ]
+         ]
+        ]
+       }
+      },
+      "geometrimetadata": {
+       "tidpunktForLagesbestamning": "2023-03-01T10:00:00Z",
+       "lagesbestamningsmetodIPlan": {
+        "typ": "geodetisk detaljmätning"
+       }
+      }
+     }
+    ],
+    "planbeskrivning": {
+     "planbeskrivning": {
+      "namn": "Planbeskrivning",
+      "referens": [
+       {
+        "lank": "https://example.org/planbeskrivning.pdf"
+       }
+      ]
+     }
+    },
+    "beslutsinformation": [
+     {
+      "instansInomKommunen": "byggnadsnämnd enligt PBL",
+      "diarienummerKommun": "BN 2022/17",
+      "beslutstyp": "antagande av ny detaljplan",
+      "beslutshandling": [
+       {
+        "innehall": [
+         "plankarta"
+        ],
+        "dokument": {
+         "namn": "Plankarta",
+         "referens": [
+          {
+           "lank": "https://example.org/plankarta.pdf"
+          }
+         ]
+        }
+       }
+      ],
+      "datumPaborjat": "2022-03-01",
+      "datumAntagande": "2023-12-01",
+      "datumLagakraft": [
+       "2024-01-15"
+      ],
+      "genomforandetid": 10,
+      "genomforandetidStartar": "2024-01-15"
+     }
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": null,
+   "properties": {
+    "feature:typ": "användningsbestämmelse",
+    "objektidentitet": "6f1c1e1a-0000-4000-8000-000000000101",
+    "versionGiltigFran": "2024-01-15T00:00:00Z",
+    "detaljplan": "6f1c1e1a-0000-4000-8000-000000000001",
+    "planbestammelsekatalogreferens": "0b6e2f00-0000-4000-8000-000000000001",
+    "bestammelseformulering": "Bostäder",
+    "kvalitetsbeskrivning": {
+     "korrigeradeGranser": false,
+     "kontrolleratPlaneringsunderlag": true
+    },
+    "planbestammelsebeskrivning": {
+     "motiv": "Enligt planens syfte"
+    },
+    "bestammelsegeometri": [
+     {
+      "geometri": {
+       "typ": "yta",
+       "koordinatsystemPlan": "EPSG:3006",
+       "hojdsystem": "EPSG:5613",
+       "dimension": 2,
+       "position": {
+        "type": "Polygon",
+        "coordinates": [
+         [
+          [
+           674000.0,
+           6580000.0
+          ],
+          [
+           674060.0,
+           6580000.0
+          ],
+          [
+           674060.0,
+           6580100.0
+          ],
+          [
+           674000.0,
+           6580100.0
+          ],
+          [
+           674000.0,
+           6580000.0
+          ]
+         ]
+        ]
+       }
+      },
+      "geometrimetadata": {
+       "tidpunktForLagesbestamning": "2023-03-01T10:00:00Z",
+       "lagesbestamningsmetodIPlan": {
+        "typ": "geodetisk detaljmätning"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": null,
+   "properties": {
+    "feature:typ": "användningsbestämmelse",
+    "objektidentitet": "6f1c1e1a-0000-4000-8000-000000000102",
+    "versionGiltigFran": "2024-01-15T00:00:00Z",
+    "detaljplan": "6f1c1e1a-0000-4000-8000-000000000001",
+    "planbestammelsekatalogreferens": "0b6e2f00-0000-4000-8000-000000000002",
+    "bestammelseformulering": "Park",
+    "kvalitetsbeskrivning": {
+     "korrigeradeGranser": false,
+     "kontrolleratPlaneringsunderlag": true
+    },
+    "planbestammelsebeskrivning": {
+     "motiv": "Enligt planens syfte"
+    },
+    "bestammelsegeometri": [
+     {
+      "geometri": {
+       "typ": "yta",
+       "koordinatsystemPlan": "EPSG:3006",
+       "hojdsystem": "EPSG:5613",
+       "dimension": 2,
+       "position": {
+        "type": "Polygon",
+        "coordinates": [
+         [
+          [
+           674060.0,
+           6580000.0
+          ],
+          [
+           674100.0,
+           6580000.0
+          ],
+          [
+           674100.0,
+           6580100.0
+          ],
+          [
+           674060.0,
+           6580100.0
+          ],
+          [
+           674060.0,
+           6580000.0
+          ]
+         ]
+        ]
+       }
+      },
+      "geometrimetadata": {
+       "tidpunktForLagesbestamning": "2023-03-01T10:00:00Z",
+       "lagesbestamningsmetodIPlan": {
+        "typ": "geodetisk detaljmätning"
+       }
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

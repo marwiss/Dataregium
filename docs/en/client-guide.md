@@ -613,11 +613,19 @@ upload; until then they are `not_checked`:
 | `{"kind": "geodata_readable"}` | The module read the file; `failed` with its reason when it could not |
 | `{"kind": "geodata_crs", "crs": "EPSG:3006"}` | Each layer's own coordinate system, the file's before the server's transform, is that one; `failed` lists the others, `name (EPSG:3010)`. `crs` may be given as `EPSG:3006`, `3006`, the OGC URN or the OGC URI, and is kept as `EPSG:3006` |
 | `{"kind": "geodata_layers", "layers": [{"name": "plangrans", "fields": ["id"]}]}` | The file has each of the 1–50 layers with at least its 0–100 fields, names as written; `failed` lists what is missing, `layer plangrans; field id in egenskapsgrans` |
+| `{"kind": "detaljplan_natspec", "version": "4.1"}` | A `.geojson` file that is a detailed plan of Lantmäteriet's national specification Detaljplan 4.1 (its `FeatureCollection` has `"feature:mediatyp": "application/vnd.lm.detaljplan.v4+json"`) breaks none of the requirements that stop a delivery to the national geodata platform; `failed` lists them, `stop: DP-0003 (<object identity>)`. Warnings alone pass, listed as `warning: DP-Krav-0013 (…)` (F249 a). A file that is no detailed plan fails |
 
 `geodata_crs` and `geodata_layers` are `not_checked` with `the file could not be read` when the module could not read
 it. The options are part of `check` in a requirement, in a container's entry and in a frozen entry; a `PATCH` with a
 new `check` changes them. A check the server does not offer, or options that do not hold, answer 400 with
 `field: "check"`.
+
+A detailed plan's requirements, their ids (`DP-Krav-0002`, `DP-0002`, `BAS-006` …), levels (`stop` or `warning`),
+words in Swedish and English and sources are in
+[`opencde/geo/natspec-detaljplan-4.1.json`](../../opencde/geo/natspec-detaljplan-4.1.json); `checked: false` marks
+those the server does not check yet, such as the wording against Boverket's catalogue of plan provisions. The plan's
+plans and provisions become the layers `detaljplan` and `planbestammelse` of the geodata module, and a finding names
+an object by its identity, never by its text.
 
 With `organisations` in `parts`, requirements also come from the organisation a project is for (OIR) and from its
 asset (AIR). The server's administrator keeps the organisations and their assets, makes users `member` or `manager`

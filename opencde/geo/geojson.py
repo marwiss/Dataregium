@@ -46,8 +46,8 @@ def srid_of(document: dict[str, Any]) -> int:
     return int(found.group(1))
 
 
-def read(path: Path, name: str) -> tuple[Layer, Iterator[tuple[int, dict[str, Any], str | None]]]:
-    """The file's one layer, named ``name``, and its features: id, properties and geometry as GeoJSON text."""
+def load(path: Path) -> dict[str, Any]:
+    """The file as a JSON object, NaN and the infinities refused."""
     try:
         document = json.loads(path.read_bytes(), parse_constant=_no_constant)
     except NotAGeoPackage:
@@ -56,6 +56,18 @@ def read(path: Path, name: str) -> tuple[Layer, Iterator[tuple[int, dict[str, An
         raise NotAGeoPackage(f"not GeoJSON: {type(exc).__name__}") from None
     if not isinstance(document, dict):
         raise NotAGeoPackage("not GeoJSON: no object")
+    return document
+
+
+def read(path: Path, name: str) -> tuple[Layer, Iterator[tuple[int, dict[str, Any], str | None]]]:
+    """The file's one layer, named ``name``, and its features: id, properties and geometry as GeoJSON text."""
+    return read_document(load(path), name)
+
+
+def read_document(
+    document: dict[str, Any], name: str
+) -> tuple[Layer, Iterator[tuple[int, dict[str, Any], str | None]]]:
+    """A parsed GeoJSON document's one layer and its features, as :func:`read` gives them."""
     if document.get("type") == "FeatureCollection" and isinstance(document.get("features"), list):
         features = document["features"]
     elif document.get("type") == "Feature":
@@ -79,11 +91,11 @@ def read(path: Path, name: str) -> tuple[Layer, Iterator[tuple[int, dict[str, An
         properties = feature.get("properties") or {}
         if not isinstance(properties, dict):
             raise NotAGeoPackage("not GeoJSON: a feature's properties are no object")
-        _no_nul(properties)
+        no_nul(properties)
         for key, value in properties.items():
             if len(str(key)) > MAX_NAME:
                 raise NotAGeoPackage(f"a property's name is longer than {MAX_NAME} characters")
-            fields.setdefault(str(key), _type(value))
+            fields.setdefault(str(key), field_type(value))
             if len(fields) > MAX_FIELDS:
                 raise NotAGeoPackage(f"the file has more than {MAX_FIELDS} fields")
     layer = Layer(
@@ -142,7 +154,7 @@ def _no_constant(name: str) -> Any:
     raise NotAGeoPackage(f"not GeoJSON: {name} is no number")
 
 
-def _no_nul(value: Any, depth: int = 0) -> None:
+def no_nul(value: Any, depth: int = 0) -> None:
     """A NUL in a text, which jsonb cannot hold, is refused here rather than by the database."""
     if depth > 64:
         raise NotAGeoPackage("not GeoJSON: properties nest too deep")
@@ -151,14 +163,14 @@ def _no_nul(value: Any, depth: int = 0) -> None:
             raise NotAGeoPackage("not GeoJSON: a text holds a NUL character")
     elif isinstance(value, dict):
         for key, item in value.items():
-            _no_nul(key, depth + 1)
-            _no_nul(item, depth + 1)
+            no_nul(key, depth + 1)
+            no_nul(item, depth + 1)
     elif isinstance(value, list):
         for item in value:
-            _no_nul(item, depth + 1)
+            no_nul(item, depth + 1)
 
 
-def _type(value: Any) -> str:
+def field_type(value: Any) -> str:
     if isinstance(value, bool):
         return "BOOLEAN"
     if isinstance(value, int):

@@ -8,6 +8,8 @@ Three, for GeoPackage and GeoJSON, judged on what the module read of a version:
   transform to EPSG:4326, is that one.
 * ``geodata_layers`` with ``layers`` (``[{"name": …, "fields": […]}]``): the file has each of the layers with at
   least those fields, names as written.
+* ``detaljplan_natspec`` with ``version`` (``"4.1"``): a GeoJSON file that is a detailed plan of Lantmäteriet's
+  national specification breaks none of the requirements that stop a delivery (step 10 d5, ``geo/detaljplan.py``).
 
 The core judges them wherever a requirement names them (``opencde.modules.RequirementCheck``); a server whose
 database has no schema ``geo`` finds nothing, and they are ``not_checked``. Names and reasons from a file are data.
@@ -19,6 +21,7 @@ import json
 import re
 from typing import TYPE_CHECKING, Any
 
+from opencde.geo import detaljplan
 from opencde.modules import RequirementCheck
 
 if TYPE_CHECKING:
@@ -36,12 +39,12 @@ _CRS = re.compile(
 HERE = "SELECT to_regclass('geo.imports') IS NOT NULL AS here"
 #: What the module read of each version: whether, why not, and the layers with their coordinate system and fields.
 FACTS = """
-SELECT i.version_id, i.state, i.error, i.finished_at,
+SELECT i.version_id, i.state, i.error, i.finished_at, i.natspec,
        coalesce(jsonb_agg(jsonb_build_object('name', l.name, 'srid', l.srid, 'fields', l.fields) ORDER BY l.name)
                 FILTER (WHERE l.id IS NOT NULL), '[]'::jsonb) AS layers
 FROM geo.imports i LEFT JOIN geo.layers l ON l.version_id = i.version_id
 WHERE i.version_id = ANY($1::text[])
-GROUP BY i.version_id, i.state, i.error, i.finished_at
+GROUP BY i.version_id, i.state, i.error, i.finished_at, i.natspec
 """
 
 Result = tuple[str, str | None, str | None]
@@ -152,8 +155,35 @@ def judge_layers(options: dict[str, Any], found: dict[str, Any] | None) -> Resul
     return ("failed", "; ".join(missing), at) if missing else ("passed", None, at)
 
 
+def _natspec(given: dict[str, Any]) -> dict[str, Any]:
+    unknown = sorted(set(given) - {"version"})
+    if unknown:
+        raise ValueError(f"the check detaljplan_natspec takes no {', '.join(unknown)}")
+    version = given.get("version", detaljplan.VERSION)
+    if version != detaljplan.VERSION:
+        raise ValueError(f"version is the national specification's {detaljplan.VERSION}")
+    return {"version": version}
+
+
+def judge_natspec(options: dict[str, Any], found: dict[str, Any] | None) -> Result:
+    """A detailed plan against the national specification (step 10 d5, F249 a): ``failed`` when a requirement that
+    stops a delivery to the national geodata platform fails, ``passed`` otherwise, with the warnings in its words."""
+    if found is not None and found.get("state") == "failed":
+        return "failed", "the file could not be read", found.get("finished_at")
+    early = _read(found)
+    if early is not None or found is None:
+        return early or ("not_checked", None, None)
+    at = found.get("finished_at")
+    natspec = _loaded(found.get("natspec"))
+    if not isinstance(natspec, dict):
+        return "failed", f"the file is no detailed plan of the national specification ({detaljplan.MEDIA_TYPE})", at
+    status, words = detaljplan.judged([f for f in natspec.get("findings") or [] if isinstance(f, dict)])
+    return status, words, at
+
+
 CHECKS = (
     RequirementCheck("geodata_readable", FILE_TYPES, _none, facts, judge_readable),
     RequirementCheck("geodata_crs", FILE_TYPES, _crs, facts, judge_crs),
     RequirementCheck("geodata_layers", FILE_TYPES, _layers, facts, judge_layers),
+    RequirementCheck("detaljplan_natspec", ("geojson",), _natspec, facts, judge_natspec),
 )

@@ -86,6 +86,10 @@ are in the commit history.
   steps added as operations of the catalogue and checked as the write tools check them, its step count as the ETag
   for `If-Match`, tried on demand with the GlobalIds derived from its id, and proposed on a BCF topic; `commit` is
   always 403. The capabilities name it under `extensions.model_ops`.
+- A requirement may check a detailed plan against Lantmäteriet's national specification Detaljplan 4.1
+  (`detaljplan_natspec`): a `.geojson` delivery is recognised by its media type in the file, its plans and provisions
+  become two layers, and the requirements the national geodata platform checks are judged, the geometries in PostGIS;
+  the list of requirements is `opencde/geo/natspec-detaljplan-4.1.json`.
 
 ## 0.4.0 — 2026-11-30
 
