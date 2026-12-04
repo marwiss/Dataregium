@@ -1322,8 +1322,24 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "edition": None,
         "source": None,
         "dictionary_uri": None,
+        "parents": None,
     },
+    "remove_classification": {"ids": [WALL_A], "system": "CoClass", "code": "QQB", "name": None},
     "assign": {"ids": [WALL_A], "storey": "Plan 1", "material": "Concrete", "category": "concrete"},
+    "set_material": {
+        "material": "Concrete",
+        "category": "concrete",
+        "density": 2400,
+        "resource": {
+            "library": "Climate database",
+            "version": "1",
+            "date": "2026-01-01",
+            "library_uri": None,
+            "code": "C30",
+            "name": "Concrete C30/37",
+            "uri": None,
+        },
+    },
     "edit_element": {
         "id": WALL_A,
         "name": "Wall A",
@@ -1383,6 +1399,9 @@ POLYGON = {"profile": "polygon", "x": None, "y": None, "radius": None, "outline"
 CURTAIN = {"start": [0, 0], "end": [6, 0], "height": 3, "base": None, "bays": 4, "bay_width": None, "rows": None,
            "row_height": 1.5}  # fmt: skip
 OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
+    "set_classification": [
+        ON_A_DRAFT["set_classification"] | {"parents": [{"code": "2", "name": "Building elements", "uri": None}]}
+    ],
     "create_element": [
         ON_A_DRAFT["create_element"]
         | {"ifc_class": "IfcStair", "predefined_type": None, "shape": None, "stair": STAIR},

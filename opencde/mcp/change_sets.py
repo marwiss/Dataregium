@@ -70,6 +70,8 @@ TITLES = {
     "create_spaces": "Make the rooms spaces",
     "set_properties": "Set properties",
     "set_classification": "Classify elements",
+    "remove_classification": "Take a class off elements",
+    "set_material": "Give a material its facts",
     "assign": "Assign a storey or a material",
     "edit_element": "Change an element in place",
     "transform_elements": "Move elements",

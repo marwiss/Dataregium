@@ -43,6 +43,8 @@ import re
 from decimal import Decimal
 from typing import Any
 
+import ifc_model_ops
+
 MAX_OPS = 200
 MAX_IDS = 500
 CREATES = (
@@ -701,6 +703,50 @@ TOOLS: tuple[dict[str, Any], ...] = (
         "properties": {"action": {"type": "string"}},
     },
 )
+#: The catalogue of ifc-model-ops (ADR 0036): what the copy above does not have is read from it, never copied.
+CATALOGUE: dict[str, Any] = ifc_model_ops.catalogue()
+#: The tools since catalogue 1.1.0 and 1.2.0, each after the tool the catalogue lists it after.
+_FROM_CATALOGUE = {"set_classification": "remove_classification", "assign": "set_material"}
+MAX_PARENTS = int(CATALOGUE["limits"]["max_parents"]["value"])
+MAX_DENSITY = 30000  # set_material's density, kg/m³: the catalogue's maximum, above the densest metal
+RESOURCE_KEYS = ("library", "version", "date", "library_uri", "code", "name", "uri")
+_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\Z")
+
+
+def _closed(schema: Any) -> Any:
+    """A schema of the catalogue as the tools give theirs: every object closed, each of its fields required (with
+    null where it may be left out)."""
+    if isinstance(schema, list):
+        return [_closed(item) for item in schema]
+    if not isinstance(schema, dict):
+        return schema
+    out = {key: _closed(value) for key, value in schema.items()}
+    if isinstance(schema.get("properties"), dict):
+        out["required"] = list(schema["properties"])
+        out["additionalProperties"] = False
+    return out
+
+
+def _catalogue_tool(name: str) -> dict[str, Any]:
+    (operation,) = [op for op in CATALOGUE["operations"] if op["name"] == name]
+    properties = {key: _closed(value) for key, value in operation["tool"]["properties"].items()}
+    return {"name": name, "description": operation["description"], "properties": properties}
+
+
+def _with_catalogue(tools: tuple[dict[str, Any], ...]) -> tuple[dict[str, Any], ...]:
+    """The tools with the catalogue's: its new tools in its order, and set_classification's ``parents``."""
+    out: list[dict[str, Any]] = []
+    for tool in tools:
+        if tool["name"] == "set_classification":
+            parents = _catalogue_tool("set_classification")["properties"]["parents"]
+            tool = {**tool, "properties": {**tool["properties"], "parents": parents}}
+        out.append(tool)
+        if tool["name"] in _FROM_CATALOGUE:
+            out.append(_catalogue_tool(_FROM_CATALOGUE[tool["name"]]))
+    return tuple(out)
+
+
+TOOLS = _with_catalogue(TOOLS)
 _BY_NAME = {tool["name"]: tool for tool in TOOLS}
 
 
@@ -878,6 +924,50 @@ def _text(args: dict[str, Any], key: str, *, required: bool = False) -> str | No
             raise WriteToolError(f"{key} is required")
         return None
     return _slice(_string(v), 200)
+
+
+def _resource(v: Any) -> dict[str, Any] | None:
+    """set_material's resource: null, or every field of RESOURCE_KEYS as a text or null, with library and name."""
+    if not _given(v):
+        return None
+    if not isinstance(v, dict):
+        raise WriteToolError(f"resource is an object {{{', '.join(RESOURCE_KEYS)}}}, or null")
+    unknown = [key for key in v if key not in RESOURCE_KEYS]
+    if unknown:
+        raise WriteToolError(
+            f"resource has no field {', '.join(map(str, unknown))}; its fields are {', '.join(RESOURCE_KEYS)}"
+        )
+    out = {key: _text(v, key) for key in RESOURCE_KEYS}
+    if not out["library"] or not out["name"]:
+        raise WriteToolError("a resource needs the library's name (library) and its own name (name)")
+    if out["date"] and not _DATE.match(out["date"]):
+        raise WriteToolError("resource.date is a date, YYYY-MM-DD")
+    return out
+
+
+def _parents(v: Any, code: str | None, name: str | None) -> list[dict[str, Any]] | None:
+    """set_classification's parents as the core checks them: null, or a list from the top of the system down of
+    {code, name, uri}, each with a code or a name, none repeating another or the class itself."""
+    if not _given(v):
+        return None
+    if not isinstance(v, list):
+        raise WriteToolError("parents is a list of {code, name, uri}, from the top of the system down, or null")
+    if len(v) > MAX_PARENTS:
+        raise WriteToolError(f"at most {MAX_PARENTS} parents")
+    if not v:
+        return None
+    out = []
+    for i, p in enumerate(v):
+        if not isinstance(p, dict) or any(key not in ("code", "name", "uri") for key in p):
+            raise WriteToolError(f"parent {i + 1} is an object {{code, name, uri}}")
+        x = {"code": _text(p, "code"), "name": _text(p, "name"), "uri": _text(p, "uri")}
+        if not x["code"] and not x["name"]:
+            raise WriteToolError(f"parent {i + 1} needs a code or a name")
+        out.append(x)
+    marks = [f"c:{x['code']}" if x["code"] else f"n:{x['name']}" for x in out]
+    if len(set(marks)) != len(marks) or (f"c:{code}" if code else f"n:{name}") in marks:
+        raise WriteToolError("each parent is another class: none may repeat another or the class itself")
+    return out
 
 
 def _id_list(cs: dict[str, Any], v: Any) -> list[Any]:
@@ -1939,7 +2029,32 @@ def build(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[st
             value = _text(a, key)
             if value:
                 classified[key] = value
+        parents = _parents(a.get("parents"), classified["code"], class_name)
+        if parents:
+            classified["parents"] = parents  # the classes above it, when given (core 1.7.0)
         return classified
+    if name == "remove_classification":  # the class of the code, else of the name, else every class of the system
+        return {
+            "tool": name,
+            "ids": _id_list(cs, a.get("ids")),
+            "system": _text(a, "system", required=True),
+            "code": _text(a, "code"),
+            "name": _text(a, "name"),
+        }
+    if name == "set_material":
+        material = _text(a, "material", required=True)
+        category = None
+        if _given(a.get("category")):
+            category = _trim(_string(a["category"])).lower()
+            if category not in MATERIAL_CATEGORIES:
+                raise WriteToolError(f"category must be {', '.join(MATERIAL_CATEGORIES)} or null")
+        density = _number(a, "density", unit="kg/m³", positive=True)
+        if density is not None and density > MAX_DENSITY:
+            raise WriteToolError(f"density is kg/m³, at most {MAX_DENSITY}")
+        resource = _resource(a.get("resource"))
+        if category is None and density is None and not resource:
+            raise WriteToolError("give a category, a density, a resource or more of them")
+        return {"tool": name, "material": material, "category": category, "density": density, "resource": resource}
     if name == "assign":
         storey = _text(a, "storey")
         material = _text(a, "material")
@@ -2093,6 +2208,13 @@ _TEXTS = {
     "ai.change.fill.none": "Opening",
     "ai.change.set_properties": "{pset} on {ids}: {props}",
     "ai.change.set_classification": "Classify {ids} in {system}: {cls}",
+    "ai.change.set_classification.under": "under {path}",
+    "ai.change.remove_classification": "Take {cls} of {system} off {ids}",
+    "ai.change.remove_classification.all": "every class",
+    "ai.change.set_material": "The material {material}: {facts}",
+    "ai.change.set_material.category": "category {category}",
+    "ai.change.set_material.density": "density {density} kg/m³",
+    "ai.change.set_material.resource": "the resource {resource} in {library}",
     "ai.change.assign": "Assign {ids}{storey}{material}",
     "ai.change.assign.storey": " to storey {storey}",
     "ai.change.assign.material": " the material {material}",
@@ -2481,7 +2603,33 @@ def describe(op: dict[str, Any]) -> str:
     if tool == "set_classification":
         cls = " ".join(value for value in (op.get("code"), op.get("name")) if value)
         system = " ".join(value for value in (op.get("system"), op.get("edition")) if value)
+        path = " › ".join(p.get("code") or p.get("name") for p in op.get("parents") or [])
+        if path:
+            cls = f"{cls} ({_t('ai.change.set_classification.under', path=path)})"
         return _t("ai.change.set_classification", ids=_ids_text(op.get("ids")), system=system, cls=cls)
+    if tool == "remove_classification":
+        cls = (
+            " ".join(value for value in (op.get("code"), None if op.get("code") else op.get("name")) if value)
+            if op.get("code") or op.get("name")
+            else _t("ai.change.remove_classification.all")
+        )
+        return _t("ai.change.remove_classification", ids=_ids_text(op.get("ids")), system=op["system"], cls=cls)
+    if tool == "set_material":
+        r = op.get("resource")
+        facts = [
+            _t("ai.change.set_material.category", category=op["category"]) if op.get("category") else None,
+            _t("ai.change.set_material.density", density=_fmt(op["density"]))
+            if op.get("density") is not None
+            else None,
+            _t(
+                "ai.change.set_material.resource",
+                resource=" ".join(v for v in (r.get("code"), r.get("name")) if v),
+                library=" ".join(v for v in (r.get("library"), r.get("version")) if v),
+            )
+            if r
+            else None,
+        ]
+        return _t("ai.change.set_material", material=op["material"], facts=", ".join(f for f in facts if f))
     if tool == "assign":
         return _t(
             "ai.change.assign",

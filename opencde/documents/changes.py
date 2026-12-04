@@ -21,7 +21,7 @@ that value, or null. ``keep_theirs`` lists the keys of conflicts the proposer ga
 from __future__ import annotations
 
 import copy
-from typing import Annotated, Any, Literal, get_args
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
@@ -47,26 +47,10 @@ ENUMERATION = r"^[A-Z_][A-Z0-9_]*$"
 # the rooted entity itself.
 KEY = rf"^(#[0-9]+|[0-9A-Za-z_$]{{22}}(/({PATH[1:-1]})?)?)\.[A-Z][A-Za-z0-9]*$"
 
-# The write tools whose operations a change set carries, as Dataspatium names them; ``manage_changeset`` is the app's.
-Tool = Literal[
-    "create_storeys_and_grid",
-    "define_type",
-    "create_wall",
-    "create_slab",
-    "create_roof",
-    "create_opening",
-    "create_element",
-    "create_spaces",
-    "set_properties",
-    "set_classification",
-    "assign",
-    "edit_element",
-    "transform_elements",
-    "delete_elements",
-    "set_site",
-    "set_responsible_party",
-]
-OPS_TOOLS: tuple[str, ...] = get_args(Tool)
+# The write tools whose operations a change set carries: the operations of ifc-model-ops's catalogue, in its order
+# (ADR 0036); ``manage_changeset`` is the app's.
+OPS_TOOLS: tuple[str, ...] = tuple(str(op["name"]) for op in write_tools.CATALOGUE["operations"])
+Tool = Literal[OPS_TOOLS]  # ty: ignore[invalid-type-form]
 
 
 Text = Annotated[str, StringConstraints(max_length=10_000)]

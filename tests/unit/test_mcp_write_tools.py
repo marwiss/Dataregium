@@ -16,6 +16,7 @@ examples below as it did at 64e116e. JavaScript's own ways with numbers, texts a
 
 from __future__ import annotations
 
+import copy
 import json
 from typing import Any
 
@@ -888,7 +889,9 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
         "create_spaces",
         "set_properties",
         "set_classification",
+        "remove_classification",
         "assign",
+        "set_material",
         "edit_element",
         "transform_elements",
         "delete_elements",
@@ -915,7 +918,7 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
     assert list(write_tools.tool("assign")["properties"]) == ["ids", "storey", "material", "category"]
     assert list(write_tools.tool("set_site")["properties"])[-1] == "vertical_datum"
     assert list(write_tools.tool("set_classification")["properties"]) == [
-        "ids", "system", "name", "code", "uri", "edition", "source", "dictionary_uri"
+        "ids", "system", "name", "code", "uri", "edition", "source", "dictionary_uri", "parents"
     ]  # fmt: skip
     assert write_tools.tool("create_wall")["properties"]["partition"] == {"type": ["boolean", "null"]}
 
@@ -1008,3 +1011,27 @@ def test_a_change_set_holds_200_steps_and_a_step_500_ids() -> None:
     assert many == {"error": "at most 500 ids in one step"}
     assert write_tools.call({"ops": [], "refs": 0}, "publish_version", {}) == {"error": "unknown tool publish_version"}
     assert not write_tools.has("publish_version") and not write_tools.has("approve")
+
+
+def test_the_catalogue_s_examples_are_what_the_tools_build() -> None:
+    """ifc-model-ops's examples, made by running the app's own build(), taken in the catalogue's order as one change
+    set (its conventions): each tool call builds the step the example gives, so that a drift from the app shows here
+    (ADR 0036)."""
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+    for operation in write_tools.CATALOGUE["operations"]:
+        for example in operation["examples"]:
+            name = operation["name"]
+            built = write_tools.build(cs, name, copy.deepcopy(example["tool"]))
+            assert built == example["operation"], name
+            if name == "create_spaces":
+                built["refs"] = []
+                for _room in built.get("rooms") or []:
+                    cs["refs"] += 1
+                    built["refs"].append(f"new-{cs['refs']}")
+            elif name in write_tools.CREATES:
+                cs["refs"] += 1
+                built["ref"] = f"new-{cs['refs']}"
+            cs["ops"].append(built)
+    assert [tool["name"] for tool in write_tools.TOOLS[:-1]] == [
+        op["name"] for op in write_tools.CATALOGUE["operations"]
+    ]
