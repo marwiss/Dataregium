@@ -259,7 +259,7 @@ kontrollen, och kapabilitetsdokumentet säger om den är på, som `bsdd` i `ifc_
 ### Rummen på varje våning
 
 Med `OPENCDE_ROOMS_ENABLED=true` får rapporten för en uppladdning, en förhandskontroll och en prövning också rummen på
-varje våning, funna ur dess väggar så som Dataspatium finner dem: en arbetsprocess kör en kopia av appens kod med
+varje våning, funna ur dess väggar så som Dataspatium finner dem: en arbetsprocess kör kärnan i ifc-model-ops med
 IfcOpenShell och shapely, efter kontrollerna och med samma gränser. En väggs mittlinje är dess `Axis`-representation,
 som väggarna Dataspatium gör har, eller annars den långa axeln i dess kropps fotavtryck; ändarna fogas samman inom
 halva våningens tjockaste vägg plus 0,05 m, och de mittlinjer som sluter minst 0,5 m² och 0,5 m i bredd bildar ett
@@ -622,11 +622,14 @@ Ett ändringsset som gjorts med Dataspatiums skrivverktyg bär också deras oper
 `dataspatium-tools/1`, så att nya element, raderingar och samband kommer med i förslaget. Varje operation anger sitt
 verktyg som `tool` och har verktygets argument bredvid sig, längder i meter: `create_storeys_and_grid`, `define_type`,
 `create_wall`, `create_slab`, `create_roof`, `create_opening`, `create_element`, `create_spaces`, `set_properties`,
-`set_classification`, `assign`, `edit_element`, `transform_elements`, `delete_elements`, `set_site` och `set_responsible_party`. Servern
+`set_classification` (med `parents`, klasserna ovanför klassen), `remove_classification`, `assign`, `set_material`,
+`edit_element`, `transform_elements`, `delete_elements`, `set_site` och `set_responsible_party`: operationerna i
+katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.3.0), som kapabiliteterna listar som
+`ifc_changes.ops_tools`. Servern
 prövar först varje operation som skrivverktygen prövar ett anrop, i ordning: verktyget ska göra den, inom sina
 gränser (id, rum, längder, hörn, texter), och varje fält ska ha det värde verktyget ger det, eller null för dess
 standardvärde; annars vägras ändringssetet med 400, med steget utpekat. Den kör
-dem med en kopia av appens egen kod (`opencde/ifcgraph/ops.py`), så att samma operationer ger samma modell i appen och
+dem med kärnan i ifc-model-ops, samma kod som appen kör, ett låst beroende (ADR 0036), så att samma operationer ger samma modell i appen och
 på servern, i filens enhet, med den som föreslog och servern i de ägarhistoriker som IfcOpenShell gör. Det som typ-,
 vägg-, bjälklags-, tak-, öppnings- och elementoperationerna skapar heter `new-1`, `new-2` … i deras ordning, och så
 gör varje rum som `create_spaces` listar. En operation anger ett element eller en typ med dess GlobalId, med dess

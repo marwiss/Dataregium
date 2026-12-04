@@ -68,6 +68,10 @@ are in the commit history.
   it under `extensions.revert`.
 - A version's page has "Go back to this version" for whoever may add the document's versions, on any version but the
   latest; it works without JavaScript.
+- The modelling operations are those of ifc-model-ops 1.7.1 (catalogue 1.3.0), now a locked dependency whose core
+  applies them (ADR 0036): `set_material`, `remove_classification` and `parents` in `set_classification` are taken
+  in a change set's `ops` and by the MCP write tools. Every page and the OpenAPI description show "Uses ifc-model-ops,
+  https://github.com/marwiss/ifc-model-ops, licensed under AGPL-3.0-or-later."
 
 ## 0.4.0 — 2026-11-30
 

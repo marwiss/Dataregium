@@ -258,7 +258,7 @@ it is on, as `bsdd` in `ifc_validation`.
 ### The rooms of each storey
 
 With `OPENCDE_ROOMS_ENABLED=true`, the report of an upload, of a precheck and of a trial also gets the rooms of each
-storey, found from its walls as Dataspatium finds them: a worker runs a copy of the app's code with IfcOpenShell and
+storey, found from its walls as Dataspatium finds them: a worker runs the core of ifc-model-ops with IfcOpenShell and
 shapely, after the checks and with the same limits. A wall's centre line is its `Axis` representation, which the
 walls Dataspatium makes carry, or else the long axis of its body's footprint; the ends are joined within half the
 storey's thickest wall plus 0.05 m, and the centre lines that enclose at least 0.5 m² and 0.5 m across make a room.
@@ -619,10 +619,12 @@ A change set made with Dataspatium's write tools also carries their operations a
 `dataspatium-tools/1`, so that new elements, deletions and relationships reach the proposal. Each operation names
 its tool as `tool` and holds the tool's arguments beside it, lengths in metres: `create_storeys_and_grid`,
 `define_type`, `create_wall`, `create_slab`, `create_roof`, `create_opening`, `create_element`, `create_spaces`,
-`set_properties`, `set_classification`, `assign`, `edit_element`, `transform_elements`, `delete_elements`, `set_site`
-and `set_responsible_party`. The server first checks each operation as the write tools check a call, in order:
+`set_properties`, `set_classification` (with `parents`, the classes above the class), `remove_classification`,
+`assign`, `set_material`, `edit_element`, `transform_elements`, `delete_elements`, `set_site` and
+`set_responsible_party`: the operations of the catalogue of [ifc-model-ops](https://github.com/marwiss/ifc-model-ops)
+(1.3.0), which the capabilities list as `ifc_changes.ops_tools`. The server first checks each operation as the write tools check a call, in order:
 the tool must make it, within its limits (ids, rooms, lengths, corners, texts), and each field must hold the value
-the tool gives it, or null for its default; otherwise the change set is refused with 400, naming the step. It runs them with a copy of the app's own code (`opencde/ifcgraph/ops.py`), so that the same
+the tool gives it, or null for its default; otherwise the change set is refused with 400, naming the step. It runs them with the core of ifc-model-ops, the code the app runs too, a locked dependency (ADR 0036), so that the same
 operations give the same model in the app and on the server, in the file's unit, with the proposer and the server in
 the owner histories that IfcOpenShell makes. What the type, wall, slab, roof, opening and element operations create
 is named `new-1`, `new-2` … in their order, and so is each room that `create_spaces` lists. An operation names an
