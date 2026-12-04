@@ -279,6 +279,36 @@ async def test_a_draft_refuses_too_much_before_it_is_saved() -> None:
     ), "an unknown, foreign or expired draft"
 
 
+async def test_a_drafts_trial_is_kept_until_its_steps_change() -> None:
+    from opencde.store.jobs.drafts import kept
+
+    draft = ChangeSetDraft(**{**DRAFT_ROW, "steps": [{"op": "wall"}], "trial": None})
+    tried = kept(draft, replace(draft, trial={"id": "t", "state": "running"}))
+    assert tried.trial == {"id": "t", "state": "running"}, "a new trial on the same steps"
+    assert kept(tried, replace(tried, topic_guid="g")).trial == tried.trial, "kept while the steps are the same"
+    assert kept(tried, replace(tried, steps=[])).trial is None, "the steps changed: the trial is gone"
+    fake = FakePostgres(
+        lambda query, args: {**DRAFT_ROW, "trial": '{"state":"done"}'} if query == jobs.DRAFT_TAKE else None
+    )
+    drafts = PostgresChangeSetDraftRepository(fake)  # ty: ignore[invalid-argument-type]
+    changed = await drafts.update(user_id="u-1", changeset_id="c-1", change=lambda d: d)
+    assert changed is not None and changed.trial == {"state": "done"}
+    assert fake.statements[-1][1][5] == '{"state":"done"}', "saved as JSON"
+
+
+async def test_a_drafts_listing_and_closing_start_at_the_users_membership() -> None:
+    for query in (jobs.DRAFT_LIST, jobs.DRAFT_CLOSE):
+        assert "m.user_id = $1" in query and "d.user_id = $1" in query and "index_visible(" in query
+    fake = FakePostgres()
+    drafts = PostgresChangeSetDraftRepository(fake)  # ty: ignore[invalid-argument-type]
+    assert await drafts.listing(user_id="u-1") == []
+    assert await drafts.close(user_id="u-1", changeset_id="c-1") is False
+    assert [(query, args[0]) for query, args in fake.statements] == [
+        (jobs.DRAFT_LIST, "u-1"),
+        (jobs.DRAFT_CLOSE, "u-1"),
+    ]
+
+
 async def test_the_listing_pages_by_top_and_skip() -> None:
     fake = FakePostgres()
     page = Compiled(where=None, params={}, order_by="r.created_at DESC", skip=5, limit=10)

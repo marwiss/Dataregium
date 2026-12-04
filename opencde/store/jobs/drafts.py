@@ -6,7 +6,8 @@ An AI fills a change set step by step through the endpoint's tools, and between 
 a name, not a permission: every statement starts at the user and reaches the draft through ``MEMBER_OF``, and a draft
 is its user's alone. It holds its base (the document and the version the changes build on), its steps in the order of
 the calls (the write tools' operations with their refs, and the posts in ``changes``; ``mcp/write_tools.py`` reads
-them), how many refs it has given out, the topic it was proposed on, ``created_at`` and ``expires_at``: 24 hours
+them), how many refs it has given out, the topic it was proposed on, the last trial that ``/model-ops/1.0`` ran of it
+(``trial``, ADR 0036), ``created_at`` and ``expires_at``: 24 hours
 after its last use, after which the server's cleaner deletes it (``EXPIRING_LABELS``). A user has at most 10 open
 drafts, and a draft at most 200 steps in 2 MB.
 """
@@ -49,6 +50,15 @@ RETURN properties(d) AS draft
 
 GET = _DRAFT + "RETURN properties(d) AS draft"
 
+#: The caller's open drafts, oldest first.
+LISTING = """
+MATCH (:User {id: $user_id})-[:MEMBER_OF]->(:Project)-[:HAS_DRAFT]->(d:ChangeSetDraft)
+WHERE d.user_id = $user_id AND d.expires_at > $now
+RETURN properties(d) AS draft ORDER BY d.created_at, d.changeset_id
+"""
+
+CLOSE = _DRAFT + "WITH d DETACH DELETE d RETURN 1 AS closed"
+
 # Writing first takes the draft's lock, so that two calls at once add their steps one after the other; the read
 # that follows sees what the other call wrote.
 TAKE = _DRAFT + "SET d.expires_at = $expires_at RETURN properties(d) AS draft"
@@ -56,7 +66,7 @@ TAKE = _DRAFT + "SET d.expires_at = $expires_at RETURN properties(d) AS draft"
 SAVE = (
     _DRAFT
     + """
-SET d.steps = $steps, d.refs = $refs, d.topic_guid = $topic_guid
+SET d.steps = $steps, d.refs = $refs, d.topic_guid = $topic_guid, d.trial = $trial
 RETURN d.changeset_id AS changeset_id
 """
 )
@@ -78,6 +88,7 @@ class ChangeSetDraft:
     topic_guid: str | None
     created_at: str
     expires_at: str
+    trial: dict[str, Any] | None = None
 
     @property
     def base(self) -> dict[str, Any]:
@@ -97,7 +108,20 @@ def _draft(node: dict[str, Any]) -> ChangeSetDraft:
         topic_guid=node.get("topic_guid"),
         created_at=str(node["created_at"]),
         expires_at=str(node["expires_at"]),
+        trial=json.loads(node["trial"]) if node.get("trial") else None,
     )
+
+
+def _trial(draft: ChangeSetDraft) -> str | None:
+    """The trial as the draft keeps it: JSON, or nothing."""
+    return json.dumps(draft.trial, ensure_ascii=False, separators=(",", ":")) if draft.trial is not None else None
+
+
+def kept(found: ChangeSetDraft, changed: ChangeSetDraft) -> ChangeSetDraft:
+    """What an update keeps: the steps, the refs, the topic and the trial as ``changed`` has them, the trial only while
+    the steps are those it was made of."""
+    trial = changed.trial if changed.steps == found.steps or changed.trial is not found.trial else None
+    return replace(found, steps=changed.steps, refs=changed.refs, topic_guid=changed.topic_guid, trial=trial)
 
 
 def _steps(draft: ChangeSetDraft) -> str:
@@ -142,6 +166,19 @@ class ChangeSetDraftRepository:
         row = await self.graph.one(GET, user_id=user_id, changeset_id=changeset_id, now=now_iso())
         return _draft(row["draft"]) if row else None
 
+    async def listing(self, *, user_id: str) -> list[ChangeSetDraft]:
+        """The user's open drafts, oldest first."""
+        rows = await self.graph.run(LISTING, user_id=user_id, now=now_iso())
+        return [_draft(row["draft"]) for row in rows]
+
+    async def close(self, *, user_id: str, changeset_id: str) -> bool:
+        """The user's draft gone; False when it is unknown, someone else's or expired."""
+
+        async def work(tx: Tx) -> bool:
+            return await tx.one(CLOSE, user_id=user_id, changeset_id=changeset_id, now=now_iso()) is not None
+
+        return await self.graph.write(work)
+
     async def update(
         self, *, user_id: str, changeset_id: str, change: Callable[[ChangeSetDraft], ChangeSetDraft]
     ) -> ChangeSetDraft | None:
@@ -158,8 +195,7 @@ class ChangeSetDraftRepository:
             if row is None:
                 return None
             found = _draft(row["draft"])
-            changed = change(found)
-            saved = replace(found, steps=changed.steps, refs=changed.refs, topic_guid=changed.topic_guid)
+            saved = kept(found, change(found))
             await tx.run(
                 SAVE,
                 user_id=user_id,
@@ -168,6 +204,7 @@ class ChangeSetDraftRepository:
                 steps=_steps(saved),
                 refs=saved.refs,
                 topic_guid=saved.topic_guid,
+                trial=_trial(saved),
             )
             return saved
 

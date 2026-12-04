@@ -41,6 +41,8 @@ from opencde.store.jobs.drafts import (
     ChangeSetDraftRepository,
     _draft,
     _steps,
+    _trial,
+    kept,
 )
 from opencde.store.jobs.merges import KIND_PREPARE, MergeRepository
 from opencde.store.jobs.proposals import STATE_APPROVED, ProposalRepository
@@ -674,27 +676,43 @@ WHERE m.user_id = $1 AND m.project_id = $2
        FROM change_set_drafts o JOIN memberships om ON om.project_id = o.project_id AND om.user_id = $1
        WHERE o.user_id = $1 AND o.expires_at > $6::text) < $8
 RETURNING changeset_id, user_id, project_id, document_id, version_index, steps, refs, topic_guid, created_at,
-          expires_at
+          expires_at, trial
 """
 DRAFT_GET = """
 SELECT d.changeset_id, d.user_id, d.project_id, d.document_id, d.version_index, d.steps, d.refs, d.topic_guid,
-       d.created_at, d.expires_at
+       d.created_at, d.expires_at, d.trial
 FROM change_set_drafts d JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
 WHERE d.changeset_id = $2 AND d.user_id = $1 AND d.expires_at > $3
   AND index_visible(d.document_id, d.version_index, m.role, m.user_id)
+"""
+DRAFT_LIST = """
+SELECT d.changeset_id, d.user_id, d.project_id, d.document_id, d.version_index, d.steps, d.refs, d.topic_guid,
+       d.created_at, d.expires_at, d.trial
+FROM change_set_drafts d JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
+WHERE d.user_id = $1 AND d.expires_at > $2
+  AND index_visible(d.document_id, d.version_index, m.role, m.user_id)
+ORDER BY d.created_at COLLATE "C", d.changeset_id COLLATE "C"
+"""
+DRAFT_CLOSE = """
+DELETE FROM change_set_drafts d USING memberships m
+WHERE m.project_id = d.project_id AND m.user_id = $1
+  AND d.changeset_id = $2 AND d.user_id = $1 AND d.expires_at > $3
+  AND index_visible(d.document_id, d.version_index, m.role, m.user_id)
+RETURNING d.changeset_id
 """
 # Writing first takes the draft's row, so that two calls at once add their steps one after the other; the read
 # that follows the lock sees what the other call wrote.
 DRAFT_TAKE = """
 SELECT d.changeset_id, d.user_id, d.project_id, d.document_id, d.version_index, d.steps, d.refs, d.topic_guid,
-       d.created_at, d.expires_at
+       d.created_at, d.expires_at, d.trial
 FROM change_set_drafts d JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
 WHERE d.changeset_id = $2 AND d.user_id = $1 AND d.expires_at > $3
   AND index_visible(d.document_id, d.version_index, m.role, m.user_id)
 FOR UPDATE OF d
 """
 DRAFT_SAVE = """
-UPDATE change_set_drafts SET steps = $2, refs = $3, topic_guid = $4, expires_at = $5 WHERE changeset_id = $1
+UPDATE change_set_drafts SET steps = $2, refs = $3, topic_guid = $4, expires_at = $5, trial = $6
+WHERE changeset_id = $1
 """
 
 
@@ -730,6 +748,12 @@ class PostgresChangeSetDraftRepository:
         row = await self.postgres.one(DRAFT_GET, user_id, changeset_id, now_iso())
         return _draft(row) if row else None
 
+    async def listing(self, *, user_id: str) -> list[ChangeSetDraft]:
+        return [_draft(row) for row in await self.postgres.run(DRAFT_LIST, user_id, now_iso())]
+
+    async def close(self, *, user_id: str, changeset_id: str) -> bool:
+        return await self.postgres.one(DRAFT_CLOSE, user_id, changeset_id, now_iso()) is not None
+
     async def update(
         self, *, user_id: str, changeset_id: str, change: Callable[[ChangeSetDraft], ChangeSetDraft]
     ) -> ChangeSetDraft | None:
@@ -742,9 +766,10 @@ class PostgresChangeSetDraftRepository:
                 return None
             expires_at = later_iso(LIFETIME_SECONDS)
             found = replace(_draft(row), expires_at=expires_at)
-            changed = change(found)
-            saved = replace(found, steps=changed.steps, refs=changed.refs, topic_guid=changed.topic_guid)
-            await tx.execute(DRAFT_SAVE, changeset_id, _steps(saved), saved.refs, saved.topic_guid, expires_at)
+            saved = kept(found, change(found))
+            await tx.execute(
+                DRAFT_SAVE, changeset_id, _steps(saved), saved.refs, saved.topic_guid, expires_at, _trial(saved)
+            )
             return saved
 
         return await self.postgres.write(work)
