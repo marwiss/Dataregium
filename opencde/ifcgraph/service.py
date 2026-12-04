@@ -30,7 +30,7 @@ import shutil
 import sys
 import tempfile
 import zipfile
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Coroutine, Iterable, Iterator
 from pathlib import Path
 from typing import IO, Annotated, Any
 
@@ -389,6 +389,13 @@ class IfcGraphService:
                 await task
         if self.bsdd is not None:
             await self.bsdd.aclose()
+
+    def background(self, work: Coroutine[Any, Any, None], *, name: str) -> None:
+        """Run ``work`` beside the requests, as the service's own jobs run: cancelled at shutdown, awaited by
+        :meth:`wait_idle`."""
+        task = asyncio.create_task(work, name=name)
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
 
     async def wait_idle(self) -> None:
         """For tests: wait until every scheduled conversion has finished."""
@@ -979,6 +986,56 @@ class IfcGraphService:
             fields["notes"] = json.dumps(made["notes"], separators=(",", ":"))
             fields["ops_objects"] = json.dumps(made["objects"][:MAX_OPS_OBJECTS], separators=(",", ":"))
         return fields
+
+    async def try_ops(
+        self, *, project_id: str, document_id: str, version_index: int, change_set: dict[str, Any], author: str
+    ) -> dict[str, Any]:
+        """What a change set's operations do to a version of a document of the project, without a topic, a file or a
+        branch kept (``/model-ops/1.0``'s ``try``, ADR 0036): the apply worker's answer for them (``count``,
+        ``applied``, ``created`` by ref, ``objects``, ``removed``, ``notes``, ``failed``) and the changes' problems.
+        The findings of the checks come with the proposal's trial. Raises when the version is not an IFC model of the
+        project or the worker fails."""
+        async with self._lock:
+            version = await self.documents.version_file(
+                project_id=project_id, document_id=document_id, version_index=version_index
+            )
+            if version is None or not self.wants(str(version["file_name"])):
+                raise RuntimeError("the base version is no IFC model of this project")
+            await self._restore(project_id, document_id, version)
+            head = await self.documents.head(project_id=project_id, document_id=document_id)
+            known = head.max_step_id if head is not None and head.max_step_id is not None else 0
+            with tempfile.TemporaryDirectory(prefix="ifctrial-") as tmp:
+                workdir = Path(tmp)
+                source = await asyncio.to_thread(
+                    self._prepare_input, str(version["storage_key"]), str(version["file_name"]), workdir
+                )
+                changes = workdir / "changes.json"
+                changes.write_text(json.dumps(change_set), encoding="utf-8")
+                command = [
+                    sys.executable,
+                    "-m",
+                    "opencde.ifcgraph.apply",
+                    File(source),
+                    File(changes),
+                    File(workdir / "trial.ifc"),
+                    "--memory-mb",
+                    str(self.settings.ifcgraph_memory_mb),
+                    f"--proposer={author}",
+                    f"--max-step-id={known}",
+                ]
+                answer = await self._in_a_process(command, "trying the change set")
+        summary = json.loads(answer.strip().splitlines()[-1])
+        made = summary.get("ops") or {}
+        return {
+            "count": int(made.get("count") or 0),
+            "applied": int(made.get("applied") or 0),
+            "created": made.get("created") or {},
+            "objects": (made.get("objects") or [])[:MAX_OPS_OBJECTS],
+            "removed": (made.get("removed") or [])[:MAX_OPS_OBJECTS],
+            "notes": made.get("notes") or [],
+            "failed": made.get("failed"),
+            "problems": summary.get("problems") or [],
+        }
 
     def _is_file(self, snippet_key: str) -> bool:
         """Whether a stored snippet is an IFC file in STEP rather than a change set."""
