@@ -381,6 +381,22 @@ history, as the comparison of two versions does
 addresses as `git.history_url`, `git.commit_url` and `ifc_diff.sides_url`; a server
 without the repositories answers `404`.
 
+`POST /documents/1.0/documents/{id}/revert` goes back to an earlier version
+(`extensions.revert`, ADR 0037), with or without the repositories. The body gives
+`version_index`, the earlier version, `base_version_index`, the latest version the
+client knows, and optionally `message` (at most 2000 characters) for the commit.
+The answer is `201` with the new version, whose file is the earlier one as it was
+and whose metadata carries `reverted_from_version_index`. It is a revert, not a
+reset: the versions after the earlier one stay. Nothing is merged with them. The
+earlier version's STEP ids are kept, and where its highest id is below the
+document's history the server writes the guard, so `ifc_max_step_id` never drops
+and the next instances are numbered above it. `412 version_conflict` when a newer
+version has come since `base_version_index`; a client that retries after a lost
+answer then reads the latest version, and when its `reverted_from_version_index`
+is the one it asked for, the revert is done. `422 validation_error` with `field`
+`version_index` for the latest version itself, `404` for a version the caller
+cannot see, and `403` for a caller who may not add the document's versions.
+
 When the capabilities say `"enabled": true` in `git.remote`, a project's
 `manager` can mirror its repository to a forge whose host is among `hosts`, such
 as GitHub (ADR 0032), with a token of the `project` scope:

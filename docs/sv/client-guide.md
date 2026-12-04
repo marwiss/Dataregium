@@ -389,6 +389,23 @@ jämförelsen av två versioner gör ([ifc-db.md](ifc-db.md#jämföra-två-versi
 Kapabiliteterna ger adresserna som `git.history_url`, `git.commit_url` och
 `ifc_diff.sides_url`; en server utan repona svarar `404`.
 
+`POST /documents/1.0/documents/{id}/revert` går tillbaka till en äldre version
+(`extensions.revert`, ADR 0037), med eller utan repona. Kroppen anger
+`version_index`, den äldre versionen, `base_version_index`, den senaste version
+klienten känner, och valfritt `message` (högst 2000 tecken) för commiten. Svaret
+är `201` med den nya versionen, vars fil är den äldres som den var och vars
+metadata har `reverted_from_version_index`. Det är en återgång, inte en
+återställning: versionerna efter den äldre ligger kvar. Ingenting sammanfogas med
+dem. Den äldre versionens STEP-id behålls, och där dess högsta id ligger under
+dokumentets historik skriver servern skyddet, så att `ifc_max_step_id` aldrig sjunker
+och nästa instanser numreras över det. `412 version_conflict` när en nyare version
+har kommit sedan `base_version_index`; en klient som försöker igen efter ett
+förlorat svar läser då den senaste versionen, och när dess
+`reverted_from_version_index` är den den bad om är återgången gjord. `422
+validation_error` med `field` `version_index` för den senaste versionen själv, `404`
+för en version anroparen inte ser och `403` för den som inte får lägga till
+dokumentets versioner.
+
 När kapabiliteterna säger `"enabled": true` i `git.remote` kan ett projekts
 `manager` spegla dess repo till en forge vars värd finns bland `hosts`, som
 GitHub (ADR 0032), med en token med scopet `project`:

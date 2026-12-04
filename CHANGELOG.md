@@ -62,6 +62,10 @@ are in the commit history.
 - An uploaded IFC file's ids are also moved above the document's history where the latest version has the same id for
   another instance: another GlobalId, a GlobalId on one side only, or another class where neither has one (F247 a), as
   when a file restored to an older state is added to. The moves are in `ifc_renumbered`, as before.
+- `POST /documents/1.0/documents/{id}/revert` goes back to an earlier version as a new one (F248 b, ADR 0037): the
+  earlier file as it was, its STEP ids kept and the guard of the document's history written, with
+  `reverted_from_version_index`; 412 when a newer version has come since `base_version_index`. The capabilities name
+  it under `extensions.revert`.
 
 ## 0.4.0 — 2026-11-30
 
