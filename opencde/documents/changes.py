@@ -255,16 +255,25 @@ class IfcChangeSet(_Strict):
 _REFUSED = (write_tools.WriteToolError, TypeError, ValueError, KeyError, IndexError, AttributeError, ArithmeticError)
 
 
-def ops_problem(ops: list[dict[str, Any]]) -> str | None:
-    """Why the operations are not ones the write tools make, or None (SA-218): each is built again from its own
-    fields, in order on an empty change set with the refs counted as ``write_tools.call`` counts them, so that the
-    limits of the tools (ids, rooms, lengths, corners, texts) hold for a change set from any client. The words never
-    repeat the operation's data."""
-    cs: dict[str, Any] = {"ops": [], "refs": 0}
-    for step, given in enumerate(ops, 1):
-        name = given.get("tool")
+class OpRefused(ValueError):
+    """An operation the write tools would not make: its index from 0 and why, in words that never repeat its data."""
+
+    def __init__(self, index: int, reason: str) -> None:
+        super().__init__(reason)
+        self.index = index
+
+
+def take_ops(cs: dict[str, Any], ops: list[Any]) -> None:
+    """The operations appended to the change set ``cs`` (``{"ops": [...], "refs": n}``, the write tools' form) in
+    their order, each built again from its own fields with the refs counted on from those ``cs`` has given, as
+    ``write_tools.call`` counts them, so that the limits of the tools (ids, rooms, lengths, corners, texts) hold for
+    operations from any client; :class:`OpRefused` for the first that is not one the tools make, with ``cs`` then
+    holding those before it."""
+    for index, given in enumerate(ops):
+        step = len(cs["ops"]) + 1
+        name = given.get("tool") if isinstance(given, dict) else None
         if not isinstance(name, str) or name not in OPS_TOOLS:
-            return f"ops: step {step} names no write tool"
+            raise OpRefused(index, f"step {step} names no write tool")
         arguments = {key: value for key, value in given.items() if key != "tool"}
         if name == "set_properties" and isinstance(arguments.get("properties"), dict):
             # The wheel's form is an object; the call's a list of {name, value}.
@@ -272,10 +281,12 @@ def ops_problem(ops: list[dict[str, Any]]) -> str | None:
         try:
             built = write_tools.build(cs, name, copy.deepcopy(arguments))
         except _REFUSED:
-            return f"ops: step {step} ({name}) is not one the write tool makes: a value outside its limits or form"
+            raise OpRefused(
+                index, f"step {step} ({name}) is not one the write tool makes: a value outside its limits or form"
+            ) from None
         # A field left null is one not given: the wheel reads it as the tool's default.
         if any(value is not None and (key not in built or built[key] != value) for key, value in given.items()):
-            return f"ops: step {step} ({name}) holds a field or a value the write tool would not give it"
+            raise OpRefused(index, f"step {step} ({name}) holds a field or a value the write tool would not give it")
         if name == "create_spaces":
             built["refs"] = []
             for _room in built.get("rooms") or []:
@@ -285,6 +296,15 @@ def ops_problem(ops: list[dict[str, Any]]) -> str | None:
             cs["refs"] += 1
             built["ref"] = f"new-{cs['refs']}"
         cs["ops"].append(built)
+
+
+def ops_problem(ops: list[dict[str, Any]]) -> str | None:
+    """Why the operations are not ones the write tools make, or None (SA-218): each is built again from its own
+    fields, in order on an empty change set (:func:`take_ops`). The words never repeat the operation's data."""
+    try:
+        take_ops({"ops": [], "refs": 0}, ops)
+    except OpRefused as refused:
+        return f"ops: {refused}"
     return None
 
 

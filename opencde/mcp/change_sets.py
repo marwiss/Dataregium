@@ -25,28 +25,23 @@ from collections.abc import Callable
 from dataclasses import replace
 from typing import Annotated, Any, Literal
 
-from fastapi import HTTPException
 from pydantic import AfterValidator, AllowInfNan, ConfigDict, Field, Strict, WithJsonSchema, create_model
 
 from opencde.accounts.roles import PROPOSER, Role, at_least
 from opencde.auth.scopes import MCP_PROPOSE
 from opencde.bcf.schemas import TEXT_MAX
-from opencde.documents.changes import ATTRIBUTE, GUID, OPS_FORM, PATH, SCHEMA_PATH, SNIPPET_TYPE
+from opencde.documents.changes import ATTRIBUTE, GUID, PATH, SCHEMA_PATH
 from opencde.documents.changes import problems as change_set_problems
-from opencde.documents.proposing import Proposing
+from opencde.documents.draft_proposal import EMPTY as EMPTY_DRAFT
+from opencde.documents.draft_proposal import ProposalRefused, propose_draft
 from opencde.ids import is_uuid, normalize_guid
 from opencde.ifcgraph.service import IfcGraphService
 from opencde.mcp import write_tools
 from opencde.mcp.registry import Arguments, Tool, ToolContext, ToolRefusal, member_project
-from opencde.store.accounts.postgres import project_store
-from opencde.store.bcf.postgres import PostgresTopicLinkRepository, PostgresTopicRepository
-from opencde.store.bcf.topic_links import TopicLinkRepository
-from opencde.store.bcf.topics import TopicRepository
-from opencde.store.cde import ChangeSetDraftStore, TopicLinkStore, TopicStore
+from opencde.store.cde import ChangeSetDraftStore
 from opencde.store.documents.postgres import document_store
 from opencde.store.jobs.drafts import MAX_OPEN, MAX_STEPS, ChangeSetDraft, DraftRefused
 from opencde.store.jobs.postgres import change_set_draft_store
-from opencde.timeutil import now_iso
 
 UNKNOWN = (
     "There is no open change set with this changeset_id: it is unknown, someone else's, or it expired 24 hours after "
@@ -54,7 +49,7 @@ UNKNOWN = (
 )
 NO_DOCUMENT = "There is no document with this id among your projects"
 MODULE_OFF = "Change sets are not tried on this server: the BIM functions are off"
-REFERENCE = "changes.json"  # the snippet's file name, as Dataspatium names it
+EMPTY = "The change set is empty: add a step with a write tool or change_attribute first"
 MAX_AUDIT_TEXT = 100  # how much of the AI model it names goes to the audit log
 #: What ``tool_call`` holds in the provenance, as Dataspatium writes it: the steps' tools after this.
 TOOL_CALL_PREFIX = "mcp:"
@@ -421,100 +416,33 @@ class ProposeChangesArguments(ChangesetArguments):
     )
 
 
-def _topics(context: ToolContext) -> TopicStore:
-    """The topics where the server keeps them: PostgreSQL when it is named (ADR 0029), the graph otherwise."""
-    prefix = context.settings.server_assigned_id_prefix
-    if context.postgres is not None:
-        return PostgresTopicRepository(context.postgres, id_prefix=prefix)
-    return TopicRepository(context.graph, id_prefix=prefix)
-
-
-def _links(context: ToolContext, topics: TopicStore) -> TopicLinkStore:
-    return (
-        PostgresTopicLinkRepository(context.postgres)
-        if context.postgres is not None
-        else TopicLinkRepository(context.graph, topics)
-    )
-
-
-async def _topic_of(context: ToolContext, draft: ChangeSetDraft) -> str | None:
-    """The topic the draft was proposed on, while it is there and still carries a change set."""
-    if not draft.topic_guid:
-        return None
-    topics = _topics(context)
-    topic = await topics.get(user_id=context.principal.user_id, project_id=draft.project_id, guid=draft.topic_guid)
-    if topic is None or topic.bim_snippet is None or topic.bim_snippet.snippet_type != SNIPPET_TYPE:
-        return None
-    return topic.guid
-
-
 async def propose_changes(context: ToolContext, arguments: ProposeChangesArguments) -> dict[str, Any]:
     draft = await _owned(context, arguments.changeset_id)
     if context.ifcgraph is None or context.storage is None:
         raise ToolRefusal(MODULE_OFF)
-    ops, changes = write_tools.to_wheel(draft.steps), write_tools.changes(draft.steps)
-    if not ops and not changes:
-        raise ToolRefusal("The change set is empty: add a step with a write tool or change_attribute first")
-    public_url = context.settings.public_url
     tools = ",".join(str(step["tool"]) for step in draft.steps)
-    change_set: dict[str, Any] = {
-        "schema": f"{public_url}{SCHEMA_PATH}",
-        "base": draft.base,
-        "provenance": {
-            "user": context.principal.username,
-            "ai_model": arguments.ai_model or None,
-            "tool_call": f"{TOOL_CALL_PREFIX}{tools}"[:200],
-            "created_at": now_iso(),
-        },
-        "changes": changes,
-    }
-    if ops:  # its GlobalIds derived from the draft's handle, as the app's are from its change set's id
-        change_set |= {"ops_form": OPS_FORM, "ops": ops, "changeset_id": draft.changeset_id}
-    found = change_set_problems(change_set)
-    if found:
-        raise ToolRefusal("The change set is not one: " + "; ".join(found))
-    topics = _topics(context)
-    proposing = Proposing(
-        topics=topics,
-        links=_links(context, topics),
-        projects=project_store(context.graph, context.postgres),
-        storage=context.storage,
-        ifcgraph=context.ifcgraph,
-        public_url=public_url,
-    )
-    author = context.principal.username
-    topic_guid = await _topic_of(context, draft)
     try:
-        if topic_guid is not None:
-            await proposing.snippet(
-                project_id=draft.project_id,
-                topic_guid=topic_guid,
-                author=author,
-                change_set=change_set,
-                reference=REFERENCE,
-            )
-        else:
-            topic = await proposing.topic(
-                project_id=draft.project_id,
-                author=author,
-                title=arguments.title,
-                description=arguments.description
-                or "\n".join(write_tools.describe(step) for step in draft.steps)[:TEXT_MAX],
-                change_set=change_set,
-                reference=REFERENCE,
-            )
-            topic_guid = topic.guid
-    except HTTPException as refused:
-        if refused.status_code != 400:
-            raise
-        raise ToolRefusal(
-            "This project's topics do not take a change set (DataregiumIfcChangeSet) as their snippet; a manager of "
-            "the project can allow it"
-        ) from None
-    proposed: str = topic_guid
+        proposed = await propose_draft(
+            draft,
+            user_id=context.principal.user_id,
+            author=context.principal.username,
+            title=arguments.title,
+            description=arguments.description,
+            ai_model=arguments.ai_model,
+            tool_call=f"{TOOL_CALL_PREFIX}{tools}",
+            graph=context.graph,
+            postgres=context.postgres,
+            settings=context.settings,
+            storage=context.storage,
+            ifcgraph=context.ifcgraph,
+        )
+    except ProposalRefused as refused:
+        message = str(refused)
+        raise ToolRefusal(EMPTY if message == EMPTY_DRAFT else message) from None
+    topic_guid = proposed.topic_guid
 
     def on_topic(fresh: ChangeSetDraft) -> ChangeSetDraft:
-        return replace(fresh, topic_guid=proposed)
+        return replace(fresh, topic_guid=topic_guid)
 
     await _change(context, draft, on_topic)
     await context.record(
@@ -523,17 +451,17 @@ async def propose_changes(context: ToolContext, arguments: ProposeChangesArgumen
         document_id=draft.document_id,
         version_index=draft.version_index,
         changeset_id=draft.changeset_id,
-        topic_guid=proposed,
-        ops=len(ops),
-        changes=len(changes),
+        topic_guid=topic_guid,
+        ops=proposed.ops,
+        changes=proposed.changes,
         ai_model=(arguments.ai_model or "")[:MAX_AUDIT_TEXT] or None,
     )
     return {
         "project_id": draft.project_id,
-        "topic_guid": proposed,
+        "topic_guid": topic_guid,
         "state": "queued",
-        "ops": len(ops),
-        "changes": len(changes),
+        "ops": proposed.ops,
+        "changes": proposed.changes,
     }
 
 

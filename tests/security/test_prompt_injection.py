@@ -39,6 +39,7 @@ from opencde.admin.graph_query import check_statement
 from opencde.auth.scopes import MCP_PROPOSE, MCP_READ
 from opencde.bcf import schemas as bcf
 from opencde.bcf.binary import attachment_header, filename_from_content_disposition, sanitize_filename
+from opencde.documents import draft_proposal
 from opencde.documents.changes import problems
 from opencde.documents.schemas import FileToUpload
 from opencde.documents.validation import Validation
@@ -1533,8 +1534,8 @@ def test_a_change_set_tool_refusal_never_quotes_its_arguments_and_keeps_nothing(
     it, as a statement's parameter and never in a statement, and the answer carries it in its values only, as it went
     in; the tools and the instructions stay the code's own; no log keeps it, and the audit log nothing of it but the
     AI model ``propose_changes`` names."""
-    monkeypatch.setattr(change_sets, "Proposing", FakeProposing)
-    monkeypatch.setattr(change_sets, "TopicRepository", FakeTopics)
+    monkeypatch.setattr(draft_proposal, "Proposing", FakeProposing)
+    monkeypatch.setattr(draft_proposal, "TopicRepository", FakeTopics)
     monkeypatch.setattr(FakeProposing, "made", [])
     graph, trials, writer = DraftGraph(), FakeTrials(trial()), _Writer()
     schema = routes._BY_NAME[name].definition()["inputSchema"]

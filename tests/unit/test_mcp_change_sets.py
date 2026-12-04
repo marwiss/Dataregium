@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from opencde.documents import draft_proposal
 from opencde.mcp import change_sets, routes, write_tools
 from opencde.mcp.ifcmcp_tools import IFCMCP_TOOLS
 from opencde.store.jobs import drafts
@@ -313,8 +314,8 @@ def test_a_user_has_at_most_ten_open_change_sets(client: TestClient, graph: Draf
 def proposing(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
     FakeProposing.made = []
     FakeTopics.there = {}
-    monkeypatch.setattr(change_sets, "Proposing", FakeProposing)
-    monkeypatch.setattr(change_sets, "TopicRepository", FakeTopics)
+    monkeypatch.setattr(draft_proposal, "Proposing", FakeProposing)
+    monkeypatch.setattr(draft_proposal, "TopicRepository", FakeTopics)
     return FakeProposing.made
 
 

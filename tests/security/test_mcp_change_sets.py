@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 
+from opencde.documents import draft_proposal
 from opencde.mcp import change_sets
 from tests.mcp_drafts_support import TOPIC, DraftGraph, FakeProposing, FakeTopics, FakeTrials, trial
 from tests.mcp_support import CLOUD, DOCUMENT, call, endpoint, principal, rpc
@@ -53,8 +54,8 @@ def test_a_viewer_and_a_contributor_propose_no_change_set(tmp_path: Path, role: 
 
 
 def test_the_role_is_checked_at_every_call_as_rest_checks_it(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(change_sets, "Proposing", FakeProposing)
-    monkeypatch.setattr(change_sets, "TopicRepository", FakeTopics)
+    monkeypatch.setattr(draft_proposal, "Proposing", FakeProposing)
+    monkeypatch.setattr(draft_proposal, "TopicRepository", FakeTopics)
     FakeProposing.made = []
     graph = DraftGraph("editor")
     with endpoint(tmp_path, graph, PROPOSER, ifcgraph_enabled=True) as client:
@@ -139,8 +140,8 @@ def test_a_local_project_is_refused_on_a_team_server_at_every_call(tmp_path: Pat
 def test_texts_in_the_steps_and_the_proposal_never_reach_the_audit_log_or_the_tools(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str
 ) -> None:
-    monkeypatch.setattr(change_sets, "Proposing", FakeProposing)
-    monkeypatch.setattr(change_sets, "TopicRepository", FakeTopics)
+    monkeypatch.setattr(draft_proposal, "Proposing", FakeProposing)
+    monkeypatch.setattr(draft_proposal, "TopicRepository", FakeTopics)
     FakeProposing.made = []
     graph = DraftGraph()
     with endpoint(tmp_path, graph, PROPOSER, ifcgraph_enabled=True) as client:
