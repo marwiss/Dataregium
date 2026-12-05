@@ -76,6 +76,8 @@ mellomtiden; hver versjon av en IFC-fil er en commit i prosjektets git-repo. Sak
 modellen går gjennom BCF, med visninger som peker ut bygningsdelene. På nivå 3 blir
 modellen en tapsfri graf for spørringer og geometri.
 
+![En bygningsmodell i IFC i 3D i Dataspatium: et hus med tretten bygningsdeler](../images/byggnadsmodell.png)
+
 ## Digitale planer
 
 En digital detaljplan etter Lantmäteriets nasjonale spesifikasjon Detaljplan 4.1
@@ -86,6 +88,10 @@ prøves mot Boverkets katalog over planbestemmelser der installasjonen har hente
 den. En digital oversiktsplan (översiktsplan) lagres som et dokument og åpnes i
 Dataspatium. Lag i GeoPackage og GeoJSON blir OGC API – Features og vektorfliser, og
 et prosjekts kartlag kan samles i en informasjonsmodell.
+
+![En digital detaljplan som plankart i Dataspatium, med arealformålene B, GATA og NATUR](../images/detaljplan.png)
+
+![En digital oversiktsplan i Dataspatium, med areal- og vannbruk, utviklingsretning og klimarelaterte risikoer](../images/oversiktsplan.png)
 
 ## Informasjonscontainere
 

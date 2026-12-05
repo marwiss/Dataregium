@@ -75,6 +75,8 @@ version of an IFC file is a commit in the project's git repository. Issues about
 the model go through BCF, with viewpoints that point out the building elements. In
 tier 3 the model becomes a lossless graph for queries and geometry.
 
+![A building model in IFC shown in 3D in Dataspatium: a house of thirteen building elements](../images/byggnadsmodell.png)
+
 ## Digital plans
 
 A digital detailed plan after Lantmäteriet's national specification Detaljplan 4.1
@@ -86,6 +88,10 @@ provisions where the installation has fetched it. A digital comprehensive plan i
 kept as a document and opened in Dataspatium. Layers in GeoPackage and GeoJSON
 become OGC API – Features and vector tiles, and a project's map layers can be
 gathered in an information model.
+
+![A digital detailed development plan as a plan map in Dataspatium, with the land-use provisions B, GATA and NATUR](../images/detaljplan.png)
+
+![A digital comprehensive plan in Dataspatium, with land and water use, development direction and climate-related risks](../images/oversiktsplan.png)
 
 ## Information containers
 

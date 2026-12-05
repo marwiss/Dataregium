@@ -74,6 +74,8 @@ commit í git-geymslu verkefnisins. Mál um líkanið fara um BCF, með sjónarh
 benda á byggingarhlutana. Á stigi 3 verður líkanið tapslaust graf fyrir fyrirspurnir
 og rúmfræði.
 
+![Byggingarlíkan í IFC sýnt í þrívídd í Dataspatium: hús með þrettán byggingarhlutum](../images/byggnadsmodell.png)
+
 ## Stafrænar skipulagsáætlanir
 
 Stafrænt deiliskipulag samkvæmt sænsku landsforskriftinni Detaljplan 4.1 frá
@@ -84,6 +86,10 @@ afhendingu til sænska landupplýsingavettvangsins fellir kröfuna, og orðalag
 Stafrænt aðalskipulag (översiktsplan) er geymt sem skjal og opnað í Dataspatium. Lög
 í GeoPackage og GeoJSON verða OGC API – Features og vigurflísar, og kortalögum
 verkefnis má safna í upplýsingalíkan.
+
+![Stafrænt deiliskipulag sem skipulagsuppdráttur í Dataspatium, með landnotkunarákvæðunum B, GATA og NATUR](../images/detaljplan.png)
+
+![Stafrænt aðalskipulag í Dataspatium, með land- og vatnsnotkun, þróunarstefnu og loftslagstengdri áhættu](../images/oversiktsplan.png)
 
 ## Upplýsingagámar
 

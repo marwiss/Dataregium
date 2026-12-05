@@ -77,6 +77,8 @@ muutoksiin; jokainen IFC-tiedoston versio on commit hankkeen git-repossa. Mallia
 koskevat asiat kulkevat BCF:n kautta, näkymin jotka osoittavat rakennusosat. Tasolla
 3 mallista tulee häviötön graafi kyselyjä ja geometriaa varten.
 
+![IFC-rakennusmalli 3D:nä Dataspatiumissa: talo, jossa on kolmetoista rakennusosaa](../images/byggnadsmodell.png)
+
 ## Digitaaliset kaavat
 
 Lantmäterietin kansallisen määrittelyn Detaljplan 4.1 mukainen digitaalinen
@@ -88,6 +90,10 @@ asennus on hakenut sen. Digitaalinen yleiskaava (översiktsplan) tallennetaan
 asiakirjana ja avataan Dataspatiumissa. GeoPackage- ja GeoJSON-tasoista tulee OGC
 API – Features -kohteita ja vektoritiiliä, ja hankkeen karttatasot voi koota
 tietomalliksi.
+
+![Digitaalinen asemakaava kaavakarttana Dataspatiumissa, käyttötarkoitusmääräyksin B, GATA ja NATUR](../images/detaljplan.png)
+
+![Digitaalinen yleiskaava Dataspatiumissa: maan- ja vedenkäyttö, kehittämissuunta ja ilmastoon liittyvät riskit](../images/oversiktsplan.png)
 
 ## Tietosäiliöt
 
