@@ -140,6 +140,8 @@ def test_the_containers_are_announced_with_postgresql_alone(tmp_path: Path) -> N
             "asset_information_url": "/documents/1.0/organisations/{organisation_id}/assets/{asset_id}/information",
             "lock_url": "/documents/1.0/projects/{project_id}/containers/{document_id}/lock",
             "type_libraries_url": "/documents/1.0/projects/{project_id}/type-libraries",
+            "organisation_type_libraries_url": "/documents/1.0/organisations/{organisation_id}/type-libraries",
+            "my_type_libraries_url": "/documents/1.0/users/me/type-libraries",
             "presets": ["neutral", "sv-exempel"],
             "check_kinds": {"ifc_schema": ["ifc"], "step": ["ifc"], "gherkin": ["ifc"], "ids": ["ifc"]},
         }, "every part that is built; the geodata's checks only with the geodata module"

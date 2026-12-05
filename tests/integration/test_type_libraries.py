@@ -1,7 +1,8 @@
 # This file was generated with the assistance of an AI coding tool.
-"""Type libraries at the project's, the team's and the file's level (ADR 0038, F260, F261 a; PLAN 12 a), on PostgreSQL:
-who keeps each level, what a member reaches from a container, the types read from the library's file, and a change
-set that takes a type from a library the container reaches, refused for one it does not."""
+"""Type libraries at every level (ADR 0038, F260, F261 a; PLAN 12 a to c), on PostgreSQL: who keeps each level, what
+a member reaches from a container, the types read from the library's file, a change set that takes a type from a
+library the container reaches, refused for one it does not, and the uploaded libraries of the server, an organisation
+and a user with their versions."""
 
 from __future__ import annotations
 
@@ -14,7 +15,7 @@ from fastapi.testclient import TestClient
 from opencde.main import create_app
 from opencde.settings import Settings
 from tests.integration.conftest import bim_settings
-from tests.integration.conftest_accounts import World, build_world, login_as
+from tests.integration.conftest_accounts import World, build_world, login_as, login_with_scope
 from tests.integration.test_container_search_and_locks import _container
 from tests.integration.test_containers import _uploaded
 from tests.integration.test_ifc_validation import checked, upload
@@ -158,3 +159,104 @@ def test_a_change_set_takes_a_type_from_a_library_its_file_reaches(settings: Set
         assert trial["state"] == "done", trial
         assert trial["result"]["failed"] is None, trial["result"]
         assert trial["result"]["created"]["new-1"] == LIBRARY_GUID, "the library's GlobalId is kept"
+
+
+def _send(client: TestClient, url: str, headers: dict[str, str], data: bytes, name: str | None = None) -> Any:
+    """A library's file as the request body, named in Content-Disposition."""
+    disposition = {"Content-Disposition": 'attachment; filename="typer.ifc"'}
+    params = {"name": name} if name else {}
+    return client.post(url, params=params, content=data, headers={**headers, **disposition})
+
+
+@pytest.mark.parametrize("store_kind", ["postgres"], indirect=True)
+def test_the_server_an_organisation_and_a_user_keep_uploaded_libraries(
+    settings: Settings, clean_database: None
+) -> None:
+    """PLAN 12 b and c: the server's administrators, an organisation's managers and each user upload libraries with
+    versions; a member reaches the server's, the organisation's of a linked project and the member's own, in that
+    order after the project's, and a change set takes a type from the user's own."""
+    pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
+    settings = bim_settings(settings)
+    world = build_world(settings)
+    with TestClient(create_app(settings, startup_wait_seconds=30)) as client:
+        admin = login_with_scope(client, world, "admin", "profile admin").headers
+        owner = login_as(client, world, "outsider").headers  # the organisation's manager, outside the project
+        manager, viewer = login_as(client, world, "manager").headers, login_as(client, world, "viewer").headers
+        editor = login_as(client, world, "editor")
+        web_sign_in(client, world, "editor")
+        library = _ifc4(library=True)
+
+        server = "/admin/api/type-libraries"
+        assert _send(client, server, manager, library, "Server").status_code == 403
+        made = _send(client, server, admin, library, "Servertyper")
+        assert made.status_code == 201, made.text
+        server_library = made.json()["id"]
+        assert (made.json()["level"], made.json()["version"]) == ("server", 1)
+        assert made.json()["versions"][0]["sha256"] and made.json()["versions"][0]["file_name"] == "typer.ifc"
+        assert _send(client, server, admin, library).status_code == 400, "a name is required"
+
+        oid = client.post("/admin/api/organisations", json={"name": "City"}, headers=admin).json()["organisation_id"]
+        for user, role in (("outsider", "manager"), ("viewer", "member")):
+            client.put(
+                f"/admin/api/organisations/{oid}/members/{world.users[user]}", json={"role": role}, headers=admin
+            )
+        link = f"/admin/api/projects/{world.project_id}/organisation"
+        assert client.put(link, json={"organisation_id": oid}, headers=admin).status_code == 200
+        organisation = f"{BASE}/organisations/{oid}/type-libraries"
+        assert _send(client, organisation, viewer, library, "Typer").status_code == 403, "a member, no manager"
+        assert _send(client, organisation, manager, library, "Typer").status_code == 404, "no member"
+        made = _send(client, organisation, owner, library, "Stadens typer")
+        assert made.status_code == 201, made.text
+        organisation_library = made.json()["id"]
+        wrong = client.post(
+            organisation, params={"name": "Text"}, content=b"text",
+            headers={**owner, "Content-Disposition": 'attachment; filename="typer.txt"'},
+        )  # fmt: skip
+        assert wrong.status_code == 400 and wrong.json()["field"] == "file"
+        again = _send(client, f"{organisation}/{organisation_library}/versions", owner, library)
+        assert again.status_code == 201 and [v["version"] for v in again.json()["versions"]] == [2, 1], again.text
+        assert [item["id"] for item in client.get(organisation, headers=viewer).json()["items"]] == [
+            organisation_library
+        ]
+
+        mine = f"{BASE}/users/me/type-libraries"
+        made = _send(client, mine, editor.headers, library, "Mina typer")
+        assert made.status_code == 201, made.text
+        own_library = made.json()["id"]
+        assert client.get(mine, headers=viewer).json()["items"] == [], "the user's alone"
+        assert client.delete(f"{mine}/{own_library}", headers=viewer).status_code == 404
+
+        libraries = f"{BASE}/projects/{world.project_id}/type-libraries"
+
+        def levels(headers: dict[str, str]) -> list[tuple[str, str]]:
+            answer = client.get(libraries, headers=headers)
+            assert answer.status_code == 200, answer.text
+            return [(item["id"], item["level"]) for item in answer.json()["items"]]
+
+        assert levels(editor.headers) == [
+            (own_library, "user"), (organisation_library, "organisation"), (server_library, "server")
+        ]  # fmt: skip
+        assert levels(viewer) == [(organisation_library, "organisation"), (server_library, "server")]
+        types = client.get(f"{libraries}/{server_library}/types", headers=viewer)
+        assert types.status_code == 200, types.text
+        assert LIBRARY_GUID in {item["guid"] for item in types.json()["items"]}
+        assert client.get(f"{libraries}/{own_library}/types", headers=viewer).status_code == 404, "another's own"
+
+        version = upload(client, world, editor, "modell.ifc", _ifc4(library=False))
+        checked(client, editor, version)
+        opened = client.post(SETS, json={"document_id": version["document_id"]}, headers=editor.headers)
+        one = f"{SETS}/{opened.json()['changeset_id']}"
+        step = {"tool": "append_type", "library": own_library, "type": LIBRARY_TYPE}
+        assert client.post(f"{one}/steps", json={"ops": [step]}, headers=editor.headers).status_code == 200
+        assert client.post(f"{one}/try", headers=editor.headers).status_code == 202
+        trial = _trial(client, editor, opened.json()["changeset_id"])
+        assert trial["result"]["failed"] is None and trial["result"]["created"]["new-1"] == LIBRARY_GUID, trial
+
+        assert client.put(link, json={"organisation_id": None}, headers=admin).status_code == 200
+        assert levels(viewer) == [(server_library, "server")], "an unlinked project's files reach it no more"
+        assert client.delete(f"{mine}/{own_library}", headers=editor.headers).status_code == 204
+        assert client.delete(f"{organisation}/{organisation_library}", headers=owner).status_code == 204
+        assert client.delete(f"{server}/{server_library}", headers=admin).status_code == 204
+        assert levels(editor.headers) == []
+        kept = [p for p in settings.data_dir.rglob("*") if "type-libraries" in p.parts and p.is_file()]
+        assert kept == [], "the versions' files go with their library"

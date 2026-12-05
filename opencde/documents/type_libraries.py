@@ -5,9 +5,10 @@ A library is an IFC file of types. ifc-model-ops's ``append_type``, ``update_typ
 id (``library``), and the server opens it only when the proposer reaches it from the change set's container: a
 project's library from every file of the project, a team's from the team's files, a file's from that file alone. A
 project's, a team's and a file's library is a container of the project, read at the latest version the member sees.
-Every lookup starts at the user's membership; an id that is unknown, unseen or not reached from the container is
-refused alike, so that nothing is learnt of other libraries. The server's, an organisation's and a user's libraries
-are uploaded files, and come in a later step.
+The server's (every project's files), an organisation's (the files of the projects linked to it) and a user's (the
+files of every project the user is a member of, for that user's change sets alone) are uploaded files with versions of
+their own, read at the latest. Every lookup starts at the user's membership; an id that is unknown, unseen or not
+reached from the container is refused alike, so that nothing is learnt of other libraries.
 """
 
 from __future__ import annotations
@@ -26,16 +27,28 @@ MAX_PER_CHANGE_SET = 8
 #: The levels a container of the project is a library at, and the most libraries one project keeps.
 CONTAINER_LEVELS = ("project", "team", "file")
 MAX_PER_PROJECT = 200
+#: The levels of uploaded libraries, the most each keeps (the server, an organisation, a user), the most versions of
+#: one library, the longest name and the largest file.
+UPLOADED_LEVELS = ("server", "organisation", "user")
+MAX_UPLOADED = {"server": 200, "organisation": 200, "user": 20}
+MAX_VERSIONS = 100
+NAME = 200
+MAX_BYTES = 200 * 1024 * 1024
+#: The most bytes all the versions of one owner's libraries hold together.
+MAX_TOTAL_BYTES = {"server": 10 * 1024**3, "organisation": 5 * 1024**3, "user": 500 * 1024**2}
 #: The most types read from one library's version; a library with more is listed with the first ones.
 MAX_TYPES = 5000
 TEXT = 255
 
-#: The container-held libraries a member reaches: the project's always, and with container $3 (which the member must
-#: see) the file's linked to it and the team's of its team. Each with its latest version the member sees, an IFC file,
-#: and its types when they have been read. $4 is one library's id, or NULL for all.
+#: The libraries a member reaches. Of the containers: the project's always, and with container $3 (which the member
+#: must see) the file's linked to it and the team's of its team, each at its latest version the member sees, an IFC
+#: file. Of the uploaded ones: the server's, the organisation's the project is linked to, and the member's own, each at
+#: its latest version. Each with its types when they have been read; the file's first, the server's last. $4 is one
+#: library's id, or NULL for all.
 REACHED = """
-SELECT l.id AS library_id, l.level, l.team_id, l.container_id, d.document_id, d.title AS name, v.version_index,
-       v.file_name, v.storage_key, v.creation_date AS updated_at, t.types
+SELECT * FROM (
+SELECT l.id AS library_id, l.level, l.team_id, l.container_id, d.document_id, NULL::text AS organisation_id,
+       d.title AS name, v.version_index, v.file_name, v.storage_key, v.creation_date AS updated_at, t.types
 FROM memberships m
 JOIN type_libraries l ON l.project_id = m.project_id AND l.document_id IS NOT NULL
 JOIN documents d ON d.document_id = l.document_id AND d.project_id = m.project_id
@@ -54,7 +67,23 @@ WHERE m.user_id = $1 AND m.project_id = $2 AND ($4::text IS NULL OR l.id = $4)
           AND container_visible(c.document_id, c.team_id, m.role, m.user_id)
           AND ((l.level = 'file' AND l.container_id = c.document_id)
                OR (l.level = 'team' AND l.team_id = c.team_id))))
-ORDER BY CASE l.level WHEN 'file' THEN 0 WHEN 'team' THEN 1 ELSE 2 END, d.title COLLATE "C", l.id
+UNION ALL
+SELECT l.id, l.level, NULL, NULL, NULL, l.organisation_id, l.name, v.version_index, v.file_name, v.storage_key,
+       v.uploaded_at, t.types
+FROM memberships m
+JOIN projects p ON p.project_id = m.project_id
+JOIN type_libraries l ON l.document_id IS NULL
+     AND (l.level = 'server' OR (l.level = 'organisation' AND l.organisation_id = p.organisation_id)
+          OR (l.level = 'user' AND l.user_id = m.user_id))
+JOIN LATERAL (
+    SELECT x.version_index, x.file_name, x.storage_key, x.uploaded_at FROM type_library_versions x
+    WHERE x.library_id = l.id ORDER BY x.version_index DESC LIMIT 1
+) v ON true
+LEFT JOIN type_library_types t ON t.library_id = l.id AND t.version_index = v.version_index
+WHERE m.user_id = $1 AND m.project_id = $2 AND ($4::text IS NULL OR l.id = $4)
+) r
+ORDER BY CASE r.level WHEN 'file' THEN 0 WHEN 'user' THEN 1 WHEN 'team' THEN 2 WHEN 'project' THEN 3
+                      WHEN 'organisation' THEN 4 ELSE 5 END, r.name COLLATE "C", r.library_id
 """
 #: One library of the project as its keeper sees it, whatever container it is reached from: to remove it.
 ONE = """
@@ -82,9 +111,54 @@ WHERE t.id = $3 AND t.project_id = $2 AND t.responsible_user_id = $1
 """
 TEAM_IN_PROJECT = "SELECT 1 FROM teams WHERE id = $1 AND project_id = $2"
 TYPES_KEEP = """
-INSERT INTO type_library_types (document_id, version_index, types, read_at) VALUES ($1, $2, $3, $4)
+INSERT INTO type_library_types (document_id, library_id, version_index, types, read_at) VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT DO NOTHING
 """
+#: The uploaded libraries of one level and owner ($1 level, $2 organisation or NULL, $3 user or NULL, $4 one id or
+#: NULL), each with its versions, the newest first.
+UPLOADED = """
+SELECT l.id AS library_id, l.level, l.organisation_id, l.user_id, l.name, l.added_by, l.added_at,
+       coalesce(jsonb_agg(jsonb_build_object('version', v.version_index, 'file_name', v.file_name,
+                                             'size_in_bytes', v.size_in_bytes, 'sha256', v.sha256,
+                                             'uploaded_at', v.uploaded_at)
+                          ORDER BY v.version_index DESC) FILTER (WHERE v.library_id IS NOT NULL), '[]') AS versions
+FROM type_libraries l LEFT JOIN type_library_versions v ON v.library_id = l.id
+WHERE l.level = $1 AND l.document_id IS NULL AND l.organisation_id IS NOT DISTINCT FROM $2
+  AND l.user_id IS NOT DISTINCT FROM $3 AND ($4::text IS NULL OR l.id = $4)
+GROUP BY l.id
+ORDER BY l.name COLLATE "C", l.id
+"""
+UPLOADED_COUNT = """
+SELECT count(*) AS n FROM type_libraries
+WHERE level = $1 AND document_id IS NULL AND organisation_id IS NOT DISTINCT FROM $2 AND user_id IS NOT DISTINCT FROM $3
+"""
+UPLOADED_BYTES = """
+SELECT coalesce(sum(v.size_in_bytes), 0) AS n
+FROM type_libraries l JOIN type_library_versions v ON v.library_id = l.id
+WHERE l.level = $1 AND l.document_id IS NULL AND l.organisation_id IS NOT DISTINCT FROM $2
+  AND l.user_id IS NOT DISTINCT FROM $3
+"""
+UPLOADED_ADD = """
+INSERT INTO type_libraries (id, level, organisation_id, user_id, name, added_by, added_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+"""
+#: The library locked while its next version is written, and the number that version gets.
+UPLOADED_LOCK = """
+SELECT l.id, coalesce((SELECT max(v.version_index) FROM type_library_versions v WHERE v.library_id = l.id), 0) AS last
+FROM type_libraries l
+WHERE l.id = $1 AND l.level = $2 AND l.document_id IS NULL AND l.organisation_id IS NOT DISTINCT FROM $3
+  AND l.user_id IS NOT DISTINCT FROM $4
+FOR UPDATE
+"""
+VERSION_ADD = """
+INSERT INTO type_library_versions (library_id, version_index, file_name, size_in_bytes, sha256, storage_key,
+                                   uploaded_by, uploaded_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+"""
+UPLOADED_KEYS = "SELECT storage_key FROM type_library_versions WHERE library_id = $1"
+UPLOADED_REMOVE = "DELETE FROM type_libraries WHERE id = $1 AND document_id IS NULL"
+#: The member's role in an organisation, for keeping its libraries.
+ORGANISATION_ROLE = "SELECT role FROM organisation_members WHERE user_id = $1 AND organisation_id = $2"
 
 
 class LibraryRefused(Exception):
@@ -160,6 +234,7 @@ def described(row: dict[str, Any], base: str) -> dict[str, Any]:
         "document_id": row["document_id"],
         "team_id": row["team_id"],
         "container_id": row["container_id"],
+        "organisation_id": row.get("organisation_id"),
         "links": {"types": f"{base}/type-libraries/{row['library_id']}/types"},
     }
 
@@ -190,5 +265,22 @@ def types_of(found: Any) -> list[dict[str, Any]]:
     return out[:MAX_TYPES]
 
 
-async def keep_types(database: Postgres, document_id: str, version_index: int, types: list[dict[str, Any]]) -> None:
-    await database.execute(TYPES_KEEP, document_id, version_index, types, now_iso())
+async def keep_types(database: Postgres, row: dict[str, Any], types: list[dict[str, Any]]) -> None:
+    """The types read from a reached library's version, kept for the container's version or the uploaded one's."""
+    document_id = row["document_id"]
+    library_id = None if document_id else row["library_id"]
+    await database.execute(TYPES_KEEP, document_id, library_id, int(row["version_index"]), types, now_iso())
+
+
+def uploaded(row: dict[str, Any]) -> dict[str, Any]:
+    """An uploaded library as its keeper's list gives it."""
+    versions = row["versions"] if isinstance(row["versions"], list) else []
+    return {
+        "id": row["library_id"],
+        "level": row["level"],
+        "name": row["name"],
+        "organisation_id": row["organisation_id"],
+        "version": versions[0]["version"] if versions else None,
+        "versions": versions,
+        "added_at": row["added_at"],
+    }

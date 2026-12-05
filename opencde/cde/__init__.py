@@ -35,6 +35,7 @@ from opencde.documents import routes_queries as documents_queries
 from opencde.documents import routes_requirements as documents_requirements
 from opencde.documents import routes_revert as documents_revert
 from opencde.documents import routes_type_libraries as documents_type_libraries
+from opencde.documents import routes_type_library_files as documents_type_library_files
 from opencde.documents import routes_ui as documents_ui
 from opencde.documents import routes_unreachable as documents_unreachable
 from opencde.documents import routes_validation as documents_validation
@@ -104,6 +105,8 @@ def routers(settings: Settings) -> list[APIRouter]:
             documents_containers.router,
             documents_models.router,
             documents_type_libraries.router,
+            documents_type_library_files.router,
+            documents_type_library_files.admin_router,
             documents_model_ops.router,
             documents_requirements.router,
             documents_organisations.router,

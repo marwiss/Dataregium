@@ -3,16 +3,17 @@
 
 Under ``/documents/1.0/projects/{project_id}``:
 
-* ``GET …/type-libraries``: the libraries a member reaches, the project's, and with ``container_id`` also the team's
-  and the file's that the container reaches, each with its level, name, latest version the member sees and how many
-  types it has; ``GET …/type-libraries/{id}/types``: the types of one, as a change set's ``append_type`` names them.
+* ``GET …/type-libraries``: the libraries a member reaches, the project's, its organisation's, the server's and the
+  member's own, and with ``container_id`` also the team's and the file's that the container reaches, each with its
+  level, name, latest version the member sees and how many types it has; ``GET …/type-libraries/{id}/types``: the types of one, as a change set's ``append_type`` names them.
 * ``POST …/type-libraries``: a container of the project made a library at the project's level (its managers), a
   team's (the team's responsible or a manager) or a file's (whoever may change that container);
   ``DELETE …/type-libraries/{id}``: undone by the same.
 
 A library is an IFC container the member sees, read at the latest version they see. Every read starts at the caller's
 membership; a library or a container the caller does not reach is 404. They need the server's own data in PostgreSQL.
-The server's, an organisation's and a user's libraries are uploaded files, which a later step adds.
+The server's, an organisation's and a user's libraries are uploaded files, kept in
+``routes_type_library_files``.
 """
 
 from __future__ import annotations
@@ -84,11 +85,11 @@ async def _with_types(
         if row["types"] is None and service is not None and reads > 0:
             reads -= 1
             try:
-                found = await service.library_types(pid, row["document_id"], int(row["version_index"]))
+                found = await service.library_types(pid, row)
             except Exception as exc:  # what the worker said may quote the file: only its kind is logged
                 log.warning("type_library_unread", library_id=row["library_id"], error=type(exc).__name__)
             else:
-                await type_libraries.keep_types(database, row["document_id"], int(row["version_index"]), found)
+                await type_libraries.keep_types(database, row, found)
                 row = {**row, "types": found}
         out.append(row)
     return out
@@ -104,8 +105,9 @@ async def libraries_list(
     ifcgraph: IfcGraphDep,
     container_id: ContainerQuery = None,
 ) -> dict[str, Any]:
-    """The libraries the caller reaches: the project's, and with `container_id` also the team's and the file's that
-    the container reaches, the file's first. `types` is how many types the library's version has, or null while the
+    """The libraries the caller reaches: the project's, the organisation's it is linked to, the server's and the
+    caller's own, and with `container_id` also the team's and the file's that the container reaches, the file's
+    first and the server's last. `types` is how many types the library's version has, or null while the
     IFC-DB module is off or the file could not be read."""
     database = _database(postgres)
     pid, _role_of = await _role(users, principal, project_id)

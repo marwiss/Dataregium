@@ -77,3 +77,51 @@ def test_the_routes_want_a_token_first(tmp_path: Path) -> None:
         assert client.get(f"{libraries}/{'0' * 32}/types").status_code == 401
         assert client.post(libraries, json={"document_id": "0" * 32, "level": "project"}).status_code == 401
         assert client.delete(f"{libraries}/{'0' * 32}").status_code == 401
+        uploaded = (
+            f"/documents/1.0/organisations/{'0' * 32}/type-libraries",
+            "/documents/1.0/users/me/type-libraries",
+            "/admin/api/type-libraries",
+        )
+        for url in uploaded:
+            assert client.get(url).status_code == 401, url
+            assert client.post(url, params={"name": "x"}, content=b"ISO").status_code == 401, url
+            assert client.post(f"{url}/{'0' * 32}/versions", content=b"ISO").status_code == 401, url
+            assert client.delete(f"{url}/{'0' * 32}").status_code == 401, url
+
+
+@pytest.mark.parametrize("name", ["../../etc/passwd.ifc", r"..\..\x.ifc", "/abs/olut.ifc", "typer.IFC"])
+async def test_an_uploaded_file_is_kept_under_a_key_the_server_makes(tmp_path: Path, name: str) -> None:
+    """The file's name from Content-Disposition is kept as text alone; the key is a new UUID in the library category,
+    and a name that is no IFC file is refused before anything is written."""
+    from opencde.documents.routes_type_library_files import receive
+    from opencde.storage import LocalStorage
+
+    class Body:
+        headers = {"content-disposition": f'attachment; filename="{name}"', "content-length": "4"}
+
+        async def stream(self) -> Any:
+            yield b"ISO-"
+
+    storage = LocalStorage(tmp_path)
+    settings = make_settings(tmp_path)
+    got = await receive(Body(), storage, settings)  # type: ignore[arg-type]
+    category, key = got["storage_key"].split("/")
+    assert category == "type-libraries" and ".." not in key and "\\" not in key
+    assert [p.name for p in (tmp_path / "type-libraries").iterdir()] == [key]
+    assert got["size"] == 4 and len(got["sha256"]) == 64
+
+
+async def test_an_uploaded_file_that_is_no_ifc_file_is_refused_before_it_is_written(tmp_path: Path) -> None:
+    from opencde.documents.routes_type_library_files import receive
+    from opencde.errors import ApiError
+    from opencde.storage import LocalStorage
+
+    class Body:
+        headers = {"content-disposition": 'attachment; filename="typer.ifc.exe"'}
+
+        async def stream(self) -> Any:
+            yield b"MZ"
+
+    with pytest.raises(ApiError):
+        await receive(Body(), LocalStorage(tmp_path), make_settings(tmp_path))  # type: ignore[arg-type]
+    assert not list(tmp_path.glob("type-libraries/*")), "nothing written"  # noqa: ASYNC240

@@ -19,6 +19,11 @@ are in the commit history.
   a file's level, under `/documents/1.0/projects/{project_id}/type-libraries`, announced as the containers' part
   `type_libraries`. A change set's `append_type`, `update_type` and `lift_type` name a library by its id and may
   use only those the proposer reaches from the change set's container.
+- Uploaded type libraries: the server's in the administration API (`/admin/api/type-libraries`), an organisation's
+  for its managers (`/documents/1.0/organisations/{organisation_id}/type-libraries`) and each user's own
+  (`/documents/1.0/users/me/type-libraries`), each upload a version of its own. A member reaches the server's, the
+  organisation's of a linked project and the member's own; the capabilities name `organisation_type_libraries_url`
+  and `my_type_libraries_url`.
 
 ## 0.5.0 — 2026-12-05
 

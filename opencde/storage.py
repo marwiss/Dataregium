@@ -34,6 +34,7 @@ CATEGORIES = frozenset(
         "bcf-documents",
         "backups",
         "published",
+        "type-libraries",  # the uploaded type libraries' versions (ADR 0038)
         "copies",  # the working copies an AI edits through IfcMCP (ADR 0031), until they expire
     }
 )

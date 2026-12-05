@@ -1238,12 +1238,9 @@ class IfcGraphService:
         listed: dict[str, dict[str, Any]] = {}
         arguments: list[str] = []
         for index, (name, row) in enumerate(found.items()):
-            version = await self.documents.version_file(
-                project_id=project_id, document_id=str(row["document_id"]), version_index=int(row["version_index"])
-            )
+            version = await self._library_file(project_id, row)
             if version is None:
                 continue
-            await self._restore(project_id, str(row["document_id"]), version)
             folder = workdir / f"library-{index + 1}"
             folder.mkdir()
             path = await asyncio.to_thread(
@@ -1263,15 +1260,24 @@ class IfcGraphService:
         libraries.write_text(json.dumps(listed), encoding="utf-8")
         return ["--libraries", File(libraries), *arguments]
 
-    async def library_types(self, project_id: str, document_id: str, version_index: int) -> list[dict[str, Any]]:
-        """The types of a library container's version (ADR 0038), read by a worker; the caller checked that the
-        member reaches it. Raises when the version is no IFC file of the project or the worker fails."""
+    async def _library_file(self, project_id: str, row: dict[str, Any]) -> dict[str, Any] | None:
+        """The file of a reached library's version (``type_libraries.REACHED``'s row): a container's version of the
+        project, read back out of git when the round took it, or an uploaded library's file as it was kept."""
+        if not row["document_id"]:
+            return {"storage_key": row["storage_key"], "file_name": row["file_name"]}
         version = await self.documents.version_file(
-            project_id=project_id, document_id=document_id, version_index=version_index
+            project_id=project_id, document_id=str(row["document_id"]), version_index=int(row["version_index"])
         )
+        if version is not None:
+            await self._restore(project_id, str(row["document_id"]), version)
+        return version
+
+    async def library_types(self, project_id: str, row: dict[str, Any]) -> list[dict[str, Any]]:
+        """The types of a reached library's version (ADR 0038), read by a worker; the caller checked that the
+        member reaches it. Raises when the version is no IFC file or the worker fails."""
+        version = await self._library_file(project_id, row)
         if version is None or not self.wants(str(version["file_name"])):
-            raise RuntimeError("the library's version is no IFC file of this project")
-        await self._restore(project_id, document_id, version)
+            raise RuntimeError("the library's version is no IFC file")
         with tempfile.TemporaryDirectory(prefix="ifclibrary-") as tmp:
             source = await asyncio.to_thread(
                 self._prepare_input, str(version["storage_key"]), str(version["file_name"]), Path(tmp)

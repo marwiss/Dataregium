@@ -139,6 +139,8 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                     "/information",
                     "lock_url": "/documents/1.0/projects/{project_id}/containers/{document_id}/lock",
                     "type_libraries_url": "/documents/1.0/projects/{project_id}/type-libraries",
+                    "organisation_type_libraries_url": "/documents/1.0/organisations/{organisation_id}/type-libraries",
+                    "my_type_libraries_url": "/documents/1.0/users/me/type-libraries",
                     "presets": sorted(CONTAINER_PRESETS),
                     # the checks a requirement may name here, each with its file types (step 10 d4)
                     "check_kinds": {kind: list(types) for kind, types in requirements.offered(settings).items()},
