@@ -3,6 +3,7 @@
 {% block admin %}
 {% set page = "/admin/organisations/" ~ organisation.organisation_id %}
 <h1>{{ organisation.name }}</h1>
+<p class="muted">{{ t("help.admin.organisation") }}</p>
 
 <section class="card">
   <h2>{{ t("admin.organisation.heading") }}</h2>

@@ -2,6 +2,7 @@
 {% block title %}{{ t("admin.users.new") }} · {{ product }}{% endblock %}
 {% block admin %}
 <h1>{{ t("admin.users.new") }}</h1>
+<p class="muted">{{ t("help.admin.user_new") }}</p>
 <section class="card">
   {% if error %}{{ alert("error", error) }}{% endif %}
   <form method="post" action="/admin/users" class="stack">

@@ -608,5 +608,18 @@
   "admin.project.handover.lead": "Ett avslutat projekt är skrivskyddat: varje medlem är läsare. Det som lämnats över till förvaltningsobjektet står kvar om projektet öppnas igen. Ett projekt vars lagringstid gått ut tas bort under Riskzon; servern tar aldrig bort det själv.",
   "admin.project.handover.reopen_reason": "Skäl till att öppna igen",
   "admin.project.handover.reopen": "Öppna projektet igen",
-  "admin.project.no_organisation": "Ingen"
+  "admin.project.no_organisation": "Ingen",
+  "help.admin.overview": "Serverns läge i korthet: hur många användare, projekt och klienter den har, om databaserna svarar och vad som hänt senast. Allt som administreras nås från menyn till vänster.",
+  "help.admin.users": "Alla konton på servern. Ett konto ser inga projekt förrän det fått en roll i ett, på användarens sida eller på projektets.",
+  "help.admin.user": "Kontot, dess roller i projekten och dess sessioner. Att stänga av kontot eller återställa lösenordet loggar ut användaren överallt.",
+  "help.admin.user_new": "Ett konto för någon som ska logga in här. Lämnar du lösenordet tomt skapar servern ett som visas en gång; ge det till användaren på ett säkert sätt.",
+  "help.admin.projects": "Projekten på servern. Ett projekt samlar dokument, containrar, ärenden och modeller, och bara dess medlemmar ser dem.",
+  "help.admin.project": "Projektets namn, medlemmar och roller, listorna för BCF-ärenden, kontrollerna av uppladdningar, kopplingen till en organisation och AI-policyn. Varje del sparas för sig.",
+  "help.admin.project_new": "Ett nytt projekt har inga medlemmar, inte heller du; lägg till dem på projektets sida när det är skapat.",
+  "help.admin.client": "En applikation som loggar in användare här. Redirect-URI:erna avgör vart en inloggning får skickas tillbaka, och att återkalla tokens loggar ut alla från applikationen.",
+  "help.admin.client_new": "Registrera en applikation som ska få logga in användare här. Välj publik för en app i webbläsaren eller på datorn, och konfidentiell för en server som kan hålla en hemlighet.",
+  "help.admin.organisation": "En organisation förvaltar byggnader och anläggningar och ställer krav (OIR och AIR) på containrarna i de projekt som kopplas till den. Dess managers ställer kraven.",
+  "help.admin.sessions": "Alla inloggningar just nu: applikationernas tokens och webbläsarnas sessioner. Återkalla en rad om en enhet har kommit bort eller en inloggning ser fel ut.",
+  "help.web.account": "Ditt konto på den här servern: byt lösenord, se vilka applikationer som har åtkomst och logga ut från andra webbläsare.",
+  "admin.project.handover.reopen_hint": "Skälet skrivs i varje containers journal. Efter återöppningen gäller rollerna som före avslutet."
 }

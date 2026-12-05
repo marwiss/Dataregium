@@ -10,6 +10,7 @@
     {% elif client.disabled %}<span class="badge badge--danger">{{ t("common.disabled") }}</span>{% endif %}
   </div>
 </div>
+<p class="muted">{{ t("help.admin.client") }}</p>
 {% if error %}{{ alert("error", error) }}{% endif %}
 
 {% if client.pending %}

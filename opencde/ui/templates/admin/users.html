@@ -5,6 +5,7 @@
   <h1>{{ t("nav.users") }}</h1>
   <a class="btn btn--primary" href="/admin/users/new">{{ t("admin.users.new") }}</a>
 </div>
+<p class="muted">{{ t("help.admin.users") }}</p>
 <form method="get" action="/admin/users" class="toolbar" role="search">
   <label class="sr-only" for="q">{{ t("admin.users.search") }}</label>
   <input class="input toolbar__search" id="q" name="q" type="search" value="{{ q }}" placeholder="{{ t('admin.users.search_placeholder') }}" maxlength="100">

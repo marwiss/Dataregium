@@ -2,6 +2,7 @@
 {% block title %}{{ t("admin.title") }} · {{ product }}{% endblock %}
 {% block admin %}
 <h1>{{ t("admin.overview.title") }}</h1>
+<p class="muted">{{ t("help.admin.overview") }}</p>
 {% if not graph_ok %}
 {{ alert("error", t("admin.overview.db_down")) }}
 {% endif %}

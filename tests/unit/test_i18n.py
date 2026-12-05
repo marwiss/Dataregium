@@ -49,6 +49,18 @@ def test_every_language_keeps_to_the_english_source() -> None:
                 assert "{" + name + "}" in value, f"{lang}: {key} lost the parameter {{{name}}}"
 
 
+def test_each_help_text_stands_on_its_page() -> None:
+    """Every page's help text (PLAN 11, F259 a) is read by the page it is named after, and nowhere else."""
+    from pathlib import Path
+
+    templates = Path(i18n.__file__).parent / "templates"
+    keys = [key for key in i18n.catalogue("en") if key.startswith("help.")]
+    assert len(keys) >= 12
+    for key in keys:
+        page = templates / (key.removeprefix("help.").replace(".", "/") + ".html")
+        assert f't("{key}")' in page.read_text(encoding="utf-8"), f"{key} is not on {page.name}"
+
+
 def test_a_key_a_language_lacks_reads_the_english_source(monkeypatch) -> None:
     danish = dict(i18n.catalogue("da"))
     danish.pop("opencde.signin")

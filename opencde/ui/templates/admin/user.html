@@ -9,6 +9,7 @@
     {% if user.must_change_password %}<span class="badge badge--neutral">{{ t("admin.users.must_change") }}</span>{% endif %}
   </div>
 </div>
+<p class="muted">{{ t("help.admin.user") }}</p>
 {% if error %}{{ alert("error", error) }}{% endif %}
 
 <section class="card">

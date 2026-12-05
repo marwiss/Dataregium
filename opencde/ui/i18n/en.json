@@ -608,5 +608,18 @@
   "admin.project.handover.lead": "A closed project is read-only: every member is a viewer. What was handed over to the asset stays handed over if the project is opened again. A project whose retention has ended is deleted under Danger zone; the server never deletes it by itself.",
   "admin.project.handover.reopen_reason": "Reason for opening it again",
   "admin.project.handover.reopen": "Open the project again",
-  "admin.project.no_organisation": "None"
+  "admin.project.no_organisation": "None",
+  "help.admin.overview": "The server at a glance: how many users, projects and clients it has, whether its databases answer, and what happened last. Everything administered is reached from the menu on the left.",
+  "help.admin.users": "Every account on the server. An account sees no projects until it has a role in one, given on the user's page or the project's.",
+  "help.admin.user": "The account, its roles in projects and its sessions. Disabling the account or resetting its password signs the user out everywhere.",
+  "help.admin.user_new": "An account for someone who will sign in here. Leave the password empty and the server makes one that is shown once; give it to the user in a safe way.",
+  "help.admin.projects": "The projects on the server. A project gathers documents, containers, issues and models, and only its members see them.",
+  "help.admin.project": "The project's name, members and roles, the lists for BCF issues, the checks of uploads, the link to an organisation and the AI policy. Each part is saved on its own.",
+  "help.admin.project_new": "A new project has no members, not even you; add them on the project's page once it is made.",
+  "help.admin.client": "An application that signs users in here. Its redirect URIs decide where a sign-in may be sent back to, and revoking its tokens signs everyone out of it.",
+  "help.admin.client_new": "Register an application that may sign users in here. Choose public for an app in the browser or on a computer, and confidential for a server that can keep a secret.",
+  "help.admin.organisation": "An organisation manages buildings and facilities and sets requirements (OIR and AIR) on the containers of the projects linked to it. Its managers set the requirements.",
+  "help.admin.sessions": "Every sign-in right now: the applications' tokens and the browsers' sessions. Revoke a row when a device is lost or a sign-in looks wrong.",
+  "help.web.account": "Your account on this server: change your password, see which applications have access, and sign out of other browsers.",
+  "admin.project.handover.reopen_hint": "The reason is written in each container's journal. After reopening, the roles are as they were before the closing."
 }

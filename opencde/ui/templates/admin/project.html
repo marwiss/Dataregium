@@ -2,6 +2,7 @@
 {% block title %}{{ project.name }} · {{ product }}{% endblock %}
 {% block admin %}
 <h1>{{ project.name }}</h1>
+<p class="muted">{{ t("help.admin.project") }}</p>
 {% if error %}{{ alert("error", error) }}{% endif %}
 
 <section class="card">
@@ -137,7 +138,7 @@
   <form method="post" data-inline action="/admin/projects/{{ project.project_id }}" class="stack">
     <input type="hidden" name="form_token" value="{{ form_token }}">
     <input type="hidden" name="action" value="reopen">
-    {{ textarea_field("reopen_reason", t("admin.project.handover.reopen_reason"), rows=2, maxlength=2000) }}
+    {{ textarea_field("reopen_reason", t("admin.project.handover.reopen_reason"), rows=2, maxlength=2000, hint=t("admin.project.handover.reopen_hint")) }}
     <div class="cluster">{{ button(t("admin.project.handover.reopen"), "secondary") }}</div>
   </form>
   {% endif %}

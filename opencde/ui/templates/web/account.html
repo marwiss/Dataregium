@@ -6,6 +6,7 @@
 {% block body_class %}page--narrow{% endblock %}
 {% block content %}
 <h1>{{ t("account.title") }}</h1>
+<p class="muted">{{ t("help.web.account") }}</p>
 {{ notice_box(notice, notice_kind) }}
 {% if must_change %}{{ alert("warning", t("account.must_change")) }}{% endif %}
 {% if error %}{{ alert("error", error) }}{% endif %}
