@@ -1,5 +1,5 @@
 {
-  "comment": "This file was generated with the assistance of an AI coding tool. The requirements of Lantmäteriet's national information specification Detaljplan 4.1 (2023-10-16) and of its guidance 3.5 (2024-04-16), chapter 7, as the check detaljplan_natspec names them: in our own words, with the level the national geodata platform gives a failure (stop or warning) and whether this server checks it.",
+  "comment": "This file was generated with the assistance of an AI coding tool. The requirements of Lantmäteriet's national information specification Detaljplan 4.1 (2023-10-16) and of its guidance 3.5 (2024-04-16), chapter 7, as the check detaljplan_natspec names them: in our own words, with the level the national geodata platform gives a failure (stop or warning) and whether this server checks it; needs: catalogue marks one checked only where the installation has fetched Boverket's catalogue of plan provisions (opencde geo catalogue).",
   "specification": "Nationell informationsspecifikation Detaljplan",
   "version": "4.1",
   "media_type": "application/vnd.lm.detaljplan.v4+json",
@@ -33,7 +33,7 @@
     {"id": "DP-Krav-0014", "level": "warning", "checked": true, "source": "natspec 4.1, 6; vägledning 3.5, 7.1",
      "sv": "Bestämmelseytor i en plan påbörjad före 2022-01-01 överlappar inte med mindre än 5 m².",
      "en": "Provision areas of a plan begun before 2022-01-01 do not overlap by less than 5 m²."},
-    {"id": "DP-Krav-0017", "level": "warning", "checked": false, "source": "natspec 4.1, 6",
+    {"id": "DP-Krav-0017", "level": "warning", "checked": true, "needs": "catalogue", "source": "natspec 4.1, 6",
      "sv": "Bestämmelseformuleringen stämmer med Boverkets planbestämmelsekatalog.",
      "en": "A provision's wording matches Boverket's catalogue of plan provisions."},
     {"id": "DP-Krav-0018", "level": "stop", "checked": true, "source": "natspec 4.1, 6",

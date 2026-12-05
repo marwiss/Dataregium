@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Annotated
 
 import typer
@@ -38,3 +39,55 @@ def geo_drop(
 
     cli._run(work)
     print("OK      the schema geo is gone")
+
+
+@geo_app.command("catalogue")
+def geo_catalogue(
+    accept_terms: Annotated[
+        bool,
+        typer.Option("--accept-terms", help="Accept Boverket's terms for its open data on plan provisions."),
+    ] = False,
+    file: Annotated[
+        Path | None,
+        typer.Option(
+            "--file", help="Read the release from a file fetched from Boverket's API, instead of fetching it."
+        ),
+    ] = None,
+) -> None:
+    """Fetch Boverket's catalogue of plan provisions from Boverket's API and keep it in this installation, for
+    DP-Krav-0017 of the detailed plans (F255 a). The installation uses the catalogue under Boverket's terms, as their
+    licensee; run it again for a newer release."""
+    from opencde.geo import catalogue
+
+    if not accept_terms:
+        raise cli._fail(f"read Boverket's terms ({catalogue.TERMS}) and give --accept-terms to accept them")
+    if file is not None:
+        data = file.read_bytes()
+    else:
+        import httpx
+
+        try:
+            with httpx.stream("GET", catalogue.URL, timeout=120, follow_redirects=False) as answer:
+                answer.raise_for_status()
+                chunks: list[bytes] = []
+                size = 0
+                for chunk in answer.iter_bytes():
+                    chunks.append(chunk)
+                    size += len(chunk)
+                    if size > catalogue.MAX_BYTES:
+                        raise cli._fail(f"the catalogue is larger than {catalogue.MAX_BYTES} bytes")
+                data = b"".join(chunks)
+        except httpx.HTTPError as exc:
+            raise cli._fail(f"Boverket's API did not answer: {type(exc).__name__}") from None
+    try:
+        found = catalogue.parse(data)
+    except catalogue.CatalogueError as exc:
+        raise cli._fail(str(exc)) from None
+
+    async def work(store, _settings):
+        if store.postgres is None:
+            raise cli._fail("the geodata module lives in PostgreSQL: set OPENCDE_STORE_URL")
+        await catalogue.store(store.postgres, found)
+
+    cli._run(work)
+    print(f"OK      release {found.release} of Boverket's catalogue, {len(found.provisions)} provisions")

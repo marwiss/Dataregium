@@ -215,3 +215,44 @@ def test_a_detailed_plan_is_judged_against_the_national_specification(
     collections = client.get(f"/geo/1.0/projects/{world.project_id}/collections", headers=editor.headers).json()
     names = sorted(c["id"].split(".", 1)[1] for c in collections["collections"])
     assert names == ["detaljplan"] * 3 + ["planbestammelse"] * 3
+
+
+async def _catalogue(settings: Settings, provisions: dict[str, str]) -> None:
+    from opencde.geo import catalogue
+
+    postgres = Postgres(
+        settings.store_url or "", settings.store_password.get_secret_value(), connect_timeout_seconds=10
+    )
+    try:
+        await catalogue.store(postgres, catalogue.Catalogue("20251201", provisions))
+    finally:
+        await postgres.close()
+
+
+def test_a_provisions_wording_is_held_to_the_installations_catalogue(
+    geodata: tuple[TestClient, World, Settings],
+) -> None:
+    """F255 a: with Boverket's catalogue fetched, a provision whose wording is not the catalogue's, or whose reference
+    the catalogue lacks, warns (DP-Krav-0017); the plan still passes."""
+    import json
+
+    from tests.conftest import FIXTURES_DIR
+
+    client, world, settings = geodata
+    manager = login_as(client, world, "manager").headers
+    editor = login_as(client, world, "editor")
+    base = f"/documents/1.0/projects/{world.project_id}"
+    body = {"level": "PIR", "code": "DP", "title": "Detaljplan 4.1", "check": {"kind": "detaljplan_natspec"}}
+    assert client.post(f"{base}/information-requirements", json=body, headers=manager).status_code == 201
+    plan = json.loads((FIXTURES_DIR / "detaljplan_4.1.geojson").read_text(encoding="utf-8"))
+    homes, park = (plan["features"][i]["properties"] for i in (1, 2))
+    asyncio.run(_catalogue(settings, {homes["planbestammelsekatalogreferens"]: "Bostäder", new_id(): "Park"}))
+
+    data = json.dumps(plan, ensure_ascii=False).encode("utf-8")
+    made = {"title": "plan", "file": {"file_name": "plan.geojson", "size_in_bytes": len(data)}}
+    container = client.post(f"{base}/containers", json=made, headers=editor.headers).json()
+    _uploaded(client, editor, container["upload"], data)
+    assert asyncio.run(_read_all(settings)) == 1
+    url = f"{base}/containers/{container['container']['document_id']}/requirements"
+    entry = client.get(url, headers=editor.headers).json()["requirements"][0]
+    assert (entry["status"], entry["detail"]) == ("passed", f"warning: DP-Krav-0017 ({park['objektidentitet']})")

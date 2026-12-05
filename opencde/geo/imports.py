@@ -20,7 +20,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from opencde.geo import detaljplan
+from opencde.geo import catalogue, detaljplan
 from opencde.ids import new_id
 from opencde.logging import get_logger
 from opencde.timeutil import now_iso
@@ -263,7 +263,12 @@ async def _geometries_judged(tx: Tx, natspec: dict[str, Any], named: dict[str, s
     plans, provisions = named.get(detaljplan.PLAN_LAYER), named.get(detaljplan.PROVISION_LAYER)
     if plans is None or provisions is None:
         return findings
-    for row in await tx.run(detaljplan.NATSPEC_SQL, plans, provisions, int(natspec.get("srid") or 3006)):
+    rows = await tx.run(detaljplan.NATSPEC_SQL, plans, provisions, int(natspec.get("srid") or 3006))
+    held = await catalogue.held(tx)
+    natspec["catalogue"] = held[0] if held else None  # DP-Krav-0017 is checked only with the catalogue (F255 a)
+    if held:
+        rows += await tx.run(detaljplan.CATALOGUE_SQL, provisions)
+    for row in rows:
         found = detaljplan.finding(str(row["requirement"]), detaljplan.subject_of(row["id"]))
         if found not in findings and len(findings) < detaljplan.MAX_FINDINGS:
             findings.append(found)

@@ -345,7 +345,12 @@ def _provision(properties: dict[str, Any], place: int, plans: dict[str, tuple[bo
         out.add("DP-0015", subject)
     shown = {key: properties.get(key) for key in ("objektidentitet", "feature:typ", "detaljplan")}
     for _kind, geometry in geometries:
-        row = {**shown, "bestammelseformulering": properties.get("bestammelseformulering"), "paborjadEfter2021": new}
+        row = {
+            **shown,
+            "planbestammelsekatalogreferens": reference.lower() if isinstance(reference, str) else None,
+            "bestammelseformulering": properties.get("bestammelseformulering"),
+            "paborjadEfter2021": new,
+        }
         out.provisions.append((len(out.provisions) + 1, row, json.dumps(geometry)))
 
 
@@ -386,6 +391,18 @@ def read(document: dict[str, Any]) -> Read:
     return out
 
 
+#: DP-Krav-0017 against the installation's copy of Boverket's catalogue (F255 a; ``catalogue.py``), on the
+#: provisions' layer ($1): a provision whose reference is not in the catalogue, or whose wording is not the catalogue's.
+CATALOGUE_SQL = """
+SELECT DISTINCT 'DP-Krav-0017' AS requirement, f.properties->>'objektidentitet' AS id
+FROM geo.features f
+WHERE f.layer_id = $1
+  AND NOT EXISTS (
+      SELECT 1 FROM geo.plan_provisions c
+      WHERE c.id = f.properties->>'planbestammelsekatalogreferens'
+        AND c.wording = f.properties->>'bestammelseformulering'
+  )
+"""
 #: The geometries' checks in PostGIS, in the plans' own projection, on the two layers of one version ($1: plans'
 #: layer, $2: provisions' layer, $3: the projection): each row a requirement and the object it finds.
 NATSPEC_SQL = """

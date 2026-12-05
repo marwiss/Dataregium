@@ -643,7 +643,11 @@ filen. Alternativen ingår i `check` i ett krav, i en containers rad och i en fr
 En detaljplans krav, deras id (`DP-Krav-0002`, `DP-0002`, `BAS-006` …), nivåer (`stop` eller `warning`), ord på
 svenska och engelska och källor står i
 [`opencde/geo/natspec-detaljplan-4.1.json`](../../opencde/geo/natspec-detaljplan-4.1.json); `checked: false` märker
-de som servern ännu inte prövar, som formuleringen mot Boverkets planbestämmelsekatalog. Planens planer och
+de som servern inte prövar, och `needs: "catalogue"` den som den prövar bara där installationen har hämtat Boverkets
+planbestämmelsekatalog: `DP-Krav-0017`, en bestämmelses referens och formulering som katalogen har dem. Operatören
+hämtar den gällande utgåvan från Boverkets API med `opencde geo catalogue --accept-terms`, och godtar då Boverkets
+villkor för installationen, och kör det igen för en nyare; servern frågar aldrig Boverket när den prövar en plan.
+Planens planer och
 bestämmelser blir geodatamodulens lager `detaljplan` och `planbestammelse`, och ett fynd nämner ett objekt med dess
 identitet, aldrig med dess text.
 

@@ -31,7 +31,8 @@ def test_the_shared_list_names_every_requirement_the_check_can_find() -> None:
     named = set(re.findall(r"\b(DP-Krav-[0-9]{4}|DP-[0-9]{4}|BAS-[0-9]{3})\b", source))
     assert named and named <= set(listed), "every id the code names is in the shared list"
     checked = {key for key, r in listed.items() if r["checked"]}
-    assert named - {"DP-Krav-0017"} <= checked and "DP-Krav-0017" not in checked
+    assert named <= checked and "DP-Krav-0017" in named, "the catalogue's requirement too, where it is fetched"
+    assert [key for key, r in listed.items() if r.get("needs")] == ["DP-Krav-0017"]
 
 
 def test_a_delivery_is_recognised_by_its_media_type_in_the_collection() -> None:

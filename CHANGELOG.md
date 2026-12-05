@@ -94,6 +94,9 @@ are in the commit history.
   with a date it is kept until, its published containers go to the project's asset, every member is a viewer
   afterwards, and the asset's organisation reads and downloads what it was handed. The containers and
   `GET /kpl/1.0/projects` say `handover_state`; an administrator may open the project again.
+- `DP-Krav-0017` of the detailed plans is checked where the installation has fetched Boverket's catalogue of plan
+  provisions with `opencde geo catalogue --accept-terms`: a provision's reference and wording must be the catalogue's
+  (a warning). The shared list marks it `needs: "catalogue"`.
 - Searching a project's containers (`search` in the containers' parts): the list takes `q` (text in the title,
   description or information identifier), `state`, `status`, `revision` and `field=name:code`.
 - A container's lock while one person edits it (`lock` in the containers' parts): `PUT` and `DELETE

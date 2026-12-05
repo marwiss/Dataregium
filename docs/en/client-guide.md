@@ -634,7 +634,11 @@ new `check` changes them. A check the server does not offer, or options that do 
 A detailed plan's requirements, their ids (`DP-Krav-0002`, `DP-0002`, `BAS-006` …), levels (`stop` or `warning`),
 words in Swedish and English and sources are in
 [`opencde/geo/natspec-detaljplan-4.1.json`](../../opencde/geo/natspec-detaljplan-4.1.json); `checked: false` marks
-those the server does not check yet, such as the wording against Boverket's catalogue of plan provisions. The plan's
+those the server does not check, and `needs: "catalogue"` the one it checks only where the installation has fetched
+Boverket's catalogue of plan provisions: `DP-Krav-0017`, a provision's reference and wording as the catalogue has them.
+The operator fetches the current release from Boverket's API with `opencde geo catalogue --accept-terms`, accepting
+Boverket's terms for the installation, and runs it again for a newer one; the server never asks Boverket while it
+checks a plan. The plan's
 plans and provisions become the layers `detaljplan` and `planbestammelse` of the geodata module, and a finding names
 an object by its identity, never by its text.
 
