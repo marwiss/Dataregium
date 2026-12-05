@@ -55,7 +55,11 @@ CREATES = (
     "create_spaces",
     "define_type",
     "create_element",
+    "copy_elements",
 )
+#: Catalogue 1.6.0's operations on a library of types, which the core takes from the libraries its host opened. The
+#: server opens none yet (F260), so they are neither tools nor operations a change set may carry here.
+LIBRARY_OPS = ("append_type", "update_type", "lift_type")
 ROOF_SHAPES = ("gable", "hip", "shed", "flat")
 MAX_ROOMS = 200
 #: The kinds of define_type: with material layers, and without (a material at most; doors and windows with their
@@ -705,11 +709,18 @@ TOOLS: tuple[dict[str, Any], ...] = (
 )
 #: The catalogue of ifc-model-ops (ADR 0036): what the copy above does not have is read from it, never copied.
 CATALOGUE: dict[str, Any] = ifc_model_ops.catalogue()
-#: The tools since catalogue 1.1.0, each after the tool the catalogue lists it after.
+#: The tools since catalogue 1.1.0, each after the tool the catalogue lists them after.
 _FROM_CATALOGUE = {
-    "set_classification": "remove_classification",
-    "assign": "set_material",
-    "set_responsible_party": "set_document",
+    "set_classification": ("remove_classification",),
+    "assign": ("set_material",),
+    "set_responsible_party": (
+        "set_document",
+        "change_type",
+        "purge_unused",
+        "rotate_elements",
+        "mirror_elements",
+        "copy_elements",
+    ),
 }
 MAX_PARENTS = int(CATALOGUE["limits"]["max_parents"]["value"])
 DOCUMENT_TEXT = int(CATALOGUE["limits"]["document_text_length"]["value"])  # set_document's texts (catalogue 1.5.0)
@@ -769,8 +780,8 @@ def _with_catalogue(tools: tuple[dict[str, Any], ...]) -> tuple[dict[str, Any], 
             tool = {**tool, "properties": {**tool["properties"], "parents": parents}}
             tool = {**_targets(tool), "description": str(tool["description"]) + _MATERIALS_TEXT}
         out.append(tool)
-        if tool["name"] in _FROM_CATALOGUE:
-            added = _catalogue_tool(_FROM_CATALOGUE[tool["name"]])
+        for name in _FROM_CATALOGUE.get(tool["name"], ()):
+            added = _catalogue_tool(name)
             out.append(_targets(added) if added["name"] == "remove_classification" else added)
     return tuple(out)
 
@@ -2175,6 +2186,43 @@ def build(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[st
                 "deleting needs confirm: true, and only when the person asked for it in this conversation"
             )
         return {"tool": name, "ids": _id_list(cs, a.get("ids")), "confirm": True}
+    if name == "rotate_elements":  # catalogue 1.7.0, as the app checks it
+        op = {
+            "tool": name,
+            "ids": _id_list(cs, a.get("ids")),
+            "angle": _number(a, "angle", required=True, unit="degrees"),
+            "about": _point(a.get("about"), "about"),
+        }
+        rest = math.fmod(op["angle"], 360)
+        if abs(rest) < 1e-9 or abs(abs(rest) - 360) < 1e-9:
+            raise WriteToolError("nothing to turn: angle is a whole turn")
+        return op
+    if name == "mirror_elements":
+        op = {
+            "tool": name,
+            "ids": _id_list(cs, a.get("ids")),
+            "start": _point(a.get("start"), "start"),
+            "end": _point(a.get("end"), "end"),
+        }
+        if math.hypot(op["end"][0] - op["start"][0], op["end"][1] - op["start"][1]) < 0.01:
+            raise WriteToolError("start and end are the same point: give two points of the mirror line")
+        return op
+    if name == "copy_elements":  # dx, dy and dz all 0 is a copy on the original, to be turned or mirrored next
+        return {
+            "tool": name,
+            "ids": _id_list(cs, a.get("ids")),
+            "dx": _number(a, "dx", fallback=0),
+            "dy": _number(a, "dy", fallback=0),
+            "dz": _number(a, "dz", fallback=0),
+        }
+    if name == "change_type":  # catalogue 1.6.0: the core checks that the type is one the elements' class takes
+        return {"tool": name, "ids": _id_list(cs, a.get("ids")), "type": _id_or_ref(cs, a.get("type"), "type")}
+    if name == "purge_unused":
+        if a.get("confirm") is not True:
+            raise WriteToolError(
+                "purging needs confirm: true, and only when the person asked for it in this conversation"
+            )
+        return {"tool": name, "confirm": True}
     if name == "set_site":
         latitude = _number(a, "latitude", required=True, unit="degrees")
         longitude = _number(a, "longitude", required=True, unit="degrees")
@@ -2214,6 +2262,19 @@ def build(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[st
     raise WriteToolError(f"unknown tool {name}")
 
 
+def give_refs(cs: dict[str, Any], op: dict[str, Any]) -> None:
+    """The refs of an operation, counted on from those ``cs`` has given, as the wheel numbers them: create_spaces gets
+    one per listed room and copy_elements one per element given, in their order; the other creates one each."""
+    if op["tool"] in ("create_spaces", "copy_elements"):
+        op["refs"] = []
+        for _item in op["rooms" if op["tool"] == "create_spaces" else "ids"] or []:
+            cs["refs"] += 1
+            op["refs"].append(f"new-{cs['refs']}")
+    elif op["tool"] in CREATES:
+        cs["refs"] += 1
+        op["ref"] = f"new-{cs['refs']}"
+
+
 def call(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[str, Any]:
     """Run one write tool against a change set ``{"ops": [...], "refs": n}``: the operation is checked and appended,
     never applied. Errors are answers, so the model can mend the call."""
@@ -2251,15 +2312,7 @@ def call(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[str
         op = build(cs, name, args)
     except WriteToolError as exc:
         return {"error": str(exc)}
-    # create_spaces gets a ref per listed room, in their order, as the wheel numbers them; the other creates one each.
-    if name == "create_spaces":
-        op["refs"] = []
-        for _room in op["rooms"] or []:
-            cs["refs"] += 1
-            op["refs"].append(f"new-{cs['refs']}")
-    elif name in CREATES:
-        cs["refs"] += 1
-        op["ref"] = f"new-{cs['refs']}"
+    give_refs(cs, op)
     cs["ops"].append(op)
     out: dict[str, Any] = {"ok": True, "step": len(cs["ops"]), "description": describe(op)}
     if op.get("ref"):
@@ -2313,6 +2366,11 @@ _TEXTS = {
     "ai.change.assign.material": " the material {material}",
     "ai.change.transform_elements": "Move {ids} by ({dx}, {dy}, {dz}) m",
     "ai.change.delete_elements": "Delete {ids}",
+    "ai.change.change_type": "Change the type of {ids} to {type}",
+    "ai.change.purge_unused": "Purge unused types, materials, profiles and styles",
+    "ai.change.rotate_elements": "Turn {ids} by {angle}° about ({x}, {y})",
+    "ai.change.mirror_elements": "Mirror {ids} across the line ({x1}, {y1})–({x2}, {y2})",
+    "ai.change.copy_elements": "Copy {ids} by ({dx}, {dy}, {dz}) m",
     "ai.change.set_site": "Site{name}: {lat}, {lon}{elevation}{crs}",
     "ai.change.set_site.elevation": ", height {elevation} m",
     "ai.change.set_site.crs": ", {crs} E {eastings} N {northings}",
@@ -2757,6 +2815,37 @@ def describe(op: dict[str, Any]) -> str:
         )
     if tool == "delete_elements":
         return _t("ai.change.delete_elements", ids=_ids_text(op.get("ids")))
+    if tool == "change_type":
+        return _t("ai.change.change_type", ids=_ids_text(op.get("ids")), type=_fmt(op["type"]))
+    if tool == "purge_unused":
+        return _t("ai.change.purge_unused")
+    if tool == "rotate_elements":
+        about = op["about"]
+        return _t(
+            "ai.change.rotate_elements",
+            ids=_ids_text(op.get("ids")),
+            angle=_fmt(op["angle"]),
+            x=_fmt(about[0]),
+            y=_fmt(about[1]),
+        )
+    if tool == "mirror_elements":
+        start, end = op["start"], op["end"]
+        return _t(
+            "ai.change.mirror_elements",
+            ids=_ids_text(op.get("ids")),
+            x1=_fmt(start[0]),
+            y1=_fmt(start[1]),
+            x2=_fmt(end[0]),
+            y2=_fmt(end[1]),
+        )
+    if tool == "copy_elements":
+        return _t(
+            "ai.change.copy_elements",
+            ids=_ids_text(op.get("ids")),
+            dx=_fmt(op["dx"]),
+            dy=_fmt(op["dy"]),
+            dz=_fmt(op["dz"]),
+        )
     if tool == "set_document":
         document = op.get("identification") or op.get("name") or op.get("location") or ""
         key = "ai.change.set_document.remove" if op.get("remove") else "ai.change.set_document"

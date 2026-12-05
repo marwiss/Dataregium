@@ -624,18 +624,21 @@ verktyg som `tool` och har verktygets argument bredvid sig, längder i meter: `c
 `create_wall`, `create_slab`, `create_roof`, `create_opening`, `create_element`, `create_spaces`, `set_properties`,
 `set_classification` (med `parents`, klasserna ovanför klassen, och `materials`, namnen på modellens material som
 också klassas, bredvid `ids` eller i stället), `remove_classification` (också med `materials`), `assign`, `set_material`,
-`edit_element`, `transform_elements`, `delete_elements`, `set_site`, `set_responsible_party` och `set_document`
+`edit_element`, `transform_elements`, `delete_elements`, `set_site`, `set_responsible_party`, `set_document`
 (element som hänvisas till ett dokument utanför modellen, som detaljplanen en tomt ligger i; servern följer aldrig
-dess `location`): operationerna i
-katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.5.0), som kapabiliteterna listar som
-`ifc_changes.ops_tools`. Servern
+dess `location`), `change_type` (element som får en annan typ av sin klass), `purge_unused` (typer, material och
+profiler som inget använder tas bort, med `confirm`), `rotate_elements`, `mirror_elements` och `copy_elements` (varje
+kopia får en ref, i den ordning elementen anges): operationerna i
+katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.7.0), som kapabiliteterna listar som
+`ifc_changes.ops_tools`. Katalogens operationer på ett typbibliotek (`append_type`, `update_type` och `lift_type`)
+är inte med: servern öppnar inga bibliotek än. Servern
 prövar först varje operation som skrivverktygen prövar ett anrop, i ordning: verktyget ska göra den, inom sina
 gränser (id, rum, längder, hörn, texter), och varje fält ska ha det värde verktyget ger det, eller null för dess
 standardvärde; annars vägras ändringssetet med 400, med steget utpekat. Den kör
 dem med kärnan i ifc-model-ops, samma kod som appen kör, ett låst beroende (ADR 0036), så att samma operationer ger samma modell i appen och
 på servern, i filens enhet, med den som föreslog och servern i de ägarhistoriker som IfcOpenShell gör. Det som typ-,
 vägg-, bjälklags-, tak-, öppnings- och elementoperationerna skapar heter `new-1`, `new-2` … i deras ordning, och så
-gör varje rum som `create_spaces` listar. En operation anger ett element eller en typ med dess GlobalId, med dess
+gör varje rum som `create_spaces` listar och varje kopia som `copy_elements` gör. En operation anger ett element eller en typ med dess GlobalId, med dess
 STEP-id bara där inget GlobalId når det, eller med en sådan ref, och en våning med dess namn. Ett ändringsset med
 `changeset_id` (högst 200 tecken) får de GlobalId som dess operationer gör härledda ur det, så som ifc-model-ops
 `derived_global_id` ger dem, så att appens förhandsvisning och serverns prövning ger ett element samma GlobalId; ett

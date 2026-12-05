@@ -622,14 +622,19 @@ its tool as `tool` and holds the tool's arguments beside it, lengths in metres: 
 `set_properties`, `set_classification` (with `parents`, the classes above the class, and `materials`, the names of
 the model's materials it also classes, beside `ids` or instead), `remove_classification` (also with `materials`),
 `assign`, `set_material`, `edit_element`, `transform_elements`, `delete_elements`, `set_site`,
-`set_responsible_party` and `set_document` (elements referred to a document outside the model, such as the detailed
-plan a site lies in; the server never follows its `location`): the operations of the catalogue of [ifc-model-ops](https://github.com/marwiss/ifc-model-ops)
-(1.5.0), which the capabilities list as `ifc_changes.ops_tools`. The server first checks each operation as the write tools check a call, in order:
+`set_responsible_party`, `set_document` (elements referred to a document outside the model, such as the detailed
+plan a site lies in; the server never follows its `location`), `change_type` (elements given another type of their
+class), `purge_unused` (types, materials and profiles that nothing uses removed, with `confirm`),
+`rotate_elements`, `mirror_elements` and `copy_elements` (each copy named by a ref, in the order the elements are
+given): the operations of the catalogue of [ifc-model-ops](https://github.com/marwiss/ifc-model-ops)
+(1.7.0), which the capabilities list as `ifc_changes.ops_tools`. The catalogue's operations on a library of types
+(`append_type`, `update_type` and `lift_type`) are not among them: the server opens no libraries yet. The server first checks each operation as the write tools check a call, in order:
 the tool must make it, within its limits (ids, rooms, lengths, corners, texts), and each field must hold the value
 the tool gives it, or null for its default; otherwise the change set is refused with 400, naming the step. It runs them with the core of ifc-model-ops, the code the app runs too, a locked dependency (ADR 0036), so that the same
 operations give the same model in the app and on the server, in the file's unit, with the proposer and the server in
 the owner histories that IfcOpenShell makes. What the type, wall, slab, roof, opening and element operations create
-is named `new-1`, `new-2` … in their order, and so is each room that `create_spaces` lists. An operation names an
+is named `new-1`, `new-2` … in their order, and so is each room that `create_spaces` lists and each copy that
+`copy_elements` makes. An operation names an
 element or a type by its GlobalId, by its STEP id only where no GlobalId reaches it, or by such a ref, and a storey
 by its name. A change set with `changeset_id` (at most 200 characters) gets the GlobalIds its operations make
 derived from it, as ifc-model-ops's `derived_global_id` gives them, so that the app's preview and the server's trial

@@ -49,7 +49,9 @@ KEY = rf"^(#[0-9]+|[0-9A-Za-z_$]{{22}}(/({PATH[1:-1]})?)?)\.[A-Z][A-Za-z0-9]*$"
 
 # The write tools whose operations a change set carries: the operations of ifc-model-ops's catalogue, in its order
 # (ADR 0036); ``manage_changeset`` is the app's.
-OPS_TOOLS: tuple[str, ...] = tuple(str(op["name"]) for op in write_tools.CATALOGUE["operations"])
+OPS_TOOLS: tuple[str, ...] = tuple(
+    str(op["name"]) for op in write_tools.CATALOGUE["operations"] if op["name"] not in write_tools.LIBRARY_OPS
+)
 Tool = Literal[OPS_TOOLS]  # ty: ignore[invalid-type-form]
 
 
@@ -287,14 +289,7 @@ def take_ops(cs: dict[str, Any], ops: list[Any]) -> None:
         # A field left null is one not given: the wheel reads it as the tool's default.
         if any(value is not None and (key not in built or built[key] != value) for key, value in given.items()):
             raise OpRefused(index, f"step {step} ({name}) holds a field or a value the write tool would not give it")
-        if name == "create_spaces":
-            built["refs"] = []
-            for _room in built.get("rooms") or []:
-                cs["refs"] += 1
-                built["refs"].append(f"new-{cs['refs']}")
-        elif name in write_tools.CREATES:
-            cs["refs"] += 1
-            built["ref"] = f"new-{cs['refs']}"
+        write_tools.give_refs(cs, built)
         cs["ops"].append(built)
 
 

@@ -91,6 +91,11 @@ def test_capabilities_document_has_the_agreed_shape_and_no_secrets(client: TestC
         "set_site",
         "set_responsible_party",
         "set_document",
+        "change_type",
+        "purge_unused",
+        "rotate_elements",
+        "mirror_elements",
+        "copy_elements",
     ]
     assert extensions["project_administration"] == {
         "enabled": True,

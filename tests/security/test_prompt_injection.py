@@ -1386,6 +1386,11 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "description": None,
         "remove": None,
     },
+    "change_type": {"ids": [WALL_A], "type": "2O2Fr$t4X7Zf8NOew3FLOH"},
+    "purge_unused": {"confirm": True},
+    "rotate_elements": {"ids": [WALL_A], "angle": 90, "about": [0, 0]},
+    "mirror_elements": {"ids": [WALL_A], "start": [0, 5], "end": [12, 5]},
+    "copy_elements": {"ids": [WALL_A], "dx": 3, "dy": None, "dz": None},
     "manage_changeset": {"action": "list"},
     "change_attribute": {
         "guid": WALL_A,

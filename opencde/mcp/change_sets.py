@@ -74,6 +74,11 @@ TITLES = {
     "set_site": "Place the model on earth",
     "set_responsible_party": "Name the responsible party",
     "set_document": "Refer elements to a document",
+    "change_type": "Give elements another type",
+    "purge_unused": "Purge what nothing uses",
+    "rotate_elements": "Turn elements",
+    "mirror_elements": "Mirror elements",
+    "copy_elements": "Copy elements",
     "manage_changeset": "List or mend the change set",
 }
 

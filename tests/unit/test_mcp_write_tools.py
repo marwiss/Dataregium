@@ -898,9 +898,14 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
         "set_site",
         "set_responsible_party",
         "set_document",
+        "change_type",
+        "purge_unused",
+        "rotate_elements",
+        "mirror_elements",
+        "copy_elements",
         "manage_changeset",
     ]
-    assert write_tools.CREATES[-2:] == ("define_type", "create_element"), "the new tools that hand out a ref"
+    assert write_tools.CREATES[-3:] == ("define_type", "create_element", "copy_elements"), "the tools with refs"
     assert list(write_tools.tool("create_wall")["properties"]) == [
         "storey", "start", "end", "thickness", "height", "name", "type", "partition", "load_bearing", "status"
     ]  # fmt: skip
@@ -1027,23 +1032,15 @@ def test_the_catalogue_s_examples_are_what_the_tools_build() -> None:
     set (its conventions): each tool call builds the step the example gives, so that a drift from the app shows here
     (ADR 0036)."""
     cs: dict[str, Any] = {"ops": [], "refs": 0}
-    for operation in write_tools.CATALOGUE["operations"]:
+    operations = [op for op in write_tools.CATALOGUE["operations"] if op["name"] not in write_tools.LIBRARY_OPS]
+    for operation in operations:
         for example in operation["examples"]:
             name = operation["name"]
             built = write_tools.build(cs, name, copy.deepcopy(example["tool"]))
             assert built == example["operation"], name
-            if name == "create_spaces":
-                built["refs"] = []
-                for _room in built.get("rooms") or []:
-                    cs["refs"] += 1
-                    built["refs"].append(f"new-{cs['refs']}")
-            elif name in write_tools.CREATES:
-                cs["refs"] += 1
-                built["ref"] = f"new-{cs['refs']}"
+            write_tools.give_refs(cs, built)
             cs["ops"].append(built)
-    assert [tool["name"] for tool in write_tools.TOOLS[:-1]] == [
-        op["name"] for op in write_tools.CATALOGUE["operations"]
-    ]
+    assert [tool["name"] for tool in write_tools.TOOLS[:-1]] == [op["name"] for op in operations]
 
 
 def test_a_classification_names_materials_beside_or_instead_of_ids() -> None:
@@ -1088,3 +1085,21 @@ def test_a_document_reference_is_checked_as_the_catalogue_says() -> None:
         with pytest.raises(write_tools.WriteToolError) as refused:
             write_tools.build(cs, "set_document", {**base, **wrong})
         assert "example.org" not in str(refused.value) and "aaaa" not in str(refused.value)
+
+
+def test_turning_mirroring_and_purging_are_checked_as_the_app_checks_them() -> None:
+    """Catalogue 1.7.0, as the app's build: a whole turn and a mirror line of one point are refused, a copy may lie on
+    its original, purging needs confirm, and the operations on libraries are no tools here (F260)."""
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+    for angle in (0, 360, -720):
+        with pytest.raises(write_tools.WriteToolError, match="whole turn"):
+            write_tools.build(cs, "rotate_elements", {"ids": [12], "angle": angle, "about": [0, 0]})
+    with pytest.raises(write_tools.WriteToolError, match="same point"):
+        write_tools.build(cs, "mirror_elements", {"ids": [12], "start": [1, 1], "end": [1.001, 1]})
+    with pytest.raises(write_tools.WriteToolError, match="confirm"):
+        write_tools.build(cs, "purge_unused", {"confirm": None})
+    on_itself = write_tools.call(cs, "copy_elements", {"ids": [12, 13], "dx": None, "dy": None, "dz": None})
+    assert on_itself["refs"] == ["new-1", "new-2"] and cs["ops"][0]["dx"] == 0
+    assert write_tools.describe(cs["ops"][0]) == "Copy 12, 13 by (0, 0, 0) m"
+    for name in write_tools.LIBRARY_OPS:
+        assert not write_tools.has(name)

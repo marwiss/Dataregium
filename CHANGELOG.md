@@ -7,6 +7,12 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
+## Unreleased
+
+- ifc-model-ops 1.11.0 (catalogue 1.7.0): the new operations `change_type`, `purge_unused`, `rotate_elements`,
+  `mirror_elements` and `copy_elements`, in a change set's `ops` and as MCP write tools. Each copy gets a ref, in the
+  order the elements are given. The operations on a library of types are not taken yet.
+
 ## 0.5.0 — 2026-12-05
 
 - Control plans (F228 a): two project roles, `commenter`, who reads the project and comments, and `performer`, who is
