@@ -720,6 +720,7 @@ _FROM_CATALOGUE = {
         "rotate_elements",
         "mirror_elements",
         "copy_elements",
+        "edit_fill_type",
     ),
 }
 MAX_PARENTS = int(CATALOGUE["limits"]["max_parents"]["value"])
@@ -1683,6 +1684,44 @@ def _document_op(cs: dict[str, Any], a: dict[str, Any]) -> dict[str, Any]:
     return op
 
 
+#: edit_fill_type's lengths and their bounds in metres (catalogue 1.8.0), in the app's order.
+_FILL_LENGTHS = (
+    ("lining_depth", 0.05, 2),
+    ("lining_thickness", 0.01, 0.5),
+    ("frame_depth", 0.01, 0.5),
+    ("width", 0.3, 20),
+    ("height", 0.3, 20),
+)
+
+
+def _fill_type_op(cs: dict[str, Any], a: dict[str, Any]) -> dict[str, Any]:
+    """The operation edit_fill_type (catalogue 1.8.0), as the app checks it: a door type's operation or a window
+    type's partitioning, not both, and the lengths within their bounds; what is not given is left out, and at least
+    one change."""
+    op: dict[str, Any] = {"tool": "edit_fill_type", "type": _id_or_ref(cs, a.get("type"), "type")}
+    if _given(a.get("operation")) and _given(a.get("partitioning")):
+        raise WriteToolError("give operation for a door type or partitioning for a window type, not both")
+    for key, values in (("operation", DOOR_OPERATIONS), ("partitioning", WINDOW_PARTITIONS)):
+        if not _given(a.get(key)):
+            continue
+        value = _SPACES_OR_HYPHENS.sub("_", _trim(_string(a[key])).upper())
+        if value not in values:
+            raise WriteToolError(f"{key} must be {_either(values)}")
+        op[key] = value
+    for key, low, high in _FILL_LENGTHS:
+        value = _number(a, key, positive=True)
+        if value is None:
+            continue
+        if value < low or value > high:
+            raise WriteToolError(f"{key} must be {_fmt(low)} to {_fmt(high)} m")
+        op[key] = value
+    if len(op) < 3:
+        raise WriteToolError(
+            "nothing to change: give operation or partitioning, lining_depth, lining_thickness or frame_depth"
+        )
+    return op
+
+
 def _party_op(a: dict[str, Any], *, person: bool = False) -> dict[str, Any]:
     """The operation set_responsible_party, checked, in the shape the wheel reads (recommendation 8 of the study of
     the IFC and BCF guidelines): organization required, role a value of ROLES or null, user_role only with
@@ -2217,6 +2256,8 @@ def build(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[st
         }
     if name == "change_type":  # catalogue 1.6.0: the core checks that the type is one the elements' class takes
         return {"tool": name, "ids": _id_list(cs, a.get("ids")), "type": _id_or_ref(cs, a.get("type"), "type")}
+    if name == "edit_fill_type":
+        return _fill_type_op(cs, a)
     if name == "purge_unused":
         if a.get("confirm") is not True:
             raise WriteToolError(
@@ -2371,6 +2412,12 @@ _TEXTS = {
     "ai.change.rotate_elements": "Turn {ids} by {angle}° about ({x}, {y})",
     "ai.change.mirror_elements": "Mirror {ids} across the line ({x1}, {y1})–({x2}, {y2})",
     "ai.change.copy_elements": "Copy {ids} by ({dx}, {dy}, {dz}) m",
+    "ai.change.edit_fill_type": "Change the lining and panels of the type {type}: {changes}",
+    "ai.change.edit_fill_type.lining_depth": "lining depth {value} m",
+    "ai.change.edit_fill_type.lining_thickness": "lining thickness {value} m",
+    "ai.change.edit_fill_type.frame_depth": "panel depth {value} m",
+    "ai.change.edit_fill_type.width": "width {value} m",
+    "ai.change.edit_fill_type.height": "height {value} m",
     "ai.change.set_site": "Site{name}: {lat}, {lon}{elevation}{crs}",
     "ai.change.set_site.elevation": ", height {elevation} m",
     "ai.change.set_site.crs": ", {crs} E {eastings} N {northings}",
@@ -2815,6 +2862,14 @@ def describe(op: dict[str, Any]) -> str:
         )
     if tool == "delete_elements":
         return _t("ai.change.delete_elements", ids=_ids_text(op.get("ids")))
+    if tool == "edit_fill_type":
+        parts = [op[key] for key in ("operation", "partitioning") if op.get(key)]
+        parts += [
+            _t(f"ai.change.edit_fill_type.{key}", value=_fmt(op[key]))
+            for key, _low, _high in _FILL_LENGTHS
+            if key in op
+        ]
+        return _t("ai.change.edit_fill_type", type=_fmt(op["type"]), changes=", ".join(parts))
     if tool == "change_type":
         return _t("ai.change.change_type", ids=_ids_text(op.get("ids")), type=_fmt(op["type"]))
     if tool == "purge_unused":

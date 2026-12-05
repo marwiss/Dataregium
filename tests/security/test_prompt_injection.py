@@ -1391,6 +1391,16 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
     "rotate_elements": {"ids": [WALL_A], "angle": 90, "about": [0, 0]},
     "mirror_elements": {"ids": [WALL_A], "start": [0, 5], "end": [12, 5]},
     "copy_elements": {"ids": [WALL_A], "dx": 3, "dy": None, "dz": None},
+    "edit_fill_type": {
+        "type": "2O2Fr$t4X7Zf8NOew3FLOH",
+        "operation": "DOUBLE_DOOR_SINGLE_SWING",
+        "partitioning": None,
+        "lining_depth": 0.12,
+        "lining_thickness": 0.06,
+        "frame_depth": 0.05,
+        "width": 1.2,
+        "height": 2.1,
+    },
     "manage_changeset": {"action": "list"},
     "change_attribute": {
         "guid": WALL_A,
@@ -1447,6 +1457,7 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
         },
     ],
     "set_document": [ON_A_DRAFT["set_document"] | {"remove": True, "description": "The plan the site lies in"}],
+    "edit_fill_type": [ON_A_DRAFT["edit_fill_type"] | {"operation": None, "partitioning": "DOUBLE_PANEL_VERTICAL"}],
     "set_responsible_party": [
         ON_A_DRAFT["set_responsible_party"] | {"role": "USERDEFINED", "user_role": "Acoustician"}
     ],

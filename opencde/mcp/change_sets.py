@@ -79,6 +79,7 @@ TITLES = {
     "rotate_elements": "Turn elements",
     "mirror_elements": "Mirror elements",
     "copy_elements": "Copy elements",
+    "edit_fill_type": "Change a door or window type",
     "manage_changeset": "List or mend the change set",
 }
 

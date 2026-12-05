@@ -625,9 +625,9 @@ the model's materials it also classes, beside `ids` or instead), `remove_classif
 `set_responsible_party`, `set_document` (elements referred to a document outside the model, such as the detailed
 plan a site lies in; the server never follows its `location`), `change_type` (elements given another type of their
 class), `purge_unused` (types, materials and profiles that nothing uses removed, with `confirm`),
-`rotate_elements`, `mirror_elements` and `copy_elements` (each copy named by a ref, in the order the elements are
-given): the operations of the catalogue of [ifc-model-ops](https://github.com/marwiss/ifc-model-ops)
-(1.7.0), which the capabilities list as `ifc_changes.ops_tools`. The catalogue's operations on a library of types
+`rotate_elements`, `mirror_elements`, `copy_elements` (each copy named by a ref, in the order the elements are
+given) and `edit_fill_type` (a door or window type's lining and panels changed in place): the operations of the catalogue of [ifc-model-ops](https://github.com/marwiss/ifc-model-ops)
+(1.8.0), which the capabilities list as `ifc_changes.ops_tools`. The catalogue's operations on a library of types
 (`append_type`, `update_type` and `lift_type`) are not among them: the server opens no libraries yet. The server first checks each operation as the write tools check a call, in order:
 the tool must make it, within its limits (ids, rooms, lengths, corners, texts), and each field must hold the value
 the tool gives it, or null for its default; otherwise the change set is refused with 400, naming the step. It runs them with the core of ifc-model-ops, the code the app runs too, a locked dependency (ADR 0036), so that the same

@@ -1152,8 +1152,9 @@ def test_a_change_set_s_id_derives_its_global_ids_and_refuses_a_second_run() -> 
 
 
 def test_elements_are_copied_turned_and_mirrored_on_the_server() -> None:
-    """Catalogue 1.7.0 on the server's IfcOpenShell: copy_elements gives each element a ref to its copy, which
-    rotate_elements and mirror_elements then change in place, and purge_unused runs too. An operation on a library is
+    """Catalogues 1.7.0 and 1.8.0 on the server's IfcOpenShell: copy_elements gives each element a ref to its copy,
+    which rotate_elements and mirror_elements then change in place, purge_unused runs too, and edit_fill_type changes a
+    door type. An operation on a library is
     refused, since the server opens none (F260)."""
     model = new_model()
     cs: dict[str, Any] = {"ops": [], "refs": 0}
@@ -1168,11 +1169,20 @@ def test_elements_are_copied_turned_and_mirrored_on_the_server() -> None:
             {"tool": "purge_unused", "confirm": True},
         ],
     )
-    assert cs["ops"][2]["refs"] == ["new-2"] and cs["refs"] == 2
+    door = [
+        {"tool": "define_type", "kind": "door", "name": "D1"},
+        {"tool": "create_opening", "wall_id": "new-1", "offset": 1, "width": 0.9, "height": 2.1, "fill": "door",
+         "type": "new-3"},
+        {"tool": "edit_fill_type", "type": "new-3", "operation": "DOUBLE_DOOR_SINGLE_SWING", "lining_depth": 0.12},
+    ]  # fmt: skip
+    take_ops(cs, door)
+    assert cs["ops"][2]["refs"] == ["new-2"] and cs["refs"] == 4, "the copy, the door type and its door"
     answer = run(model, cs["ops"], proposer="anna")
     assert answer["failed"] is None, answer
     original, copied = (model.by_guid(answer["created"][ref]) for ref in ("new-1", "new-2"))
     assert original.GlobalId != copied.GlobalId and len(model.by_type("IfcWall")) == 2
+    (door_type,) = model.by_type("IfcDoorType")
+    assert door_type.OperationType == "DOUBLE_DOOR_SINGLE_SWING", "edit_fill_type changes the type in place"
     library = {"tool": "append_type", "library": "Typbibliotek", "type": "YV-01"}
     with pytest.raises(OpRefused, match="names no write tool"):
         take_ops({"ops": [], "refs": 0}, [library])

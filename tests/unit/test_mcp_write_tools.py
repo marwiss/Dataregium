@@ -903,6 +903,7 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
         "rotate_elements",
         "mirror_elements",
         "copy_elements",
+        "edit_fill_type",
         "manage_changeset",
     ]
     assert write_tools.CREATES[-3:] == ("define_type", "create_element", "copy_elements"), "the tools with refs"
@@ -1103,3 +1104,21 @@ def test_turning_mirroring_and_purging_are_checked_as_the_app_checks_them() -> N
     assert write_tools.describe(cs["ops"][0]) == "Copy 12, 13 by (0, 0, 0) m"
     for name in write_tools.LIBRARY_OPS:
         assert not write_tools.has(name)
+
+
+def test_a_door_or_window_type_is_changed_as_the_app_checks_it() -> None:
+    """Catalogue 1.8.0's edit_fill_type, as the app's build: operation or partitioning, not both, written as IFC
+    writes them; each length within its bounds; what is not given left out; and at least one change."""
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+    step = write_tools.build(cs, "edit_fill_type", {"type": 12, "partitioning": "double panel-vertical", "width": None})
+    assert step == {"tool": "edit_fill_type", "type": 12, "partitioning": "DOUBLE_PANEL_VERTICAL"}
+    assert write_tools.describe(step) == "Change the lining and panels of the type 12: DOUBLE_PANEL_VERTICAL"
+    for wrong, said in (
+        ({"operation": "SINGLE_SWING_LEFT", "partitioning": "SINGLE_PANEL"}, "not both"),
+        ({"operation": "REVOLVING"}, "operation must be"),
+        ({"lining_depth": 0.01}, "lining_depth must be 0.05 to 2 m"),
+        ({"frame_depth": 0.6}, "frame_depth must be 0.01 to 0.5 m"),
+        ({}, "nothing to change"),
+    ):
+        with pytest.raises(write_tools.WriteToolError, match=said):
+            write_tools.build(cs, "edit_fill_type", {"type": 12, **wrong})

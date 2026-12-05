@@ -143,7 +143,7 @@ ifc-three-way-merge-speedups = [
     { url = "https://github.com/marwiss/ifc-three-way-merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-win_amd64.whl", marker = "sys_platform == 'win32' and platform_machine == 'AMD64'" },
     { url = "https://github.com/marwiss/ifc-three-way-merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-macosx_10_12_universal2.macosx_10_12_x86_64.macosx_11_0_arm64.whl", marker = "sys_platform == 'darwin'" },
 ]
-ifc-model-ops = { git = "https://github.com/marwiss/ifc-model-ops", rev = "v1.11.0" }
+ifc-model-ops = { git = "https://github.com/marwiss/ifc-model-ops", rev = "v1.12.0" }
 
 # ---------------------------------------------------------------------------
 # Tooling. Line length 120 and ruff format follow IfcOpenShell's conventions so

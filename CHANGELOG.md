@@ -12,6 +12,8 @@ are in the commit history.
 - ifc-model-ops 1.11.0 (catalogue 1.7.0): the new operations `change_type`, `purge_unused`, `rotate_elements`,
   `mirror_elements` and `copy_elements`, in a change set's `ops` and as MCP write tools. Each copy gets a ref, in the
   order the elements are given. The operations on a library of types are not taken yet.
+- ifc-model-ops 1.12.0 (catalogue 1.8.0): the new operation `edit_fill_type` changes a door or window type's
+  lining and panels in place, and its doors and windows with it.
 
 ## 0.5.0 — 2026-12-05
 

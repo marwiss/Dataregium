@@ -627,9 +627,10 @@ också klassas, bredvid `ids` eller i stället), `remove_classification` (också
 `edit_element`, `transform_elements`, `delete_elements`, `set_site`, `set_responsible_party`, `set_document`
 (element som hänvisas till ett dokument utanför modellen, som detaljplanen en tomt ligger i; servern följer aldrig
 dess `location`), `change_type` (element som får en annan typ av sin klass), `purge_unused` (typer, material och
-profiler som inget använder tas bort, med `confirm`), `rotate_elements`, `mirror_elements` och `copy_elements` (varje
-kopia får en ref, i den ordning elementen anges): operationerna i
-katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.7.0), som kapabiliteterna listar som
+profiler som inget använder tas bort, med `confirm`), `rotate_elements`, `mirror_elements`, `copy_elements` (varje
+kopia får en ref, i den ordning elementen anges) och `edit_fill_type` (en dörr- eller fönstertyps karm och bågar
+ändras på plats): operationerna i
+katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.8.0), som kapabiliteterna listar som
 `ifc_changes.ops_tools`. Katalogens operationer på ett typbibliotek (`append_type`, `update_type` och `lift_type`)
 är inte med: servern öppnar inga bibliotek än. Servern
 prövar först varje operation som skrivverktygen prövar ett anrop, i ordning: verktyget ska göra den, inom sina
