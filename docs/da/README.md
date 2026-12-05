@@ -64,6 +64,28 @@ Geodatamodulet (`geo` i `OPENCDE_MODULES`) leverer GeoPackage- og GeoJSON-filer
 som OGC API – Features og Tiles, på niveau 1 og 2. Niveau 1 og 2 holder alt i
 PostgreSQL.
 
+## Bygningsmodeller og BIM
+
+En bygningsmodel uploades som IFC. På niveau 2 kontrolleres hver upload mod
+IFC-skemaet, buildingSMARTs regler og projektets IDS-krav, og serveren sammenligner
+versioner, laver kollisionstest og viser rummene. Ændringer kommer som ændringssæt,
+fra et menneske, fra Dataspatium eller fra en AI gennem MCP, og prøves, godkendes af
+en projektansvarlig og flettes med det, der er kommet imellem; hver version af en
+IFC-fil er et commit i projektets git-repo. Sager om modellen går gennem BCF, med
+visninger, der udpeger bygningsdelene. På niveau 3 bliver modellen en tabsfri graf
+til forespørgsler og geometri.
+
+## Digitale planer
+
+En digital detaljplan efter Lantmäteriets nationale specifikation Detaljplan 4.1
+indlæses som to kortlag, planen og bestemmelserne, og prøves mod specifikationens
+krav, både attributterne og geometrierne; en fejl, der ville stoppe leverancen til
+den nationale geodataplatform, afviser kravet, og bestemmelsernes formulering
+prøves mod Boverkets katalog over planbestemmelser, hvor installationen har hentet
+det. En digital kommuneplan (översiktsplan) gemmes som et dokument og åbnes i
+Dataspatium. Lag i GeoPackage og GeoJSON bliver til OGC API – Features og
+vektorfliser, og et projekts kortlag kan samles i en informationsmodel.
+
 ## Informationscontainere
 
 Hvert dokument er også en informationscontainer i ISO 19650's forstand: en
@@ -123,13 +145,11 @@ administrator sletter en konto under `/admin/users`. Sårbarheder rapporteres ef
 - [CHANGELOG.md](../../CHANGELOG.md) og de specifikationsversioner, serveren
   afprøves mod, i [spec/SOURCES.md](../../spec/SOURCES.md).
 
-## Fejl og forslag
+## Bidrag og licens
 
 Rapportér fejl og ønsker som *Issues* på GitHub, med serverens version
 (`/healthz`), klienten og `X-Request-ID` for kaldet, der fejlede. Vedhæft ingen
 personoplysninger eller hemmeligheder. Se [CONTRIBUTING.md](../../CONTRIBUTING.md).
-
-## Udvikling og licens
 
 ```sh
 uv sync

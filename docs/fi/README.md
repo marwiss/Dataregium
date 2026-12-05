@@ -66,6 +66,29 @@ Paikkatietomoduuli (`geo` asetuksessa `OPENCDE_MODULES`) tarjoaa GeoPackage- ja
 GeoJSON-tiedostot OGC API – Features- ja Tiles-muodossa tasoilla 1 ja 2. Tasot 1 ja
 2 pitävät kaiken PostgreSQL:ssä.
 
+## Rakennusmallit ja BIM
+
+Rakennusmalli ladataan IFC-muodossa. Tasolla 2 jokainen lataus tarkastetaan
+IFC-skeemaa, buildingSMARTin sääntöjä ja hankkeen IDS-vaatimuksia vasten, ja
+palvelin vertailee versioita, tekee törmäystarkastelun ja näyttää tilat. Muutokset
+tulevat muutosjoukkoina ihmiseltä, Dataspatiumista tai tekoälyltä MCP:n kautta, ja
+ne kokeillaan, hankkeen vastuuhenkilö hyväksyy ne ja ne yhdistetään väliin tulleisiin
+muutoksiin; jokainen IFC-tiedoston versio on commit hankkeen git-repossa. Mallia
+koskevat asiat kulkevat BCF:n kautta, näkymin jotka osoittavat rakennusosat. Tasolla
+3 mallista tulee häviötön graafi kyselyjä ja geometriaa varten.
+
+## Digitaaliset kaavat
+
+Lantmäterietin kansallisen määrittelyn Detaljplan 4.1 mukainen digitaalinen
+asemakaava luetaan kahdeksi karttatasoksi, kaavaksi ja määräyksiksi, ja tarkastetaan
+määrittelyn vaatimuksia vasten, sekä ominaisuustiedot että geometriat; virhe, joka
+pysäyttäisi toimituksen kansalliselle paikkatietoalustalle, hylkää vaatimuksen, ja
+määräysten sanamuoto tarkastetaan Boverketin kaavamääräysluetteloa vasten, kun
+asennus on hakenut sen. Digitaalinen yleiskaava (översiktsplan) tallennetaan
+asiakirjana ja avataan Dataspatiumissa. GeoPackage- ja GeoJSON-tasoista tulee OGC
+API – Features -kohteita ja vektoritiiliä, ja hankkeen karttatasot voi koota
+tietomalliksi.
+
 ## Tietosäiliöt
 
 Jokainen asiakirja on myös tietosäiliö ISO 19650:n tarkoittamassa mielessä:
@@ -125,13 +148,11 @@ sivulla `/admin/users`. Haavoittuvuudet ilmoitetaan [SECURITY.md](../../SECURITY
 - [CHANGELOG.md](../../CHANGELOG.md) ja määrittelyversiot, joita vasten palvelin
   testataan, tiedostossa [spec/SOURCES.md](../../spec/SOURCES.md).
 
-## Virheet ja ehdotukset
+## Osallistuminen ja lisenssi
 
 Ilmoita virheet ja toiveet *Issues*-osiossa GitHubissa, palvelimen version
 (`/healthz`), asiakkaan ja epäonnistuneen kutsun `X-Request-ID`:n kanssa. Älä liitä
 henkilötietoja tai salaisuuksia. Katso [CONTRIBUTING.md](../../CONTRIBUTING.md).
-
-## Kehitys ja lisenssi
 
 ```sh
 uv sync

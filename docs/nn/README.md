@@ -64,6 +64,29 @@ Geodatamodulen (`geo` i `OPENCDE_MODULES`) leverer GeoPackage- og GeoJSON-filer
 som OGC API – Features og Tiles, på nivå 1 og 2. Nivå 1 og 2 held alt i
 PostgreSQL.
 
+## Bygningsmodellar og BIM
+
+Ein bygningsmodell vert lasta opp som IFC. På nivå 2 vert kvar opplasting
+kontrollert mot IFC-skjemaet, reglane til buildingSMART og IDS-krava til prosjektet,
+og tenaren samanliknar versjonar, køyrer kollisjonstest og viser romma. Endringar
+kjem som endringssett, frå eit menneske, frå Dataspatium eller frå ein KI gjennom
+MCP, og vert prøvde, godkjende av ein prosjektansvarleg og fletta med det som har
+kome i mellomtida; kvar versjon av ei IFC-fil er ein commit i git-repoet til
+prosjektet. Saker om modellen går gjennom BCF, med visingar som peikar ut
+bygningsdelane. På nivå 3 vert modellen ein tapsfri graf for spørjingar og geometri.
+
+## Digitale planar
+
+Ein digital detaljplan etter den nasjonale spesifikasjonen Detaljplan 4.1 frå
+Lantmäteriet vert lesen inn som to kartlag, planen og føresegnene, og prøvd mot
+krava i spesifikasjonen, både attributta og geometriane; ein feil som ville stoppe
+leveransen til den nasjonale geodataplattforma, underkjenner kravet, og
+formuleringa av føresegnene vert prøvd mot katalogen over planføresegner frå
+Boverket der installasjonen har henta han. Ein digital oversiktsplan (översiktsplan)
+vert lagra som eit dokument og opna i Dataspatium. Lag i GeoPackage og GeoJSON vert
+OGC API – Features og vektorfliser, og kartlaga til eit prosjekt kan samlast i ein
+informasjonsmodell.
+
 ## Informasjonscontainerar
 
 Kvart dokument er òg ein informasjonscontainer i ISO 19650 si meining: ein
@@ -123,13 +146,11 @@ for andre, er behandlingsansvarleg. Ein administrator slettar ein konto under
 - [CHANGELOG.md](../../CHANGELOG.md) og spesifikasjonsversjonane tenaren vert prøvd
   mot, i [spec/SOURCES.md](../../spec/SOURCES.md).
 
-## Feil og framlegg
+## Bidrag og lisens
 
 Rapporter feil og ønske som *Issues* på GitHub, med versjonen til tenaren
 (`/healthz`), klienten og `X-Request-ID` for kallet som feila. Legg ikkje ved
 personopplysingar eller løyndomar. Sjå [CONTRIBUTING.md](../../CONTRIBUTING.md).
-
-## Utvikling og lisens
 
 ```sh
 uv sync

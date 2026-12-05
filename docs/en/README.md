@@ -64,6 +64,29 @@ The geodata module (`geo` in `OPENCDE_MODULES`) serves GeoPackage and GeoJSON
 files as OGC API – Features and Tiles, in tiers 1 and 2. Tiers 1 and 2 keep
 everything in PostgreSQL.
 
+## Building models and BIM
+
+A building model is uploaded as IFC. In tier 2 every upload is checked against the
+IFC schema, buildingSMART's rules and the project's IDS requirements, and the
+server compares versions, detects clashes and shows the spaces. Changes come as
+change sets, from a person, from Dataspatium or from an AI through MCP, and are
+tried, approved by a project manager and merged with what came in between; every
+version of an IFC file is a commit in the project's git repository. Issues about
+the model go through BCF, with viewpoints that point out the building elements. In
+tier 3 the model becomes a lossless graph for queries and geometry.
+
+## Digital plans
+
+A digital detailed plan after Lantmäteriet's national specification Detaljplan 4.1
+is read as two map layers, the plan and its provisions, and checked against the
+specification's requirements, both the attributes and the geometries; a fault that
+would stop the delivery to the national geodata platform fails the requirement,
+and the provisions' wording is checked against Boverket's catalogue of plan
+provisions where the installation has fetched it. A digital comprehensive plan is
+kept as a document and opened in Dataspatium. Layers in GeoPackage and GeoJSON
+become OGC API – Features and vector tiles, and a project's map layers can be
+gathered in an information model.
+
 ## Information containers
 
 Every document is also an information container in the sense of ISO 19650: an
@@ -124,13 +147,11 @@ administrator deletes an account under `/admin/users`. Report vulnerabilities as
 - [CHANGELOG.md](../../CHANGELOG.md) and the specification versions the server is
   tested against in [spec/SOURCES.md](../../spec/SOURCES.md).
 
-## Bugs and suggestions
+## Contributing and licence
 
 Report bugs and wishes as *Issues* on GitHub, with the server's version
 (`/healthz`), the client and the `X-Request-ID` of the call that failed. Attach no
 personal data or secrets. See [CONTRIBUTING.md](../../CONTRIBUTING.md).
-
-## Development and licence
 
 ```sh
 uv sync

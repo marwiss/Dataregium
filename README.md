@@ -64,6 +64,28 @@ Geodatamodulen (`geo` i `OPENCDE_MODULES`) ger GeoPackage- och GeoJSON-filer som
 OGC API – Features och Tiles, i nivå 1 och 2. Nivå 1 och 2 håller allt i
 PostgreSQL.
 
+## Byggnadsmodeller och BIM
+
+En byggnadsmodell laddas upp som IFC. I nivå 2 kontrolleras varje uppladdning mot
+IFC-schemat, buildingSMARTs regler och projektets IDS-krav, och servern jämför
+versioner, gör krocktest och visar rummen. Ändringar kommer som ändringsset, från
+en människa, från Dataspatium eller från en AI genom MCP, och prövas, godkänns av
+en projektansvarig och sammanfogas med det som kommit emellan; varje version av en
+IFC-fil är en commit i projektets git-repo. Ärenden om modellen går genom BCF, med
+vyer som pekar ut byggdelarna. I nivå 3 blir modellen en förlustfri graf för frågor
+och geometri.
+
+## Digitala planer
+
+En digital detaljplan enligt Lantmäteriets nationella specifikation Detaljplan 4.1
+läses in som två kartlager, planen och bestämmelserna, och prövas mot
+specifikationens krav, både attributen och geometrierna; ett fel som skulle stoppa
+leveransen till den nationella geodataplattformen underkänner kravet, och
+bestämmelsernas formulering prövas mot Boverkets planbestämmelsekatalog där
+installationen har hämtat den. En digital översiktsplan lagras som ett dokument och
+öppnas i Dataspatium. Lager i GeoPackage och GeoJSON blir OGC API – Features och
+vektorplattor, och ett projekts kartlager kan samlas i en informationsmodell.
+
 ## Informationscontainrar
 
 Varje dokument är också en informationscontainer i ISO 19650:s mening: en
@@ -122,13 +144,11 @@ under `/admin/users`. Sårbarheter rapporteras enligt [SECURITY.md](SECURITY.md)
 - [CHANGELOG.md](CHANGELOG.md) och de specifikationsversioner servern provas mot i
   [spec/SOURCES.md](spec/SOURCES.md).
 
-## Fel och förslag
+## Bidra och licens
 
 Rapportera fel och önskemål som *Issues* på GitHub, med serverns version
 (`/healthz`), klienten och `X-Request-ID` för anropet som misslyckades. Bifoga
 inga personuppgifter eller hemligheter. Se [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Utveckling och licens
 
 ```sh
 uv sync

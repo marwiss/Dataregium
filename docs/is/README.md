@@ -63,6 +63,28 @@ Landupplýsingaeiningin (`geo` í `OPENCDE_MODULES`) birtir GeoPackage- og
 GeoJSON-skrár sem OGC API – Features og Tiles, á stigi 1 og 2. Stig 1 og 2 geyma
 allt í PostgreSQL.
 
+## Byggingarlíkön og BIM
+
+Byggingarlíkani er hlaðið upp sem IFC. Á stigi 2 er hver upphleðsla athuguð gegn
+IFC-skemanu, reglum buildingSMART og IDS-kröfum verkefnisins, og þjónninn ber saman
+útgáfur, prófar árekstra og sýnir rýmin. Breytingar koma sem breytingasett, frá
+manneskju, frá Dataspatium eða frá gervigreind um MCP, og eru prófaðar, samþykktar
+af verkefnisstjóra og sameinaðar því sem kom inn á milli; hver útgáfa IFC-skrár er
+commit í git-geymslu verkefnisins. Mál um líkanið fara um BCF, með sjónarhornum sem
+benda á byggingarhlutana. Á stigi 3 verður líkanið tapslaust graf fyrir fyrirspurnir
+og rúmfræði.
+
+## Stafrænar skipulagsáætlanir
+
+Stafrænt deiliskipulag samkvæmt sænsku landsforskriftinni Detaljplan 4.1 frá
+Lantmäteriet er lesið inn sem tvö kortalög, skipulagið og ákvæðin, og prófað gegn
+kröfum forskriftarinnar, bæði eigindunum og rúmfræðinni; villa sem myndi stöðva
+afhendingu til sænska landupplýsingavettvangsins fellir kröfuna, og orðalag
+ákvæðanna er prófað gegn ákvæðaskrá Boverket þar sem uppsetningin hefur sótt hana.
+Stafrænt aðalskipulag (översiktsplan) er geymt sem skjal og opnað í Dataspatium. Lög
+í GeoPackage og GeoJSON verða OGC API – Features og vigurflísar, og kortalögum
+verkefnis má safna í upplýsingalíkan.
+
 ## Upplýsingagámar
 
 Hvert skjal er einnig upplýsingagámur í skilningi ISO 19650: upplýsingaauðkenni
@@ -121,13 +143,11 @@ Veikleikar eru tilkynntir samkvæmt [SECURITY.md](../../SECURITY.md).
 - [CHANGELOG.md](../../CHANGELOG.md) og útgáfur forskriftanna sem þjónninn er
   prófaður gegn, í [spec/SOURCES.md](../../spec/SOURCES.md).
 
-## Villur og tillögur
+## Framlög og leyfi
 
 Tilkynntu villur og óskir sem *Issues* á GitHub, með útgáfu þjónsins (`/healthz`),
 biðlaranum og `X-Request-ID` kallsins sem mistókst. Láttu engar
 persónuupplýsingar eða leyndarmál fylgja. Sjá [CONTRIBUTING.md](../../CONTRIBUTING.md).
-
-## Þróun og leyfi
 
 ```sh
 uv sync
