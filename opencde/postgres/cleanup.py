@@ -70,6 +70,11 @@ EXPIRED_PROJECT_REMOTES = """
 DELETE FROM project_remotes
 WHERE project_id IN (SELECT project_id FROM project_remotes WHERE expires_at < $1 LIMIT $2)
 """
+#: A container's lock binds nobody once expired (F257 a); the row only goes.
+EXPIRED_CONTAINER_LOCKS = """
+DELETE FROM container_locks
+WHERE document_id IN (SELECT document_id FROM container_locks WHERE expires_at < $1 LIMIT $2)
+"""
 #: Of the logbook only the request log and the sign-in throttle expire; the audit log is kept.
 EXPIRED_REQUEST_LOG_ENTRIES = """
 DELETE FROM request_log_entries WHERE id IN (SELECT id FROM request_log_entries WHERE expires_at < $1 LIMIT $2)
@@ -91,6 +96,7 @@ EXPIRING = (
     EXPIRED_UPLOAD_SESSIONS,
     EXPIRED_CHANGE_SET_DRAFTS,
     EXPIRED_PROJECT_REMOTES,
+    EXPIRED_CONTAINER_LOCKS,
     EXPIRED_REQUEST_LOG_ENTRIES,
     EXPIRED_SIGN_IN_THROTTLES,
 )

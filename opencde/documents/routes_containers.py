@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Header, HTTPException, Path, Query, Request, Response
@@ -33,14 +34,14 @@ from opencde.documents import containers, requirements, revisions
 from opencde.documents.containers import Template, TemplateError
 from opencde.documents.routes_api import plan_upload
 from opencde.documents.schemas import MAX_MESSAGE, MAX_NAME, UploadFileDetail, UploadFileDetails
-from opencde.errors import CODE_CONFLICT, CODE_UPLOAD_TOO_LARGE, CODE_VALIDATION, ApiError
+from opencde.errors import CODE_CONFLICT, CODE_LOCKED, CODE_UPLOAD_TOO_LARGE, CODE_VALIDATION, ApiError
 from opencde.ids import is_uuid, new_id, normalize_guid
 from opencde.postgres.database import Postgres, Tx
 from opencde.repos.deps import GitDep
 from opencde.store.documents.sessions import STATE_METADATA, UploadSessionsDep
 from opencde.store.oauth2.tokens import Principal
 from opencde.store.protocols import UserStore
-from opencde.timeutil import now_iso
+from opencde.timeutil import later_iso, now_iso
 
 TAG = "Information containers (extension)"
 router = APIRouter(prefix="/documents/1.0", tags=[TAG])
@@ -58,7 +59,9 @@ ON CONFLICT (project_id) DO UPDATE SET body = EXCLUDED.body, etag = EXCLUDED.eta
 WHERE container_templates.etag = $6 OR $6 IS NULL
 RETURNING etag
 """
-#: The containers of a project a member sees, each with its latest version. $3 is a normal path, ``/`` for all.
+#: The containers of a project a member sees, each with its latest version and its lock. $3 is a normal path, ``/``
+#: for all; $10 is now, $11 to $15 the search (F256 a): text in the title, description or identifier, the state,
+#: status and code of the latest revision the member sees, and fields the container has, as a JSON object.
 CONTAINERS = """
 SELECT d.document_id, d.title, d.information_id, d.fields, d.description, d.container_type, d.classification,
        coalesce(d.path, '/') AS path, d.team_id, t.name AS team_name, v.version_index, v.commit, v.file_name,
@@ -66,10 +69,13 @@ SELECT d.document_id, d.title, d.information_id, d.fields, d.description, d.cont
        r.status AS revision_status, r.state AS revision_state, r.changed_at AS revision_changed_at,
        r.versions AS revision_versions,
        container_insider(d.team_id, m.role, m.user_id) AS insider, handover_state(d.project_id) AS handover_state,
+       k.username AS lock_username, k.taken_at AS lock_taken_at, k.expires_at AS lock_expires_at,
+       k.note AS lock_note, k.user_id = m.user_id AS lock_mine,
        count(*) OVER () AS total
 FROM documents d
 JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
 LEFT JOIN teams t ON t.id = d.team_id
+LEFT JOIN container_locks k ON k.document_id = d.document_id AND k.expires_at > $10
 LEFT JOIN LATERAL (
     SELECT x.version_index, x.commit, x.file_name, x.size_in_bytes, x.sha256 FROM document_versions x
     WHERE x.document_id = d.document_id AND version_visible(x.revision_id, d.team_id, m.role, m.user_id)
@@ -88,6 +94,12 @@ WHERE d.project_id = $2 AND container_visible(d.document_id, d.team_id, m.role, 
   AND ($5::text IS NULL OR d.classification = $5)
   AND ($6::text IS NULL OR d.team_id = $6)
   AND ($7::text IS NULL OR d.document_id = $7)
+  AND ($11::text IS NULL OR strpos(lower(d.title), $11) > 0 OR strpos(lower(coalesce(d.description, '')), $11) > 0
+       OR strpos(lower(coalesce(d.information_id, '')), $11) > 0)
+  AND ($12::text IS NULL OR r.state = $12)
+  AND ($13::text IS NULL OR r.status = $13)
+  AND ($14::text IS NULL OR r.code = $14)
+  AND ($15::jsonb IS NULL OR d.fields @> $15::jsonb)
 ORDER BY coalesce(d.path, '/') COLLATE "C", d.information_id COLLATE "C", d.title COLLATE "C", d.document_id
 LIMIT $8 OFFSET $9
 """
@@ -186,11 +198,17 @@ async def _template(postgres: Postgres | Tx, project_id: str) -> tuple[Template,
     return Template.model_validate(row["body"]), row["etag"]
 
 
-def _actions(role: Role, insider: bool, revision: dict[str, Any] | None, versions: int) -> list[str]:
+def _actions(
+    role: Role, insider: bool, revision: dict[str, Any] | None, versions: int, lock: dict[str, Any] | None = None
+) -> list[str]:
     """What the caller may do with the container now: by role (K8), and only in the container's team or as a
-    manager (K14); the routes ask this list before a change."""
+    manager (K14), while nobody else holds its lock (F257 a); the routes ask this list before a change."""
     state = revision["state"] if revision else None
     writer = may_upload(role) and insider
+    held = lock is not None and not lock["mine"]
+    unlock = ["unlock"] if lock is not None and (lock["mine"] or (writer and role is Role.MANAGER)) else []
+    if held:
+        return unlock
     found = ["update", "upload"] if writer else []
     if writer and state == revisions.WIP and versions:
         found.append("share")
@@ -200,7 +218,9 @@ def _actions(role: Role, insider: bool, revision: dict[str, Any] | None, version
         found.append("revise")
     if writer and state == revisions.WIP:
         found.append("requirements")
-    return found
+    if writer:
+        found.append("lock")
+    return found + unlock
 
 
 def _container(row: dict[str, Any], base: str, role: Role, summary: dict[str, int] | None = None) -> dict[str, Any]:
@@ -221,6 +241,15 @@ def _container(row: dict[str, Any], base: str, role: Role, summary: dict[str, in
             "commit": row["commit"],
             "files": [{"file_name": row["file_name"], "size_in_bytes": row["size_in_bytes"], "sha256": row["sha256"]}],
         }
+    lock = None
+    if row["lock_username"] is not None:
+        lock = {
+            "held_by": row["lock_username"],
+            "since": row["lock_taken_at"],
+            "until": row["lock_expires_at"],
+            "note": row["lock_note"],
+            "mine": bool(row["lock_mine"]),
+        }
     return {
         "document_id": row["document_id"],
         "information_id": row["information_id"],
@@ -233,7 +262,8 @@ def _container(row: dict[str, Any], base: str, role: Role, summary: dict[str, in
         "team": {"team_id": row["team_id"], "name": row["team_name"]} if row["team_id"] else None,
         "latest_version": latest,
         "revision": revision,
-        "actions": _actions(role, bool(row["insider"]), revision, int(row["revision_versions"] or 0)),
+        "actions": _actions(role, bool(row["insider"]), revision, int(row["revision_versions"] or 0), lock),
+        "lock": lock,
         "requirements_summary": summary or requirements.counted([]),
         "handover_state": row["handover_state"],
         "links": {"document_versions": f"{base}/documents/{row['document_id']}/versions"},
@@ -248,6 +278,58 @@ async def _summaries(database: Postgres, user_id: str, pid: str, rows: list[dict
 
 def _base(settings: Any) -> str:
     return f"{settings.public_url.rstrip('/')}/documents/1.0"
+
+
+def _fields_sought(given: list[str]) -> dict[str, str]:
+    """``name:code`` pairs as the fields a container must have; 400 naming ``field`` for any other."""
+    sought: dict[str, str] = {}
+    for pair in given:
+        name, colon, code = pair.partition(":")
+        if (
+            not colon
+            or not re.fullmatch(containers.NAME, name)
+            or not re.fullmatch(containers.CODE, code)
+            or name in sought
+        ):
+            raise ApiError(400, "field is name:code, each name once", code=CODE_VALIDATION, details={"field": "field"})
+        sought[name] = code
+    return sought
+
+
+async def _rows(
+    database: Postgres | Tx,
+    user_id: str,
+    pid: str,
+    *,
+    path: str = "/",
+    container_type: str | None = None,
+    classification: str | None = None,
+    team_id: str | None = None,
+    did: str | None = None,
+    top: int = 1,
+    skip: int = 0,
+    search: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """The containers the member sees, as :data:`CONTAINERS` reads them."""
+    given = search or {}
+    return await database.run(
+        CONTAINERS,
+        user_id,
+        pid,
+        path,
+        container_type,
+        classification,
+        team_id,
+        did,
+        top,
+        skip,
+        now_iso(),
+        given.get("q"),
+        given.get("state"),
+        given.get("status"),
+        given.get("revision"),
+        given.get("fields"),
+    )
 
 
 @router.get("/projects/{project_id}/container-template", summary="Information containers (extension): the template")
@@ -321,20 +403,40 @@ async def containers_list(
     container_type: Annotated[str | None, Query(max_length=40)] = None,
     classification: Annotated[str | None, Query(max_length=60)] = None,
     team_id: Annotated[str | None, Query(max_length=64)] = None,
+    q: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
+    state: Annotated[Literal["wip", "shared", "published"] | None, Query()] = None,
+    status: Annotated[str | None, Query(pattern=containers.CODE)] = None,
+    revision: Annotated[str | None, Query(pattern=containers.CODE)] = None,
+    field: Annotated[list[str] | None, Query(max_length=containers.MAX_FIELDS)] = None,
     top: Annotated[int, Query(alias="$top", ge=1, le=MAX_PAGE)] = MAX_PAGE,
     skip: Annotated[int, Query(alias="$skip", ge=0, le=10_000_000)] = 0,
     if_none_match: Annotated[str | None, Header(alias="If-None-Match", max_length=100)] = None,
 ) -> Any:
-    """The containers a member sees under ``path`` (itself and below), by path, identifier and title. A fuller page
-    has ``X-Total-Count`` and ``Link: rel="next"``; ``If-None-Match`` with the list's ETag answers 304."""
+    """The containers a member sees under ``path`` (itself and below), by path, identifier and title. The search
+    (F256 a) narrows them: ``q`` is text in the title, description or information identifier, any case; ``state``,
+    ``status`` and ``revision`` are the latest revision's the member sees; each ``field=name:code`` is a field of the
+    identifier. A fuller page has ``X-Total-Count`` and ``Link: rel="next"``; ``If-None-Match`` with the list's ETag
+    answers 304."""
     database = _database(postgres)
     pid, role = await _role(users, principal, project_id)
     try:
         prefix = containers.normal_path(path)
     except TemplateError as exc:
         raise _invalid(str(exc)) from None
-    rows = await database.run(
-        CONTAINERS, principal.user_id, pid, prefix, container_type, classification, team_id, None, top, skip
+    search = {"q": q.lower() if q else None, "state": state, "status": status, "revision": revision}
+    if field:
+        search["fields"] = _fields_sought(field)
+    rows = await _rows(
+        database,
+        principal.user_id,
+        pid,
+        path=prefix,
+        container_type=container_type,
+        classification=classification,
+        team_id=team_id,
+        top=top,
+        skip=skip,
+        search=search,
     )
     base = _base(settings)
     counts = await _summaries(database, principal.user_id, pid, rows)
@@ -355,7 +457,7 @@ async def _one(database: Postgres, principal: Principal, pid: str, document_id: 
     if not is_uuid(document_id):
         raise HTTPException(404, "Container not found")
     did = normalize_guid(document_id)
-    rows = await database.run(CONTAINERS, principal.user_id, pid, "/", None, None, None, did, 1, 0)
+    rows = await _rows(database, principal.user_id, pid, did=did)
     if not rows:
         raise HTTPException(404, "Container not found")
     models = await database.run(MODELS_OF_DOCUMENT, principal.user_id, did)
@@ -430,7 +532,7 @@ async def container_patch(
     database = _database(postgres)
     pid, role = await _role(users, principal, project_id)
     base = _base(settings)
-    current = await _one(database, principal, pid, document_id, role, base)
+    current = _unlocked(await _one(database, principal, pid, document_id, role, base))
     if "update" not in current["actions"]:
         raise HTTPException(403, "Only the container's team or a manager changes it, with an editor's role")
     if "team_id" in body.model_fields_set and role is not Role.MANAGER:
@@ -652,11 +754,25 @@ async def _upload(
     return planned.model_dump(exclude_none=True)
 
 
+def _unlocked(current: dict[str, Any]) -> dict[str, Any]:
+    """The container, unless someone else holds its lock: 423 with ``field: "lock"``, who holds it and until when."""
+    lock = current["lock"]
+    if lock is not None and not lock["mine"]:
+        raise ApiError(
+            423,
+            "Someone else holds the container's lock",
+            code=CODE_LOCKED,
+            details={"field": "lock", "held_by": lock["held_by"], "until": lock["until"]},
+        )
+    return current
+
+
 async def _held(
     database: Postgres, principal: Principal, pid: str, document_id: str, role: Role, base: str, if_match: str | None
 ) -> dict[str, Any]:
-    """The container as the caller read it: 428 without If-Match, 412 when it has changed since."""
-    current = await _one(database, principal, pid, document_id, role, base)
+    """The container as the caller read it: 423 while someone else holds its lock, 428 without If-Match, 412 when
+    it has changed since."""
+    current = _unlocked(await _one(database, principal, pid, document_id, role, base))
     if if_match is None:
         raise HTTPException(428, "Send If-Match with the container's ETag")
     if if_match != _etag(current):
@@ -888,7 +1004,7 @@ async def container_revisions(
     pid, _ = await _role(users, principal, project_id)
     did = _did(document_id)
     rows = await database.run(REVISIONS, principal.user_id, pid, did)
-    if not rows and not await database.run(CONTAINERS, principal.user_id, pid, "/", None, None, None, did, 1, 0):
+    if not rows and not await _rows(database, principal.user_id, pid, did=did):
         raise HTTPException(404, "Container not found")
     return [{**row, "version_indexes": list(row["version_indexes"])} for row in rows]
 
@@ -911,7 +1027,7 @@ async def container_journal(
     pid, _ = await _role(users, principal, project_id)
     did = _did(document_id)
     rows = await database.run(JOURNAL, principal.user_id, pid, did, top, skip)
-    if not rows and not await database.run(CONTAINERS, principal.user_id, pid, "/", None, None, None, did, 1, 0):
+    if not rows and not await _rows(database, principal.user_id, pid, did=did):
         raise HTTPException(404, "Container not found")
     return rows
 
@@ -920,3 +1036,132 @@ def _did(document_id: str) -> str:
     if not is_uuid(document_id):
         raise HTTPException(404, "Container not found")
     return normalize_guid(document_id)
+
+
+# -- step f: the lock while one person edits (F256 a-F258 a) ------------------------------------------------------
+
+LOCK_HELD = "SELECT user_id, username, expires_at FROM container_locks WHERE document_id = $1"
+LOCK_SET = """
+INSERT INTO container_locks (document_id, project_id, user_id, username, taken_at, expires_at, note)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+ON CONFLICT (document_id) DO UPDATE SET user_id = EXCLUDED.user_id, username = EXCLUDED.username,
+    taken_at = EXCLUDED.taken_at, expires_at = EXCLUDED.expires_at, note = EXCLUDED.note
+"""
+LOCK_DROP = "DELETE FROM container_locks WHERE document_id = $1 RETURNING user_id, username, expires_at"
+LOCK_MINUTES = 240
+LOCK_MAX_MINUTES = 1440
+LOCK_NOTE = 200
+
+
+class LockPUT(BaseModel):
+    """How long the lock holds, and a note for the others."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    minutes: int = Field(
+        LOCK_MINUTES, ge=1, le=LOCK_MAX_MINUTES, description="How long it holds; taken again renews it"
+    )
+    note: str | None = Field(None, max_length=LOCK_NOTE, pattern=r"^[^\x00-\x1f\x7f]*$")
+
+
+@router.put(
+    "/projects/{project_id}/containers/{document_id}/lock",
+    summary="Information containers (extension): take or renew its lock",
+)
+async def container_lock_put(
+    request: Request,
+    principal: DocumentsPrincipal,
+    project_id: ProjectId,
+    document_id: DocumentId,
+    body: LockPUT,
+    users: UsersDep,
+    postgres: PostgresDep,
+    settings: SettingsDep,
+    audit_log: AuditLogDep,
+    response: Response,
+) -> dict[str, Any]:
+    """The container's team or a manager, with an editor's role, takes the lock for ``minutes`` (240 when left out,
+    at most 1440); the holder renews it the same way. Meanwhile every other write to the container through this
+    extension is 423 with ``field: "lock"``, ``held_by`` and ``until``, as is this one for someone else. Taking it is
+    journalled as ``locked``. The answer is the container, with ``lock`` and its new ETag."""
+    database = _database(postgres)
+    pid, role = await _role(users, principal, project_id)
+    base = _base(settings)
+    current = _unlocked(await _one(database, principal, pid, document_id, role, base))
+    if "lock" not in current["actions"]:
+        raise HTTPException(403, "Only the container's team or a manager locks it, with an editor's role")
+    did = current["document_id"]
+    note = (body.note or "").strip() or None
+
+    async def work(tx: Tx) -> None:
+        await tx.one(revisions.DOCUMENT_LOCK, did)
+        at = now_iso()
+        held = await tx.one(LOCK_HELD, did)
+        live = held is not None and held["expires_at"] > at
+        if live and held["user_id"] != principal.user_id:
+            _unlocked({"lock": {"held_by": held["username"], "until": held["expires_at"], "mine": False}})
+        until = later_iso(body.minutes * 60)
+        await tx.execute(LOCK_SET, did, pid, principal.user_id, principal.username, at, until, note)
+        if not live:
+            await revisions.journal(tx, did, principal.username, "locked", reason=note)
+
+    await database.write(work)
+    await audit.record(
+        audit_log,
+        "containers.lock",
+        actor=principal.user_id,
+        client_id=principal.client_id,
+        ip=client_ip(request),
+        details={"project_id": pid, "document_id": did, "minutes": body.minutes},
+    )
+    found = await _one(database, principal, pid, did, role, base)
+    response.headers["ETag"] = _etag(found)
+    return found
+
+
+@router.delete(
+    "/projects/{project_id}/containers/{document_id}/lock",
+    summary="Information containers (extension): release its lock",
+)
+async def container_lock_delete(
+    request: Request,
+    principal: DocumentsPrincipal,
+    project_id: ProjectId,
+    document_id: DocumentId,
+    users: UsersDep,
+    postgres: PostgresDep,
+    settings: SettingsDep,
+    audit_log: AuditLogDep,
+    response: Response,
+) -> dict[str, Any]:
+    """The holder releases the lock, or a manager releases anyone's; journalled as ``unlocked``, with ``outcome``
+    ``released`` or ``overridden``. 403 for anyone else; a container without a lock is answered as it is."""
+    database = _database(postgres)
+    pid, role = await _role(users, principal, project_id)
+    base = _base(settings)
+    current = await _one(database, principal, pid, document_id, role, base)
+    did = current["document_id"]
+    if current["lock"] is not None and "unlock" not in current["actions"]:
+        raise HTTPException(403, "Only the holder or a manager releases the container's lock")
+    if current["lock"] is not None:
+
+        async def work(tx: Tx) -> None:
+            await tx.one(revisions.DOCUMENT_LOCK, did)
+            gone = await tx.one(LOCK_DROP, did)
+            if gone is None or gone["expires_at"] <= now_iso():
+                return
+            outcome = "released" if gone["user_id"] == principal.user_id else "overridden"
+            await revisions.journal(tx, did, principal.username, "unlocked", outcome=outcome)
+
+        await database.write(work)
+        await audit.record(
+            audit_log,
+            "containers.unlock",
+            actor=principal.user_id,
+            client_id=principal.client_id,
+            ip=client_ip(request),
+            details={"project_id": pid, "document_id": did, "overridden": not current["lock"]["mine"]},
+        )
+        current = await _one(database, principal, pid, did, role, base)
+    response.headers["ETag"] = _etag(current)
+    return current

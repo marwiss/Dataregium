@@ -94,6 +94,12 @@ are in the commit history.
   with a date it is kept until, its published containers go to the project's asset, every member is a viewer
   afterwards, and the asset's organisation reads and downloads what it was handed. The containers and
   `GET /kpl/1.0/projects` say `handover_state`; an administrator may open the project again.
+- Searching a project's containers (`search` in the containers' parts): the list takes `q` (text in the title,
+  description or information identifier), `state`, `status`, `revision` and `field=name:code`.
+- A container's lock while one person edits it (`lock` in the containers' parts): `PUT` and `DELETE
+  …/containers/{document_id}/lock`, with an expiry; while someone else holds it, every write to the container through
+  the extension is 423 `locked` with `held_by` and `until`. A manager may release anyone's; the journal has `locked`
+  and `unlocked`.
 
 ## 0.4.0 — 2026-11-30
 

@@ -116,6 +116,8 @@ def test_the_containers_are_announced_with_postgresql_alone(tmp_path: Path) -> N
                 "requirements",
                 "organisations",
                 "handover",
+                "search",
+                "lock",
             ],
             "states": ["wip", "shared", "published"],
             "team_visibility": True,
@@ -135,6 +137,7 @@ def test_the_containers_are_announced_with_postgresql_alone(tmp_path: Path) -> N
             "project_organisation_url": "/documents/1.0/projects/{project_id}/organisation",
             "handover_url": "/documents/1.0/projects/{project_id}/handover",
             "asset_information_url": "/documents/1.0/organisations/{organisation_id}/assets/{asset_id}/information",
+            "lock_url": "/documents/1.0/projects/{project_id}/containers/{document_id}/lock",
             "presets": ["neutral", "sv-exempel"],
             "check_kinds": {"ifc_schema": ["ifc"], "step": ["ifc"], "gherkin": ["ifc"], "ids": ["ifc"]},
         }, "every part that is built; the geodata's checks only with the geodata module"

@@ -222,6 +222,10 @@ HANDOVER_CONTAINERS_OUT = (
 HANDOVER_CONTAINERS_IN = (
     "INSERT INTO handover_containers SELECT * FROM jsonb_populate_recordset(NULL::handover_containers, $1::jsonb)"
 )
+CONTAINER_LOCKS_OUT = "SELECT to_jsonb(t) AS data FROM container_locks t ORDER BY t.document_id OFFSET $1 LIMIT $2"
+CONTAINER_LOCKS_IN = (
+    "INSERT INTO container_locks SELECT * FROM jsonb_populate_recordset(NULL::container_locks, $1::jsonb)"
+)
 INFORMATION_REQUIREMENTS_OUT = (
     "SELECT to_jsonb(t) AS data FROM information_requirements t ORDER BY t.id OFFSET $1 LIMIT $2"
 )
@@ -295,6 +299,7 @@ TABLES: tuple[Table, ...] = (
     Table("assets", 20, ASSETS_OUT, ASSETS_IN),
     Table("project_handovers", 24, PROJECT_HANDOVERS_OUT, PROJECT_HANDOVERS_IN),
     Table("handover_containers", 24, HANDOVER_CONTAINERS_OUT, HANDOVER_CONTAINERS_IN),
+    Table("container_locks", 25, CONTAINER_LOCKS_OUT, CONTAINER_LOCKS_IN),
 )
 BY_NAME = {table.name: table for table in TABLES}
 #: Every table at once, for ``restore --force`` and ``seed --reset``, into a database with every migration.
@@ -307,7 +312,8 @@ TRUNCATE users, projects, memberships, teams, team_members, web_sessions, oauth_
          project_remotes, project_performers, kpl_properties, kpl_signing_keys, kpl_signatures, container_templates,
          document_revisions, container_journal, information_models, information_model_members,
          information_model_journal, information_requirements, revision_requirements,
-         organisations, organisation_members, organisation_teams, assets, project_handovers, handover_containers
+         organisations, organisation_members, organisation_teams, assets, project_handovers, handover_containers,
+         container_locks
 CASCADE
 """
 #: The tables of the database's own schema, but those an extension owns (PostGIS's spatial_ref_sys, ADR 0033).

@@ -113,7 +113,7 @@ def test_containers_are_listed_and_changed_under_the_template(made: tuple[TestCl
 
     url = f"{base}/containers/{first}"
     read = client.get(url, headers=editor.headers)
-    assert read.json()["actions"] == ["update", "upload", "share", "requirements"]
+    assert read.json()["actions"] == ["update", "upload", "share", "requirements", "lock"]
     change = {"fields": {"project": "PRJ", "type": "M", "number": "001"}, "path": "Modeller/Arkitekt/"}
     assert client.patch(url, json=change, headers=editor.headers).status_code == 428, "If-Match is required"
     assert client.patch(url, json=change, headers={**viewer, "If-Match": read.headers["ETag"]}).status_code == 403
@@ -201,7 +201,7 @@ def test_a_container_is_created_uploaded_shared_and_published(with_git: tuple[Te
     assert version["version_index"] == 1
 
     read = client.get(url, headers=editor.headers)
-    assert read.json()["actions"] == ["update", "upload", "share", "requirements"]
+    assert read.json()["actions"] == ["update", "upload", "share", "requirements", "lock"]
     move = f"{url}/transitions"
     assert client.post(move, json={"to": "shared"}, headers=editor.headers).status_code == 428
     too_early = client.post(
@@ -219,7 +219,7 @@ def test_a_container_is_created_uploaded_shared_and_published(with_git: tuple[Te
     )
     assert shared.status_code == 200, shared.text
     assert shared.json()["revision"] == {**shared.json()["revision"], "code": "P01", "status": "S1", "state": "shared"}
-    assert shared.json()["actions"] == ["update", "upload", "revise"], "an editor does not publish"
+    assert shared.json()["actions"] == ["update", "upload", "revise", "lock"], "an editor does not publish"
     refused = client.post(
         move, json={"to": "published"}, headers={**editor.headers, "If-Match": shared.headers["ETag"]}
     )
@@ -276,6 +276,7 @@ def test_a_container_is_created_uploaded_shared_and_published(with_git: tuple[Te
         "update",
         "upload",
         "requirements",
+        "lock",
     ]
     empty = client.post(move, json={"to": "shared"}, headers={**editor.headers, "If-Match": reopened.headers["ETag"]})
     assert empty.status_code == 409, "a revision without a version is not shared"
