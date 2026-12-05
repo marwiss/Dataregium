@@ -65,7 +65,8 @@ SELECT d.document_id, d.title, d.information_id, d.fields, d.description, d.cont
        v.size_in_bytes, v.sha256, r.id AS revision_id, r.number AS revision_number, r.code AS revision_code,
        r.status AS revision_status, r.state AS revision_state, r.changed_at AS revision_changed_at,
        r.versions AS revision_versions,
-       container_insider(d.team_id, m.role, m.user_id) AS insider, count(*) OVER () AS total
+       container_insider(d.team_id, m.role, m.user_id) AS insider, handover_state(d.project_id) AS handover_state,
+       count(*) OVER () AS total
 FROM documents d
 JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
 LEFT JOIN teams t ON t.id = d.team_id
@@ -234,6 +235,7 @@ def _container(row: dict[str, Any], base: str, role: Role, summary: dict[str, in
         "revision": revision,
         "actions": _actions(role, bool(row["insider"]), revision, int(row["revision_versions"] or 0)),
         "requirements_summary": summary or requirements.counted([]),
+        "handover_state": row["handover_state"],
         "links": {"document_versions": f"{base}/documents/{row['document_id']}/versions"},
     }
 
@@ -540,7 +542,7 @@ JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
 JOIN container_journal j ON j.document_id = d.document_id
 WHERE d.project_id = $2 AND d.document_id = $3
   AND (container_insider(d.team_id, m.role, m.user_id)
-       OR (j.action IN ('transition', 'migrated') AND j.to_state <> 'wip'))
+       OR (j.action IN ('transition', 'migrated', 'closed', 'reopened') AND j.to_state <> 'wip'))
 ORDER BY j.seq
 LIMIT $4 OFFSET $5
 """

@@ -111,6 +111,7 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                         "information_models",
                         "requirements",
                         "organisations",
+                        "handover",
                     ],
                     "states": ["wip", "shared", "published"],
                     "team_visibility": True,
@@ -130,6 +131,9 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                     "organisation_requirement_url": "/documents/1.0/organisations/{organisation_id}"
                     "/information-requirements/{requirement_id}",
                     "project_organisation_url": "/documents/1.0/projects/{project_id}/organisation",
+                    "handover_url": "/documents/1.0/projects/{project_id}/handover",
+                    "asset_information_url": "/documents/1.0/organisations/{organisation_id}/assets/{asset_id}"
+                    "/information",
                     "presets": sorted(CONTAINER_PRESETS),
                     # the checks a requirement may name here, each with its file types (step 10 d4)
                     "check_kinds": {kind: list(types) for kind, types in requirements.offered(settings).items()},

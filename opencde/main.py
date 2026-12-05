@@ -108,6 +108,11 @@ OPENAPI_TAGS = [
         "description": "Outside the OpenCDE specifications: a change set of ifc-model-ops's operations, built step by "
         "step on an IFC version, tried with GlobalIds derived from its id and proposed on a BCF topic (ADR 0036).",
     },
+    {
+        "name": "Handover (extension)",
+        "description": "Outside the OpenCDE specifications: a project closed and handed over to its asset's operation, "
+        "the rest kept read-only until the day it is kept to (ISO 19650 K17, ADR 0035).",
+    },
 ]
 
 

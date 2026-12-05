@@ -212,6 +212,16 @@ ORGANISATION_TEAMS_IN = (
 )
 ASSETS_OUT = "SELECT to_jsonb(t) AS data FROM assets t ORDER BY t.id OFFSET $1 LIMIT $2"
 ASSETS_IN = "INSERT INTO assets SELECT * FROM jsonb_populate_recordset(NULL::assets, $1::jsonb)"
+PROJECT_HANDOVERS_OUT = "SELECT to_jsonb(t) AS data FROM project_handovers t ORDER BY t.project_id OFFSET $1 LIMIT $2"
+PROJECT_HANDOVERS_IN = (
+    "INSERT INTO project_handovers SELECT * FROM jsonb_populate_recordset(NULL::project_handovers, $1::jsonb)"
+)
+HANDOVER_CONTAINERS_OUT = (
+    "SELECT to_jsonb(t) AS data FROM handover_containers t ORDER BY t.project_id, t.document_id OFFSET $1 LIMIT $2"
+)
+HANDOVER_CONTAINERS_IN = (
+    "INSERT INTO handover_containers SELECT * FROM jsonb_populate_recordset(NULL::handover_containers, $1::jsonb)"
+)
 INFORMATION_REQUIREMENTS_OUT = (
     "SELECT to_jsonb(t) AS data FROM information_requirements t ORDER BY t.id OFFSET $1 LIMIT $2"
 )
@@ -283,6 +293,8 @@ TABLES: tuple[Table, ...] = (
     Table("organisation_members", 20, ORGANISATION_MEMBERS_OUT, ORGANISATION_MEMBERS_IN),
     Table("organisation_teams", 20, ORGANISATION_TEAMS_OUT, ORGANISATION_TEAMS_IN),
     Table("assets", 20, ASSETS_OUT, ASSETS_IN),
+    Table("project_handovers", 24, PROJECT_HANDOVERS_OUT, PROJECT_HANDOVERS_IN),
+    Table("handover_containers", 24, HANDOVER_CONTAINERS_OUT, HANDOVER_CONTAINERS_IN),
 )
 BY_NAME = {table.name: table for table in TABLES}
 #: Every table at once, for ``restore --force`` and ``seed --reset``, into a database with every migration.
@@ -295,7 +307,7 @@ TRUNCATE users, projects, memberships, teams, team_members, web_sessions, oauth_
          project_remotes, project_performers, kpl_properties, kpl_signing_keys, kpl_signatures, container_templates,
          document_revisions, container_journal, information_models, information_model_members,
          information_model_journal, information_requirements, revision_requirements,
-         organisations, organisation_members, organisation_teams, assets
+         organisations, organisation_members, organisation_teams, assets, project_handovers, handover_containers
 CASCADE
 """
 #: The tables of the database's own schema, but those an extension owns (PostGIS's spatial_ref_sys, ADR 0033).

@@ -201,8 +201,11 @@ class PostgresUserRepository:
     # -- memberships ------------------------------------------------------------
 
     async def project_role(self, user_id: str, project_id: str) -> Role | None:
+        """The role the member acts with: a viewer's in a closed project (K17, F250 a)."""
         row = await self.postgres.one(
-            "SELECT role FROM memberships WHERE user_id = $1 AND project_id = $2", user_id, project_id
+            "SELECT member_role(project_id, role) AS role FROM memberships WHERE user_id = $1 AND project_id = $2",
+            user_id,
+            project_id,
         )
         return Role(row["role"]) if row else None
 
@@ -210,7 +213,9 @@ class PostgresUserRepository:
         """Whether the user performs the control plan's topics assigned to it in the project (F228 a); the BCF API
         alone asks, as a performer is no member."""
         found = await self.postgres.one(
-            "SELECT 1 FROM project_performers WHERE user_id = $1 AND project_id = $2", user_id, project_id
+            "SELECT 1 FROM project_performers WHERE user_id = $1 AND project_id = $2 AND NOT project_closed(project_id)",
+            user_id,
+            project_id,
         )
         return found is not None
 
@@ -229,16 +234,18 @@ RETURNING p.project_id, p.name, p.created_at, p.block_on_validation_errors, p.ai
 PROJECT_BY_ID = "SELECT p.project_id, p.name, p.created_at, p.block_on_validation_errors, p.ai_policy FROM projects p WHERE p.project_id = $1"
 PROJECT_ALL = 'SELECT p.project_id, p.name, p.created_at, p.block_on_validation_errors, p.ai_policy FROM projects p ORDER BY p.name COLLATE "C"'
 PROJECTS_OF_USER = """
-SELECT p.project_id, p.name, p.created_at, p.block_on_validation_errors, p.ai_policy, m.role
+SELECT p.project_id, p.name, p.created_at, p.block_on_validation_errors, p.ai_policy,
+       member_role(m.project_id, m.role) AS role
 FROM memberships m JOIN projects p ON p.project_id = m.project_id
 WHERE m.user_id = $1
 ORDER BY p.name COLLATE "C"
 """
-#: The projects whose control plan the user performs topics of (F228 a): no memberships, the BCF API alone.
+#: The projects whose control plan the user performs topics of (F228 a): no memberships, the BCF API alone; none
+#: that is closed (K17), since a performer's work ends with the project.
 PROJECTS_PERFORMED = """
 SELECT p.project_id, p.name, p.created_at, p.block_on_validation_errors, p.ai_policy
 FROM project_performers f JOIN projects p ON p.project_id = f.project_id
-WHERE f.user_id = $1
+WHERE f.user_id = $1 AND NOT project_closed(p.project_id)
 ORDER BY p.name COLLATE "C"
 """
 PROJECT_RENAME = """

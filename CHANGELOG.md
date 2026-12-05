@@ -90,6 +90,10 @@ are in the commit history.
   (`detaljplan_natspec`): a `.geojson` delivery is recognised by its media type in the file, its plans and provisions
   become two layers, and the requirements the national geodata platform checks are judged, the geometries in PostGIS;
   the list of requirements is `opencde/geo/natspec-detaljplan-4.1.json`.
+- A project is closed and handed over to operation (K17, `handover` in the containers' parts): a manager closes it
+  with a date it is kept until, its published containers go to the project's asset, every member is a viewer
+  afterwards, and the asset's organisation reads and downloads what it was handed. The containers and
+  `GET /kpl/1.0/projects` say `handover_state`; an administrator may open the project again.
 
 ## 0.4.0 — 2026-11-30
 

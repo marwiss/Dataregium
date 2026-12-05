@@ -597,5 +597,16 @@
   "admin.organisation.delete_confirm": "Delete the organisation {name}?",
   "admin.project.organisation": "Organisation",
   "admin.project.organisation_lead": "The organisation the project is for, and the asset if it has one; their requirements reach the project's containers.",
+  "admin.project.handover": "Handover",
+  "admin.project.handover.open": "Open again",
+  "admin.project.handover.closed": "Closed",
+  "admin.project.handover.expired": "Retention has ended",
+  "admin.project.handover.closed_at": "Closed",
+  "admin.project.handover.retain_until": "Kept until",
+  "admin.project.handover.reason": "Reason",
+  "admin.project.handover.reopened_at": "Opened again",
+  "admin.project.handover.lead": "A closed project is read-only: every member is a viewer. What was handed over to the asset stays handed over if the project is opened again. A project whose retention has ended is deleted under Danger zone; the server never deletes it by itself.",
+  "admin.project.handover.reopen_reason": "Reason for opening it again",
+  "admin.project.handover.reopen": "Open the project again",
   "admin.project.no_organisation": "None"
 }

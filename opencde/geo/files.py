@@ -49,7 +49,8 @@ _KEY = re.compile(r"^[\x21-\x7e]{1,255}$")
 _SHA256 = re.compile(r"^[0-9a-fA-F]{64}$")
 _DIGEST = re.compile(r"(?:^|,)\s*sha-256\s*=\s*:([A-Za-z0-9+/]{43}=):")
 
-ROLE = "SELECT role FROM memberships WHERE user_id = $1 AND project_id = $2"
+#: The role the member acts with: a viewer's in a closed project (K17).
+ROLE = "SELECT member_role(project_id, role) AS role FROM memberships WHERE user_id = $1 AND project_id = $2"
 DOCUMENT_INSERT = """
 INSERT INTO documents (document_id, project_id, title, created_at, latest_index)
 SELECT $1, p.project_id, $3, $4, 1 FROM projects p WHERE p.project_id = $2

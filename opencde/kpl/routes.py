@@ -100,11 +100,14 @@ VALUES ($1, $2, $3, $4, $5, $6, $7)
 ON CONFLICT (comment_guid) DO NOTHING
 RETURNING comment_guid
 """
-#: The caller's projects: its memberships, and the projects whose assigned topics it performs (F228 a).
+#: The caller's projects: its memberships, and the projects whose assigned topics it performs (F228 a) while they are
+#: open; the role is the one it acts with, a viewer's in a closed project, and ``handover_state`` says which (K17).
 PROJECTS = """
-SELECT p.project_id, p.name, m.role, p.template
+SELECT p.project_id, p.name, member_role(m.project_id, m.role) AS role, p.template,
+       handover_state(p.project_id) AS handover_state
 FROM (SELECT project_id, role FROM memberships WHERE user_id = $1
-      UNION ALL SELECT project_id, 'performer' FROM project_performers WHERE user_id = $1) m
+      UNION ALL SELECT project_id, 'performer' FROM project_performers
+      WHERE user_id = $1 AND NOT project_closed(project_id)) m
 JOIN projects p ON p.project_id = m.project_id
 ORDER BY p.name COLLATE "C", p.project_id
 """
@@ -133,6 +136,7 @@ async def projects(principal: BcfPrincipal, postgres: PostgresDep, settings: Set
                 "name": row["name"],
                 "role": row["role"],
                 "template": row["template"],
+                "handover_state": row["handover_state"],
                 "links": [
                     {
                         "rel": "bcf",

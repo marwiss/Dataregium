@@ -3,11 +3,12 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Path, Request
 from fastapi.responses import Response
 
+from opencde import handover as handovers
 from opencde import organisations
 from opencde.accounts.roles import Role
 from opencde.admin.access import (
@@ -52,6 +53,7 @@ async def _project_page(
     postgres = get_postgres(request)
     links: list[tuple[str, str]] = []
     linked = ""
+    closing = await postgres.one(handovers.RECORD, project.project_id) if postgres is not None else None
     if postgres is not None:  # an organisation, or one of its assets (step 10 d3)
         for organisation in await organisations.all_organisations(postgres):
             oid = organisation["organisation_id"]
@@ -79,6 +81,7 @@ async def _project_page(
             organisation_links=links,
             organisation_linked=linked,
             organisations_available=postgres is not None,
+            handover=closing,  # the latest closing (K17), also one that was reopened
             form_token=form.token(),
             error=error,
             dataspatium_link=dataspatium_link(request.app.state.settings, project_id=project.project_id),
@@ -89,10 +92,19 @@ async def _project_page(
 
 @router.get("")
 async def projects_list(request: Request, admin: AdminDep, projects: ProjectsDep, figures: FiguresDep) -> Response:
+    postgres = get_postgres(request)
     return render(
         request,
         "admin/projects.html",
-        admin_context(request, admin, "projects", projects=await projects.all(), stats=await figures.project_stats()),
+        admin_context(
+            request,
+            admin,
+            "projects",
+            projects=await projects.all(),
+            stats=await figures.project_stats(),
+            # closed and expired projects are marked; an expired one is the administrator's to delete (F251 a)
+            handover_states=await handovers.states(postgres) if postgres is not None else {},
+        ),
     )
 
 
@@ -226,6 +238,20 @@ async def project_action(
                 return redirect_with_notice(page, "invalid")
             await projects.set_ai_policy(project.project_id, policy)
             await form.record(audit_log, "project.ai_policy", project_id=project.project_id, ai_policy=policy)
+            return redirect_with_notice(page, "saved")
+
+        if action == "reopen":  # a closed project open again, with the reason in each container's journal (F253 a)
+            postgres = get_postgres(request)
+            reason = text(data, "reopen_reason", max_length=handovers.REASON).strip()
+            if postgres is None or not reason:
+                return redirect_with_notice(page, "invalid")
+
+            async def work(tx: Any) -> bool:
+                return await handovers.reopen(tx, project.project_id, admin.user.username, reason)
+
+            if not await postgres.write(work):
+                return redirect_with_notice(page, "invalid")
+            await form.record(audit_log, "project.reopen", project_id=project.project_id)
             return redirect_with_notice(page, "saved")
 
         if action == "delete":

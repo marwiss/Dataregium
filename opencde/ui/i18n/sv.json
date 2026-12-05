@@ -597,5 +597,16 @@
   "admin.organisation.delete_confirm": "Ta bort organisationen {name}?",
   "admin.project.organisation": "Organisation",
   "admin.project.organisation_lead": "Organisationen som projektet görs för, och förvaltningsobjektet om det finns; deras krav når projektets containrar.",
+  "admin.project.handover": "Avslut",
+  "admin.project.handover.open": "Öppet igen",
+  "admin.project.handover.closed": "Avslutat",
+  "admin.project.handover.expired": "Lagringstiden har gått ut",
+  "admin.project.handover.closed_at": "Avslutat",
+  "admin.project.handover.retain_until": "Sparas till",
+  "admin.project.handover.reason": "Skäl",
+  "admin.project.handover.reopened_at": "Öppnat igen",
+  "admin.project.handover.lead": "Ett avslutat projekt är skrivskyddat: varje medlem är läsare. Det som lämnats över till förvaltningsobjektet står kvar om projektet öppnas igen. Ett projekt vars lagringstid gått ut tas bort under Riskzon; servern tar aldrig bort det själv.",
+  "admin.project.handover.reopen_reason": "Skäl till att öppna igen",
+  "admin.project.handover.reopen": "Öppna projektet igen",
   "admin.project.no_organisation": "Ingen"
 }

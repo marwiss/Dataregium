@@ -123,6 +123,27 @@
   </form>
 </section>
 
+{% if handover %}
+<section class="card">
+  <h2>{{ t("admin.project.handover") }} <span class="badge {% if handover.state == 'expired' %}badge--warning{% else %}badge--neutral{% endif %}">{{ t("admin.project.handover." ~ handover.state) }}</span></h2>
+  <dl class="facts">
+    <dt>{{ t("admin.project.handover.closed_at") }}</dt><dd>{{ when(handover.closed_at) }} · {{ handover.closed_by }}</dd>
+    <dt>{{ t("admin.project.handover.retain_until") }}</dt><dd>{{ handover.retain_until }}</dd>
+    {% if handover.reason %}<dt>{{ t("admin.project.handover.reason") }}</dt><dd class="wrap">{{ handover.reason }}</dd>{% endif %}
+    {% if handover.reopened_at %}<dt>{{ t("admin.project.handover.reopened_at") }}</dt><dd>{{ when(handover.reopened_at) }} · {{ handover.reopened_by }}</dd>{% endif %}
+  </dl>
+  {% if handover.state != "open" %}
+  <p class="muted">{{ t("admin.project.handover.lead") }}</p>
+  <form method="post" data-inline action="/admin/projects/{{ project.project_id }}" class="stack">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <input type="hidden" name="action" value="reopen">
+    {{ textarea_field("reopen_reason", t("admin.project.handover.reopen_reason"), rows=2, maxlength=2000) }}
+    <div class="cluster">{{ button(t("admin.project.handover.reopen"), "secondary") }}</div>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+
 <section class="card card--danger">
   <h2>{{ t("common.danger_zone") }}</h2>
   <form method="post" action="/admin/projects/{{ project.project_id }}" class="stack" data-confirm="{{ t('admin.project.delete_confirm', name=project.name) }}">

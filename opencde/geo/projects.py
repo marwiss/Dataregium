@@ -25,7 +25,7 @@ router = APIRouter(prefix="/geo/1.0", tags=["Geodata (extension)"])
 #: The caller's projects, with the layers the collections show (the latest version read of each document, no
 #: layer whose name has a slash) and the end of the last reading that finished.
 PROJECTS = """
-SELECT p.project_id, p.name, m.role,
+SELECT p.project_id, p.name, member_role(m.project_id, m.role) AS role,
        (SELECT count(*) FROM geo.layers l
         WHERE l.project_id = p.project_id AND strpos(l.name, '/') = 0
           AND l.version_index = (SELECT max(o.version_index) FROM geo.layers o WHERE o.document_id = l.document_id)
