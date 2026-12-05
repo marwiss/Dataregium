@@ -1135,13 +1135,14 @@ async def container_lock_delete(
     response: Response,
 ) -> dict[str, Any]:
     """The holder releases the lock, or a manager releases anyone's; journalled as ``unlocked``, with ``outcome``
-    ``released`` or ``overridden``. 403 for anyone else; a container without a lock is answered as it is."""
+    ``released`` or ``overridden``. 403 for anyone else, and for one who may not lock it; a container without a lock is
+    answered as it is."""
     database = _database(postgres)
     pid, role = await _role(users, principal, project_id)
     base = _base(settings)
     current = await _one(database, principal, pid, document_id, role, base)
     did = current["document_id"]
-    if current["lock"] is not None and "unlock" not in current["actions"]:
+    if "unlock" not in current["actions"] and (current["lock"] is not None or "lock" not in current["actions"]):
         raise HTTPException(403, "Only the holder or a manager releases the container's lock")
     if current["lock"] is not None:
 
