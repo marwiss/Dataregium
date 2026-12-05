@@ -4,564 +4,138 @@
 
 # Dataregium OpenCDE-þjónn
 
-*Dataregium hét Kontroll til 8. nóvember 2026.*
-
-Dataregium er þjónn þar sem byggingarverkefni safnar saman líkönum sínum, skjölum og
-málum, svo að allir í verkefninu vinni út frá sömu gögnum og sjái sömu sögu. Þú vinnur
-með hann í gegnum forrit, til dæmis [Dataspatium](https://github.com/marwiss/Dataspatium)
-í vafranum; þjónninn sjálfur hefur aðeins síður fyrir innskráningu, upphleðslu og
-stjórnun. Sá sem rekur þjóninn ákveður hver má skrá sig inn og hvað hver og einn má
-gera í hverju verkefni.
-
-Tæknilega er Dataregium þjónn fyrir opin **OpenCDE-forritaskil** buildingSMART
-(Foundation API 1.0, BCF API 3.0 og 2.1 og Documents API 1.0), byggður á
-netgagnagrunninum Neo4j eða Memgraph. Í 3-röðinni verður hvert upphlaðið IFC-líkan að
-taplausu neti með safninu [IFC-DB](https://github.com/marwiss/IFC-DB), með útgáfum,
-prófunum og breytingatillögum. Þjónninn var endurskrifaður frá grunni út frá
-rannsóknarfrumgerð frá 2023, með öryggi sem fyrstu kröfu, og hver biðlari sem fylgir
-forskriftunum getur tengst.
-
-![Yfirlit stjórnunar á Dataregium-þjóni: fjöldi notenda, verkefna, biðlara, mála og skjala, staða gagnagrunnsins og nýjustu endurskoðunaratburðir](../images/admin-overview.png)
-
-**Efni**
-
-- [Sækja og hefjast handa](#sækja-og-hefjast-handa)
-- [Kröfur](#kröfur)
-- [Orð sem gott er að þekkja](#orð-sem-gott-er-að-þekkja)
-- [Hvað þú getur gert](#hvað-þú-getur-gert)
-- [OpenCDE-forritaskilin og biðlarar þeirra](#opencde-forritaskilin-og-biðlarar-þeirra)
-- [Dataregium og Dataspatium](#dataregium-og-dataspatium)
-- [Lærðu meira](#lærðu-meira)
-- [Takmarkanir í stuttu máli](#takmarkanir-í-stuttu-máli)
-- [Persónuupplýsingar](#persónuupplýsingar)
-- [Næst í röðinni](#næst-í-röðinni)
-- [Villur og tillögur](#villur-og-tillögur)
-- [Þróun](#þróun)
-- [Leyfi](#leyfi)
-
-## Sækja og hefjast handa
-
-Ef þú notar Dataregium aðeins þarftu ekki að setja neitt upp: biddu þann sem rekur
-þjóninn um vefslóðina og aðgang, og skráðu þig inn úr Dataspatium eða öðru
-OpenCDE-forriti. Ef þú vilt prófa þjóninn á þinni eigin tölvu fylgirðu fljótlegu
-byrjuninni hér fyrir neðan. Hún tekur um tuttugu mínútur og krefst Docker Desktop eða
-Podman. Ef þú ert vanur gámum og Python er stutta leiðin undir
-[Fyrir þau sem kunna tæknina](#fyrir-þau-sem-kunna-tæknina).
-
-### Fljótleg byrjun (staðbundið, Docker eða Podman)
-
-Gámur er fullpakkað forrit sem keyrir aðskilið á tölvunni, og Docker og Podman eru
-forrit sem ræsa gáma. Fljótlega byrjunin ræsir tvo: þjóninn og gagnagrunn hans.
-
-1. **Sækja.** Sæktu kóðann með git, eða sem ZIP-skrá undir *Code > Download ZIP* á
-   GitHub. Greinin `main` er röðin, á betastigi, og merkið `v0.1.0` er fyrsta útgáfa hennar.
-
-   ```sh
-   git clone https://github.com/marwiss/Dataregium.git
-   cd Dataregium
-   ```
-
-2. **Stilla.** Afritaðu `.env.example` í `.env`, skrána með stillingum þjónsins, og
-   settu `OPENCDE_GRAPH_PASSWORD` sem eigið lykilorð með að minnsta kosti 16 stöfum.
-   Ef þú vilt prófa með Dataspatium og líkönum skaltu líka setja
-   `OPENCDE_DYNAMIC_CLIENT_REGISTRATION=true`, `OPENCDE_REQUEST_LOG_ENABLED=true` og
-   `OPENCDE_IFC_DB_ENABLED=true`; [fljótlega byrjunin með Dataspatium](quickstart.md)
-   útskýrir hvers vegna. Hver stilling er útskýrð í [.env.example](../../.env.example).
-3. **Ræsa.** Sömu compose-skrár virka með Docker og Podman; veldu það sem þú hefur:
-
-   <details open>
-   <summary><b>Docker</b></summary>
-
-   ```sh
-   docker compose up -d --build
-   ```
-
-   ræsir þjóninn á <http://127.0.0.1:8000> og Neo4j-gagnagrunn; fyrsta skiptið tekur nokkrar mínútur. `docker compose logs -f api` sýnir þjónsannálinn.
-
-   </details>
-
-   <details>
-   <summary><b>Podman</b></summary>
-
-   ```sh
-   podman compose up -d --build
-   ```
-
-   gerir það sama með Podman 5 (rootless, án daemons); `podman compose logs -f api` sýnir þjónsannálinn. Sjá [deploy/local.md](deploy/local.md) um sérkenni Podman.
-
-   </details>
-
-   <details>
-   <summary><b>Án gáms</b></summary>
-
-   ```sh
-   uv sync --extra ifc-db           # setur upp Python 3.13 og öll ósjálfstæði, með IFC-DB
-   uv run opencde doctor            # athugar stillingar og gagnagrunn
-   uv run opencde serve             # http://127.0.0.1:8000
-   ```
-
-   keyrir þjóninn úr útskráðu eintaki með [uv](https://docs.astral.sh/uv/); gagnagrunnur þarf samt (Neo4j Desktop, Memgraph Lab eða gagnagrunnurinn úr compose-skránum).
-
-   </details>
-
-4. **Litast um.** <http://127.0.0.1:8000/docs> sýnir hvert kall sem þjónninn tekur
-   við og leyfir þér að prófa þau, <http://127.0.0.1:8000/readyz> segir hvort þjónninn
-   og gagnagrunnurinn séu tilbúnir, og <http://127.0.0.1:7484> er Neo4j Browser, þar
-   sem þú sérð gagnagrunninn (Bolt á `127.0.0.1:7697`; þróunarlagið forðast
-   sjálfgefnar gáttir Neo4j, sem annað Neo4j á sömu tölvu notar oft).
-5. **Hlaða inn sýnigögnum og skrá sig inn.**
-
-   <details open>
-   <summary><b>Docker</b></summary>
-
-   ```sh
-   docker compose exec api opencde seed
-   ```
-
-   </details>
-
-   <details>
-   <summary><b>Podman</b></summary>
-
-   ```sh
-   podman compose exec api opencde seed
-   ```
-
-   </details>
-
-   <details>
-   <summary><b>Án gáms</b></summary>
-
-   ```sh
-   uv run opencde seed
-   ```
-
-   </details>
-
-   Skipunin býr til sýninotendur, verkefni, biðlara og eitt mál, og með IFC-DB
-   virkt líka sýnilíkan sem net. Lykilorðin eru prentuð einu sinni. Skráðu þig inn á
-   <http://127.0.0.1:8000/signin> sem `admin` og opnaðu `/admin`.
-6. **Tengja biðlara.** Skráðu forritið þitt undir *Biðlarar* (eða leyfðu því að skrá
-   sig sjálft þegar `OPENCDE_DYNAMIC_CLIENT_REGISTRATION=true`) og beindu því að
-   `http://127.0.0.1:8000`; [Dataspatium](#dataregium-og-dataspatium) og
-   Python-safnið í [client/](../../client/) eru tilbúnir biðlarar. Ef þú skráir þig
-   inn úr Dataspatium skaltu fylgja [fljótlegu byrjuninni](quickstart.md): hún fer yfir
-   allar stillingar sem þarf og hvað þú gerir ef eitthvað fer úrskeiðis.
-
-### Uppsetning í rekstur
-
-Eigi aðrir að nota þjóninn þarf hann að vera á tölvu sem er alltaf í gangi og næst frá
-internetinu, með eigin vefslóð og https. Taflan sýnir leiðirnar til þess; sá sem rekur
-ekki sjálfur þjóna lætur það eftir einhverjum sem gerir það. Hver leið er ein
-compose-skrá auk eins lags:
-
-| Aðstæður | Leiðbeiningar |
-|---|---|
-| Staðbundin prófun á tölvunni þinni | [deploy/local.md](deploy/local.md) |
-| Opinber https-slóð fyrir prófanir á biðlurum án eigin þjóns (göng) | [deploy/tunnel.md](deploy/tunnel.md) |
-| Rekstur á eigin þjóni með Caddy (sjálfvirkt TLS) og afritum á hverri nóttu | [deploy/vps-caddy.md](deploy/vps-caddy.md) |
-| Við hlið þess sem þegar keyrir á þjóni, á bak við nginx hans | [deploy/proxied.md](deploy/proxied.md) |
-| Coolify, Dokploy, Portainer | [deploy/paas.md](deploy/paas.md) |
-| Þitt eigið svæði hjá AWS, Azure eða Google Cloud: ein vél, sett upp með cloud-init-skrá | [deploy/cloud.md](deploy/cloud.md) |
-| Gámaþjónusta auk rekinnar Neo4j AuraDB eða Memgraph Cloud | [deploy/cloud-aura.md](deploy/cloud-aura.md) |
-| Afritun og endurheimt (færanleg milli Neo4j og Memgraph) | [deploy/backup.md](deploy/backup.md) |
-
-`uv run opencde init --public-url https://cde.example.org` skrifar `.env` fyrir rekstur
-með nýjum leyndarmálum; `opencde doctor` prófar niðurstöðuna.
-
-### Stillingar
-
-Allt er lesið úr umhverfisbreytum með forskeytinu `OPENCDE_`, úr `.env` eða úr
-Docker-leyndarmálum í `/run/secrets/opencde_<nafn>`. Listinn með skýringum er í
-[.env.example](../../.env.example). Sjálfgefin gildi eru örugg: rekstur neitar að
-ræsast án opinberrar `https`-slóðar og lykilorðs gagnagrunns, og ekkert er opið fyrr
-en það hefur verið stillt.
-
-### Fyrir þau sem kunna tæknina
-
-- **Mynd (image)**: `ghcr.io/marwiss/opencdeserver` fyrir amd64 og arm64, skönnuð með
-  Trivy og með SBOM. Merkin eru `0.4.0`, `0.4` og `latest`, og með ifc-gherkin-rules
-  frá buildingSMART `0.4.0-gherkin`, `0.4-gherkin` og `latest-gherkin`;
-  `OPENCDE_IMAGE_TAG` velur í compose-skránum.
-- **Compose**: `docker/compose.yaml` auk laga fyrir þróun, rekstur með Caddy, á bak við
-  fyrirliggjandi proxy, Memgraph, ytri gagnagrunn, Bolt með TLS, göng, staðbundnu
-  vélina og vinnueintakið. `COMPOSE_FILE` í `.env` velur þau, svo skipanirnar eru án `-f`.
-- **Án gáms**: Python 3.11 eða nýrra með uv (prófað á 3.11, 3.13 og 3.14),
-  `uv sync --extra ifc-db`, og Neo4j 5.26 eða Memgraph 3.14 á `OPENCDE_GRAPH_URI`.
-- **Helstu stillingar**: `OPENCDE_APIS` velur forritaskilin (öll þrjú sjálfgefið,
-  `["documents"]` í 1.0.0); `OPENCDE_IFC_DB_ENABLED=true` virkjar netið og allt í 2- og
-  3-röðinni sem snýr að líkönum; `OPENCDE_ENVIRONMENT` er `development`, `production`
-  eða `local` (staðbundna vélin, `opencde init --local`).
-- **Endapunktar**: `/.well-known/dataregium` (útgáfan og viðbæturnar sem eru virkar),
-  `/foundation/versions`, `/openapi.json` og `/docs`, `/healthz` og `/readyz`,
-  `/admin/api` (stjórnun) og `/manage/1.0` (verkefnastjórnun).
-  Viðbætur 3-raðarinnar eru undir `/documents/1.0/` (`ifc-queries`, `ifc-diff`,
-  `ifc-changes` og `ifc-geometry` útgáfnanna, `ifc-precheck` og `ifc-clash`
-  verkefnanna) og undir BCF 3.0-máli (`snippet` og `ifc-proposal/approve`).
-- **Skipanalínan**: `opencde serve`, `init`, `doctor`, `seed`, `backup`, `restore`,
-  `revoke`, `cleanup` og hóparnir `user`, `project`, `client` og `ifcgraph`;
-  `uv run opencde --help`.
-- **Að smíða biðlara**: [biðlaraleiðbeiningarnar](client-guide.md) hafa flæðin,
-  getuskjalið, villukóðana og viðbæturnar, og [docs/examples/](../examples/) keyranleg dæmi.
-
-## Kröfur
-
-Sá sem notar Dataregium aðeins í gegnum forrit þarf vafra og aðgang. Til að keyra
-þjóninn sjálfur:
-
-- Windows, macOS eða Linux með Docker (Desktop á Windows/macOS, Engine á Linux) eða
-  Podman 5, eða Python 3.11 eða nýrra með [uv](https://docs.astral.sh/uv/) og eigin
-  Neo4j 5.26- eða Memgraph 3.14-gagnagrunn.
-- Um 1 GB minni fyrir gagnagrunnsgáminn (`NEO4J_HEAP` og `NEO4J_PAGECACHE` í `.env`),
-  og meira fyrir stór líkön með IFC-DB.
-- Staðbundið: gátt 8000 fyrir þjóninn og 7484/7697 fyrir gagnagrunninn, allar bundnar
-  við `127.0.0.1`. Í rekstri: gáttir 80 og 443 aðgengilegar frá internetinu og
-  DNS-nafn fyrir þjóninn.
-- Biðlarar þurfa `https`-slóð í rekstri; staðbundið er `http://127.0.0.1` samþykkt sem
-  redirect-URI, og `http://localhost` með `OPENCDE_ALLOW_LOCALHOST_REDIRECTS=true` (eða, meðan MCP-endapunkturinn er virkur, fyrir innskráningu á hann eingöngu).
-
-## Orð sem gott er að þekkja
-
-Orðin sem þessi README notar, á daglegu máli; allur orðalistinn er í
-[glossary.md](glossary.md).
-
-- **BIM**: að byggja og reka með stafrænu líkani af byggingunni, þar sem hver veggur,
-  hurð og hvert herbergi er hlutur með eiginleikum en ekki bara línur á teikningu.
-- **CAD**: forrit fyrir teikningar og líkön; BIM-líkan er gert í CAD-forriti.
-- **IFC**: opna skráarsniðið fyrir BIM-líkön, sem stóru forritin geta lesið og skrifað.
-- **BCF og mál**: opið snið fyrir spurningar og athugasemdir um líkan, með
-  athugasemdum og sjónarhorni (viewpoint) sem sýnir hvar í líkaninu það á við.
-- **IDS**: krafa um hvað líkan á að innihalda, til dæmis að hver hurð hafi brunaflokk;
-  þjónninn prófar líkönin gagnvart kröfum verkefnisins.
-- **OpenCDE**: opnar reglur buildingSMART um hvernig forrit og þjónar í
-  byggingarverkefni tala saman. CDE merkir sameiginlegt gagnaumhverfi.
-- **Forritaskil (API)**: hvernig forrit talar við þjóninn, með föstum spurningum og svörum.
-- **Þjónn og biðlari**: þjónninn geymir og deilir gögnum verkefnisins; biðlarinn er
-  forritið sem þú vinnur í, til dæmis Dataspatium.
-- **Gagnagrunnur og net**: gagnagrunnurinn er þar sem þjónninn geymir allt.
-  Netgagnagrunnur geymir hluti og tengslin á milli þeirra, eins og vegg sem stendur á
-  hæð, og getur því svarað spurningum um hvernig hlutarnir hanga saman.
-- **Gámur**: fullpakkað forrit sem keyrir aðskilið á tölvunni; Docker og Podman ræsa þá.
-- **OAuth2**: örugga leiðin til að skrá sig inn úr forriti án þess að forritið fái
-  lykilorðið þitt.
-- **Útgáfa og breytingasafn**: í hvert sinn sem líkan er vistað á þjóninum verður það
-  ný útgáfa. Breytingasafn er tillaga að breytingum sem ábyrgðarmaður samþykkir áður
-  en hún verður næsta útgáfa.
-
-## Hvað þú getur gert
-
-Hvert þrep hefur allt sem þrepið á undan hefur, og Dataspatium og Dataregium á sama
-þrepi virka saman; [enska README-skjalið](../en/README.md#what-you-can-do) lýsir
-þrepunum.
-
-### Þrep 1, Skjöl
-
-- **Skjöl á einum stað** (Documents API 1.0): að velja, hlaða upp og sækja skjöl og
-  útgáfur þeirra í gegnum síður þjónsins, úr forriti eins og Dataspatium.
-- **Innskráning og forrit** (Foundation API 1.0): einn aðgangur á mann, innskráning
-  með OAuth2 og PKCE, og forrit sem stjórnandi skráir eða sem skrá sig sjálf þegar
-  rekstraraðilinn leyfir það (sjá [biðlaraleiðbeiningarnar](client-guide.md)).
-- **Stjórnun** í vafranum (`/admin`) og á skipanalínunni: notendur og verkefnahlutverk
-  þeirra, verkefni, biðlarar, lotur, endurskoðunarannállinn og heilsuprófanirnar; hver
-  notandi hefur `/account` fyrir lykilorð sitt og forrit.
-- **Hjálp fyrir þann sem smíðar forrit**, merkt sem viðbætur: getuskjal
-  (`/.well-known/dataregium`), stöðugur villukóði í hverju villusvari og beiðnaannáll.
-- **Biðlarasafn** í Python ([client/](../../client/)) með keyranlegum dæmum, og
-  útgefin mynd fyrir hverja uppsetningu.
-- **Verkefnastjórar stjórna verkefni sínu**: `manager` bætir við og fjarlægir
-  meðlimi, breytir hlutverkum þeirra og endurnefnir verkefnið, án þess að vera
-  stjórnandi þjónsins.
-
-### Einnig á þrepi 2, BIM og GIS
-
-- **Mál um líkanið** (BCF API 3.0 og 2.1): spurningar og athugasemdir með ummælum,
-  myndum og sjónarhornum sem benda á byggingarhluta, með síum og atburðaannál,
-  sannprófuð gagnvart skemum buildingSMART.
-- **Líkanið sem net** (IFC-DB-einingin, virkjuð með `OPENCDE_IFC_DB_ENABLED`):
-  upphlaðið IFC-líkan verður að neti í gagnagrunninum, tengt byggingarhlutunum í
-  sjónarhornum málanna (sjá [IFC-DB](ifc-db.md)).
-
-### Einnig á þrepi 3, Tilraunastig
-
-- **Taplaust líkan**: netið kemur úr safninu IFC-DB og geymir allt í skránni, svo
-  hægt sé að skrifa hana til baka eins og hún kom.
-- **Prófun hverrar upphleðslu** gagnvart IFC-skemanu, reglum buildingSMART og
-  IDS-kröfum verkefnisins; verkefni getur hafnað skrám með villum, og hægt er að
-  forprófa skrá án þess að vista hana.
-- **Fyrirspurnir og samanburður**: nefndar fyrirspurnir fyrir meðlimi, hvað hefur
-  breyst frá útgáfu, samanburður tveggja útgáfna (líka á síðu á þjóninum) og
-  árekstrarprófun þar sem árekstrar geta orðið að málum.
-- **Breytingar sem tillögur**: hver ný útgáfa tilgreinir grunn sinn, og breytingasafn
-  í BCF-máli er prófað og samþykkt af `manager` sem næsta útgáfa, sameinað eftir
-  tilvikum við það sem kom á milli; raunverulegur árekstur sýnir gildi grunnsins,
-  nýjustu útgáfunnar og tillögunnar.
-- **Að gefa út**: `manager` gefur út útgáfu þar sem prófunin fann engar villur, og
-  þjónninn geymir hana sem eina heila `.ifczip`-skrá sem allir í verkefninu geta halað niður.
-- **Bygging inn í annað líkan**: bygging úr einu líkani kemur inn í líkan annars
-  verkefnis sem næsta útgáfa þess, fyrst með skýrslu um hvað fylgir með og vali fyrir
-  hvern hlut sem bæði hafa í ólíkri mynd; `manager` gerir það.
-- **Rúmfræðin sem glTF**: hver útgáfa sem tvíundar-glTF með samnýttum möskvum og einum
-  hnút á hvern byggingarhluta, og kassi á hvern byggingarhluta í netinu fyrir
-  spurningar um hvað er nálægt.
-- **Staðbundin vél og eigið svæði**: Dataregium á þinni eigin tölvu á bak við
-  Dataspatium, með vinnueintak í minni fyrir stór líkön, og tilbúnar uppskriftir fyrir
-  eigin vél hjá AWS, Azure eða Google Cloud eða við hlið fyrirliggjandi nginx.
-
-<img src="../images/upload.png" alt="Upphleðslusíðan, þar sem notandinn gefur skránni titil og útgáfu" width="340">
-
-## OpenCDE-forritaskilin og biðlarar þeirra
-
-OpenCDE er fjölskylda buildingSMART International af opnum vefforritaskilum fyrir
-sameiginlegt gagnaumhverfi, staðinn þar sem verkefni deilir líkönum sínum, skjölum og
-málum. Biðlari og þjónn sem fylgja sömu forskriftum geta unnið saman, hver sem smíðaði þá.
-Dataregium útfærir öll þrjú:
-
-| Forritaskil | Til hvers þau eru | Forskrift |
-|---|---|---|
-| Foundation API 1.0 | Segja hvaða forritaskil þjónn býður, hvernig á að skrá sig inn og hver notandinn er | [foundation-API](https://github.com/buildingSMART/foundation-API) |
-| BCF API 3.0 og 2.1 | Mál um líkan, með athugasemdum og sjónarhornum með myndavél, einingum og myndum | [BCF-API](https://github.com/buildingSMART/BCF-API) |
-| Documents API 1.0 | Að velja, sækja og hlaða upp skjölum og útgáfum þeirra, á síðum á þjóninum | [documents-API](https://github.com/buildingSMART/documents-API) |
-
-**Dataspatium er einn biðlari, ekki sá eini.** Sérhver biðlari sem fylgir þessum forskriftum
-á að geta tengst: ekkert á þjóninum er háð Dataspatium, og viðbæturnar utan forskriftanna
-eru valfrjálsar, svo að biðlari sem þekkir þær ekki verður ekki var við þær. Biðlari þarf
-þrennt:
-
-- skráningu á þjóninum, sem stjórnandi gerir undir *Biðlarar* eða biðlarinn sjálfur þegar
-  `OPENCDE_DYNAMIC_CLIENT_REGISTRATION=true`;
-- OAuth2 authorization code með PKCE `S256`, sem þjónninn krefst af hverjum biðlara nema trúnaðarbiðlara sem stjórnandi hefur merkt;
-- BCF API 3.0, eða 2.1 fyrir biðlara sem kann aðeins þá útgáfu. `GET /foundation/versions` telur upp báðar, og
-  [biðlaraleiðbeiningarnar](client-guide.md) segja hvað skilur þær að.
-
-Svo langt hefur þetta verið sýnt: svör þjónsins eru prófuð gagnvart skemum buildingSMART við
-hvert push, og Dataspatium og Python-safnið í [client/](../../client/) keyra gagnvart þjóninum.
-Óháðir biðlarar eins og Bonsai og ifc-lite hafa tilbúinn gátlista sem hefur ekki enn verið keyrður. Ef þú prófar biðlara,
-segðu frá hvernig gekk undir [Villur og tillögur](#villur-og-tillögur). Þegar biðlari og forskrift stangast
-á ræður forskriftin. [docs/is/client-guide.md](client-guide.md) er fyrir þá sem smíða biðlara.
-
-## Dataregium og Dataspatium
-
-Dataspatium er forritið sem þú vinnur í, og Dataregium er þjónninn þar sem
-sameiginleg gögn verkefnisins eru geymd. [Dataspatium](https://github.com/marwiss/Dataspatium)
-keyrir alfarið í vafranum, og þau tvö eru þróuð til að vinna saman. Sama þrep, ekki
-sama útgáfunúmer, þýðir að þau virka saman; sjá
-[enska README-skjalið](../en/README.md#one-series-in-beta-from-010) og
-[fljótlega byrjun](quickstart.md).
-
-Dataspatium bætir Dataregium-þjóni við sem gagnalind: forritið finnur forritaskilin í
-gegnum `/foundation/versions`, skráir sig inn með OAuth2 authorization code og PKCE og
-skráir sig sjálft sem opinberan biðlara þegar kvik skráning er virk, sýnir líkön og
-skjöl verkefnisins, les og skrifar BCF-mál með athugasemdum og sjónarhornum úr
-þrívíddarsýn sinni og hleður upp gagnasöfnum, skrám og vinnusvæðispökkum í gegnum
-Documents API. Í 3-röðinni gefur forritið út útgáfur með grunnútgáfu og forprófun,
-sendir breytingasöfn sem þjónninn prófar, lætur verkefnastjórann samþykkja þau og
-skera úr árekstrum, ber saman útgáfur í þrívídd og spyr netið nefndra fyrirspurna;
-stjórnandi getur líka spurt netið með Cypher í gegnum lesendapunkt þjónsins. Forritið
-sendir `X-Request-ID` með hverju kalli, svo að beiðnaannállinn hér og annállinn í
-forritinu sýni sama samtalið, les getuskjal þjónsins til að sjá hvaða viðbætur eru
-virkar og bregst við villukóðunum sem þjónninn setur í villusvör sín.
-
-Svona hanga þau saman:
-
-```mermaid
-flowchart LR
-    subgraph app ["Dataspatium, í vafranum"]
-        source["Uppspretta og innskráning"]
-        issues["Mál í þrívíddarsýn"]
-        files["Líkön og skjöl"]
-        queries["Fyrirspurnir á IFC-grafið"]
-        log["Skráin í forritinu"]
-        admin["Spjaldið Stjórnun"]
-    end
-    subgraph server ["Dataregium, þjónninn"]
-        foundation["Foundation API, OAuth2"]
-        bcf["BCF API"]
-        documents["Documents API"]
-        ifcgraph[("IFC-graf")]
-        requests["Beiðnaskrá"]
-        adminapi["Stjórnunar-API"]
-    end
-    source <--> foundation
-    issues <--> bcf
-    files <--> documents
-    queries --> ifcgraph
-    log <-- "X-Request-ID" --> requests
-    admin --> adminapi
+Dataregium er þjónninn þar sem byggingarverkefni safnar líkönum sínum, skjölum og
+málum, svo að allir vinni út frá sömu gögnum og sjái sömu sögu. Þú vinnur í appi,
+til dæmis [Dataspatium](https://github.com/marwiss/Dataspatium) í vafranum;
+þjónninn sjálfur hefur síður fyrir innskráningu, upphleðslu og stjórnun. Hann
+fylgir opnum **OpenCDE-forritaskilum** buildingSMART, svo hver biðlari sem fylgir
+þeim getur tengst. Öryggið kemur fyrst.
+
+![Yfirlit stjórnunarinnar: notendur, verkefni, biðlarar, mál og skjöl, staða gagnagrunnanna og nýjustu atburðirnir](../images/admin-overview.png)
+
+## Að nota þjón
+
+Þú þarft ekki að setja neitt upp: biddu þann sem rekur þjóninn um slóðina og
+aðgang, og skráðu þig inn úr Dataspatium eða öðru OpenCDE-appi. Hvernig unnið er í
+appinu er lýst í appinu sjálfu. Þjónninn ákveður hver má skrá sig inn og hvað hver
+og einn má gera í hverju verkefni.
+
+## Prófaðu á tölvunni þinni
+
+Það tekur um tuttugu mínútur og krefst Docker Desktop eða Podman 5.
+
+```sh
+git clone https://github.com/marwiss/Dataregium.git
+cd Dataregium
+uv run opencde init           # skrifar .env með nýjum lykilorðum; eða afritaðu .env.example
+docker compose up -d --build  # eða: podman compose up -d --build
+docker compose exec api opencde seed
 ```
 
-Fyrir utan merktu viðbæturnar fer allt sem Dataspatium gerir gagnvart þjóninum í
-gegnum OpenCDE-forritaskilin þrjú, svo forritið notar ekkert sem annar biðlari getur
-ekki notað; sjá
-[OpenCDE-forritaskilin og biðlarar þeirra](#opencde-forritaskilin-og-biðlarar-þeirra).
-Vörurnar tvær eru settar upp hvor fyrir sig: þessi geymsla inniheldur ekki Dataspatium
-(leyfin eru ólík, AGPL hér og PolyForm Strict þar), og README Dataspatium lýsir því
-hvernig forritið er sótt og notað.
+Þjónninn svarar á <http://127.0.0.1:8000>. `seed` býr til sýninotendur og prentar
+lykilorð þeirra einu sinni; skráðu þig inn á `/signin` sem `admin` og opnaðu
+`/admin`. `/docs` sýnir hvert kall og leyfir þér að prófa þau. Með Dataspatium
+fylgir þú [flýtileiðbeiningunum](quickstart.md).
 
-### Ein röð, á betastigi frá 0.1.0
+## Uppsetning í rekstur
 
-Dataregium kemur út í einni röð frá greininni `main`, á betastigi frá 0.1.0; raðirnar
-1, 2 og 3 hafa verið dregnar til baka. Röðinni er lýst í
-[enska README-skjalinu](../en/README.md#one-series-in-beta-from-010).
+Eigi aðrir að nota þjóninn þarf hann slóð með https og tölvu sem er alltaf í gangi.
+`uv run opencde init --public-url https://cde.example.org` skrifar `.env` fyrir
+rekstur með nýjum leyndarmálum, og `opencde doctor` athugar hana. Rekstur neitar að
+ræsast án https og lykilorða gagnagrunna, og ekkert er opið fyrr en það hefur verið
+stillt. Leiðbeiningarnar í [deploy/](deploy/) ná yfir eigin þjón með Caddy, á bak
+við nginx, göng, Coolify og þess háttar, AWS, Azure og Google Cloud, og
+öryggisafritun. Myndin er `ghcr.io/marwiss/opencdeserver` (amd64 og arm64, skönnuð
+og með SBOM), og hver stilling er útskýrð í [.env.example](../../.env.example).
 
-## Lærðu meira
+## Stig
 
-- [quickstart.md](quickstart.md): Dataregium og Dataspatium saman á tuttugu mínútum,
-  frá tómri tölvu að máli sem búið er til í þrívíddarsýninni.
-- [client-guide.md](client-guide.md) og [docs/examples/](../examples/): hvernig biðlari
-  er smíðaður, getuskjalið, villukóðarnir, viðbætur 3-raðarinnar og keyranleg dæmi með
-  Python-safninu í [client/](../../client/).
-- [architecture.md](architecture.md): hvernig hlutarnir hanga saman, hvað gerist við kall og hvar allt er í kóðanum.
-- [glossary.md](glossary.md): orðin sem skjölunin notar.
-- [flows/](flows/): runuskýringarmyndir fyrir OAuth2-, Documents API- og BCF-viewpoint-flæðin.
-- [graph-schema.md](graph-schema.md): netlíkanið.
-- [ifc-db.md](ifc-db.md): IFC-DB-einingin, prófanirnar, útgáfurnar, breytingasöfnin, rúmfræðin og dæmi um Cypher-fyrirspurnir.
-- [mcp.md](mcp.md): MCP-endapunkturinn, sem gervigreindarforrit lesa líkön verkefnanna í gegnum: að kveikja á honum, tókar hans, samskiptareglan, verkfærin, gervigreindarstefnan og mörkin.
-- Högunarákvarðanir sem standa: netgagnagrunnur sem eina geymslan, ógegnsæir tókar í
-  stað JWT, færanlegt Cypher fyrir Neo4j og Memgraph, vefviðmót án ramma, afritun á
-  forritsstigi, BCF API 2.1 við hlið 3.0, taplaust IFC-net sem les og skrifar STEP
-  sjálft og er sannprófað þegar það er skrifað, reglur buildingSMART í eigin umhverfi,
-  IFC-DB sem safn, prófun gagnvart IDS verkefnisins, nefndar fyrirspurnir fyrir
-  meðlimi, árekstrarprófun á þjóninum með IfcClash, útgáfur sem hnútar með breytingum
-  og grunni, staðbundin vél sem svarar aðeins á þinni eigin tölvu, og vinnueintak í
-  minni við hlið safnsins.
-- [spec/SOURCES.md](../../spec/SOURCES.md): nákvæmu forskriftarútgáfurnar sem
-  þjónninn er prófaður gagnvart.
+Þjónn býður eitt af þremur stigum, sem `OPENCDE_TIER` velur; hvert stig hefur allt
+sem stigið á undan hefur.
 
-Skjölunin er á sjö tungumálum þessarar README, hvert tungumál undir `docs/<mál>/`;
-enskan undir `docs/en/` er frumtextinn. CONTRIBUTING er á ensku.
+| Stig | Hvað það hefur |
+|---|---|
+| 1, Skjöl (`documents`) | Foundation API og Documents API, upplýsingagámarnir, vefstjórnunin og verkefnastjórnun fyrir verkefnisstjórann |
+| 2, BIM og GIS (`bim-gis`), sjálfgefið | Einnig BCF API 3.0 og 2.1, eftirlitsáætlanir, MCP-endapunkturinn fyrir gervigreind, og með `OPENCDE_BIM_ENABLED` athugun á hverri IFC-upphleðslu, samanburður, árekstraprófun, breytingasett sem eru prófuð og samþykkt, og útgáfur í git fyrir hvert verkefni |
+| 3, Tilraunastig (`experimental`) | Einnig IFC-DB-einingin, sem gerir hvert IFC-líkan að tapslausu grafi í Neo4j eða Memgraph, með fyrirspurnum, samruna bygginga og rúmfræði sem glTF |
 
-### Frekari lestur
+Landupplýsingaeiningin (`geo` í `OPENCDE_MODULES`) birtir GeoPackage- og
+GeoJSON-skrár sem OGC API – Features og Tiles, á stigi 1 og 2. Stig 1 og 2 geyma
+allt í PostgreSQL.
 
-- [BCF API](https://github.com/buildingSMART/BCF-API), [Foundation API](https://github.com/buildingSMART/foundation-API) og [Documents API](https://github.com/buildingSMART/documents-API):
-  forskriftirnar sem þjónninn fylgir.
-- [IFC](https://github.com/buildingSMART/IFC4.x-development): skráarsniðið fyrir byggingarlíkön, og [IDS](https://github.com/buildingSMART/IDS): kröfulýsingar sem líkön eru prófuð gagnvart.
-- [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700): besta núverandi framkvæmd fyrir öryggi í OAuth 2.0, og
-  [OAuth 2.1](https://datatracker.ietf.org/doc/draft-ietf-oauth-v2-1/), drögin sem safna henni saman.
-- [RFC 7636](https://www.rfc-editor.org/rfc/rfc7636) (PKCE), [RFC 8252](https://www.rfc-editor.org/rfc/rfc8252) (forrit á tölvunni eða símanum) og
-  [RFC 7591](https://www.rfc-editor.org/rfc/rfc7591) (skráning biðlara).
-- [OWASP ASVS](https://owasp.org/www-project-application-security-verification-standard/): gátlistinn fyrir öryggisvinnuna.
+## Upplýsingagámar
 
-## Takmarkanir í stuttu máli
+Hvert skjal er einnig upplýsingagámur í skilningi ISO 19650: upplýsingaauðkenni
+eftir sniðmáti verkefnisins, endurskoðanir sem fara úr `wip` í `shared` og
+`published`, og dagbók um hver gerði hvað. Aðeins teymið sér yfirstandandi vinnu
+teymisins. Gámar mynda upplýsingalíkön, bera upplýsingakröfur frá verkefninu,
+stofnuninni og eigninni, og hægt er að leita í þeim og læsa þeim á meðan einhver
+breytir. Þegar verkefninu er lokið er því lokað og það afhent rekstrinum. Ekkert í
+þjóninum er sagt samræmast ISO 19650 fyrr en gátlisti hans hefur verið byggður og
+prófaður.
 
-- Allt sem snýr að líkönum, í 2- og 3-röðinni, krefst IFC-DB-einingarinnar, sem er
-  óvirk þar til `OPENCDE_IFC_DB_ENABLED=true`. Reglur buildingSMART keyra aðeins með
-  myndinni `-gherkin`; án hennar eru skemað og IDS prófuð.
-- Þjónninn útfærir BCF API 3.0 og 2.1, ekki 1.0, þar sem tilföngin líta öðruvísi út.
-- Útflutningur verkefnis sem BCFzip er látinn biðlurunum eftir; þjónninn geymir mál,
-  athugasemdir og sjónarhorn eins og forritaskilin skilgreina þau.
-- Samfélagsútgáfur Neo4j og Memgraph hafa ekki gagnagrunnsnotendur með lesaðgang
-  eingöngu, svo opin Bolt-gátt veitir fullan aðgang þeim sem hefur lykilorðið. Gáttin
-  er áfram lokuð nema stjórnandinn birti hana viljandi; lesandi netfyrirspurn
-  stjórnunarforritaskilanna (`OPENCDE_GRAPH_QUERY_ENABLED`) gefur Cypher án gáttarinnar.
-- IFC-DB-innflutningurinn, prófanirnar og prófun breytingasafna keyra í aðskildum
-  ferlum með minnis- og tímamörkum (`OPENCDE_IFC_DB_*`); mjög stórum líkönum er
-  hafnað í stað þess að þau verði hálfinnflutt, eða staðbundna vélin sér um þau.
-- Vefsíðurnar eru fyrir innskráningu, stjórnun, upphleðslu og val á skjölum og fyrir
-  prófun og samanburð útgáfu; endanotendur vinna í biðlara eins og Dataspatium eða Bonsai.
-- Síðurnar eru á sjö tungumálum þessarar README (skipt neðst á hverri síðu);
-  skipanalínan og villuboð forritaskilanna eru á ensku.
-- Engin ytri úttekt enn. OAuch- og testssl-keyrslurnar eru skref rekstraraðilans fyrir
-  uppsetningu í rekstur.
+## OpenCDE-forritaskilin
 
-## Persónuupplýsingar
+| Forritaskil | Til hvers þau eru |
+|---|---|
+| [Foundation API 1.0](https://github.com/buildingSMART/foundation-API) | Hvaða forritaskil þjónninn hefur, innskráning með OAuth2 og PKCE, og hver notandinn er |
+| [BCF API 3.0 og 2.1](https://github.com/buildingSMART/BCF-API) | Mál um líkan, með athugasemdum og sjónarhornum |
+| [Documents API 1.0](https://github.com/buildingSMART/documents-API) | Að velja, sækja og hlaða upp skjölum og útgáfum þeirra |
 
-Sá sem rekur Dataregium fyrir aðra er ábyrgðaraðili þessa. Þjónninn geymir
-notendaaðganga (notandanafn, nafn, valfrjálst netfang, tætigildi lykilorðs),
-verkefnaaðild, mál og athugasemdir með nöfnum höfunda, upphlaðnar skrár með þeim sem
-hlóð þeim upp, IFC-netið með eignarsögu skrárinnar, útgáfurnar með höfundi og
-samþykkjanda, breytingatillögurnar með því hver lagði þær fram og, þar sem gervigreind
-gerði það, hvaða gervigreindarlíkan og hvaða verkfærakall, og endurskoðunarannál yfir
-það hver gerði hvað og frá hvaða vistfangi. Lykilorð, tókar og leyndarmál eru aðeins
-geymd sem tætigildi. Tókar, lotur, upphleðslulotur og ónotaðir sjálfskráðir biðlarar
-renna út og þjónninn hreinsar þá; rekstraraðilinn grisjar endurskoðunarannálinn.
-Stjórnandi eyðir aðgangi undir `/admin/users`, og lotur hans og tókar fylgja með;
-nafnið stendur eftir á málunum og útgáfunum sem viðkomandi skrifaði þar til þeim er
-eytt. Endurskoðunarannállinn er fluttur út sem CSV, BCF- og skjalagögn í gegnum
-forritaskilin og allur gagnagrunnurinn með `opencde backup`. Hvað Dataspatium geymir í
-vafranum kemur fram í eigin skjölun forritsins.
+Svör þjónsins eru prófuð gegn skemum buildingSMART við hvert push. Það sem
+Dataregium bætir við eru viðbætur undir eigin nöfnum, sem biðlari sem þekkir þær
+ekki tekur ekki eftir; getuskjalið `/.well-known/dataregium` segir hverjar eru
+virkar. Þegar biðlari og forskriftin eru ósammála ræður forskriftin.
 
-## Næst í röðinni
+## Dataspatium
 
-0.1.0 er fyrsta útgáfa raðarinnar, á betastigi, og núgildandi listi yfir það sem hefur
-verið ákveðið er í [enska README-skjalinu](../en/README.md#decided). Opinberu
-OpenCDE-forritaskilin haldast eins og buildingSMART skilgreinir þau; það sem röðin
-bætir við eru viðbætur við þau, undir eigin nöfnum og með eigin OpenAPI. Þessi hluti
-segir hvað hefur verið ákveðið, fyrir þann, mann eða gervigreindarfulltrúa, sem ber
-hluta þess áfram. Vinnulagið er í [CONTRIBUTING.md](../../CONTRIBUTING.md) og IFC-netið í
-[ifc-db.md](ifc-db.md).
+[Dataspatium](https://github.com/marwiss/Dataspatium) er appið, Dataregium
+þjónninn. App og þjónn á sama stigi vinna saman, og þau eru gefin út sama dag.
+Allt sem Dataspatium gerir fer um OpenCDE-forritaskilin og merktu viðbæturnar, svo
+ekkert er til sem annar biðlari getur ekki líka notað. Þau eru sett upp hvort fyrir
+sig, með ólíkum leyfum.
 
-### Ákveðið
+## Öryggi og persónuupplýsingar
 
-- **Breytingar á líkönum í Native IFC.** Create er upphleðslan, Read nefndu
-  fyrirspurnirnar, Update og Delete breytingasafn (að setja, bæta við, fjarlægja og
-  afrita tilvik) sem er prófað og samþykkt, og Export að skrifa STEP til baka. Gögnin
-  halda sig við IFC, ifc-gherkin-rules og IDS verkefnisins, við innflutning og eftir
-  hverja breytingu.
-- **Útgáfusaga í gagnagrunninum, ekki í git**, í sama anda og
-  [ifcmerge](https://github.com/brunopostle/ifcmerge) eftir Bruno Postle. Hver samþykkt
-  útgáfa er hnútur með foreldri sínu, höfundi, samþykkjanda og breytingum; netið geymir
-  nýjustu útgáfuna, og hvaða útgáfa sem er er skrifuð út eftir beiðni. Breyting er tekin
-  inn þegar skráin sem skrifuð er úr henni hefur enga athugasemd sem útgáfuna á undan vantaði.
-- **BIM-snippets sem virk sýnikennsla.** Fyrirhuguð breyting ferðast sem `bim_snippet`
-  í BCF 3.0-máli, með útgefnu skema á bak við `reference_schema` þess, svo að breytingin,
-  umræðan og ákvörðunin séu á einum stað. Óútgefnar þróunargreinar buildingSMART hafa
-  fellt þær út; Dataregium smíðar þær til að sýna hvernig þær gætu virkað. Snippet bendir
-  á það sem það breytir með GlobalId og slóð af eiginleikaheitum IFC þaðan, með STEP-auðkenni
-  aðeins þar sem ekkert GlobalId nær; GlobalId og slóð náðu 98 til 100 prósentum
-  tilvikanna í 28 prófunarskrám.
-- **Hver má breyta hverju.** `editor` leggur til, `manager` samþykkir, og gervigreind
-  leggur aðeins til; hver breyting ber með sér hver lagði hana til, og hvaða
-  gervigreindarlíkan og hvaða verkfærakall, þar sem gervigreind gerði það. Teymi
-  verkefnisins, þar sem IDS-skjal afmarkar hluta þess í líkaninu eins og ábyrgðarteymi
-  ISO 19650 gera, lætur ábyrgðarmann sinn samþykkja breytingar á þeim hluta; breyting
-  sem nær yfir hluta fleiri teyma fer til `manager`.
-- **Árekstrarprófun á báðum stöðum**: á þjóninum með IfcClash frá IfcOpenShell og í
-  Dataspatium með eigin kjarna í JavaScript.
-- **Næst**: endapunktur fyrir gervigreindarverkfæri (MCP) á þinni eigin tölvu, þar
-  sem gervigreind leggur til og manneskja samþykkir; prófun flokkana og eiginleika
-  gagnvart bSDD; ný prófun útgáfnanna þegar IDS verkefnisins breytist, með
-  niðurstöðum buildingSMART tengdum byggingarhlutum; séreignarsnið í gegnum
-  IFC-útflutning upprunaforritanna; og prófunarsvíta gegn kvaðningarinnspýtingu
-  (prompt injection) í snippets og MCP.
+Lykilorð, tókar og leyndarmál eru aðeins geymd sem tætigildi, og tókar og lotur
+renna út og þjónninn hreinsar þau. Þjónninn geymir aðganga, aðild að verkefnum,
+mál, skrár og útgáfur með því hver gerði þær, og endurskoðunarskrá; sá sem rekur
+þjóninn fyrir aðra er ábyrgðaraðili. Stjórnandi eyðir aðgangi undir `/admin/users`.
+Veikleikar eru tilkynntir samkvæmt [SECURITY.md](../../SECURITY.md).
+
+## Takmarkanir
+
+- Þetta er beta: ekkert hefur enn verið rýnt utanaðkomandi.
+- BCF API 1.0 og útflutningur á BCFzip eru ekki á þjóninum.
+- IFC-DB-einingin, og það sem aðeins grafið svarar, tilheyra stigi 3.
+- Landupplýsingaeiningin les aðeins GeoPackage og GeoJSON, og lögin eru aðeins til lestrar.
+- Síðurnar eru á sjö tungumálum README; skipanalínan og villuboð forritaskilanna eru á ensku.
+
+## Skjölun
+
+- [Flýtileiðbeiningar með Dataspatium](quickstart.md) og [uppsetning í rekstur](deploy/).
+- [Biðlarahandbókin](client-guide.md), fyrir þann sem byggir biðlara, með
+  [keyranlegum dæmum](../examples/) og Python-safninu í [client/](../../client/).
+- [Högunin](architecture.md), [orðalistinn](glossary.md),
+  [IFC-DB](ifc-db.md) og [MCP-endapunkturinn](mcp.md).
+- [CHANGELOG.md](../../CHANGELOG.md) og útgáfur forskriftanna sem þjónninn er
+  prófaður gegn, í [spec/SOURCES.md](../../spec/SOURCES.md).
 
 ## Villur og tillögur
 
-Tilkynntu villur og óskir sem *Issues* hér á GitHub. Segðu hvaða útgáfu
-þjónsins þú keyrir (`version` í `/.well-known/dataregium` eða `/healthz`), hvaða
-biðlara þú notaðir og `X-Request-ID` kalls sem mistókst; beiðnaskráin og
-atvikaskrá biðlarans deila því. Hengdu hvorki persónuupplýsingar né leyndarmál
-við. Hvernig breytingar eru teknar inn er lýst í
-[CONTRIBUTING.md](../../CONTRIBUTING.md). Fyrir öryggisveikleika fylgdu
-[SECURITY.md](../../SECURITY.md) í stað þess að opna mál.
+Tilkynntu villur og óskir sem *Issues* á GitHub, með útgáfu þjónsins (`/healthz`),
+biðlaranum og `X-Request-ID` kallsins sem mistókst. Láttu engar
+persónuupplýsingar eða leyndarmál fylgja. Sjá [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
-## Þróun
+## Þróun og leyfi
 
 ```sh
-uv run pytest                    # einingaprófanir, samræmisprófanir og öryggisprófanir
-uv run pytest -m integration     # ræsir Neo4j/Memgraph með testcontainers (krefst Docker)
-uv run pytest -m e2e             # biðlarasafnið gegn þjóni í keyrslu (krefst Docker)
-uv run pytest -m ui              # Playwright + axe-core (uv sync --group ui; playwright install chromium)
-uv run ruff format . && uv run ruff check .
-uv run ty check opencde client/opencde_client
+uv sync
+uv run pytest -m "not integration and not e2e and not ui"
+uv run ruff format . && uv run ruff check . && uv run ty check opencde
 ```
 
-Kóði og athugasemdir eru á ensku, og stíllinn fylgir venjum IfcOpenShell
-(ruff, 120 dálkar), svo að það haldist mögulegt að leggja þjóninn fram til
-IfcOpenShell. README er til á ensku, sænsku, dönsku, norsku (bokmál og nynorsk),
-finnsku og íslensku (`docs/<tungumál>/README.md`, sama skipan sem Dataspatium
-notar); skjölunin og vefviðmótið eru til á sömu tungumálum, með ensku
-alltaf sem einn kostinn, og sameiginleg hugtök fylgja orðalista Dataspatium.
-Hvert push keyrir lint, tegundarathugun, prófunarsvíturnar á þremur
-Python-útgáfum, vafraprófanir með axe-core og stöðugar öryggisathuganir;
-næturkeyrslur keyra OWASP ZAP, Schemathesis og Trivy. Sjá
-[CONTRIBUTING.md](../../CONTRIBUTING.md).
-
-## Leyfi
-
-Þjónninn er gefinn út með leyfinu GNU Affero General Public License v3.0 eða
-nýrra ([LICENSE](../../LICENSE)): hann er þjónhugbúnaður og netákvæði AGPL
-heldur endurbótum á hýstum uppsetningum opnum. Biðlarasafnið í
-[client/](../../client/) er LGPL-3.0-or-later. Forskriftarskrárnar undir
-[spec/](../../spec/) eru © buildingSMART International og er dreift
-óbreyttum til prófana. Sjá [SECURITY.md](../../SECURITY.md) um hvernig
-veikleiki er tilkynntur og hvað verkefnið gerir til að halda sér öruggu.
+Kóðinn fylgir venjum IfcOpenShell. Þjónninn er gefinn út undir GNU Affero General
+Public License v3.0 eða síðari ([LICENSE](../../LICENSE)), og biðlarasafnið í
+[client/](../../client/) undir LGPL-3.0-or-later. Forskriftaskrárnar undir
+[spec/](../../spec/) eru © buildingSMART International.
