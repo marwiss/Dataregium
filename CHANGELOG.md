@@ -7,7 +7,7 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
-## Unreleased
+## 0.5.0 — 2026-12-05
 
 - Control plans (F228 a): two project roles, `commenter`, who reads the project and comments, and `performer`, who is
   no member and reaches only the BCF topics assigned to it, comments and adds viewpoints on them and sets their status.
