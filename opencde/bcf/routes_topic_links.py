@@ -23,9 +23,11 @@ from opencde.bcf.schemas import (
     dump,
 )
 from opencde.bcf.topic_access import TopicCtx
-from opencde.deps import SettingsDep, StorageDep
+from opencde.deps import PostgresDep, SettingsDep, StorageDep
+from opencde.documents import type_libraries
 from opencde.documents.changes import FILE_SNIPPET_TYPE, MAX_CHANGE_SET_BYTES, SNIPPET_TYPE, problems
 from opencde.documents.step import is_step
+from opencde.errors import CODE_VALIDATION, ApiError
 from opencde.ids import is_uuid, new_id, normalize_guid
 from opencde.ifcgraph.service import IfcGraphDep
 from opencde.ratelimit import RATE_UPLOAD, limiter
@@ -62,6 +64,7 @@ async def snippet_put(
     settings: SettingsDep,
     ifcgraph: IfcGraphDep,
     documents: DocumentsDep,
+    postgres: PostgresDep,
     base_document_id: Annotated[str | None, Query(max_length=64)] = None,
     base_version_index: Annotated[int | None, Query(ge=1, le=1_000_000_000)] = None,
     ai_model: Annotated[str | None, Query(max_length=MAX_PROVENANCE)] = None,
@@ -95,11 +98,22 @@ async def snippet_put(
             storage.delete(received)
             raise HTTPException(400, "The snippet is not a change set: " + "; ".join(found))
         tried = ifcgraph is not None  # the trial reads the base: one the user does not see is not tried
-        if tried and not await _base_seen(
-            documents, topic, await anyio.to_thread.run_sync(_read_json, storage, received)
-        ):
+        change_set = await anyio.to_thread.run_sync(_read_json, storage, received)
+        if tried and not await _base_seen(documents, topic, change_set):
             storage.delete(received)
             raise HTTPException(400, "The change set's base is not a version of a document of this project")
+        try:  # a type library the base's container does not reach, where the change set is tried (ADR 0038)
+            if tried:
+                await type_libraries.check(
+                    postgres,
+                    topic.user_id,
+                    topic.project_id,
+                    normalize_guid(str(change_set["base"]["document_id"])),
+                    change_set.get("ops"),
+                )
+        except type_libraries.LibraryRefused as refused:
+            storage.delete(received)
+            raise ApiError(400, str(refused), code=CODE_VALIDATION, details={"field": "library"}) from None
     if kind == FILE_SNIPPET_TYPE and not await anyio.to_thread.run_sync(_is_step_file, storage, received):
         storage.delete(received)
         raise HTTPException(400, "The snippet is not an IFC file in STEP")

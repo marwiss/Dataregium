@@ -11,9 +11,14 @@ are in the commit history.
 
 - ifc-model-ops 1.11.0 (catalogue 1.7.0): the new operations `change_type`, `purge_unused`, `rotate_elements`,
   `mirror_elements` and `copy_elements`, in a change set's `ops` and as MCP write tools. Each copy gets a ref, in the
-  order the elements are given. The operations on a library of types are not taken yet.
+  order the elements are given.
 - ifc-model-ops 1.12.0 (catalogue 1.8.0): the new operation `edit_fill_type` changes a door or window type's
-  lining and panels in place, and its doors and windows with it.
+  lining and panels in place, and its doors and windows with it. 1.12.1 takes a library's type into an IFC2X3
+  model too, and `purge_unused` no longer fails there.
+- Type libraries (ADR 0038): an IFC container of a project becomes a library of types at the project's, a team's or
+  a file's level, under `/documents/1.0/projects/{project_id}/type-libraries`, announced as the containers' part
+  `type_libraries`. A change set's `append_type`, `update_type` and `lift_type` name a library by its id and may
+  use only those the proposer reaches from the change set's container.
 
 ## 0.5.0 — 2026-12-05
 

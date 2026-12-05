@@ -91,11 +91,14 @@ def test_capabilities_document_has_the_agreed_shape_and_no_secrets(client: TestC
         "set_site",
         "set_responsible_party",
         "set_document",
+        "append_type",
+        "update_type",
         "change_type",
         "purge_unused",
         "rotate_elements",
         "mirror_elements",
         "copy_elements",
+        "lift_type",
         "edit_fill_type",
     ]
     assert extensions["project_administration"] == {

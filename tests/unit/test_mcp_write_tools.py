@@ -906,7 +906,7 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
         "edit_fill_type",
         "manage_changeset",
     ]
-    assert write_tools.CREATES[-3:] == ("define_type", "create_element", "copy_elements"), "the tools with refs"
+    assert write_tools.CREATES[-5:] == ("define_type", "create_element", "append_type", "copy_elements", "lift_type")
     assert list(write_tools.tool("create_wall")["properties"]) == [
         "storey", "start", "end", "thickness", "height", "name", "type", "partition", "load_bearing", "status"
     ]  # fmt: skip
@@ -1033,15 +1033,15 @@ def test_the_catalogue_s_examples_are_what_the_tools_build() -> None:
     set (its conventions): each tool call builds the step the example gives, so that a drift from the app shows here
     (ADR 0036)."""
     cs: dict[str, Any] = {"ops": [], "refs": 0}
-    operations = [op for op in write_tools.CATALOGUE["operations"] if op["name"] not in write_tools.LIBRARY_OPS]
-    for operation in operations:
+    for operation in write_tools.CATALOGUE["operations"]:
         for example in operation["examples"]:
             name = operation["name"]
             built = write_tools.build(cs, name, copy.deepcopy(example["tool"]))
             assert built == example["operation"], name
             write_tools.give_refs(cs, built)
             cs["ops"].append(built)
-    assert [tool["name"] for tool in write_tools.TOOLS[:-1]] == [op["name"] for op in operations]
+    tools = [op["name"] for op in write_tools.CATALOGUE["operations"] if op["name"] not in write_tools.LIBRARY_OPS]
+    assert [tool["name"] for tool in write_tools.TOOLS[:-1]] == tools, "the library operations are no MCP tools yet"
 
 
 def test_a_classification_names_materials_beside_or_instead_of_ids() -> None:
@@ -1090,7 +1090,7 @@ def test_a_document_reference_is_checked_as_the_catalogue_says() -> None:
 
 def test_turning_mirroring_and_purging_are_checked_as_the_app_checks_them() -> None:
     """Catalogue 1.7.0, as the app's build: a whole turn and a mirror line of one point are refused, a copy may lie on
-    its original, purging needs confirm, and the operations on libraries are no tools here (F260)."""
+    its original, purging needs confirm, and the operations on libraries are no MCP tools yet (ADR 0038)."""
     cs: dict[str, Any] = {"ops": [], "refs": 0}
     for angle in (0, 360, -720):
         with pytest.raises(write_tools.WriteToolError, match="whole turn"):
@@ -1122,3 +1122,18 @@ def test_a_door_or_window_type_is_changed_as_the_app_checks_it() -> None:
     ):
         with pytest.raises(write_tools.WriteToolError, match=said):
             write_tools.build(cs, "edit_fill_type", {"type": 12, **wrong})
+
+
+def test_a_library_is_named_by_its_id_as_the_app_names_it() -> None:
+    """Catalogue 1.6.0's append_type, update_type and lift_type, as the app's build: library is required, trimmed and
+    at most library_length characters; the server finds it among the libraries the container reaches (ADR 0038)."""
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+    library = "0b7c0d8e-1111-4222-8333-444455556666"
+    step = write_tools.build(cs, "append_type", {"library": f" {library} ", "type": " YV-01 "})
+    assert step == {"tool": "append_type", "library": library, "type": "YV-01"}
+    assert write_tools.describe(step) == f"Take the type YV-01 from the library {library}"
+    for wrong, said in (({"library": " "}, "library is required"), ({"library": "x" * 2001}, "longer than 2000")):
+        with pytest.raises(write_tools.WriteToolError, match=said):
+            write_tools.build(cs, "lift_type", {"type": "YV-01", **wrong})
+    with pytest.raises(write_tools.WriteToolError, match="id must hold"):
+        write_tools.build(cs, "update_type", {"id": "not an id", "library": library})

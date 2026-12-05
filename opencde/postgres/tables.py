@@ -237,6 +237,21 @@ REVISION_REQUIREMENTS_OUT = "SELECT to_jsonb(t) AS data FROM revision_requiremen
 REVISION_REQUIREMENTS_IN = """
 INSERT INTO revision_requirements SELECT * FROM jsonb_populate_recordset(NULL::revision_requirements, $1::jsonb)
 """
+TYPE_LIBRARIES_OUT = "SELECT to_jsonb(t) AS data FROM type_libraries t ORDER BY t.id OFFSET $1 LIMIT $2"
+TYPE_LIBRARIES_IN = "INSERT INTO type_libraries SELECT * FROM jsonb_populate_recordset(NULL::type_libraries, $1::jsonb)"
+TYPE_LIBRARY_VERSIONS_OUT = (
+    "SELECT to_jsonb(t) AS data FROM type_library_versions t ORDER BY t.library_id, t.version_index OFFSET $1 LIMIT $2"
+)
+TYPE_LIBRARY_VERSIONS_IN = """
+INSERT INTO type_library_versions SELECT * FROM jsonb_populate_recordset(NULL::type_library_versions, $1::jsonb)
+"""
+TYPE_LIBRARY_TYPES_OUT = (
+    "SELECT to_jsonb(t) AS data FROM type_library_types t ORDER BY "
+    "coalesce(t.document_id, ''), coalesce(t.library_id, ''), t.version_index OFFSET $1 LIMIT $2"
+)
+TYPE_LIBRARY_TYPES_IN = """
+INSERT INTO type_library_types SELECT * FROM jsonb_populate_recordset(NULL::type_library_types, $1::jsonb)
+"""
 PROJECT_REPOS_OUT = "SELECT to_jsonb(t) AS data FROM project_repos t ORDER BY t.project_id OFFSET $1 LIMIT $2"
 PROJECT_REPOS_IN = """
 INSERT INTO project_repos SELECT * FROM jsonb_populate_recordset(NULL::project_repos, $1::jsonb)
@@ -300,6 +315,9 @@ TABLES: tuple[Table, ...] = (
     Table("project_handovers", 24, PROJECT_HANDOVERS_OUT, PROJECT_HANDOVERS_IN),
     Table("handover_containers", 24, HANDOVER_CONTAINERS_OUT, HANDOVER_CONTAINERS_IN),
     Table("container_locks", 25, CONTAINER_LOCKS_OUT, CONTAINER_LOCKS_IN),
+    Table("type_libraries", 26, TYPE_LIBRARIES_OUT, TYPE_LIBRARIES_IN),
+    Table("type_library_versions", 26, TYPE_LIBRARY_VERSIONS_OUT, TYPE_LIBRARY_VERSIONS_IN),
+    Table("type_library_types", 26, TYPE_LIBRARY_TYPES_OUT, TYPE_LIBRARY_TYPES_IN),
 )
 BY_NAME = {table.name: table for table in TABLES}
 #: Every table at once, for ``restore --force`` and ``seed --reset``, into a database with every migration.
@@ -313,7 +331,7 @@ TRUNCATE users, projects, memberships, teams, team_members, web_sessions, oauth_
          document_revisions, container_journal, information_models, information_model_members,
          information_model_journal, information_requirements, revision_requirements,
          organisations, organisation_members, organisation_teams, assets, project_handovers, handover_containers,
-         container_locks
+         container_locks, type_libraries, type_library_versions, type_library_types
 CASCADE
 """
 #: The tables of the database's own schema, but those an extension owns (PostGIS's spatial_ref_sys, ADR 0033).

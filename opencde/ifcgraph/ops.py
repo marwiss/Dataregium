@@ -67,8 +67,14 @@ class ServerChangeSet(_ChangeSet):
     application, which IfcOpenShell's defaults would name; a file without owners gets none, as in the app. What the
     copy itself makes still gets the file's first owner history (``self.owner``), as in the app."""
 
-    def __init__(self, model: Any, proposer: str, changeset_id: str | None = None) -> None:
-        super().__init__(model, changeset_id=changeset_id)
+    def __init__(
+        self,
+        model: Any,
+        proposer: str,
+        changeset_id: str | None = None,
+        libraries: dict[str, dict[str, Any]] | None = None,
+    ) -> None:
+        super().__init__(model, changeset_id=changeset_id, libraries=libraries)
         self.proposer = str(proposer or "unknown")[:255]
         self._owning: tuple[Any, Any] | None = None
 
@@ -129,7 +135,14 @@ class ServerChangeSet(_ChangeSet):
         return self._owning
 
 
-def run(model: Any, ops: list[dict[str, Any]], *, proposer: str, changeset_id: str | None = None) -> dict[str, Any]:
+def run(
+    model: Any,
+    ops: list[dict[str, Any]],
+    *,
+    proposer: str,
+    changeset_id: str | None = None,
+    libraries: dict[str, dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     """The operations applied to ``model`` in their order, as the app applies them.
 
     The answer says how many operations there are and how many applied, the GlobalId of each created element by its
@@ -140,9 +153,10 @@ def run(model: Any, ops: list[dict[str, Any]], *, proposer: str, changeset_id: s
 
     With ``changeset_id`` the GlobalIds the operations make are derived from it as the core's formula says, so that the
     app's preview, a replay and the server give an element the same GlobalId; one the model holds already fails the
-    change set, and ``failed`` then names it as ``global_id``.
+    change set, and ``failed`` then names it as ``global_id``. ``libraries`` are the type libraries the server opened
+    for ``append_type``, ``update_type`` and ``lift_type`` (ADR 0038), by the id the operations name them by.
     """
-    changeset = ServerChangeSet(model, proposer, changeset_id)
+    changeset = ServerChangeSet(model, proposer, changeset_id, libraries)
     failed: dict[str, Any] | None = None
     try:
         changeset.apply(ops)

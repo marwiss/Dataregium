@@ -49,9 +49,7 @@ KEY = rf"^(#[0-9]+|[0-9A-Za-z_$]{{22}}(/({PATH[1:-1]})?)?)\.[A-Z][A-Za-z0-9]*$"
 
 # The write tools whose operations a change set carries: the operations of ifc-model-ops's catalogue, in its order
 # (ADR 0036); ``manage_changeset`` is the app's.
-OPS_TOOLS: tuple[str, ...] = tuple(
-    str(op["name"]) for op in write_tools.CATALOGUE["operations"] if op["name"] not in write_tools.LIBRARY_OPS
-)
+OPS_TOOLS: tuple[str, ...] = tuple(str(op["name"]) for op in write_tools.CATALOGUE["operations"])
 Tool = Literal[OPS_TOOLS]  # ty: ignore[invalid-type-form]
 
 

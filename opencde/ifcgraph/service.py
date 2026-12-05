@@ -46,6 +46,7 @@ from ifc_db.spatial import geometry_issues, import_spatial
 from ifc_db.validation import MAX_REPORTED, pack_report, unpack_report
 
 from opencde.admin.graph_query import ReadingGraph
+from opencde.documents import type_libraries
 from opencde.documents.step import protect_stored
 from opencde.documents.validation import IfcRooms
 from opencde.graph.graph import Graph
@@ -945,6 +946,7 @@ class IfcGraphService:
                 str(self.settings.ifcgraph_memory_mb),
                 f"--proposer={author}",
                 f"--max-step-id={known}",
+                *await self._libraries(project_id, str(base["document_id"]), author, change_set, workdir),
             ]
             answer = await self._in_a_process(command, "applying the change set")
             summary = json.loads(answer.strip().splitlines()[-1])
@@ -1022,6 +1024,7 @@ class IfcGraphService:
                     str(self.settings.ifcgraph_memory_mb),
                     f"--proposer={author}",
                     f"--max-step-id={known}",
+                    *await self._libraries(project_id, document_id, author, change_set, workdir),
                 ]
                 answer = await self._in_a_process(command, "trying the change set")
         summary = json.loads(answer.strip().splitlines()[-1])
@@ -1213,6 +1216,76 @@ class IfcGraphService:
             state = str(fields.pop("state"))
             await self._set_proposal(proposal_id, state, **fields)
             return state
+
+    async def _libraries(
+        self, project_id: str, document_id: str, author: str, change_set: dict[str, Any], workdir: Path
+    ) -> list[str]:
+        """The apply worker's arguments for the type libraries the operations name (ADR 0038): each one the proposer
+        reaches from the container, now, at the latest version they see, copied in under a name the server gives,
+        with the address and the version written as the origin of the types taken from it. One the proposer does
+        not reach is left out, and the operation naming it fails in the core's words."""
+        names = type_libraries.named(change_set.get("ops"))
+        if not names or self.postgres is None or not author:
+            return []
+        user = await user_store(self.store, self.postgres).get_by_username(author)
+        if user is None:
+            return []
+        try:
+            found = await type_libraries.reach(self.postgres, user.id, project_id, document_id, names)
+        except type_libraries.LibraryRefused:
+            return []
+        base = f"{self.settings.public_url.rstrip('/')}/documents/1.0/projects/{project_id}"
+        listed: dict[str, dict[str, Any]] = {}
+        arguments: list[str] = []
+        for index, (name, row) in enumerate(found.items()):
+            version = await self.documents.version_file(
+                project_id=project_id, document_id=str(row["document_id"]), version_index=int(row["version_index"])
+            )
+            if version is None:
+                continue
+            await self._restore(project_id, str(row["document_id"]), version)
+            folder = workdir / f"library-{index + 1}"
+            folder.mkdir()
+            path = await asyncio.to_thread(
+                self._prepare_input, str(version["storage_key"]), str(version["file_name"]), folder
+            )
+            listed[name] = {
+                "file": len(arguments) // 2,
+                "uri": type_libraries.address(base, row),
+                "name": str(row["name"]),
+                "version": str(row["version_index"]),
+                "date": str(row["updated_at"])[:10],
+            }
+            arguments += ["--library-file", File(path)]
+        if not listed:
+            return []
+        libraries = workdir / "libraries.json"
+        libraries.write_text(json.dumps(listed), encoding="utf-8")
+        return ["--libraries", File(libraries), *arguments]
+
+    async def library_types(self, project_id: str, document_id: str, version_index: int) -> list[dict[str, Any]]:
+        """The types of a library container's version (ADR 0038), read by a worker; the caller checked that the
+        member reaches it. Raises when the version is no IFC file of the project or the worker fails."""
+        version = await self.documents.version_file(
+            project_id=project_id, document_id=document_id, version_index=version_index
+        )
+        if version is None or not self.wants(str(version["file_name"])):
+            raise RuntimeError("the library's version is no IFC file of this project")
+        await self._restore(project_id, document_id, version)
+        with tempfile.TemporaryDirectory(prefix="ifclibrary-") as tmp:
+            source = await asyncio.to_thread(
+                self._prepare_input, str(version["storage_key"]), str(version["file_name"]), Path(tmp)
+            )
+            command = [
+                sys.executable,
+                "-m",
+                "opencde.ifcgraph.library_types",
+                File(source),
+                "--memory-mb",
+                str(self.settings.ifcgraph_memory_mb),
+            ]
+            answer = await self._in_a_process(command, "reading the library's types")
+        return type_libraries.types_of(json.loads(answer.strip().splitlines()[-1]).get("types"))
 
     async def _restore(self, project_id: str, document_id: str, version: dict[str, Any]) -> None:
         """A version's file (``version_file``'s answer), read back out of git when the round took it (F94 c)."""

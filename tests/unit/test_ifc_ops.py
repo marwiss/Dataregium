@@ -36,7 +36,7 @@ import ifcopenshell.util.element
 import ifcopenshell.util.placement
 
 from opencde import __version__
-from opencde.documents.changes import OPS_TOOLS, OpRefused, take_ops
+from opencde.documents.changes import OPS_TOOLS, take_ops
 from opencde.ifcgraph.ops import SERVER, DataspatiumError, ServerChangeSet, _ChangeSet, run
 from opencde.mcp import write_tools
 
@@ -109,9 +109,9 @@ def extrusion(element: Any) -> Any:
 
 def test_every_tool_of_the_schema_is_an_operation_of_the_copy() -> None:
     """The schema's names and the copy's ``op_`` methods are one list, so neither has a tool the other lacks, but for
-    the operations on libraries, which the server opens none of yet (F260)."""
+    the operations on libraries, which the server opens from the type libraries a container reaches (ADR 0038)."""
     operations = {name[3:] for name in dir(_ChangeSet) if name.startswith("op_")}
-    assert operations == set(OPS_TOOLS) | set(write_tools.LIBRARY_OPS)
+    assert operations == set(OPS_TOOLS)
 
 
 def test_the_tools_that_create_hand_out_the_refs() -> None:
@@ -127,7 +127,7 @@ def test_the_tools_that_create_hand_out_the_refs() -> None:
         "copy_elements",
         "lift_type",
     )
-    assert write_tools.CREATES == tuple(name for name in _ChangeSet.CREATES if name not in write_tools.LIBRARY_OPS)
+    assert write_tools.CREATES == _ChangeSet.CREATES
 
 
 @pytest.mark.parametrize(("schema", "prefix", "per_metre"), [("IFC4", None, 1), ("IFC2X3", "MILLI", 1000)])
@@ -1154,8 +1154,7 @@ def test_a_change_set_s_id_derives_its_global_ids_and_refuses_a_second_run() -> 
 def test_elements_are_copied_turned_and_mirrored_on_the_server() -> None:
     """Catalogues 1.7.0 and 1.8.0 on the server's IfcOpenShell: copy_elements gives each element a ref to its copy,
     which rotate_elements and mirror_elements then change in place, purge_unused runs too, and edit_fill_type changes a
-    door type. An operation on a library is
-    refused, since the server opens none (F260)."""
+    door type. An operation on a library the server did not open fails."""
     model = new_model()
     cs: dict[str, Any] = {"ops": [], "refs": 0}
     take_ops(
@@ -1184,7 +1183,24 @@ def test_elements_are_copied_turned_and_mirrored_on_the_server() -> None:
     (door_type,) = model.by_type("IfcDoorType")
     assert door_type.OperationType == "DOUBLE_DOOR_SINGLE_SWING", "edit_fill_type changes the type in place"
     library = {"tool": "append_type", "library": "Typbibliotek", "type": "YV-01"}
-    with pytest.raises(OpRefused, match="names no write tool"):
-        take_ops({"ops": [], "refs": 0}, [library])
     refused = run(model, [library], proposer="anna")
     assert refused["failed"] is not None and refused["failed"]["tool"] == "append_type"
+
+
+@pytest.mark.parametrize("schema", ["IFC4", "IFC2X3"])
+def test_a_type_is_taken_from_an_opened_library_in_the_file_s_schema(schema: str) -> None:
+    """ifc-model-ops 1.12.1: append_type takes a library's type with its GlobalId and writes where it came from in the
+    schema's own form, IFC2X3's too (ADR 0038)."""
+    import ifcopenshell.api.root
+
+    model, library = new_model(schema), new_model(schema)
+    wall_type = ifcopenshell.api.root.create_entity(library, ifc_class="IfcWallType", name="YV-LIB")
+    wall_type.GlobalId = "0Lib0Type0000000000001"
+    opened = {"lib-1": {"file": library, "uri": "https://example.invalid/type-libraries/lib-1?version=1",
+                        "name": "Typbibliotek", "version": "1", "date": "2026-12-05"}}  # fmt: skip
+    step = {"tool": "append_type", "library": "lib-1", "type": "YV-LIB"}
+    answer = run(model, [step], proposer="anna", libraries=opened)
+    assert answer["failed"] is None, answer
+    assert answer["created"]["new-1"] == "0Lib0Type0000000000001"
+    assert model.by_guid("0Lib0Type0000000000001").Name == "YV-LIB"
+    assert model.by_type("IfcLibraryReference"), "the origin is written"

@@ -29,6 +29,7 @@ from opencde import audit
 from opencde.auth.dependencies import DocumentsPrincipal
 from opencde.bcf.schemas import TEXT_MAX
 from opencde.deps import AuditLogDep, GraphDep, PostgresDep, SettingsDep, StorageDep, UsersDep, client_ip
+from opencde.documents import type_libraries
 from opencde.documents.changes import OPS_FORM, OpRefused, take_ops
 from opencde.documents.draft_proposal import ProposalRefused, propose_draft
 from opencde.documents.routes_api import _may_upload
@@ -348,10 +349,15 @@ async def add_steps(
     if_match: IfMatch = None,
 ) -> StepsAdded:
     """Each operation is checked as the write tools check a call, in order after the steps the change set holds:
-    400 `validation_error` with `field` `ops[i]` for the first that is not one they make, and then none is added. 412
+    400 `validation_error` with `field` `ops[i]` for the first that is not one they make, and then none is added, and
+    with `field` `library` for a type library the change set's container does not reach (ADR 0038). 412
     `version_conflict` with `steps` when `If-Match` names another count. Nothing is applied: `try` does that."""
     drafts = _drafts(graph, postgres)
     draft = await _owned(drafts, users, principal.user_id, changeset_id)
+    try:  # a type library the container does not reach is refused before a step is kept (ADR 0038)
+        await type_libraries.check(postgres, principal.user_id, draft.project_id, draft.document_id, body.ops)
+    except type_libraries.LibraryRefused as refused:
+        raise ApiError(400, str(refused), code=CODE_VALIDATION, details={"field": "library"}) from None
     before: list[int] = []
 
     def add(found: ChangeSetDraft) -> ChangeSetDraft:

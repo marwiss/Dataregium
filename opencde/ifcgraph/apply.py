@@ -388,6 +388,7 @@ def apply_all(
     proposer: str = "",
     max_step_id: int = 0,
     changeset_id: str | None = None,
+    libraries: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     import ifcopenshell
 
@@ -403,7 +404,7 @@ def apply_all(
     if ops:
         from opencde.ifcgraph.ops import run
 
-        made = run(model, ops, proposer=proposer, changeset_id=changeset_id)
+        made = run(model, ops, proposer=proposer, changeset_id=changeset_id, libraries=libraries)
     already = 0
     if made is None or made["failed"] is None:
         for index, change in enumerate(changes):
@@ -429,6 +430,22 @@ def apply_all(
     return summary
 
 
+def open_libraries(listed: Path | None, files: list[Path]) -> dict[str, dict[str, Any]] | None:
+    """The type libraries the server opened for the change set (ADR 0038): ``listed`` maps each id the operations name
+    to ``{file, uri, name, version, date}``, ``file`` the index of its file among ``files``, which the server gave."""
+    if listed is None:
+        return None
+    import ifcopenshell
+
+    out: dict[str, dict[str, Any]] = {}
+    for name, entry in json.loads(listed.read_text(encoding="utf-8")).items():
+        index = entry.get("file")
+        if not isinstance(index, int) or not 0 <= index < len(files):
+            raise ValueError("a library names no file the server gave")
+        out[str(name)] = {**entry, "file": ifcopenshell.open(str(files[index]))}
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="opencde-apply")
     parser.add_argument("base", type=Path)
@@ -438,6 +455,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--memory-mb", type=int, default=0)
     parser.add_argument("--proposer", default="")
     parser.add_argument("--max-step-id", type=int, default=0, help="the highest STEP id the document has had")
+    parser.add_argument("--libraries", type=Path, help="the type libraries' ids, each with its file's index")
+    parser.add_argument("--library-file", type=Path, action="append", default=[], help="a type library's file")
     args = parser.parse_args(argv)
     if args.memory_mb:
         limit_memory(args.memory_mb)
@@ -459,6 +478,7 @@ def main(argv: list[str] | None = None) -> int:
                 proposer=args.proposer,
                 max_step_id=args.max_step_id,
                 changeset_id=change_set.get("changeset_id"),
+                libraries=open_libraries(args.libraries, args.library_file),
             )
     except Exception as exc:  # the caller reads the last line of stderr
         sys.stderr.write(json.dumps({"error": f"{type(exc).__name__}: {exc}"[:300]}) + "\n")

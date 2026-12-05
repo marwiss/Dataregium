@@ -55,10 +55,12 @@ CREATES = (
     "create_spaces",
     "define_type",
     "create_element",
+    "append_type",
     "copy_elements",
+    "lift_type",
 )
-#: Catalogue 1.6.0's operations on a library of types, which the core takes from the libraries its host opened. The
-#: server opens none yet (F260), so they are neither tools nor operations a change set may carry here.
+#: Catalogue 1.6.0's operations on a library of types, which the core takes from the type libraries the server opens
+#: (ADR 0038, F260): operations a change set carries, but no MCP tools until the endpoint lists the libraries.
 LIBRARY_OPS = ("append_type", "update_type", "lift_type")
 ROOF_SHAPES = ("gable", "hip", "shed", "flat")
 MAX_ROOMS = 200
@@ -726,6 +728,7 @@ _FROM_CATALOGUE = {
 MAX_PARENTS = int(CATALOGUE["limits"]["max_parents"]["value"])
 DOCUMENT_TEXT = int(CATALOGUE["limits"]["document_text_length"]["value"])  # set_document's texts (catalogue 1.5.0)
 LOCATION_LENGTH = int(CATALOGUE["limits"]["location_length"]["value"])
+LIBRARY_LENGTH = int(CATALOGUE["limits"]["library_length"]["value"])  # a library's id (catalogue 1.6.0)
 _LOCATION = re.compile(r"[a-zA-Z][a-zA-Z0-9+.-]*:\S+\Z")  # a URI with its scheme, as the catalogue's pattern
 MAX_DENSITY = 30000  # set_material's density, kg/m³: the catalogue's maximum, above the densest metal
 RESOURCE_KEYS = ("library", "version", "date", "library_uri", "code", "name", "uri")
@@ -1684,6 +1687,17 @@ def _document_op(cs: dict[str, Any], a: dict[str, Any]) -> dict[str, Any]:
     return op
 
 
+def _library(a: dict[str, Any]) -> str:
+    """A library a step names: its id on the server, a text of at most LIBRARY_LENGTH characters; the server finds it
+    among those the change set's container reaches (ADR 0038)."""
+    value = _trim(_string(a["library"])) if _given(a.get("library")) else ""
+    if not value:
+        raise WriteToolError("library is required: a library that list_type_libraries gives")
+    if len(value) > LIBRARY_LENGTH:
+        raise WriteToolError(f"library is longer than {LIBRARY_LENGTH} characters")
+    return value
+
+
 #: edit_fill_type's lengths and their bounds in metres (catalogue 1.8.0), in the app's order.
 _FILL_LENGTHS = (
     ("lining_depth", 0.05, 2),
@@ -2258,6 +2272,10 @@ def build(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[st
         return {"tool": name, "ids": _id_list(cs, a.get("ids")), "type": _id_or_ref(cs, a.get("type"), "type")}
     if name == "edit_fill_type":
         return _fill_type_op(cs, a)
+    if name in ("append_type", "lift_type"):  # catalogue 1.6.0 and 1.7.0, as the app checks them
+        return {"tool": name, "library": _library(a), "type": _trim(_text(a, "type", required=True) or "")}
+    if name == "update_type":
+        return {"tool": name, "id": _id_or_ref(cs, a.get("id"), "id"), "library": _library(a)}
     if name == "purge_unused":
         if a.get("confirm") is not True:
             raise WriteToolError(
@@ -2412,6 +2430,9 @@ _TEXTS = {
     "ai.change.rotate_elements": "Turn {ids} by {angle}° about ({x}, {y})",
     "ai.change.mirror_elements": "Mirror {ids} across the line ({x1}, {y1})–({x2}, {y2})",
     "ai.change.copy_elements": "Copy {ids} by ({dx}, {dy}, {dz}) m",
+    "ai.change.append_type": "Take the type {type} from the library {library}",
+    "ai.change.update_type": "Update the type {id} from the library {library}",
+    "ai.change.lift_type": "Lift the type {type} from the model {library} into the library",
     "ai.change.edit_fill_type": "Change the lining and panels of the type {type}: {changes}",
     "ai.change.edit_fill_type.lining_depth": "lining depth {value} m",
     "ai.change.edit_fill_type.lining_thickness": "lining thickness {value} m",
@@ -2862,6 +2883,10 @@ def describe(op: dict[str, Any]) -> str:
         )
     if tool == "delete_elements":
         return _t("ai.change.delete_elements", ids=_ids_text(op.get("ids")))
+    if tool in ("append_type", "lift_type"):
+        return _t(f"ai.change.{tool}", type=op["type"], library=op["library"])
+    if tool == "update_type":
+        return _t("ai.change.update_type", id=_fmt(op["id"]), library=op["library"])
     if tool == "edit_fill_type":
         parts = [op[key] for key in ("operation", "partitioning") if op.get(key)]
         parts += [

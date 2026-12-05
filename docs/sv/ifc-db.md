@@ -632,7 +632,9 @@ kopia får en ref, i den ordning elementen anges) och `edit_fill_type` (en dörr
 ändras på plats): operationerna i
 katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.8.0), som kapabiliteterna listar som
 `ifc_changes.ops_tools`. Katalogens operationer på ett typbibliotek (`append_type`, `update_type` och `lift_type`)
-är inte med: servern öppnar inga bibliotek än. Servern
+namnger biblioteket med dess `id` ur `GET …/type-libraries`; servern öppnar bara de som den som föreslår når
+från ändringssetets container, och vägrar alla andra med 400 på `library`, sagt likadant för varje orsak (ADR
+0038). De är inte MCP-verktyg än. Servern
 prövar först varje operation som skrivverktygen prövar ett anrop, i ordning: verktyget ska göra den, inom sina
 gränser (id, rum, längder, hörn, texter), och varje fält ska ha det värde verktyget ger det, eller null för dess
 standardvärde; annars vägras ändringssetet med 400, med steget utpekat. Den kör
