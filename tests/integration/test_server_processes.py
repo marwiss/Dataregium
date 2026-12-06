@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from opencde import __version__, processes
 from opencde.main import create_app
+from opencde.postgres import tables
 from opencde.postgres.cleanup import delete_expired
 from opencde.settings import Settings
 from tests.integration.conftest_accounts import build_world
@@ -62,3 +63,12 @@ def test_a_process_is_listed_while_it_runs_and_goes_when_it_stops(settings: Sett
         database = again.app.state.postgres  # type: ignore[attr-defined]
         found = again.portal.call(database.run, "SELECT process_id FROM server_processes")  # type: ignore[union-attr]
         assert this["process_id"] not in {row["process_id"] for row in found}, "a process removes its row as it stops"
+
+
+@pytest.mark.parametrize("store_kind", ["postgres"], indirect=True)
+def test_a_running_server_leaves_its_database_empty_for_the_seed(settings: Settings, clean_database: None) -> None:
+    """``docker compose exec api opencde seed`` runs beside the server, whose row is in the registry."""
+    with TestClient(create_app(settings, startup_wait_seconds=30)) as client:
+        _this(client)
+        postgres = client.app.state.postgres  # type: ignore[attr-defined]
+        assert client.portal.call(tables.is_empty, postgres) is True  # type: ignore[union-attr]

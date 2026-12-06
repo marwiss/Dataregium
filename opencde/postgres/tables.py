@@ -389,11 +389,12 @@ async def columns(postgres: Postgres) -> dict[str, dict[str, bool]]:
 
 
 async def is_empty(postgres: Postgres) -> bool:
-    """Whether every table of the server's that the database has is empty: all of them before the first migration."""
+    """Whether every table of the server's that the database has is empty: all of them before the first migration.
+    The registry of the running processes is not data: a server that runs has its row there."""
     there = await present(postgres)
     for table in TABLES:
         statement = table.out
-        if table.name in there and await postgres.run(statement, 0, 1):
+        if table.name in there and table.name != "server_processes" and await postgres.run(statement, 0, 1):
             return False
     return True
 
