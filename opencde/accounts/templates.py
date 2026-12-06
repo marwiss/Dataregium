@@ -22,6 +22,7 @@ TEMPLATES: dict[str, dict[str, list[str]]] = {
         "topic_type": ["Kontrollpunkt", "Avvikelse", "Anmälan till nämnden", "Arbetsplatsbesök", "Avfall"],
         "topic_status": ["Ej kontrollerad", "Godkänd", "Ej godkänd", "Avvikelse åtgärdad", "Utgår"],
         "topic_label": [
+            "Kontrollplan",  # the server signs every comment on a topic with it (F266 d)
             *REQUIREMENTS,
             "Mätning",
             "Okulärt",

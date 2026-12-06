@@ -46,7 +46,7 @@ def test_the_signed_text_is_the_servers_and_names_its_kind() -> None:
     assert "request.json" not in source and "request.body" not in source
     assert routes_revision_signatures.KIND == "container_revision_status" and '"kind": KIND' in source
     assert "kind" in _signed_keys(routes_revision_signatures.revision_sign)
-    assert "kind" not in _signed_keys(kpl_routes.signature_post), "a verifikat v1 has no kind"
+    assert "kind" not in _signed_keys(kpl_routes.sign_comment), "a verifikat v1 has no kind"
 
 
 def _signed_keys(route: object) -> set[str]:

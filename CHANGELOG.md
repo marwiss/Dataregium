@@ -34,6 +34,8 @@ are in the commit history.
 - ifc-model-ops 1.21.0 (catalogue 1.17.0): the new operation `set_approval` puts objects under an approval
   (`IfcApproval`), such as a control area released for construction, with a status, level and date; it writes no
   person.
+- A comment on a topic with the label `Kontrollplan` is signed as it arrives, and the signature is added as a JWS in
+  a BCF document the topic references, `<comment_guid>.jws`. The template `kontrollplan-pbl` has the label.
 - The server's signing keys as a JWK Set at `/documents/1.0/jwks`, announced as the containers' `jwks_url`, for
   the JWS signatures of the control plan in IFC.
 - A performer reads the BCF documents that a document reference of a topic assigned to it names, such as a

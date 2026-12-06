@@ -48,7 +48,7 @@ def test_a_template_gives_its_lists_and_the_request_replaces_one() -> None:
     assert templates.extensions(None, {"topic_type": ["A"]}) == {"topic_type": ["A"]}
     made = templates.extensions(templates.KONTROLLPLAN_PBL, {"stage": ["Grund"]})
     assert made is not None and made["stage"] == ["Grund"] and "Kontrollpunkt" in made["topic_type"]
-    assert made["topic_label"][:11] == [f"Egenskapskrav {n}" for n in range(1, 12)]
+    assert made["topic_label"][:12] == ["Kontrollplan", *(f"Egenskapskrav {n}" for n in range(1, 12))], "F266 d first"
     with pytest.raises(ValueError):
         templates.extensions("other", None)
 

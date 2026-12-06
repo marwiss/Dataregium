@@ -50,6 +50,7 @@ from opencde.bcf.topic_access import TopicCtx, TopicsDep
 from opencde.deps import AuditLogDep, ClientsDep, PostgresDep, ProjectsDep, SettingsDep
 from opencde.foundation.routes import CurrentUser, auth_payload_v21, versions_payload
 from opencde.ifcgraph.service import IfcGraphDep
+from opencde.kpl.arrival import ArrivalDep
 from opencde.ratelimit import limiter, registration_limit
 from opencde.store.bcf.comments import CommentsDep
 from opencde.store.bcf.events import EventsDep
@@ -205,8 +206,11 @@ async def comments_get(
 
 
 @router.post(f"{TOPIC}/comments", summary="4.4.2 POST Comment Service", status_code=201)
-async def comment_post(topic: TopicCtx, body: CommentPOST21, comments: CommentsDep) -> dict[str, Any]:
+async def comment_post(
+    topic: TopicCtx, body: CommentPOST21, comments: CommentsDep, arrival: ArrivalDep
+) -> dict[str, Any]:
     comment = await routes_comments.create_comment(topic, body, comments, reply_to=body.reply_to_comment_guid)
+    await arrival.comment(topic, comment)
     return _comment(comment, topic.project, True)
 
 

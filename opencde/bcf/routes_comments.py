@@ -12,6 +12,7 @@ from opencde.bcf.odata_params import ODataDep, ODataParams
 from opencde.bcf.schemas import CommentAuthorization, CommentGET, CommentPOST, CommentPUT, dump
 from opencde.bcf.topic_access import TopicContext, TopicCtx
 from opencde.deps import PostgresDep
+from opencde.kpl.arrival import ArrivalDep
 from opencde.postgres.database import Postgres
 from opencde.store.bcf.comments import (
     COMMENT_DEFAULT_ORDER,
@@ -113,9 +114,14 @@ async def comments_get(
 
 
 @router.post("", summary="3.4.2 POST Comment", status_code=201)
-async def comment_post(topic: TopicCtx, body: CommentPOST, comments: CommentsDep) -> dict[str, Any]:
-    """Add a comment. Needs the ``createComment`` topic action."""
-    return with_authorization(await create_comment(topic, body, comments), topic.project, True)
+async def comment_post(
+    topic: TopicCtx, body: CommentPOST, comments: CommentsDep, arrival: ArrivalDep
+) -> dict[str, Any]:
+    """Add a comment. Needs the ``createComment`` topic action; on a control plan's topic the server signs it
+    (F266 d)."""
+    comment = await create_comment(topic, body, comments)
+    await arrival.comment(topic, comment)
+    return with_authorization(comment, topic.project, True)
 
 
 @router.get("/{comment_id}", summary="3.4.3 GET Comment")

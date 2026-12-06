@@ -266,6 +266,17 @@ base64url. Vem som helst verifierar ett verifikat med den publicerade nyckeln, u
 heller bort (409), och dess vypunkt står kvar så länge kommentaren hänvisar till den; ett ärende som inte
 längre gäller får statusen `Utgår`.
 
+En kommentar på ett ärende med etiketten `Kontrollplan` (i mallens `topic_label`) signeras av servern när den kommer
+in, genom BCF 3.0 och 2.1 likadant, så att `POST …/signature` svarar 409 för den (F266 d). Servern lägger också
+signaturen som en JWS i ett BCF-dokument i projektet, `<comment_guid>.jws`, med en referens från ärendet med
+beskrivningen `Serverns signatur (JWS)`; den som når ärendet, också dess utförare, når dokumentet. JWS:en är kompakt
+med payloaden bifogad, dess skyddade header exakt `{"alg":"EdDSA","kid":…,"typ":"JOSE","cty":"application/json"}`,
+dess payload RFC 8785-JSON med `v` 1, `kind` `control_plan_verification`, `server`, `project_id`, `signed_at`,
+`topic_guid`, `comment_guid`, `author`, `author_id`, `date`, `comment_sha256`, `viewpoint_guid`, `documents`
+(`{guid, sha256}` för de BCF-dokument ärendet refererade när kommentaren kom in, sorterade på guid), `topic_status`
+och `labels`. Verifiera den med nycklarna i `GET /documents/1.0/jwks`. Dokumentet laddas ned som
+`application/octet-stream`, som varje BCF-dokument.
+
 En `performer` når bara de ärenden som tilldelats den och sätter deras status, och av projektets BCF-dokument bara
 dem som en dokumentreferens från ett sådant ärende anger (`GET …/documents`, `GET …/documents/{guid}`); en `commenter`
 läser projektet och kommenterar. En administratör skapar ett projekt från en mall med `POST /admin/api/projects`

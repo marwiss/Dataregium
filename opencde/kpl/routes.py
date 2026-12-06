@@ -24,12 +24,16 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from opencde.auth.dependencies import BcfPrincipal
 from opencde.bcf.access import parse_guid
-from opencde.bcf.topic_access import TopicCtx
+from opencde.bcf.schemas import CommentGET
+from opencde.bcf.topic_access import TopicContext, TopicCtx
 from opencde.deps import PostgresDep, SettingsDep, StorageDep
 from opencde.kpl import signing
 from opencde.postgres.database import Postgres
+from opencde.settings import Settings
+from opencde.storage import Storage
 from opencde.store.bcf.comments import CommentsDep
 from opencde.store.bcf.viewpoints import ViewpointsDep
+from opencde.store.cde import ViewpointStore
 from opencde.timeutil import now_iso
 
 router = APIRouter(prefix="/kpl/1.0", tags=["Control plans (extension)"])
@@ -256,6 +260,22 @@ async def signature_post(
         raise HTTPException(403, "Only the comment's author has it signed")
     if await database.one(SIGNATURE, guid, topic.project_id, topic.guid) is not None:
         raise HTTPException(409, "The comment is signed already")
+    signed = await sign_comment(topic, comment, viewpoints, database, storage, settings)
+    if signed is None:
+        raise HTTPException(409, "The comment is signed already")
+    return _signed_answer(signed)
+
+
+async def sign_comment(
+    topic: TopicContext,
+    comment: CommentGET,
+    viewpoints: ViewpointStore,
+    database: Postgres,
+    storage: Storage,
+    settings: Settings,
+) -> dict[str, Any] | None:
+    """The server's signature on the comment as F230 a has it, kept once; None when it is kept already."""
+    guid = comment.guid
     attachments: list[dict[str, Any]] = []
     if comment.viewpoint_guid:
         record = await viewpoints.get(
@@ -288,8 +308,8 @@ async def signature_post(
     signature = signing.sign(key, text)
     added = await database.one(SIGNATURE_ADD, guid, topic.project_id, topic.guid, key_id, text, signature, signed_at)
     if added is None:
-        raise HTTPException(409, "The comment is signed already")
-    return _signed_answer({"key_id": key_id, "signed": text, "signature": signature, "signed_at": signed_at})
+        return None
+    return {"key_id": key_id, "signed": text, "signature": signature, "signed_at": signed_at}
 
 
 async def holds_signed(postgres: Postgres | None, project_id: str, topic_guid: str) -> bool:

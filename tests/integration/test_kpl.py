@@ -127,3 +127,86 @@ def test_a_project_made_from_the_template(plan: tuple[TestClient, World, Setting
     assert [p["template"] for p in listed if p["project_id"] == project_id] == ["kontrollplan-pbl"]
     well_known = client.get("/.well-known/dataregium").json()["extensions"]["kpl"]
     assert well_known["enabled"] and well_known["templates"] == ["kontrollplan-pbl"]
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("store_kind", ["postgres"], indirect=True)
+def test_a_comment_on_a_control_plans_topic_is_signed_as_a_jws_document(
+    plan: tuple[TestClient, World, Settings],
+) -> None:
+    """F266 d, SA-254: the server signs every comment on a topic with the label Kontrollplan as it arrives, keeps the
+    signature as F230 a does and adds it as a JWS in a BCF document the topic references, which its performer reads
+    and verifies with the published key set; the documents the topic referenced are bound by their SHA-256."""
+    import hashlib
+
+    client, world, settings = plan
+    admin = login_with_scope(client, world, "admin", "profile admin").headers
+    made = client.post("/admin/api/projects", json={"name": "Villa Ek", "template": "kontrollplan-pbl"}, headers=admin)
+    project_id = made.json()["project_id"]
+    _role(settings, project_id, world.users["manager"], Role.MANAGER)
+    _role(settings, project_id, world.users["contributor"], Role.PERFORMER)
+    manager = login_as(client, world, "manager").headers
+    performer = login_as(client, world, "contributor").headers
+    base = f"/bcf/3.0/projects/{project_id}"
+
+    def topic(labels: list[str]) -> str:
+        body = {"title": "Fuktmätning", "assigned_to": "contributor", "labels": labels}
+        created = client.post(f"{base}/topics", json=body, headers=manager)
+        assert created.status_code == 201, created.text
+        return created.json()["guid"]
+
+    point = topic(["Kontrollplan", "Mätning"])
+    disposition = {"Content-Disposition": 'attachment; filename="protokoll.pdf"'}
+    attachment = client.post(f"{base}/documents", content=b"protokoll", headers={**manager, **disposition}).json()
+    reference = {"document_guid": attachment["guid"], "description": "Bilaga"}
+    assert client.post(f"{base}/topics/{point}/document_references", json=reference, headers=manager).status_code == 201
+
+    said = client.post(f"{base}/topics/{point}/comments", json={"comment": "Uppmätt 2,1 %"}, headers=performer)
+    assert said.status_code == 201, said.text
+    comment = said.json()["guid"]
+    kpl = f"/kpl/1.0/projects/{project_id}/topics/{point}/comments/{comment}/signature"
+    assert client.get(kpl, headers=performer).status_code == 200, "signed as it arrived, as F230 a keeps it"
+    assert client.post(kpl, headers=performer).status_code == 409
+    changed = client.put(f"{base}/topics/{point}/comments/{comment}", json={"comment": "1,9 %"}, headers=performer)
+    assert changed.status_code == 409, "a signed verifikat is not changed"
+
+    references = client.get(f"{base}/topics/{point}/document_references", headers=performer).json()
+    (signed,) = [r for r in references if r["description"] == "Serverns signatur (JWS)"]
+    listed = {d["guid"]: d["filename"] for d in client.get(f"{base}/documents", headers=performer).json()}
+    assert listed[signed["document_guid"]] == f"{comment}.jws"
+    token = client.get(f"{base}/documents/{signed['document_guid']}", headers=performer).content.decode("ascii")
+    payload = signing.jws_payload(token, client.get("/documents/1.0/jwks").json())
+    assert payload is not None, "it verifies with the published key set"
+    assert payload["kind"] == "control_plan_verification" and payload["v"] == 1
+    assert (payload["project_id"], payload["topic_guid"], payload["comment_guid"]) == (project_id, point, comment)
+    assert payload["author_id"] == world.users["contributor"] and payload["labels"] == ["Kontrollplan", "Mätning"]
+    assert payload["comment_sha256"] == hashlib.sha256("Uppmätt 2,1 %".encode()).hexdigest()
+    assert payload["documents"] == [{"guid": attachment["guid"], "sha256": hashlib.sha256(b"protokoll").hexdigest()}]
+    assert payload["server"] == settings.public_url.rstrip("/") and payload["viewpoint_guid"] is None
+
+    other = topic(["Mätning"])
+    plain = client.post(f"{base}/topics/{other}/comments", json={"comment": "Noterat"}, headers=performer).json()
+    unsigned = f"/kpl/1.0/projects/{project_id}/topics/{other}/comments/{plain['guid']}/signature"
+    assert client.get(unsigned, headers=performer).status_code == 404, "a topic without the label is no control plan's"
+    assert client.get(f"{base}/topics/{other}/document_references", headers=performer).json() == []
+
+
+@pytest.mark.parametrize("store_kind", ["postgres"], indirect=True)
+def test_a_project_made_from_the_template_before_gets_the_label(plan: tuple[TestClient, World, Settings]) -> None:
+    """Migration 0029 (F266 d): a project of the template without the label gets it first, once; others stay."""
+    from opencde.postgres import schema
+
+    client, world, _ = plan
+    postgres = client.app.state.postgres  # type: ignore[attr-defined]
+    call = client.portal.call  # type: ignore[union-attr]
+    older = {"topic_label": ["Egenskapskrav 1", "Mätning"], "stage": ["Grund"]}
+    call(postgres.execute, "UPDATE projects SET template = 'kontrollplan-pbl', extensions = $2::jsonb WHERE project_id = $1",
+         world.project_id, older)  # fmt: skip
+    before = call(postgres.run, "SELECT project_id, extensions FROM projects WHERE project_id <> $1", world.project_id)
+    migration = (schema.MIGRATIONS_DIR / "0029_control_plan_label.sql").read_text(encoding="utf-8")
+    for _ in range(2):
+        call(postgres.execute, migration)
+    (row,) = call(postgres.run, "SELECT extensions FROM projects WHERE project_id = $1", world.project_id)
+    assert row["extensions"] == {"topic_label": ["Kontrollplan", "Egenskapskrav 1", "Mätning"], "stage": ["Grund"]}
+    after = call(postgres.run, "SELECT project_id, extensions FROM projects WHERE project_id <> $1", world.project_id)
+    assert after == before, "a project of no template stays as it was"

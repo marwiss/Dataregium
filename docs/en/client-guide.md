@@ -260,6 +260,17 @@ signed comment is neither changed nor deleted: `PUT` and `DELETE` on it answer 4
 topic is not deleted either (409), and its viewpoint stays while the comment refers to it; a topic that no
 longer applies gets the status `Utgår`.
 
+A comment on a topic with the label `Kontrollplan` (in the template's `topic_label`) is signed by the server as it
+arrives, through BCF 3.0 and 2.1 alike, so that `POST …/signature` answers 409 for it (F266 d). The server also adds
+the signature as a JWS in a BCF document of the project, `<comment_guid>.jws`, referenced from the topic with the
+description `Serverns signatur (JWS)`; whoever reaches the topic, its performer too, reaches the document. The JWS is
+compact with the payload attached, its protected header exactly
+`{"alg":"EdDSA","kid":…,"typ":"JOSE","cty":"application/json"}`, its payload RFC 8785 JSON with `v` 1, `kind`
+`control_plan_verification`, `server`, `project_id`, `signed_at`, `topic_guid`, `comment_guid`, `author`,
+`author_id`, `date`, `comment_sha256`, `viewpoint_guid`, `documents` (`{guid, sha256}` of the BCF documents the topic
+referenced as the comment arrived, sorted by guid), `topic_status` and `labels`. Verify it with the key set of
+`GET /documents/1.0/jwks`. The document downloads as `application/octet-stream`, as every BCF document does.
+
 A `performer` reaches only the topics assigned to it and sets their status, and of the project's BCF documents only
 those a document reference of such a topic names (`GET …/documents`, `GET …/documents/{guid}`); a `commenter` reads
 the project and comments. An administrator makes a project from a template with `POST /admin/api/projects`
