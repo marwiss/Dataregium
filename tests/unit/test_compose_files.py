@@ -146,6 +146,7 @@ def test_the_roles_run_in_services_of_their_own_behind_one_proxy(tmp_path: Path)
     assert services["proxy"]["environment"]["OPENCDE_CDE_UPSTREAM"] == "cde:8000"
     caddyfile = (ROOT / "docker" / "Caddyfile").read_text(encoding="utf-8")
     assert "{$OPENCDE_CDE_UPSTREAM:api:8000}" in caddyfile, "without the overlay one process serves every path"
+    assert "path /admin/api/type-libraries /admin/api/type-libraries/*" in caddyfile, "the module's admin routes"
 
 
 def test_the_geodata_module_gets_postgis_and_a_service_of_its_own(tmp_path: Path) -> None:

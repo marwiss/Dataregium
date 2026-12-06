@@ -43,6 +43,18 @@ def test_a_token_from_the_core_opens_the_modules_apis(apart: tuple[TestClient, T
     assert serving.get("/signin").status_code == 404, "the module signs no one in"
 
 
+def test_the_servers_type_libraries_are_the_modules_admin_routes(apart: tuple[TestClient, TestClient, World]) -> None:
+    """ADR 0038: the server's type libraries live in the module's process, which Caddy sends their path to, and an
+    administrator's token from the core opens them there."""
+    signing, serving, world = apart
+    admin = login_with_scope(signing, world, "admin", "profile admin")
+    assert signing.get("/admin/api/type-libraries", headers=admin.headers).status_code == 404, "not the core's"
+    listed = serving.get("/admin/api/type-libraries", headers=admin.headers)
+    assert listed.status_code == 200 and listed.json() == {"items": [], "total": 0}, listed.text
+    editor = login_as(signing, world, "editor")
+    assert serving.get("/admin/api/type-libraries", headers=editor.headers).status_code == 403
+
+
 def test_a_token_revoked_in_the_core_is_refused_by_the_module(apart: tuple[TestClient, TestClient, World]) -> None:
     signing, serving, world = apart
     session = login_as(signing, world, "editor")

@@ -23,6 +23,7 @@
 	@cde {
 		path /foundation/* /bcf/* /documents/* /mcp /mcp/* /.well-known/oauth-protected-resource/mcp
 		path /manage/1.0/projects/*/teams /manage/1.0/projects/*/teams/* /manage/1.0/projects/*/remote /manage/1.0/projects/*/remote/*
+		path /admin/api/type-libraries /admin/api/type-libraries/*
 		not path /foundation/oauth2/*
 	}
 	# The geodata module's API to its process (compose.geo.yaml); without it OPENCDE_GEO_UPSTREAM is unset.
