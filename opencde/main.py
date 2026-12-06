@@ -270,7 +270,7 @@ def create_app(settings: Settings | None = None, *, startup_wait_seconds: float 
     app.add_middleware(
         ApiCORSMiddleware,
         include_prefixes=_unique(
-            ("/foundation/", "/admin/api/", "/.well-known/"), *(module.api_prefixes for module in modules)
+            ("/foundation/", "/manage/", "/admin/api/", "/.well-known/"), *(module.api_prefixes for module in modules)
         ),
         exclude_patterns=_unique(*(module.page_patterns for module in modules)),
         allow_private_network=settings.is_local,

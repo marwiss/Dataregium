@@ -38,6 +38,8 @@ are in the commit history.
   `/documents/1.0/jwks` replace them; a later release removes them. `/kpl/1.0/projects` and the properties stay.
 - With the IFC-DB module, an IFC version holding a control plan whose topic has the label `Kontrollplan` is signed
   as a JWS in a BCF document the topic references, `<document_id>-v<version_index>.jws`, each naming the one before.
+- Fixed: `/kpl/1.0` and `/manage/1.0` answer a browser's CORS preflight like the other APIs; a browser client could
+  not reach them.
 - A comment on a topic with the label `Kontrollplan` is signed as it arrives, and the signature is added as a JWS in
   a BCF document the topic references, `<comment_guid>.jws`. The template `kontrollplan-pbl` has the label.
 - The server's signing keys as a JWK Set at `/documents/1.0/jwks`, announced as the containers' `jwks_url`, for

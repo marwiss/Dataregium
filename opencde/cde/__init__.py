@@ -216,7 +216,7 @@ def _repositories(settings: Settings) -> Any:
 module = Module(
     name="cde",
     routers=routers,
-    api_prefixes=("/foundation/", "/bcf/", "/documents/1.0/"),
+    api_prefixes=("/foundation/", "/bcf/", "/documents/1.0/", "/kpl/"),
     page_patterns=documents_ui.PAGE_PATHS,
     upload_prefixes=("/documents/1.0/upload-part/",),
     upload_patterns=(

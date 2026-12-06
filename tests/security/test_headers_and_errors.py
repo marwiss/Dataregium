@@ -135,6 +135,8 @@ def test_cors_allows_and_exposes_content_disposition(client: TestClient) -> None
         ("/documents/1.0/projects/p/containers/d", "PATCH"),
         ("/documents/1.0/projects/p/containers/d/versions", "POST"),
         ("/documents/1.0/projects/p/containers/d/transitions", "POST"),
+        ("/kpl/1.0/projects/p/topics/t/properties", "PUT"),
+        ("/manage/1.0/projects/p", "PUT"),
     ],
 )
 def test_cors_lets_a_browser_write_under_if_match(client: TestClient, path: str, method: str) -> None:
