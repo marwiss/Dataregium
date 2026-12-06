@@ -56,7 +56,8 @@ the `ifc-db` extra adds the worker processes that do.
    Landlock (5.13 and later), this worker and the others below are shut in to
    the files they are given and their own temporary folder, so that a file made
    to take over IfcOpenShell cannot open another project's files or the
-   server's keys; the gherkin rules and IfcMCP's edits run unconfined, and
+   server's keys. The gherkin rules are shut in too, with their own
+   environment to read and run from; IfcMCP's edits run unconfined, and
    `opencde doctor` shows which.
 4. The records are imported in batches of `UNWIND … CREATE` (portable Cypher,
    no APOC). The `Conversion` ends in state `done` with counts and the

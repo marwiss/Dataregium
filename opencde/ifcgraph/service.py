@@ -56,7 +56,7 @@ from opencde.ifcgraph import merging
 from opencde.ifcgraph.bsdd import BsddClient, BsddUnavailable
 from opencde.ifcgraph.bsdd import check as check_bsdd
 from opencde.ifcgraph.bsdd import ruleset as bsdd_ruleset
-from opencde.ifcgraph.confined import File, wrap
+from opencde.ifcgraph.confined import File, Tree, wrap
 from opencde.ifcgraph.gltf import LODS, build_glb
 from opencde.ifcgraph.maintenance import delete_geometry, drop_partial
 from opencde.ifcgraph.residents import Residents
@@ -1576,9 +1576,9 @@ class IfcGraphService:
             sys.executable,
             "-m",
             "ifc_db.gherkin",
-            str(source),
+            File(source),
             "--env",
-            str(env),
+            Tree(env),
             "--memory-mb",
             str(self.settings.ifcgraph_memory_mb),
             "--timeout-seconds",

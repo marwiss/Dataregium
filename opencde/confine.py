@@ -20,7 +20,7 @@ _CREATE_RULESET, _ADD_RULE, _RESTRICT_SELF = 444, 445, 446
 _RULE_PATH_BENEATH = 1
 _NO_NEW_PRIVS = 38
 EXECUTE, WRITE_FILE, READ_FILE, READ_DIR = 1 << 0, 1 << 1, 1 << 2, 1 << 3
-REMOVE_FILE, MAKE_REG, TRUNCATE = 1 << 5, 1 << 8, 1 << 14
+REMOVE_DIR, REMOVE_FILE, MAKE_DIR, MAKE_REG, TRUNCATE = 1 << 4, 1 << 5, 1 << 7, 1 << 8, 1 << 14
 #: The rights a rule on a file (rather than a folder) may give.
 _ON_A_FILE = EXECUTE | WRITE_FILE | READ_FILE | TRUNCATE | (1 << 15)
 
@@ -38,7 +38,8 @@ def landlock_abi() -> int:
 
 def confine(*, read: Iterable[Path] = (), execute: Iterable[Path] = (), write: Iterable[Path] = ()) -> int:
     """Shut this process in: it may read the files and folders in ``read``, also run programs from those in
-    ``execute``, and also make, write and remove files in the folders (or write the files) in ``write``; nothing else
+    ``execute``, and also make, write and remove files and folders in the folders (or write the files) in ``write``;
+    nothing else
     on any file system. A path that does not exist is passed over. Returns Landlock's ABI version, or 0 where the
     system has none and nothing was confined."""
     abi = landlock_abi()
@@ -65,7 +66,7 @@ def confine(*, read: Iterable[Path] = (), execute: Iterable[Path] = (), write: I
     rules = [
         *((path, reading) for path in read),
         *((path, reading | EXECUTE) for path in execute),
-        *((path, reading | WRITE_FILE | MAKE_REG | REMOVE_FILE | TRUNCATE) for path in write),
+        *((path, reading | WRITE_FILE | MAKE_REG | REMOVE_FILE | MAKE_DIR | REMOVE_DIR | TRUNCATE) for path in write),
     ]
     try:
         for path, rights in rules:

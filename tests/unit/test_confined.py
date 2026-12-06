@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 from opencde.confine import landlock_abi
-from opencde.ifcgraph.confined import MODULE, File, installation, wrap
+from opencde.ifcgraph.confined import MODULE, File, Tree, installation, wrap
 
 
 def _options(command: list[str]) -> tuple[list[str], list[str], list[str]]:
@@ -57,12 +57,25 @@ def test_a_clients_string_is_never_a_file_the_worker_may_open(tmp_path: Path) ->
             wrap([sys.executable, "-m", "ifc_db.ids", File(tmp_path / "data")], Path(scratch), tmp_path / "data")
 
 
-def test_the_gherkin_rules_and_an_ifcmcp_edit_run_as_before(tmp_path: Path) -> None:
-    for command in (
-        [sys.executable, "-m", "ifc_db.gherkin", File(tmp_path), "--env", str(tmp_path)],
-        [sys.executable, "-m", "opencde.ifcgraph.mcp_worker", File(tmp_path), "tool", "--write"],
-    ):
-        assert wrap(command, tmp_path, tmp_path) == [str(part) for part in command]
+def test_the_gherkin_rules_read_and_run_from_their_environment(tmp_path: Path) -> None:
+    """The rules run behave in an interpreter of their own, which the worker starts shut in as it is."""
+    model, env = tmp_path / "data" / "model.ifc", tmp_path / "gherkin"
+    model.parent.mkdir()
+    model.write_bytes(b"ISO-10303-21;")
+    env.mkdir()
+    with tempfile.TemporaryDirectory() as scratch:
+        command = [sys.executable, "-m", "ifc_db.gherkin", File(model), "--env", Tree(env)]
+        wrapped = wrap(command, Path(scratch), tmp_path / "data")
+        read, write, rest = _options(wrapped)
+        assert read == [str(model.resolve())] and write == [scratch]
+        assert f"--run={env.resolve()}" in wrapped and rest == ["ifc_db.gherkin", str(model), "--env", str(env)]
+        with pytest.raises(ValueError, match="folder that exists"):
+            wrap([*command[:-1], Tree(tmp_path / "nowhere")], Path(scratch), tmp_path / "data")
+
+
+def test_an_ifcmcp_edit_runs_as_before(tmp_path: Path) -> None:
+    command = [sys.executable, "-m", "opencde.ifcgraph.mcp_worker", File(tmp_path), "tool", "--write"]
+    assert wrap(command, tmp_path, tmp_path) == [str(part) for part in command]
 
 
 def test_a_checkout_gives_its_packages_and_not_its_secrets(tmp_path: Path) -> None:

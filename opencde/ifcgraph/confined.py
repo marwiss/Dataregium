@@ -1,12 +1,13 @@
 # This file was generated with the assistance of an AI coding tool.
 """Run an IFC worker shut in with Landlock to its own files (F225 a, B-85), as the geodata worker is.
 
-    python -m opencde.ifcgraph.confined [--read=PATH]... [--write=FOLDER]... -- MODULE ARGUMENT...
+    python -m opencde.ifcgraph.confined [--read=PATH]... [--run=FOLDER]... [--write=FOLDER]... -- MODULE ARGUMENT...
 
 The process is confined first (``opencde.confine``) and then runs ``MODULE`` as ``python -m`` would, so that its exit
 code and output are the module's own. It reads the system's folders, Python's installation and the packages it
-imports, the ``--read`` files, and makes, writes and removes files in the ``--write`` folders, which are the
-job's own temporary folders, and nothing else: a file made to take over IfcOpenShell or IFC-DB cannot open another
+imports, the ``--read`` files, reads and runs programs from the ``--run`` folders, which the server configured
+(the gherkin rules' environment), and makes, writes and removes files in the ``--write`` folders, which are the
+job's own temporary folders, and nothing else; a program it starts is shut in as it is: a file made to take over IfcOpenShell or IFC-DB cannot open another
 project's files, the server's keys or its settings. The temporary files of the module go in the first ``--write``
 folder. Where the system has no Landlock the module runs as before, unconfined.
 """
@@ -39,11 +40,20 @@ class File(str):
         return super().__new__(cls, str(path))
 
 
-#: The workers that run unconfined, and why. The gherkin rules run behave in an interpreter of their own, which
-#: writes where it wants; an IfcMCP edit (``--write``) renames the written file in beside the copy, among every
+class Tree(str):
+    """A folder the server configured, which a worker may read and run programs from (:func:`wrap`), as the
+    environment the gherkin rules run behave in; a client's string never is one."""
+
+    __slots__ = ()
+
+    def __new__(cls, path: Path | str) -> Tree:
+        return super().__new__(cls, str(path))
+
+
+#: The workers that run unconfined, and why. An IfcMCP edit (``--write``) renames the written file in beside the copy, among every
 #: project's working copies. The worker that holds a large working copy (``residents.py``) writes it too, and starts
 #: without this module.
-UNCONFINED = ("ifc_db.gherkin",)
+UNCONFINED: tuple[str, ...] = ()
 
 
 def confines(command: Sequence[str]) -> bool:
@@ -55,7 +65,8 @@ def confines(command: Sequence[str]) -> bool:
 def wrap(command: Sequence[str], scratch: Path, storage: Path, *, memory_mb: int = 0) -> list[str]:
     """``python -m MODULE ARGUMENT...`` run confined, or as it is where :func:`confines` says no. The files are the
     arguments given as a :class:`File`: one in a job's temporary folder lets the worker write in that folder (where
-    its output goes), and any other, such as a stored file, is read and must exist. ``scratch`` is the worker's own
+    its output goes), and any other, such as a stored file, is read and must exist; a :class:`Tree` is a folder
+    that is read and run from, and must exist. ``scratch`` is the worker's own
     folder for its temporary files, and ``memory_mb`` an address-space limit for a module that sets none itself."""
     if len(command) < 3 or command[1] != "-m":
         raise ValueError("a worker is run as python -m MODULE")
@@ -63,8 +74,14 @@ def wrap(command: Sequence[str], scratch: Path, storage: Path, *, memory_mb: int
         return [str(argument) for argument in command]
     temp, storage = Path(tempfile.gettempdir()).resolve(), storage.resolve()
     read: list[Path] = []
+    run: list[Path] = []
     write: list[Path] = [scratch]
     for argument in command[3:]:
+        if isinstance(argument, Tree):
+            if not Path(argument).is_dir():
+                raise ValueError("a worker's folder to run from must be a folder that exists")
+            run.append(Path(argument).resolve())
+            continue
         if not isinstance(argument, File):
             continue
         path = Path(argument).resolve()
@@ -81,6 +98,7 @@ def wrap(command: Sequence[str], scratch: Path, storage: Path, *, memory_mb: int
         "-m",
         MODULE,
         *(f"--read={path}" for path in read),
+        *(f"--run={path}" for path in run),
         *(f"--write={path}" for path in write),
         *([f"--memory-mb={memory_mb}"] if memory_mb else []),
         "--",
@@ -110,6 +128,7 @@ class Options:
     arguments."""
 
     read: list[Path]
+    run: list[Path]
     write: list[Path]
     memory_mb: int
     module: str
@@ -119,17 +138,21 @@ class Options:
 def parse(argv: list[str]) -> Options:
     if "--" not in argv:
         raise SystemExit(
-            "usage: python -m opencde.ifcgraph.confined [--read=PATH]... [--write=FOLDER]... [--memory-mb=N] -- "
+            "usage: python -m opencde.ifcgraph.confined [--read=PATH]... [--run=FOLDER]... [--write=FOLDER]... "
+            "[--memory-mb=N] -- "
             "MODULE ..."
         )
     split = argv.index("--")
     read: list[Path] = []
+    run: list[Path] = []
     write: list[Path] = []
     memory_mb = 0
     for option in argv[:split]:
         name, _, value = option.partition("=")
         if name == "--read" and value:
             read.append(Path(value))
+        elif name == "--run" and value:
+            run.append(Path(value))
         elif name == "--write" and value:
             write.append(Path(value))
         elif name == "--memory-mb" and value.isdigit():
@@ -139,7 +162,7 @@ def parse(argv: list[str]) -> Options:
     rest = argv[split + 1 :]
     if not rest:
         raise SystemExit("no module to run")
-    return Options(read, write, memory_mb, rest[0], rest[1:])
+    return Options(read, run, write, memory_mb, rest[0], rest[1:])
 
 
 def main(argv: list[str]) -> None:
@@ -157,7 +180,7 @@ def main(argv: list[str]) -> None:
 
     mimetypes.init()  # read before: its tables are in /etc/mime.types and its kin, which xmlschema's IDS reading wants
     system = [Path(folder) for folder in SYSTEM]
-    confine(execute=[*system, *installation()], read=[*read, *map(Path, ETC), RANDOM], write=[*write, SINK])
+    confine(execute=[*system, *installation(), *given.run], read=[*read, *map(Path, ETC), RANDOM], write=[*write, SINK])
     sys.argv = [module, *arguments]
     runpy.run_module(module, run_name="__main__", alter_sys=True)
 

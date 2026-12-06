@@ -18,6 +18,9 @@ are in the commit history.
   /kpl/1.0/projects/{project_id}/topics/{topic_id}/comments/{comment_id}/signature`, and `signature_url` and
   `signing_key_url` in `extensions.kpl`. A control plan's comment is signed as it arrives, as a JWS in BCF; verify it
   with `/documents/1.0/jwks`.
+- buildingSMART's gherkin rules run shut in with Landlock as the other IFC workers do: they read the file and run
+  from their own environment, and write only in the job's temporary folder. A confined worker may now make and
+  remove folders in its own temporary folder.
 
 ## 0.6.0 — 2026-12-06
 

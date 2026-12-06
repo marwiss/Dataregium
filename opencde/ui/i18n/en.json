@@ -468,7 +468,7 @@
   "check.detail.geo_needs_postgres": "on, but it keeps its layers in PostgreSQL: set OPENCDE_STORE_URL",
   "check.detail.geo_unknown": "not read: the database does not answer",
   "check.ifc_confinement": "IFC workers' confinement",
-  "check.detail.ifc_confined": "Landlock ABI {abi}: each worker opens its own files and nothing else; the gherkin rules and IfcMCP's edits run unconfined",
+  "check.detail.ifc_confined": "Landlock ABI {abi}: each worker opens its own files and nothing else, the gherkin rules too; IfcMCP's edits run unconfined",
   "check.detail.ifc_unconfined": "not confined: this system has no Landlock",
   "check.geo_confinement": "Geodata reader's confinement",
   "check.detail.geo_confined": "Landlock ABI {abi}: the reader opens its one file and nothing else",
