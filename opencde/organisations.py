@@ -36,11 +36,14 @@ VALUES ($1, $2, $3, $4, $5, $4, $5)
 UPDATE = "UPDATE organisations SET name = $2, description = $3, updated_at = $4, updated_by = $5 WHERE id = $1"
 DELETE = "DELETE FROM organisations WHERE id = $1"
 NAME_TAKEN = "SELECT 1 FROM organisations WHERE name = $1 AND id <> $2"
-#: What keeps an organisation or an asset from being deleted.
+#: What keeps an organisation or an asset from being deleted: its type libraries too, whose files a cascade would
+#: leave behind.
 IN_USE = """
 SELECT (SELECT count(*) FROM projects p WHERE p.organisation_id = $1 AND ($2::text IS NULL OR p.asset_id = $2))
      + (SELECT count(*) FROM information_requirements q
-        WHERE q.organisation_id = $1 AND ($2::text IS NULL OR q.asset_id = $2)) AS n
+        WHERE q.organisation_id = $1 AND ($2::text IS NULL OR q.asset_id = $2))
+     + (SELECT count(*) FROM type_libraries l
+        WHERE l.organisation_id = $1 AND ($2::text IS NULL OR l.asset_id = $2)) AS n
 """
 MEMBERS = """
 SELECT u.id AS user_id, u.username, u.full_name, om.role, om.since
@@ -175,7 +178,7 @@ async def delete(database: Postgres, organisation_id: str) -> None:
         if await tx.one(ONE, organisation_id) is None:
             raise OrganisationError("organisation not found", 404)
         if int((await tx.one(IN_USE, organisation_id, None) or {"n": 0})["n"]):
-            raise OrganisationError("the organisation has projects or requirements", 409)
+            raise OrganisationError("the organisation has projects, requirements or type libraries", 409)
         await tx.execute(DELETE, organisation_id)
 
     await database.write(work)
@@ -243,7 +246,7 @@ async def delete_asset(database: Postgres, asset_id: str) -> None:
         if current is None:
             raise OrganisationError("asset not found", 404)
         if int((await tx.one(IN_USE, current["organisation_id"], asset_id) or {"n": 0})["n"]):
-            raise OrganisationError("the asset has projects or requirements", 409)
+            raise OrganisationError("the asset has projects, requirements or type libraries", 409)
         await tx.execute(ASSET_DELETE, asset_id)
 
     await database.write(work)

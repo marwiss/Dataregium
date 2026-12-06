@@ -132,7 +132,7 @@ async def organisation_delete(
     postgres: PostgresDep,
     audit_log: AuditLogDep,
 ) -> Response:
-    """Its assets, members and teams go with it; 409 while a project or a requirement names it."""
+    """Its assets, members and teams go with it; 409 while a project, a requirement or a type library names it."""
     database = _database(postgres)
     oid = _id(organisation_id, "Organisation")
     try:
@@ -266,7 +266,7 @@ async def asset_patch(
 async def asset_delete(
     request: Request, principal: FreshAdminPrincipal, asset_id: IdPath, postgres: PostgresDep, audit_log: AuditLogDep
 ) -> Response:
-    """409 while a project or a requirement names it."""
+    """409 while a project, a requirement or a type library names it."""
     database = _database(postgres)
     aid = _id(asset_id, "Asset")
     try:

@@ -3,7 +3,7 @@
 
 Under ``/documents/1.0/projects/{project_id}``:
 
-* ``GET …/type-libraries``: the libraries a member reaches, the project's, its organisation's, the server's and the
+* ``GET …/type-libraries``: the libraries a member reaches, the project's, its asset's and organisation's, the server's and the
   member's own, and with ``container_id`` also the team's and the file's that the container reaches, each with its
   level, name, latest version the member sees, how many types it has, its file's name, size and SHA-256 and where
   it is downloaded; ``GET …/type-libraries/{id}/types``: the types of one, as a change set's ``append_type`` names
@@ -15,7 +15,7 @@ Under ``/documents/1.0/projects/{project_id}``:
 
 A library is an IFC container the member sees, read at the latest version they see. Every read starts at the caller's
 membership; a library or a container the caller does not reach is 404. They need the server's own data in PostgreSQL.
-The server's, an organisation's and a user's libraries are uploaded files, kept in
+The server's, an organisation's, an asset's and a user's libraries are uploaded files, kept in
 ``routes_type_library_files``.
 """
 
@@ -118,7 +118,7 @@ async def libraries_list(
     ifcgraph: IfcGraphDep,
     container_id: ContainerQuery = None,
 ) -> dict[str, Any]:
-    """The libraries the caller reaches: the project's, the organisation's it is linked to, the server's and the
+    """The libraries the caller reaches: the project's, the asset's and organisation's it is linked to, the server's and the
     caller's own, and with `container_id` also the team's and the file's that the container reaches, the file's
     first and the server's last. `types` is how many types the library's version has, or null while the
     IFC-DB module is off or the file could not be read."""
@@ -146,7 +146,7 @@ async def library_file(
     container_id: ContainerQuery = None,
     if_none_match: Annotated[str | None, Header(alias="If-None-Match", max_length=200)] = None,
 ) -> Response:
-    """The file of the latest version of an uploaded library (the server's, an organisation's, the caller's own) that
+    """The file of the latest version of an uploaded library (the server's, an organisation's, an asset's, the caller's own) that
     the caller reaches, with its SHA-256 as the `ETag`, and 304 when `If-None-Match` names it; the list gives its
     name, size and SHA-256. A container's library is downloaded through the Documents API, as `links.file` says. 404
     for one the caller does not reach."""

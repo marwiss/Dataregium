@@ -141,6 +141,9 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                     "lock_url": "/documents/1.0/projects/{project_id}/containers/{document_id}/lock",
                     "type_libraries_url": "/documents/1.0/projects/{project_id}/type-libraries",
                     "organisation_type_libraries_url": "/documents/1.0/organisations/{organisation_id}/type-libraries",
+                    "asset_type_libraries_url": (
+                        "/documents/1.0/organisations/{organisation_id}/assets/{asset_id}/type-libraries"
+                    ),
                     "my_type_libraries_url": "/documents/1.0/users/me/type-libraries",
                     # the server's signature on a revision's status (ADR 0039), verified with the published keys
                     "revision_signature": True,

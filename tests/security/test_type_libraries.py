@@ -95,6 +95,7 @@ def test_the_routes_want_a_token_first(tmp_path: Path) -> None:
         assert client.delete(f"{libraries}/{'0' * 32}").status_code == 401
         uploaded = (
             f"/documents/1.0/organisations/{'0' * 32}/type-libraries",
+            f"/documents/1.0/organisations/{'0' * 32}/assets/{'1' * 32}/type-libraries",
             "/documents/1.0/users/me/type-libraries",
             "/admin/api/type-libraries",
         )
@@ -156,6 +157,8 @@ def test_a_library_upload_is_counted_by_its_route_and_nothing_else_is() -> None:
         f"/admin/api/type-libraries/{lid}/versions",
         f"/documents/1.0/organisations/{oid}/type-libraries",
         f"/documents/1.0/organisations/{oid}/type-libraries/{lid}/versions",
+        f"/documents/1.0/organisations/{oid}/assets/{lid}/type-libraries",
+        f"/documents/1.0/organisations/{oid}/assets/{lid}/type-libraries/{lid}/versions",
         "/documents/1.0/users/me/type-libraries",
         f"/documents/1.0/users/me/type-libraries/{lid}/versions",
     ):
@@ -164,6 +167,8 @@ def test_a_library_upload_is_counted_by_its_route_and_nothing_else_is() -> None:
         f"/documents/1.0/projects/{oid}/type-libraries",
         f"/admin/api/type-libraries/{lid}/versions/x",
         f"/documents/1.0/users/{oid}/type-libraries",
+        f"/documents/1.0/organisations/{oid}/assets/{lid}/type-libraries/{lid}",
+        f"/documents/1.0/organisations/{oid}/assets/type-libraries",
         "/admin/api/organisations",
     ):
         assert not limit.is_exempt(path), path

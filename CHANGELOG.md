@@ -7,6 +7,14 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
+## Unreleased
+
+- Type libraries at an asset's level: `/documents/1.0/organisations/{organisation_id}/assets/{asset_id}/type-libraries`,
+  kept by the organisation's managers and reached from the files of the projects linked to the asset, announced as
+  `asset_type_libraries_url`. Libraries list `asset_id`, and the level `asset` comes between the project's and the
+  organisation's.
+- An organisation or an asset is not deleted while it keeps type libraries (409), so that their files go with them.
+
 ## 0.6.0 — 2026-12-06
 
 - ifc-model-ops 1.11.0 (catalogue 1.7.0): the new operations `change_type`, `purge_unused`, `rotate_elements`,

@@ -142,6 +142,7 @@ def test_the_containers_are_announced_with_postgresql_alone(tmp_path: Path) -> N
             "lock_url": "/documents/1.0/projects/{project_id}/containers/{document_id}/lock",
             "type_libraries_url": "/documents/1.0/projects/{project_id}/type-libraries",
             "organisation_type_libraries_url": "/documents/1.0/organisations/{organisation_id}/type-libraries",
+            "asset_type_libraries_url": "/documents/1.0/organisations/{organisation_id}/assets/{asset_id}/type-libraries",
             "my_type_libraries_url": "/documents/1.0/users/me/type-libraries",
             "revision_signature": True,
             "revision_signature_url": "/documents/1.0/projects/{project_id}/containers/{document_id}"

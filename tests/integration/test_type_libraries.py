@@ -279,6 +279,91 @@ def test_the_server_an_organisation_and_a_user_keep_uploaded_libraries(
 
 
 @pytest.mark.parametrize("store_kind", ["postgres"], indirect=True)
+def test_an_assets_libraries_are_kept_by_its_organisation_and_reached_from_its_projects(
+    settings: Settings, clean_database: None
+) -> None:
+    """PLAN 12, F261 a: an organisation's managers keep the libraries of its assets, its members read them, and the
+    files of a project linked to the asset reach them, between the project's and the organisation's; a project linked
+    to another asset does not, and neither an asset nor its organisation is deleted while it keeps libraries."""
+    pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
+    settings = bim_settings(settings)
+    world = build_world(settings)
+    with TestClient(create_app(settings, startup_wait_seconds=30)) as client:
+        admin = login_with_scope(client, world, "admin", "profile admin").headers
+        owner = login_as(client, world, "outsider").headers  # the organisation's manager, outside the project
+        manager, viewer = login_as(client, world, "manager").headers, login_as(client, world, "viewer").headers
+        library = _ifc4(library=True)
+
+        def made(url: str, body: dict[str, str]) -> str:
+            answer = client.post(url, json=body, headers=admin)
+            assert answer.status_code == 201, answer.text
+            return answer.json()
+
+        oid = made("/admin/api/organisations", {"name": "City"})["organisation_id"]
+        hall = made(f"/admin/api/organisations/{oid}/assets", {"name": "Town hall"})["asset_id"]
+        school = made(f"/admin/api/organisations/{oid}/assets", {"name": "School"})["asset_id"]
+        other = made("/admin/api/organisations", {"name": "Elsewhere"})["organisation_id"]
+        stranger = made(f"/admin/api/organisations/{other}/assets", {"name": "Depot"})["asset_id"]
+        for user, role in (("outsider", "manager"), ("viewer", "member")):
+            client.put(
+                f"/admin/api/organisations/{oid}/members/{world.users[user]}", json={"role": role}, headers=admin
+            )
+        link = f"/admin/api/projects/{world.project_id}/organisation"
+        assert client.put(link, json={"organisation_id": oid, "asset_id": hall}, headers=admin).status_code == 200
+
+        assets = f"{BASE}/organisations/{oid}/assets/{hall}/type-libraries"
+        assert _send(client, assets, viewer, library, "Typer").status_code == 403, "a member, no manager"
+        assert _send(client, assets, manager, library, "Typer").status_code == 404, "no member"
+        foreign = f"{BASE}/organisations/{oid}/assets/{stranger}/type-libraries"
+        assert _send(client, foreign, owner, library, "Typer").status_code == 404, "another organisation's asset"
+        assert client.get(foreign, headers=viewer).status_code == 404
+        answer = _send(client, assets, owner, library, "Stadshusets typer")
+        assert answer.status_code == 201, answer.text
+        hall_library = answer.json()["id"]
+        assert (answer.json()["level"], answer.json()["asset_id"], answer.json()["organisation_id"]) == (
+            "asset", hall, oid
+        )  # fmt: skip
+        again = _send(client, f"{assets}/{hall_library}/versions", owner, library)
+        assert again.status_code == 201 and [v["version"] for v in again.json()["versions"]] == [2, 1], again.text
+        assert [item["id"] for item in client.get(assets, headers=viewer).json()["items"]] == [hall_library]
+        organisation = f"{BASE}/organisations/{oid}/type-libraries"
+        assert client.get(organisation, headers=viewer).json()["items"] == [], "the asset's are not the organisation's"
+        city_library = _send(client, organisation, owner, library, "Stadens typer").json()["id"]
+        school_libraries = f"{BASE}/organisations/{oid}/assets/{school}/type-libraries"
+        assert client.get(school_libraries, headers=viewer).json()["items"] == []
+        assert client.delete(f"{school_libraries}/{hall_library}", headers=owner).status_code == 404
+
+        libraries = f"{BASE}/projects/{world.project_id}/type-libraries"
+
+        def levels() -> list[tuple[str, str]]:
+            answer = client.get(libraries, headers=viewer)
+            assert answer.status_code == 200, answer.text
+            return [(item["id"], item["level"]) for item in answer.json()["items"]]
+
+        assert levels() == [(hall_library, "asset"), (city_library, "organisation")]
+        listed = {item["id"]: item for item in client.get(libraries, headers=viewer).json()["items"]}
+        assert listed[hall_library]["asset_id"] == hall and listed[hall_library]["version"] == 2
+        got = client.get(listed[hall_library]["links"]["file"], headers=viewer)
+        assert got.status_code == 200 and got.content == library, got.text
+
+        refused = client.delete(f"/admin/api/assets/{hall}", headers=admin)
+        assert client.put(link, json={"organisation_id": oid, "asset_id": school}, headers=admin).status_code == 200
+        assert levels() == [(city_library, "organisation")], "a project of another asset reaches it no more"
+        assert client.put(link, json={"organisation_id": None}, headers=admin).status_code == 200
+        kept = client.delete(f"/admin/api/assets/{hall}", headers=admin)
+        assert kept.status_code == 409, "an asset keeping libraries stays, so that their files go with them"
+        assert (
+            refused.status_code == 409
+            and client.delete(f"/admin/api/organisations/{oid}", headers=admin).status_code == 409
+        )
+        assert client.delete(f"{assets}/{hall_library}", headers=owner).status_code == 204
+        assert client.delete(f"{organisation}/{city_library}", headers=owner).status_code == 204
+        assert client.delete(f"/admin/api/assets/{hall}", headers=admin).status_code == 204
+        files = [p for p in settings.data_dir.rglob("*") if "type-libraries" in p.parts and p.is_file()]
+        assert files == [], "the versions' files go with their library"
+
+
+@pytest.mark.parametrize("store_kind", ["postgres"], indirect=True)
 def test_an_ai_lists_the_libraries_and_takes_a_type_through_mcp(settings: Settings, clean_database: None) -> None:
     """PLAN 12 d: list_type_libraries gives the libraries and their types; append_type names one by its id, and a
     library the document does not reach is refused when the step is added, quoting nothing."""
