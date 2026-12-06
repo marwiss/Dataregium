@@ -71,7 +71,15 @@ async def _read(settings: Settings, world: World, data: bytes, document_id: str 
                 file_name="plankarta.gpkg", size_in_bytes=len(data), sha256="0" * 64, author="editor", project_name="P"
             ),
         )
-        assert await imports.each_round(postgres, storage, settings) == 1
+        if await imports.each_round(postgres, storage, settings) == 0:
+            # The application's own first round of the cleaner may have claimed it: wait for that reading.
+            for _ in range(300):
+                row = await postgres.one("SELECT state FROM geo.imports WHERE version_id = $1", version.version_id)
+                if row is not None and row["state"] != "running":
+                    break
+                await asyncio.sleep(0.1)
+        row = await postgres.one("SELECT state FROM geo.imports WHERE version_id = $1", version.version_id)
+        assert row is not None and row["state"] == "done", row
         return version.document_id
     finally:
         await postgres.close()
