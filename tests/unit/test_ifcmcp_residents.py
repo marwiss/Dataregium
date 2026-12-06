@@ -134,7 +134,11 @@ async def test_the_edits_are_written_when_the_calls_pause_and_when_a_copy_is_let
         await held.drop(other)
         assert not held.holds(other) and held.holds(copy)
         monkeypatch.setattr(residents, "IDLE_SECONDS", 0)
-        await held.reap()
+        for _ in range(120):  # a copy whose quiet write holds its lock is skipped until the write is done
+            await held.reap()
+            if not held.holds(copy) and not held.holds(third):
+                break
+            await asyncio.sleep(0.5)
         assert not held.holds(copy) and not held.holds(third)
         assert await asyncio.wait_for(process.wait(), timeout=60) == 0, "it ended as stdin closed"
         assert _name(copy) == "Last"
