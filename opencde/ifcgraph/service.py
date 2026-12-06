@@ -1293,6 +1293,33 @@ class IfcGraphService:
             answer = await self._in_a_process(command, "reading the library's types")
         return type_libraries.types_of(json.loads(answer.strip().splitlines()[-1]).get("types"))
 
+    async def type_preview(self, project_id: str, row: dict[str, Any], guid: str) -> bytes | None:
+        """A type's shape in a reached library's version as binary glTF (Dataspatium's F521 a), drawn by a worker;
+        None for a type without a shape. The caller checked that the member reaches the library and that ``guid`` is
+        one of its types. Raises when the version is no IFC file or the worker fails."""
+        version = await self._library_file(project_id, row)
+        if version is None or not self.wants(str(version["file_name"])):
+            raise RuntimeError("the library's version is no IFC file")
+        with tempfile.TemporaryDirectory(prefix="ifcpreview-") as tmp:
+            source = await asyncio.to_thread(
+                self._prepare_input, str(version["storage_key"]), str(version["file_name"]), Path(tmp)
+            )
+            out = Path(tmp) / "preview.glb"
+            command = [
+                sys.executable,
+                "-m",
+                "opencde.ifcgraph.type_preview",
+                File(source),
+                "--guid",
+                guid,
+                "--out",
+                File(out),
+                "--memory-mb",
+                str(self.settings.ifcgraph_memory_mb),
+            ]
+            answer = json.loads((await self._in_a_process(command, "drawing a type")).strip().splitlines()[-1])
+            return await asyncio.to_thread(out.read_bytes) if answer.get("shape") else None
+
     async def _restore(self, project_id: str, document_id: str, version: dict[str, Any]) -> None:
         """A version's file (``version_file``'s answer), read back out of git when the round took it (F94 c)."""
         await restore(

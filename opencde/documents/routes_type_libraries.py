@@ -7,7 +7,8 @@ Under ``/documents/1.0/projects/{project_id}``:
   member's own, and with ``container_id`` also the team's and the file's that the container reaches, each with its
   level, name, latest version the member sees, how many types it has, its file's name, size and SHA-256 and where
   it is downloaded; ``GET …/type-libraries/{id}/types``: the types of one, as a change set's ``append_type`` names
-  them; ``GET …/type-libraries/{id}/file``: an uploaded one's file.
+  them; ``GET …/type-libraries/{id}/file``: an uploaded one's file; ``GET …/type-libraries/{id}/types/{guid}/
+  preview.glb``: a type's shape as binary glTF (Dataspatium's F521 a).
 * ``POST …/type-libraries``: a container of the project made a library at the project's level (its managers), a
   team's (the team's responsible or a manager) or a file's (whoever may change that container);
   ``DELETE …/type-libraries/{id}``: undone by the same.
@@ -20,7 +21,9 @@ The server's, an organisation's and a user's libraries are uploaded files, kept 
 
 from __future__ import annotations
 
+import hashlib
 from typing import Annotated, Any, Literal
+from urllib.parse import quote
 
 from fastapi import APIRouter, Header, HTTPException, Path, Query, Request, Response
 from fastapi.responses import StreamingResponse
@@ -51,6 +54,11 @@ ContainerQuery = Annotated[
 ]
 #: The most types a list reads from files it has not read before, so that one call stays short.
 READS_PER_LIST = 10
+GLOBAL_ID = r"^[0-9A-Za-z_$]{22}$"
+TypeGuid = Annotated[str, Path(alias="guid", pattern=GLOBAL_ID, description="The type's GlobalId.")]
+#: Changes when the drawing does, so that a client's kept preview is drawn again.
+PREVIEW_FORM = "1"
+GLTF_BINARY = "model/gltf-binary"
 
 
 class LibraryPOST(BaseModel):
@@ -190,7 +198,65 @@ async def library_types(
     if row["types"] is None:
         raise HTTPException(404, "The type library's file could not be read")
     base = f"{_base(settings)}/projects/{pid}"
-    return {**type_libraries.described(row, base), "items": row["types"]}
+    reached_from = f"?container_id={quote(container)}" if container else ""
+    items = [
+        {
+            **item,
+            "preview": None
+            if item.get("shape") is False
+            else {
+                "gltf_url": f"{base}/type-libraries/{row['library_id']}/types/{item['guid']}/preview.glb{reached_from}"
+            },
+        }
+        for item in row["types"]
+    ]
+    return {**type_libraries.described(row, base), "items": items}
+
+
+@router.get(
+    "/projects/{project_id}/type-libraries/{library_id}/types/{guid}/preview.glb",
+    summary="Type libraries (extension): a type's shape as binary glTF",
+    response_class=Response,
+    responses={200: {"content": {GLTF_BINARY: {}}}},
+)
+async def type_preview(
+    principal: DocumentsPrincipal,
+    project_id: ProjectId,
+    library_id: LibraryId,
+    guid: TypeGuid,
+    users: UsersDep,
+    postgres: PostgresDep,
+    ifcgraph: IfcGraphDep,
+    container_id: ContainerQuery = None,
+    if_none_match: Annotated[str | None, Header(alias="If-None-Match", max_length=200)] = None,
+) -> Response:
+    """The type's RepresentationMaps (the Body ones) drawn as glTF 2.0 in its binary form: Y up, metres, a primitive
+    per material with its surface style's colour, and no text of the file. The `ETag` follows the library's version
+    and the type, `If-None-Match` gives 304, and the answer may be kept a day. 404 for a library or a type the caller
+    does not reach, a type without a shape, while the IFC-DB module is off, and when the file cannot be drawn."""
+    database = _database(postgres)
+    pid, _role_of = await _role(users, principal, project_id)
+    container = await _container(database, principal, pid, container_id)
+    lid = normalize_guid(library_id) if is_uuid(library_id) else None
+    rows = await type_libraries.reached(database, principal.user_id, pid, container, lid) if lid else []
+    if not rows or ifcgraph is None:
+        raise HTTPException(404, "Type library not found")
+    (row,) = await _with_types(database, ifcgraph, pid, rows[:1], 1)
+    found = next((item for item in row["types"] or () if item["guid"] == guid), None)
+    if found is None or found.get("shape") is False:
+        raise HTTPException(404, "The type has no shape to draw")
+    digest = hashlib.sha256(f"{row['sha256']}:{row['version_index']}:{guid}:{PREVIEW_FORM}".encode()).hexdigest()
+    headers = {"ETag": f'"{digest}"', "Cache-Control": "private, max-age=86400"}
+    if matches(if_none_match, headers["ETag"]):
+        return Response(status_code=304, headers=headers)
+    try:
+        drawn = await ifcgraph.type_preview(pid, row, guid)
+    except Exception as exc:  # what the worker said may quote the file: only its kind is logged
+        log.warning("type_preview_failed", library_id=row["library_id"], error=type(exc).__name__)
+        drawn = None
+    if drawn is None:
+        raise HTTPException(404, "The type has no shape to draw")
+    return Response(drawn, media_type=GLTF_BINARY, headers=headers)
 
 
 async def _may_keep(

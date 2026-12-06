@@ -273,6 +273,7 @@ def types_of(found: Any) -> list[dict[str, Any]]:
                     "ifc_class": text(item.get("ifc_class")),
                     "predefined_type": text(item.get("predefined_type")),
                     "description": text(item.get("description")),
+                    "shape": item["shape"] if isinstance(item.get("shape"), bool) else None,
                 }
             )
     return out[:MAX_TYPES]

@@ -34,6 +34,8 @@ are in the commit history.
 - ifc-model-ops 1.21.0 (catalogue 1.17.0): the new operation `set_approval` puts objects under an approval
   (`IfcApproval`), such as a control area released for construction, with a status, level and date; it writes no
   person.
+- A type library's types name a `preview`: `…/types/{guid}/preview.glb`, the type's shape as binary glTF
+  (Y up, metres, a primitive per surface colour), or null for a type without a shape of its own.
 - Type libraries (ADR 0038): an IFC container of a project becomes a library of types at the project's, a team's or
   a file's level, under `/documents/1.0/projects/{project_id}/type-libraries`, announced as the containers' part
   `type_libraries`. A change set's `append_type`, `update_type` and `lift_type` name a library by its id and may

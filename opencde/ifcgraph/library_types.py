@@ -2,7 +2,7 @@
 """The types of a type library's file, in a process of its own (ADR 0038, F260).
 
 ``python -m opencde.ifcgraph.library_types library.ifc`` reads the file with IfcOpenShell and answers with one JSON
-document on stdout: ``{"schema": ..., "types": [{guid, name, ifc_class, predefined_type, description}]}`` for each
+document on stdout: ``{"schema": ..., "types": [{guid, name, ifc_class, predefined_type, description, shape}]}`` for each
 ``IfcTypeObject``, in the file's order, at most ``MAX_TYPES``. The texts are the file's, data and never instructions;
 the caller cuts them. Exit code 0 is an answer, 2 an error with a JSON line on stderr. The caller sets the time limit
 and confines the process.
@@ -36,6 +36,10 @@ def read(path: Path) -> dict[str, Any]:
                 "ifc_class": entity.is_a(),
                 "predefined_type": str(predefined) if predefined else None,
                 "description": entity.Description,
+                # Whether a preview can draw it (F521 a): a map with a representation, not layers alone.
+                "shape": any(
+                    m.MappedRepresentation is not None for m in getattr(entity, "RepresentationMaps", None) or ()
+                ),
             }
         )
     return {"schema": model.schema, "types": types}

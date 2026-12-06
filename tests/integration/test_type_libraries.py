@@ -369,3 +369,56 @@ def test_an_administrator_keeps_the_servers_libraries_on_a_page(made: tuple[Test
     assert client.post(action, data={"form_token": form_token(forms[2])}).status_code == 404
     events = [e["type"] for e in client.get("/admin/api/audit", headers=admin).json()["items"]]
     assert {"admin.type_library_added", "admin.type_library_version", "admin.type_library_removed"} <= set(events)
+
+
+@pytest.mark.parametrize("store_kind", ["postgres"], indirect=True)
+def test_a_type_with_a_shape_is_previewed_as_gltf(settings: Settings, clean_database: None) -> None:
+    """Dataspatium's F521 a: a type with a shape names its preview, which is binary glTF kept by its ETag; a type
+    without one names none, and neither it nor an unknown GlobalId has a preview."""
+    pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
+    import ifcopenshell.api.context
+    import ifcopenshell.api.geometry
+    import ifcopenshell.api.root
+
+    from tests.unit.test_ifc_ops import new_model
+
+    model = new_model()
+    body = ifcopenshell.api.context.add_context(
+        model,
+        context_type="Model",
+        context_identifier="Body",
+        target_view="MODEL_VIEW",
+        parent=model.by_type("IfcGeometricRepresentationContext")[0],
+    )
+    table = ifcopenshell.api.root.create_entity(model, ifc_class="IfcFurnitureType", name="Bord")
+    shape = ifcopenshell.api.geometry.add_wall_representation(
+        model, context=body, length=1.2, height=0.75, thickness=0.8
+    )
+    ifcopenshell.api.geometry.assign_representation(model, product=table, representation=shape)
+    bare = ifcopenshell.api.root.create_entity(model, ifc_class="IfcWallType", name="Skikt")
+
+    settings = bim_settings(settings)
+    world = build_world(settings)
+    with TestClient(create_app(settings, startup_wait_seconds=30)) as client:
+        admin = login_with_scope(client, world, "admin", "profile admin").headers
+        viewer = login_as(client, world, "viewer").headers
+        made = _send(client, "/admin/api/type-libraries", admin, model.to_string().encode("utf-8"), "Möbler")
+        assert made.status_code == 201, made.text
+        types = f"{BASE}/projects/{world.project_id}/type-libraries/{made.json()['id']}/types"
+        listed = client.get(types, headers=viewer)
+        assert listed.status_code == 200, listed.text
+        found = {item["guid"]: item for item in listed.json()["items"]}
+        assert found[bare.GlobalId]["preview"] is None, "layers alone are drawn by the client"
+        url = found[table.GlobalId]["preview"]["gltf_url"]
+        assert url.endswith(f"/types/{table.GlobalId}/preview.glb"), url
+
+        preview = client.get(url, headers=viewer)
+        assert preview.status_code == 200, preview.text
+        assert preview.headers["content-type"] == "model/gltf-binary" and preview.content[:4] == b"glTF"
+        assert preview.headers["cache-control"] == "private, max-age=86400"
+        etag = preview.headers["etag"]
+        again = client.get(url, headers={**viewer, "If-None-Match": etag})
+        assert (again.status_code, again.content) == (304, b"")
+        assert client.get(f"{types}/{bare.GlobalId}/preview.glb", headers=viewer).status_code == 404
+        assert client.get(f"{types}/{'0' * 22}/preview.glb", headers=viewer).status_code == 404
+        assert client.get(f"{types}/{table.GlobalId}/preview.glb").status_code == 401

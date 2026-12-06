@@ -59,14 +59,28 @@ async def test_a_library_is_an_id_among_those_reached_and_a_refusal_quotes_nothi
 def test_the_types_read_are_cut_and_only_texts() -> None:
     read = type_libraries.types_of(
         [
-            {"guid": "0" * 40, "name": "x" * 1000, "ifc_class": 5, "predefined_type": None, "description": ["a"]},
+            {
+                "guid": "0" * 40,
+                "name": "x" * 1000,
+                "ifc_class": 5,
+                "predefined_type": None,
+                "description": ["a"],
+                "shape": "yes",
+            },
             {"name": "no guid"},
             "not an object",
         ]
     )
     assert read == [
-        {"guid": "0" * 22, "name": "x" * 255, "ifc_class": None, "predefined_type": None, "description": None}
-    ]
+        {
+            "guid": "0" * 22,
+            "name": "x" * 255,
+            "ifc_class": None,
+            "predefined_type": None,
+            "description": None,
+            "shape": None,
+        }
+    ], "whether a type has a shape is true, false or unknown"
 
 
 def test_the_routes_want_a_token_first(tmp_path: Path) -> None:
@@ -76,6 +90,7 @@ def test_the_routes_want_a_token_first(tmp_path: Path) -> None:
         assert client.get(libraries).status_code == 401
         assert client.get(f"{libraries}/{'0' * 32}/types").status_code == 401
         assert client.get(f"{libraries}/{'0' * 32}/file").status_code == 401
+        assert client.get(f"{libraries}/{'0' * 32}/types/{'0' * 22}/preview.glb").status_code == 401
         assert client.post(libraries, json={"document_id": "0" * 32, "level": "project"}).status_code == 401
         assert client.delete(f"{libraries}/{'0' * 32}").status_code == 401
         uploaded = (
@@ -152,3 +167,15 @@ def test_a_library_upload_is_counted_by_its_route_and_nothing_else_is() -> None:
         "/admin/api/organisations",
     ):
         assert not limit.is_exempt(path), path
+
+
+@pytest.mark.parametrize("guid", ["../../etc/passwd", "0" * 21, "0" * 23, "abc def ghi jkl mno pq", "0" * 21 + "/"])
+def test_a_preview_names_a_type_by_its_globalid_alone(guid: str) -> None:
+    """The type in a preview's path is a GlobalId or nothing, and the worker is given only one found among the
+    library's types, never a path."""
+    import re
+
+    from opencde.documents.routes_type_libraries import GLOBAL_ID
+
+    assert not re.match(GLOBAL_ID, guid)
+    assert re.match(GLOBAL_ID, "2noAxHu0L8i9LZwf8wSqLE")
