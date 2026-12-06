@@ -266,8 +266,9 @@ base64url. Vem som helst verifierar ett verifikat med den publicerade nyckeln, u
 heller bort (409), och dess vypunkt står kvar så länge kommentaren hänvisar till den; ett ärende som inte
 längre gäller får statusen `Utgår`.
 
-En `performer` når bara de ärenden som tilldelats den och sätter deras status; en `commenter` läser projektet och
-kommenterar. En administratör skapar ett projekt från en mall med `POST /admin/api/projects`
+En `performer` når bara de ärenden som tilldelats den och sätter deras status, och av projektets BCF-dokument bara
+dem som en dokumentreferens från ett sådant ärende anger (`GET …/documents`, `GET …/documents/{guid}`); en `commenter`
+läser projektet och kommenterar. En administratör skapar ett projekt från en mall med `POST /admin/api/projects`
 `{"name", "template": "kontrollplan-pbl"}`, som ger det en kontrollplans BCF-listor; projektets `manager` anpassar dem
 sedan. Att publicera en version tar valfritt nämndens beslut:
 `POST …/publication` `{"decision_case": "BN 2026-123", "decision_date": "2026-11-30"}`, som publiceringen och

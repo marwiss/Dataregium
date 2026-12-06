@@ -1148,16 +1148,32 @@ class PostgresTopicLinkRepository:
 
 # -- project documents (BCF 3.8) and the files information (3.3.1) ----------------------------------------------
 
+#: A member reaches the project's documents; a performer (F228 a, F266 d) only those a document reference of a topic
+#: assigned to it names, such as a verifikat's attachments and the server's signatures.
 BCF_DOCUMENTS = """
 SELECT d.guid, d.filename, d.storage_key, d.size, d.created_at, d.author
-FROM bcf_documents d JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
+FROM bcf_documents d
+JOIN (SELECT user_id, project_id, role FROM memberships
+      UNION ALL SELECT user_id, project_id, 'performer' FROM project_performers) m
+  ON m.project_id = d.project_id AND m.user_id = $1
 WHERE d.project_id = $2
+  AND (m.role <> 'performer' OR EXISTS (
+    SELECT 1 FROM document_references r JOIN topics t ON t.guid = r.topic_guid
+    WHERE r.document_guid = d.guid AND t.project_id = d.project_id
+      AND t.assigned_to = (SELECT u.username FROM users u WHERE u.id = $1)))
 ORDER BY d.created_at, d.guid COLLATE "C"
 """
 BCF_DOCUMENT = """
 SELECT d.guid, d.filename, d.storage_key, d.size, d.created_at, d.author
-FROM bcf_documents d JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
+FROM bcf_documents d
+JOIN (SELECT user_id, project_id, role FROM memberships
+      UNION ALL SELECT user_id, project_id, 'performer' FROM project_performers) m
+  ON m.project_id = d.project_id AND m.user_id = $1
 WHERE d.project_id = $2 AND d.guid = $3
+  AND (m.role <> 'performer' OR EXISTS (
+    SELECT 1 FROM document_references r JOIN topics t ON t.guid = r.topic_guid
+    WHERE r.document_guid = d.guid AND t.project_id = d.project_id
+      AND t.assigned_to = (SELECT u.username FROM users u WHERE u.id = $1)))
 """
 BCF_DOCUMENT_INSERT = """
 INSERT INTO bcf_documents AS d (guid, project_id, filename, storage_key, size, created_at, author)

@@ -106,3 +106,43 @@ def test_a_commenter_reads_everything_and_only_comments(plan: tuple[TestClient, 
     current = client.get(f"{base}/topics/{topic}", headers=nämnd).json()
     closed = {"title": current["title"], "topic_status": "Closed"}
     assert client.put(f"{base}/topics/{topic}", json=closed, headers=nämnd).status_code == 403
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("store_kind", ["postgres"], indirect=True)
+def test_a_performer_reaches_the_documents_its_topics_reference(plan: tuple[TestClient, World]) -> None:
+    """F266 d: a performer reads the documents a reference of a topic assigned to it names (a verifikat's attachments,
+    the server's signatures), and no other document of the project."""
+    client, world = plan
+    manager = login_as(client, world, "manager").headers
+    base = f"/bcf/3.0/projects/{world.project_id}"
+    mine = _topic(client, world, manager, "Fuktmätning i bjälklag", "contributor")
+    other = _topic(client, world, manager, "Brandcellsgräns", "editor")
+
+    def document(name: str, topic: str | None) -> str:
+        disposition = {"Content-Disposition": f'attachment; filename="{name}"'}
+        made = client.post(f"{base}/documents", content=name.encode(), headers={**manager, **disposition})
+        assert made.status_code == 201, made.text
+        guid = made.json()["guid"]
+        if topic:
+            reference = {"document_guid": guid, "description": "Bilaga"}
+            linked = client.post(f"{base}/topics/{topic}/document_references", json=reference, headers=manager)
+            assert linked.status_code == 201, linked.text
+        return guid
+
+    reached, elsewhere, loose = document("matning.pdf", mine), document("brand.pdf", other), document("los.pdf", None)
+    performer = login_as(client, world, "contributor").headers
+    assert [d["guid"] for d in client.get(f"{base}/documents", headers=performer).json()] == [reached]
+    got = client.get(f"{base}/documents/{reached}", headers=performer)
+    assert (got.status_code, got.content) == (200, b"matning.pdf")
+    for guid in (elsewhere, loose):
+        assert client.get(f"{base}/documents/{guid}", headers=performer).status_code == 404
+    assert len(client.get(f"{base}/documents", headers=manager).json()) == 3, "a member reaches them all"
+
+    # Moved to another performer, the topic takes its documents with it.
+    current = client.get(f"{base}/topics/{mine}", headers=manager).json()
+    moved = client.put(
+        f"{base}/topics/{mine}", json={"title": current["title"], "assigned_to": "editor"}, headers=manager
+    )
+    assert moved.status_code == 200, moved.text
+    assert client.get(f"{base}/documents/{reached}", headers=performer).status_code == 404

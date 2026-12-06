@@ -260,8 +260,9 @@ signed comment is neither changed nor deleted: `PUT` and `DELETE` on it answer 4
 topic is not deleted either (409), and its viewpoint stays while the comment refers to it; a topic that no
 longer applies gets the status `Utgår`.
 
-A `performer` reaches only the topics assigned to it and sets their status; a `commenter` reads the project and
-comments. An administrator makes a project from a template with `POST /admin/api/projects`
+A `performer` reaches only the topics assigned to it and sets their status, and of the project's BCF documents only
+those a document reference of such a topic names (`GET …/documents`, `GET …/documents/{guid}`); a `commenter` reads
+the project and comments. An administrator makes a project from a template with `POST /admin/api/projects`
 `{"name", "template": "kontrollplan-pbl"}`, which gives it the BCF lists of a control plan; a project's `manager`
 adapts them afterwards. Publishing a version takes the committee's decision, optionally:
 `POST …/publication` `{"decision_case": "BN 2026-123", "decision_date": "2026-11-30"}`, which the publication and
