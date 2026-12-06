@@ -248,9 +248,9 @@ PostgreSQL; `extensions.kpl.enabled` says whether it is on, and a BCF token reac
 | `GET /kpl/1.0/projects` | `{user, projects: [{project_id, name, role, template, links}], links}`: the caller's projects, its role in each and the template the project was made from |
 | `GET …/projects/{p}/topics/{t}/properties` | `{properties}` with an `ETag`: `measured_value {value, unit}`, `certificate_number`, `plan_version`, `requirements` (egenskapskrav 1–11), `requirement_refs [{source, section, version}]`, `method`, `stage`, `basis`, `documentation` |
 | `PUT …/properties` `{properties}` | replaces the whole set; needs `update` on the topic; `If-Match` with a stale ETag gives 412 |
-| `POST …/topics/{t}/comments/{c}/signature` | the server signs the comment for its author, once: 201 with `{key_id, algorithm: "Ed25519", signed, signature, signed_at}`; 403 for anyone else, 409 when signed already |
-| `GET …/comments/{c}/signature` | the signature, for every member; 404 while unsigned |
-| `GET /kpl/1.0/signing-key` | `{keys: [{key_id, algorithm, public_key, active, created_at}]}`, without a token; a retired key stays, so that old signatures verify |
+| `POST …/topics/{t}/comments/{c}/signature` | deprecated (F266 d; the JWS in BCF and `/documents/1.0/jwks` replace it, and a later release removes it): the server signs the comment for its author, once: 201 with `{key_id, algorithm: "Ed25519", signed, signature, signed_at}`; 403 for anyone else, 409 when signed already |
+| `GET …/comments/{c}/signature` | deprecated, as above: the signature, for every member; 404 while unsigned |
+| `GET /kpl/1.0/signing-key` | deprecated, as above: `{keys: [{key_id, algorithm, public_key, active, created_at}]}`, without a token; a retired key stays, so that old signatures verify |
 
 `signed` is the text the server signed, in RFC 8785's canonical JSON: the server, the project, the topic and its
 status, the comment's guid and the SHA-256 of its text, the SHA-256 of its viewpoint's snapshot, the author, the

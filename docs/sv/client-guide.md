@@ -254,9 +254,9 @@ serverns egna data i PostgreSQL; `extensions.kpl.enabled` säger om det är på,
 | `GET /kpl/1.0/projects` | `{user, projects: [{project_id, name, role, template, links}], links}`: anroparens projekt, dess roll i vart och ett och mallen projektet skapades från |
 | `GET …/projects/{p}/topics/{t}/properties` | `{properties}` med en `ETag`: `measured_value {value, unit}`, `certificate_number`, `plan_version`, `requirements` (egenskapskrav 1–11), `requirement_refs [{source, section, version}]`, `method`, `stage`, `basis`, `documentation` |
 | `PUT …/properties` `{properties}` | ersätter hela uppsättningen; kräver `update` på ärendet; `If-Match` med en inaktuell ETag ger 412 |
-| `POST …/topics/{t}/comments/{c}/signature` | servern signerar kommentaren åt dess författare, en gång: 201 med `{key_id, algorithm: "Ed25519", signed, signature, signed_at}`; 403 för alla andra, 409 när den redan är signerad |
-| `GET …/comments/{c}/signature` | signaturen, för varje medlem; 404 så länge den inte är signerad |
-| `GET /kpl/1.0/signing-key` | `{keys: [{key_id, algorithm, public_key, active, created_at}]}`, utan token; en pensionerad nyckel ligger kvar så att gamla signaturer kan verifieras |
+| `POST …/topics/{t}/comments/{c}/signature` | föråldrad (F266 d; JWS:en i BCF och `/documents/1.0/jwks` ersätter den, och en senare utgåva tar bort den): servern signerar kommentaren åt dess författare, en gång: 201 med `{key_id, algorithm: "Ed25519", signed, signature, signed_at}`; 403 för alla andra, 409 när den redan är signerad |
+| `GET …/comments/{c}/signature` | föråldrad, som ovan: signaturen, för varje medlem; 404 så länge den inte är signerad |
+| `GET /kpl/1.0/signing-key` | föråldrad, som ovan: `{keys: [{key_id, algorithm, public_key, active, created_at}]}`, utan token; en pensionerad nyckel ligger kvar så att gamla signaturer kan verifieras |
 
 `signed` är texten servern signerade, i RFC 8785:s kanoniska JSON: servern, projektet, ärendet och dess status,
 kommentarens guid och SHA-256 av dess text, SHA-256 av dess vypunkts ögonblicksbild, författaren, planens version och

@@ -8,6 +8,7 @@
 * ``GET /kpl/1.0/signing-key``: the server's public keys (F230 a).
 * ``POST``/``GET /kpl/1.0/projects/{project_id}/topics/{guid}/comments/{comment_guid}/signature``: the server's
   signature on a verifikat, made once, by the comment's author; the comment is then neither changed nor deleted.
+  Deprecated with ``/signing-key`` (F266 d): a control plan's comment is signed as it arrives, as a JWS in BCF.
 
 A BCF token reaches them, as the topics do, and a project or a topic the caller cannot see is 404. They need the
 server's own data in PostgreSQL; without it they answer 404.
@@ -38,6 +39,9 @@ from opencde.timeutil import now_iso
 
 router = APIRouter(prefix="/kpl/1.0", tags=["Control plans (extension)"])
 VERSION = "1.0"
+#: The verifikat's own signature routes and keys, which the JWS in BCF and ``/documents/1.0/jwks`` replace (F266 d);
+#: they stay for older clients and are removed in a later release.
+DEPRECATED = True
 TEXT = 2000
 
 CommentId = Annotated[str, Path(max_length=64)]
@@ -203,7 +207,9 @@ async def properties_put(
     return {"properties": given}
 
 
-@router.get("/signing-key", summary="Control plans (extension): the server's public signing keys")
+@router.get(
+    "/signing-key", summary="Control plans (extension): the server's public signing keys", deprecated=DEPRECATED
+)
 async def signing_key(postgres: PostgresDep) -> dict[str, Any]:
     return {"keys": await signing.keys(_database(postgres))}
 
@@ -221,6 +227,7 @@ def _signed_answer(row: dict[str, Any]) -> dict[str, Any]:
 @router.get(
     "/projects/{project_id}/topics/{topic_id}/comments/{comment_id}/signature",
     summary="Control plans (extension): a verifikat's signature",
+    deprecated=DEPRECATED,
 )
 async def signature_get(
     topic: TopicCtx, comment_id: CommentId, comments: CommentsDep, postgres: PostgresDep
@@ -237,6 +244,7 @@ async def signature_get(
 @router.post(
     "/projects/{project_id}/topics/{topic_id}/comments/{comment_id}/signature",
     summary="Control plans (extension): sign a verifikat",
+    deprecated=DEPRECATED,
     status_code=201,
 )
 async def signature_post(

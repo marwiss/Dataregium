@@ -34,3 +34,17 @@ def test_the_worker_names_the_work_plans_and_nothing_else() -> None:
     plans = [ifcopenshell.api.root.create_entity(model, ifc_class="IfcWorkPlan", name=f"P{n}") for n in range(25)]
     ifcopenshell.api.root.create_entity(model, ifc_class="IfcWorkSchedule", name="Not a plan")
     assert work_plans(model) == [plan.GlobalId for plan in plans][:MAX_PLANS]
+
+
+def test_the_verifikats_own_signature_routes_are_deprecated_and_the_rest_are_not() -> None:
+    """F266 d, SA-254: the JWS in BCF replaces them; the projects and the properties stay."""
+    from fastapi.routing import APIRoute
+
+    from opencde.kpl.routes import router
+
+    deprecated = {(next(iter(r.methods)), r.path) for r in router.routes if isinstance(r, APIRoute) and r.deprecated}
+    assert deprecated == {
+        ("GET", "/kpl/1.0/signing-key"),
+        ("GET", "/kpl/1.0/projects/{project_id}/topics/{topic_id}/comments/{comment_id}/signature"),
+        ("POST", "/kpl/1.0/projects/{project_id}/topics/{topic_id}/comments/{comment_id}/signature"),
+    }
