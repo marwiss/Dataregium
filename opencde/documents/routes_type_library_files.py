@@ -53,6 +53,12 @@ LibraryName = Annotated[
     str, Query(min_length=1, max_length=type_libraries.NAME, pattern=TEXT, description="The library's name.")
 ]
 SUFFIXES = {".ifc": "ifc", ".ifczip": "ifczip"}
+#: The routes that take a library's file as the body and count its bytes themselves, beside the JSON body limit.
+UPLOAD_PATHS = (
+    r"^/admin/api/type-libraries(?:/[^/]+/versions)?$",
+    r"^/documents/1\.0/organisations/[^/]+/type-libraries(?:/[^/]+/versions)?$",
+    r"^/documents/1\.0/users/me/type-libraries(?:/[^/]+/versions)?$",
+)
 FILE_NAME = 255
 
 

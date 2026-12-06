@@ -125,3 +125,29 @@ async def test_an_uploaded_file_that_is_no_ifc_file_is_refused_before_it_is_writ
     with pytest.raises(ApiError):
         await receive(Body(), LocalStorage(tmp_path), make_settings(tmp_path))  # type: ignore[arg-type]
     assert not list(tmp_path.glob("type-libraries/*")), "nothing written"  # noqa: ASYNC240
+
+
+def test_a_library_upload_is_counted_by_its_route_and_nothing_else_is() -> None:
+    """The routes that take a library's file count its bytes against their own limit, so the JSON body limit leaves
+    them alone; every other path of theirs, and a look-alike, stays under it."""
+    from opencde.cde import module
+    from opencde.middleware import BodySizeLimitMiddleware
+
+    limit = BodySizeLimitMiddleware(None, 10, module.upload_prefixes, module.upload_patterns)  # type: ignore[arg-type]
+    oid, lid = "0" * 32, "1" * 32
+    for path in (
+        "/admin/api/type-libraries",
+        f"/admin/api/type-libraries/{lid}/versions",
+        f"/documents/1.0/organisations/{oid}/type-libraries",
+        f"/documents/1.0/organisations/{oid}/type-libraries/{lid}/versions",
+        "/documents/1.0/users/me/type-libraries",
+        f"/documents/1.0/users/me/type-libraries/{lid}/versions",
+    ):
+        assert limit.is_exempt(path), path
+    for path in (
+        f"/documents/1.0/projects/{oid}/type-libraries",
+        f"/admin/api/type-libraries/{lid}/versions/x",
+        f"/documents/1.0/users/{oid}/type-libraries",
+        "/admin/api/organisations",
+    ):
+        assert not limit.is_exempt(path), path

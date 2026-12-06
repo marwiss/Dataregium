@@ -215,7 +215,11 @@ module = Module(
     api_prefixes=("/foundation/", "/bcf/", "/documents/1.0/"),
     page_patterns=documents_ui.PAGE_PATHS,
     upload_prefixes=("/documents/1.0/upload-part/",),
-    upload_patterns=(*bcf_router.BINARY_UPLOAD_PATHS, *documents_ui.BROWSER_UPLOAD_PATHS),
+    upload_patterns=(
+        *bcf_router.BINARY_UPLOAD_PATHS,
+        *documents_ui.BROWSER_UPLOAD_PATHS,
+        *documents_type_library_files.UPLOAD_PATHS,
+    ),
     start=start,
     prepared=prepared,
     stop=stop,
