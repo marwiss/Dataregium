@@ -34,6 +34,7 @@ from opencde.documents import routes_publication as documents_publication
 from opencde.documents import routes_queries as documents_queries
 from opencde.documents import routes_requirements as documents_requirements
 from opencde.documents import routes_revert as documents_revert
+from opencde.documents import routes_revision_signatures as documents_revision_signatures
 from opencde.documents import routes_type_libraries as documents_type_libraries
 from opencde.documents import routes_type_library_files as documents_type_library_files
 from opencde.documents import routes_ui as documents_ui
@@ -103,6 +104,7 @@ def routers(settings: Settings) -> list[APIRouter]:
             documents_merge.router,
             documents_ai_policy.router,
             documents_containers.router,
+            documents_revision_signatures.router,
             documents_models.router,
             documents_type_libraries.router,
             documents_type_library_files.router,

@@ -115,6 +115,7 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                         "search",
                         "lock",
                         "type_libraries",
+                        "revision_signature",
                     ],
                     "states": ["wip", "shared", "published"],
                     "team_visibility": True,
@@ -141,6 +142,11 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                     "type_libraries_url": "/documents/1.0/projects/{project_id}/type-libraries",
                     "organisation_type_libraries_url": "/documents/1.0/organisations/{organisation_id}/type-libraries",
                     "my_type_libraries_url": "/documents/1.0/users/me/type-libraries",
+                    # the server's signature on a revision's status (ADR 0039), verified with the published keys
+                    "revision_signature": True,
+                    "revision_signature_url": "/documents/1.0/projects/{project_id}/containers/{document_id}"
+                    "/revisions/{revision_id}/signature",
+                    "signing_key_url": "/documents/1.0/signing-key",
                     "presets": sorted(CONTAINER_PRESETS),
                     # the checks a requirement may name here, each with its file types (step 10 d4)
                     "check_kinds": {kind: list(types) for kind, types in requirements.offered(settings).items()},

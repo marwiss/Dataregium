@@ -29,6 +29,11 @@ are in the commit history.
   organisation's of a linked project and the member's own; the capabilities name `organisation_type_libraries_url`
   and `my_type_libraries_url`. Each library in the list names its file (`file_name`, `size_in_bytes`, `sha256`) and
   where it is downloaded (`links.file`), an uploaded one's at `…/type-libraries/{library_id}/file`.
+- The server's signature on a container revision's status (ADR 0039): a manager has a shared or published
+  revision signed with `POST …/containers/{document_id}/revisions/{revision_id}/signature`, once per state, and
+  every member who sees it reads it with `GET`. The signed text names `kind` `container_revision_status` and holds
+  the revision's code, status, state and its file's SHA-256; the keys are at `/documents/1.0/signing-key`, the
+  same as the control plans'. Announced as the containers' part `revision_signature`; the journal gets `signed`.
 - MCP: `append_type`, `update_type` and `lift_type` as write tools, and `list_type_libraries`, which gives the
   libraries a change set may take types from with their types.
 

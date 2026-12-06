@@ -119,6 +119,7 @@ def test_the_containers_are_announced_with_postgresql_alone(tmp_path: Path) -> N
                 "search",
                 "lock",
                 "type_libraries",
+                "revision_signature",
             ],
             "states": ["wip", "shared", "published"],
             "team_visibility": True,
@@ -142,6 +143,10 @@ def test_the_containers_are_announced_with_postgresql_alone(tmp_path: Path) -> N
             "type_libraries_url": "/documents/1.0/projects/{project_id}/type-libraries",
             "organisation_type_libraries_url": "/documents/1.0/organisations/{organisation_id}/type-libraries",
             "my_type_libraries_url": "/documents/1.0/users/me/type-libraries",
+            "revision_signature": True,
+            "revision_signature_url": "/documents/1.0/projects/{project_id}/containers/{document_id}"
+            "/revisions/{revision_id}/signature",
+            "signing_key_url": "/documents/1.0/signing-key",
             "presets": ["neutral", "sv-exempel"],
             "check_kinds": {"ifc_schema": ["ifc"], "step": ["ifc"], "gherkin": ["ifc"], "ids": ["ifc"]},
         }, "every part that is built; the geodata's checks only with the geodata module"

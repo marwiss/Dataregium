@@ -644,7 +644,7 @@ JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
 JOIN container_journal j ON j.document_id = d.document_id
 WHERE d.project_id = $2 AND d.document_id = $3
   AND (container_insider(d.team_id, m.role, m.user_id)
-       OR (j.action IN ('transition', 'migrated', 'closed', 'reopened') AND j.to_state <> 'wip'))
+       OR (j.action IN ('transition', 'migrated', 'closed', 'reopened', 'signed') AND j.to_state <> 'wip'))
 ORDER BY j.seq
 LIMIT $4 OFFSET $5
 """
