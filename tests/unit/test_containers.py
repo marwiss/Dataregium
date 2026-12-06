@@ -147,6 +147,7 @@ def test_the_containers_are_announced_with_postgresql_alone(tmp_path: Path) -> N
             "revision_signature_url": "/documents/1.0/projects/{project_id}/containers/{document_id}"
             "/revisions/{revision_id}/signature",
             "signing_key_url": "/documents/1.0/signing-key",
+            "jwks_url": "/documents/1.0/jwks",
             "presets": ["neutral", "sv-exempel"],
             "check_kinds": {"ifc_schema": ["ifc"], "step": ["ifc"], "gherkin": ["ifc"], "ids": ["ifc"]},
         }, "every part that is built; the geodata's checks only with the geodata module"

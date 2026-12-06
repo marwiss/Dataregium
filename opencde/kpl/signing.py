@@ -6,6 +6,11 @@ written to the database, a log or an answer; the database keeps the public half 
 replaced, so that every signature made with it can still be verified. The signed text holds strings, integers, arrays,
 objects and null alone, which RFC 8785 writes with sorted keys, no whitespace and UTF-8; keys are ASCII, so their
 order by UTF-16 code units is Python's.
+
+The same key signs in the open standards (F266 d, SA-254): a JWS in the compact serialization with the payload
+attached (RFC 7515, EdDSA after RFC 8037), its protected header exactly ``alg``, ``kid``, ``typ`` and ``cty``, its
+payload the canonical text; the public keys are a JWK Set (RFC 7517), the retired ones kept so that older signatures
+still verify.
 """
 
 from __future__ import annotations
@@ -113,6 +118,47 @@ async def keys(postgres: Postgres) -> list[dict[str, Any]]:
         }
         for row in await postgres.run(KEYS)
     ]
+
+
+def jwks(found: list[dict[str, Any]]) -> dict[str, Any]:
+    """The keys of :func:`keys` as a JWK Set (RFC 7517, OKP after RFC 8037)."""
+    return {
+        "keys": [
+            {"kty": "OKP", "crv": "Ed25519", "x": key["public_key"], "kid": key["key_id"], "use": "sig", "alg": "EdDSA"}
+            for key in found
+        ]
+    }
+
+
+def _header(key_id: str) -> dict[str, str]:
+    return {"alg": "EdDSA", "kid": key_id, "typ": "JOSE", "cty": "application/json"}
+
+
+def jws(key: Any, key_id: str, payload: dict[str, Any]) -> str:
+    """The payload signed as a compact JWS with the payload attached; the payload is RFC 8785's canonical text."""
+    signing_input = f"{b64url(canonical(_header(key_id)).encode())}.{b64url(canonical(payload).encode())}"
+    return f"{signing_input}.{sign(key, signing_input)}"
+
+
+def jws_payload(token: str, key_set: dict[str, Any]) -> dict[str, Any] | None:
+    """The payload of a compact JWS when its header is exactly the server's and a key of the set signed it; else None.
+    What a client or a third party does with the published key set."""
+
+    def unpadded(value: str) -> bytes:
+        return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+
+    try:
+        header_part, payload_part, signature = token.split(".")
+        header = json.loads(unpadded(header_part))
+        payload = json.loads(unpadded(payload_part))
+    except (ValueError, TypeError):
+        return None
+    if not isinstance(header, dict) or not isinstance(payload, dict) or header != _header(str(header.get("kid"))):
+        return None
+    found = [k for k in key_set.get("keys", []) if k.get("kid") == header["kid"] and k.get("crv") == "Ed25519"]
+    if len(found) != 1 or not verify(found[0]["x"], f"{header_part}.{payload_part}", signature):
+        return None
+    return payload
 
 
 def sign(key: Any, text: str) -> str:

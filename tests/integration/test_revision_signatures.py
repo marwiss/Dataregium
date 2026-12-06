@@ -89,6 +89,9 @@ def test_a_manager_has_a_shared_and_then_a_published_revision_signed(made: tuple
     assert signing.verify(key["public_key"], answer["signed"], answer["signature"])
     assert not signing.verify(key["public_key"], answer["signed"].replace("P01", "P02"), answer["signature"])
     assert client.get("/kpl/1.0/signing-key").json()["keys"] == keys, "one key for verifikat and revisions"
+    key_set = client.get("/documents/1.0/jwks")
+    assert key_set.headers["content-type"] == "application/jwk-set+json"
+    assert key_set.json() == signing.jwks(keys), "the same keys as a JWK Set, without a sign-in"
     assert client.get(signature, headers=viewer).json() == answer
 
     etag = client.get(url, headers=manager.headers).headers["ETag"]

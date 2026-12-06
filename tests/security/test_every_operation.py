@@ -38,6 +38,7 @@ PUBLIC = {
     ("GET", "/.well-known/oauth-authorization-server"),  # RFC 8414: where and how to sign in
     ("GET", "/kpl/1.0/signing-key"),  # the public keys that verify a signed verifikat (F230 a)
     ("GET", "/documents/1.0/signing-key"),  # the same keys, for a revision's signature too (ADR 0039)
+    ("GET", "/documents/1.0/jwks"),  # the same keys as a JWK Set, for the JWS signatures (F266 d)
 }
 
 # A method the document leaves out on an address where another route takes it.

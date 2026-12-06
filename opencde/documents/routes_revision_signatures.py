@@ -7,6 +7,7 @@
   revision is signed in its state already or is in work.
 * ``GET`` the same: the latest signature, for every member who sees the revision; 404 before.
 * ``GET /documents/1.0/signing-key``: the server's public keys, the same as ``/kpl/1.0/signing-key``.
+* ``GET /documents/1.0/jwks``: the same keys as a JWK Set (RFC 7517), for the JWS signatures (F266 d).
 
 The signed text is RFC 8785's canonical JSON of the revision as the server holds it, with ``kind``
 ``container_revision_status``, so that it is never read as a control plan's verifikat, which has no ``kind``.
@@ -14,9 +15,10 @@ The signed text is RFC 8785's canonical JSON of the revision as the server holds
 
 from __future__ import annotations
 
+import json
 from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException, Path, Request
+from fastapi import APIRouter, HTTPException, Path, Request, Response
 
 from opencde import audit
 from opencde.accounts.roles import Role
@@ -32,6 +34,7 @@ from opencde.timeutil import now_iso
 router = APIRouter(prefix="/documents/1.0", tags=[TAG])
 
 KIND = "container_revision_status"
+JWK_SET = "application/jwk-set+json"
 ProjectId = Annotated[str, Path(alias="project_id", max_length=64)]
 DocumentId = Annotated[str, Path(alias="document_id", max_length=64)]
 RevisionId = Annotated[str, Path(alias="revision_id", max_length=64, pattern=r"^[0-9A-Za-z-]{1,64}$")]
@@ -76,6 +79,17 @@ def _answer(row: dict[str, Any]) -> dict[str, Any]:
 async def signing_key(postgres: PostgresDep) -> dict[str, Any]:
     """Every key the server has signed with, the active one without ``retired_at``: the control plans' too."""
     return {"keys": await signing.keys(_database(postgres))}
+
+
+@router.get(
+    "/jwks",
+    summary="Information containers (extension): the server's public signing keys as a JWK Set",
+    response_class=Response,
+)
+async def key_set(postgres: PostgresDep) -> Response:
+    """The keys of ``/signing-key`` as a JWK Set (RFC 7517), the retired ones too: they verify older signatures."""
+    body = json.dumps(signing.jwks(await signing.keys(_database(postgres))), separators=(",", ":"))
+    return Response(body, media_type=JWK_SET)
 
 
 @router.get(

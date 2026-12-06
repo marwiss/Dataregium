@@ -147,6 +147,7 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                     "revision_signature_url": "/documents/1.0/projects/{project_id}/containers/{document_id}"
                     "/revisions/{revision_id}/signature",
                     "signing_key_url": "/documents/1.0/signing-key",
+                    "jwks_url": "/documents/1.0/jwks",
                     "presets": sorted(CONTAINER_PRESETS),
                     # the checks a requirement may name here, each with its file types (step 10 d4)
                     "check_kinds": {kind: list(types) for kind, types in requirements.offered(settings).items()},

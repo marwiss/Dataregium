@@ -4,6 +4,8 @@ file of its own, made once with mode 0600."""
 
 from __future__ import annotations
 
+import base64
+import json
 import os
 import stat
 from pathlib import Path
@@ -49,3 +51,42 @@ def test_a_template_gives_its_lists_and_the_request_replaces_one() -> None:
     assert made["topic_label"][:11] == [f"Egenskapskrav {n}" for n in range(1, 12)]
     with pytest.raises(ValueError):
         templates.extensions("other", None)
+
+
+def test_ed25519_signs_rfc_8037s_example() -> None:
+    """RFC 8037 A.4: the key of A.1 signs A.4's signing input to the signature given there."""
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    def unpadded(value: str) -> bytes:
+        return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+
+    key = Ed25519PrivateKey.from_private_bytes(unpadded("nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A"))
+    signed = signing.sign(key, "eyJhbGciOiJFZERTQSJ9.RXhhbXBsZSBvZiBFZDI1NTE5IHNpZ25pbmc")
+    assert signed == "hgyY0il_MGCjP0JzlnLWG1PPOt7-09PGcvMg3AIbQR6dWbhijcNR4ki4iylGjg5BhVsPt9g7sVvpAr_MuM0KAg"
+    assert signing._public(key)[1] == "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo", "A.2's public half"
+
+
+def test_a_jws_carries_its_payload_and_verifies_against_the_key_set(tmp_path: Path) -> None:
+    """F266 d, SA-254: compact, the payload attached, the header exactly the server's; any change fails."""
+    key = signing._private_key(tmp_path)
+    key_id, public = signing._public(key)
+    key_set = signing.jwks([{"key_id": key_id, "public_key": public}, {"key_id": "old", "public_key": "AAAA"}])
+    assert key_set["keys"][0] == {
+        "kty": "OKP", "crv": "Ed25519", "x": public, "kid": key_id, "use": "sig", "alg": "EdDSA",
+    }  # fmt: skip
+    payload = {"v": 1, "kind": "control_plan_verification", "comment_sha256": "ab", "labels": ["Kontrollplan"]}
+    token = signing.jws(key, key_id, payload)
+    header, body, _ = token.split(".")
+    assert json.loads(base64.urlsafe_b64decode(header + "==")) == {
+        "alg": "EdDSA", "kid": key_id, "typ": "JOSE", "cty": "application/json",
+    }  # fmt: skip
+    assert base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)).decode() == signing.canonical(payload)
+    assert signing.jws_payload(token, key_set) == payload
+
+    other = signing._private_key(tmp_path / "other")
+    forged = signing.jws(other, key_id, payload)
+    changed = f"{header}.{signing.b64url(signing.canonical({**payload, 'v': 2}).encode())}.{token.split('.')[2]}"
+    extra = signing.b64url(signing.canonical({**signing._header(key_id), "crit": ["x"]}).encode())
+    for wrong in (forged, changed, f"{extra}.{body}.{token.split('.')[2]}", token + ".", "x.y.z", ""):
+        assert signing.jws_payload(wrong, key_set) is None
+    assert signing.jws_payload(token, {"keys": key_set["keys"][1:]}) is None, "a key the set lacks"
