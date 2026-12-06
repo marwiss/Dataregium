@@ -15,6 +15,10 @@ are in the commit history.
 - ifc-model-ops 1.12.0 (catalogue 1.8.0): the new operation `edit_fill_type` changes a door or window type's
   lining and panels in place, and its doors and windows with it. 1.12.1 takes a library's type into an IFC2X3
   model too, and `purge_unused` no longer fails there.
+- ifc-model-ops 1.14.0 (catalogue 1.10.0): `create_element` makes straight ramps (`IfcRamp` with `ramp`: length,
+  rise, width, thickness and landing) and takes steel and timber sections as IFC's parameterized profiles (`shape`
+  `profile` `i`, `l`, `u`, `t`, `rectangle_hollow` or `circle_hollow`, with `wall`, `flange`, `fillet` and
+  `section`). The MCP tool's schema now names `ramp` and the section fields; a call gives them as null when unused.
 - Type libraries (ADR 0038): an IFC container of a project becomes a library of types at the project's, a team's or
   a file's level, under `/documents/1.0/projects/{project_id}/type-libraries`, announced as the containers' part
   `type_libraries`. A change set's `append_type`, `update_type` and `lift_type` name a library by its id and may

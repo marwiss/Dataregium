@@ -1297,11 +1297,16 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
             "y": 0.3,
             "radius": None,
             "outline": None,
+            "wall": None,
+            "flange": None,
+            "fillet": None,
+            "section": None,
             "depth": 3,
             "along": "z",
         },
         "stair": None,
         "curtain": None,
+        "ramp": None,
         "part_of": None,
         "host": None,
     },
@@ -1424,9 +1429,13 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
     "list_proposals": {"document_id": DOCUMENT, "limit": None},
 }
 STAIR = {"risers": 16, "riser_height": 0.175, "tread_length": 0.27, "width": 1, "thickness": 0.2, "landing": None}
-POLYGON = {"profile": "polygon", "x": None, "y": None, "radius": None, "outline": OUTLINE, "depth": 3, "along": "z"}
-#: Other calls the stand-ins answer, for the arguments that a tool's call above leaves null: a stair, a polygon and
-#: an outline.
+POLYGON = {"profile": "polygon", "x": None, "y": None, "radius": None, "outline": OUTLINE, "wall": None,
+           "flange": None, "fillet": None, "section": None, "depth": 3, "along": "z"}  # fmt: skip
+SECTION = {**POLYGON, "profile": "i", "x": 0.15, "y": 0.3, "outline": None, "wall": 0.0071, "flange": 0.0107,
+           "fillet": 0.015, "section": "IPE 300", "along": "x"}  # fmt: skip
+RAMP = {"length": 6, "rise": 0.5, "width": 1.2, "thickness": 0.2, "landing": 1.5}
+#: Other calls the stand-ins answer, for the arguments that a tool's call above leaves null: a stair, a polygon, a
+#: section, a ramp and an outline.
 CURTAIN = {"start": [0, 0], "end": [6, 0], "height": 3, "base": None, "bays": 4, "bay_width": None, "rows": None,
            "row_height": 1.5}  # fmt: skip
 OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
@@ -1439,6 +1448,8 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
         ON_A_DRAFT["create_element"]
         | {"ifc_class": "IfcStair", "predefined_type": None, "shape": None, "stair": STAIR},
         ON_A_DRAFT["create_element"] | {"shape": POLYGON},
+        ON_A_DRAFT["create_element"] | {"ifc_class": "IfcBeam", "predefined_type": "BEAM", "shape": SECTION},
+        ON_A_DRAFT["create_element"] | {"ifc_class": "IfcRamp", "predefined_type": None, "shape": None, "ramp": RAMP},
         ON_A_DRAFT["create_element"]
         | {
             "ifc_class": "IfcCurtainWall",

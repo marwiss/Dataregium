@@ -40,6 +40,8 @@ SERVER_WORDS = (
     ('Pset_WallCommon.ThermalTransmittance: give the number only, without its unit (0.18, not " 0,18 W/m²K ")',
      "property 1: give the number only, without its unit (0.18)"),
     (" with vertical_datum NN 1900", " with this vertical_datum"),
+    ("IfcStair or IfcCurtainWall;", "IfcStair, IfcCurtainWall or IfcRamp;"),  # catalogue 1.9.0
+    ("rectangle, circle or polygon", "rectangle, circle, polygon, i, l, u, t, rectangle_hollow or circle_hollow"),
 )  # fmt: skip
 
 # The calls, the client's answer to each, and the operations its toWheel gave at the end.
@@ -919,7 +921,7 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
     ]  # fmt: skip
     assert list(write_tools.tool("create_element")["properties"]) == [
         "storey", "ifc_class", "predefined_type", "object_type", "type", "name", "at", "z", "rotation", "shape",
-        "stair", "curtain", "part_of", "host"
+        "stair", "curtain", "ramp", "part_of", "host"
     ]  # fmt: skip
     assert list(write_tools.tool("edit_element")["properties"]) == [
         "id", "name", "start", "end", "thickness", "height", "type", "outline", "offset", "width", "sill", "pitch",
@@ -1142,3 +1144,68 @@ def test_a_library_is_named_by_its_id_as_the_app_names_it() -> None:
             write_tools.build(cs, "lift_type", {"type": "YV-01", **wrong})
     with pytest.raises(write_tools.WriteToolError, match="id must hold"):
         write_tools.build(cs, "update_type", {"id": "not an id", "library": library})
+
+
+ELEMENT = {"storey": "Plan 1", "ifc_class": "IfcColumn", "predefined_type": None, "object_type": None, "type": None,
+           "name": None, "at": [0, 0], "z": None, "rotation": None, "shape": None, "stair": None, "curtain": None,
+           "ramp": None, "part_of": None, "host": None}  # fmt: skip
+
+
+def test_a_ramp_is_built_and_checked_as_the_app_builds_it() -> None:
+    """Catalogue 1.9.0, as the app's rampOf: the defaults filled in, only a ramp carries ramp, and a rise as long as
+    the length is a stair."""
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+    ramp = {"length": 6, "rise": 0.5, "width": None, "thickness": None, "landing": 1.5}
+    built = write_tools.build(cs, "create_element", {**ELEMENT, "ifc_class": "ifcramp", "rotation": 90, "ramp": ramp})
+    assert built["ramp"] == {"length": 6, "rise": 0.5, "width": 1.2, "thickness": 0.2, "landing": 1.5}
+    assert built["shape"] is None and built["stair"] is None and built["at"] == [0, 0]
+    assert "ramp" not in write_tools.build(cs, "create_element", {**ELEMENT, "shape": SQUARE})
+    assert write_tools.describe({**built, "ref": "new-1"}) == (
+        "new-1 IfcRamp on Plan 1 at (0, 0): straight ramp 6 m long on the plan and 0.5 m high (slope 1:12), 1.2 m "
+        "wide, rising in the direction 90°, landing 1.5 m"
+    )
+    for wrong, said in (
+        ({"ramp": {**ramp, "rise": 6}}, "a steeper way up is a stair"),
+        ({"ramp": {**ramp, "length": 101}}, "ramp.length is at most 100 m"),
+        ({"ramp": None}, "an IfcRamp needs ramp"),
+        ({"ramp": ramp, "shape": SQUARE}, "takes ramp, not shape"),
+        ({"ramp": ramp, "predefined_type": "SPIRAL_RAMP"}, "STRAIGHT_RUN_RAMP or null"),
+        ({"ramp": ramp, "part_of": "new-1"}, "part_of and host must be null"),
+    ):
+        with pytest.raises(write_tools.WriteToolError, match=said):
+            write_tools.build(cs, "create_element", {**ELEMENT, "ifc_class": "IfcRamp", **wrong})
+    with pytest.raises(write_tools.WriteToolError, match="ramp is for IfcRamp; IfcColumn takes shape"):
+        write_tools.build(cs, "create_element", {**ELEMENT, "shape": SQUARE, "ramp": ramp})
+
+
+SQUARE = {"profile": "rectangle", "x": 0.3, "y": 0.3, "radius": None, "outline": None, "depth": 3, "along": None}
+
+
+def test_a_section_is_built_and_checked_as_the_app_builds_it() -> None:
+    """Catalogue 1.10.0, as the app's sectionOf: only a section carries wall, flange, fillet and section; each
+    profile's sizes are checked against one another."""
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+
+    def shape(**given: Any) -> dict[str, Any]:
+        return {**SQUARE, "x": 0.1, "y": 0.1, "wall": 0.005, "flange": None, "fillet": None, "section": None, **given}
+
+    tube = write_tools.build(cs, "create_element", {**ELEMENT, "shape": shape(profile="rectangle_hollow")})
+    assert tube["shape"]["wall"] == 0.005 and tube["shape"]["flange"] is None
+    assert write_tools.describe({**tube, "ref": "new-1"}).endswith("rectangular tube 0.1 × 0.1 m, wall 5 mm, 3 m up")
+    round_tube = shape(profile="circle_hollow", x=None, y=None, radius=0.05, section=" CHS 100x5 ")
+    built = write_tools.build(cs, "create_element", {**ELEMENT, "shape": round_tube})
+    assert built["shape"]["section"] == "CHS 100x5" and built["shape"]["x"] is None
+    assert "CHS 100x5, round tube of radius 50 mm, wall 5 mm" in write_tools.describe({**built, "ref": "new-2"})
+    assert "wall" not in write_tools.build(cs, "create_element", {**ELEMENT, "shape": SQUARE})["shape"]
+    for wrong, said in (
+        (shape(profile="i"), "shape.flange"),
+        (shape(profile="i", flange=0.05), "too thick for the depth"),
+        (shape(profile="t", wall=0.1, flange=0.01), "must be less than the width"),
+        (shape(profile="l", flange=0.01), "an L shape has one thickness"),
+        (shape(profile="rectangle_hollow", wall=0.05), "leaves no hollow"),
+        (shape(profile="circle_hollow", radius=0.05, fillet=0.001), "a round tube has no fillet"),
+        (shape(profile="u", flange=0.01, fillet=0.1), "does not fit; at most"),
+        (shape(profile="z"), "shape.profile must be rectangle, circle, polygon, i, l, u, t"),
+    ):
+        with pytest.raises(write_tools.WriteToolError, match=said):
+            write_tools.build(cs, "create_element", {**ELEMENT, "shape": wrong})

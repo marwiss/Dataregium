@@ -127,6 +127,7 @@ ELEMENT_CLASSES = (
     "IfcFurnishingElement",
     "IfcStair",
     "IfcCurtainWall",
+    "IfcRamp",
 )
 CLASS_KIND = {
     "IfcColumn": "column",
@@ -736,6 +737,9 @@ MAX_PARENTS = int(CATALOGUE["limits"]["max_parents"]["value"])
 DOCUMENT_TEXT = int(CATALOGUE["limits"]["document_text_length"]["value"])  # set_document's texts (catalogue 1.5.0)
 LOCATION_LENGTH = int(CATALOGUE["limits"]["location_length"]["value"])
 LIBRARY_LENGTH = int(CATALOGUE["limits"]["library_length"]["value"])  # a library's id (catalogue 1.6.0)
+MAX_RAMP_LENGTH = float(CATALOGUE["limits"]["max_ramp_length"]["value"])  # a ramp's length on the plan (1.9.0)
+#: The profile sections of create_element's shape (catalogue 1.10.0): IFC's parameterized profiles.
+SECTIONS = ("i", "l", "u", "t", "rectangle_hollow", "circle_hollow")
 _LOCATION = re.compile(r"[a-zA-Z][a-zA-Z0-9+.-]*:\S+\Z")  # a URI with its scheme, as the catalogue's pattern
 MAX_DENSITY = 30000  # set_material's density, kg/m³: the catalogue's maximum, above the densest metal
 RESOURCE_KEYS = ("library", "version", "date", "library_uri", "code", "name", "uri")
@@ -782,10 +786,13 @@ def _targets(tool: dict[str, Any]) -> dict[str, Any]:
 
 
 def _with_catalogue(tools: tuple[dict[str, Any], ...]) -> tuple[dict[str, Any], ...]:
-    """The tools with the catalogue's: its new tools in its order, set_classification's ``parents``, and the
-    classification tools' ``materials``."""
+    """The tools with the catalogue's: its new tools in its order, create_element as it has it (ramps and sections,
+    catalogue 1.9.0 and 1.10.0), set_classification's ``parents``, and the classification tools' ``materials``."""
     out: list[dict[str, Any]] = []
     for tool in tools:
+        if tool["name"] == "create_element":  # without the app's read tool the server does not offer
+            tool = _catalogue_tool("create_element")
+            tool["description"] = str(tool["description"]).replace(" (search_ifc_class gives them)", "")
         if tool["name"] == "set_classification":
             parents = _catalogue_tool("set_classification")["properties"]["parents"]
             tool = {**tool, "properties": {**tool["properties"], "parents": parents}}
@@ -1502,6 +1509,8 @@ def _shape_of(s: Any, typed: dict[str, Any] | None) -> dict[str, Any]:
         out["y"] = _prefixed("shape.", _number, s, "y", required=True, positive=True)
     elif profile == "circle":
         out["radius"] = _prefixed("shape.", _number, s, "radius", required=True, positive=True)
+    elif profile in SECTIONS:
+        out.update(_section_of(s, profile))
     elif profile == "polygon":
         if along != "z":
             raise WriteToolError("a polygon is an outline in the plan, so shape.along must be z")
@@ -1511,7 +1520,9 @@ def _shape_of(s: Any, typed: dict[str, Any] | None) -> dict[str, Any]:
         if len(out["outline"]) < 3 or len(out["outline"]) > MAX_OUTLINE:
             raise WriteToolError(f"shape.outline must be 3 to {MAX_OUTLINE} different [x, y] corners")
     else:
-        raise WriteToolError("shape.profile must be rectangle, circle or polygon")
+        raise WriteToolError(
+            "shape.profile must be rectangle, circle, polygon, i, l, u, t, rectangle_hollow or circle_hollow"
+        )
     depth = _prefixed("shape.", _number, s, "depth", positive=True)
     if typed and typed["thickness"] is not None:
         if depth is not None and abs(depth - typed["thickness"]) > 0.0005:
@@ -1526,6 +1537,72 @@ def _shape_of(s: Any, typed: dict[str, Any] | None) -> dict[str, Any]:
         out["depth"] = depth
     if out["depth"] is not None and out["depth"] > 200:
         raise WriteToolError("shape.depth must be at most 200 m")
+    return out
+
+
+def _section_of(s: dict[str, Any], profile: str) -> dict[str, Any]:
+    """A section's sizes, checked as the core checks them (element_section): x, y (radius for a round tube), wall,
+    flange for I, U and T, fillet and section (the designation) or null. Only a section carries wall, flange, fillet
+    and section."""
+
+    def num(key: str, **kwargs: Any) -> Any:
+        return _prefixed("shape.", _number, s, key, positive=True, **kwargs)
+
+    wall, fillet = num("wall", required=True), num("fillet")
+    section = _trim(_string(s["section"]))[:60] or None if _given(s.get("section")) else None
+    out: dict[str, Any] = {"wall": wall, "flange": None, "fillet": fillet, "section": section}
+    if profile == "circle_hollow":
+        out["radius"] = num("radius", required=True)
+        if wall >= out["radius"]:
+            raise WriteToolError(f"shape.wall {_fmt(wall)} m must be less than the radius {_fmt(out['radius'])} m")
+        if fillet is not None:
+            raise WriteToolError("a round tube has no fillet; leave shape.fillet null")
+        return out
+    x, y = num("x", required=True), num("y", required=True)
+    out.update(x=x, y=y)
+    if profile in ("i", "u", "t"):
+        flange = out["flange"] = num("flange", required=True)
+        flanges = 1 if profile == "t" else 2
+        if flanges * flange >= y:
+            raise WriteToolError(f"shape.flange {_fmt(flange)} m is too thick for the depth y {_fmt(y)} m")
+        if wall >= x:
+            raise WriteToolError(f"shape.wall (the web) {_fmt(wall)} m must be less than the width x {_fmt(x)} m")
+        room = min((x - wall) / (1 if profile == "u" else 2), (y - flanges * flange) / 2)
+    elif profile == "l":
+        if _given(s.get("flange")):
+            raise WriteToolError("an L shape has one thickness, wall; leave shape.flange null")
+        if wall >= min(x, y):
+            raise WriteToolError(f"shape.wall {_fmt(wall)} m must be less than both legs, {_fmt(x)} and {_fmt(y)} m")
+        room = min(x, y) - wall
+    else:
+        if _given(s.get("flange")):
+            raise WriteToolError("a tube has one thickness, wall; leave shape.flange null")
+        if 2 * wall >= min(x, y):
+            raise WriteToolError(f"shape.wall {_fmt(wall)} m leaves no hollow in {_fmt(x)} × {_fmt(y)} m")
+        room = min(x, y) / 2 - wall
+    if fillet is not None and fillet > room + 1e-9:
+        raise WriteToolError(f"shape.fillet {_fmt(fillet)} m does not fit; at most {_fmt(round(room * 1e6) / 1e6)} m")
+    return out
+
+
+def _ramp_of(s: Any) -> dict[str, Any]:
+    """create_element's ramp, checked: the flight of a straight ramp (catalogue 1.9.0)."""
+    if not isinstance(s, dict):
+        raise WriteToolError("an IfcRamp needs ramp: {length, rise, width, thickness, landing}")
+    out = {
+        "length": _prefixed("ramp.", _number, s, "length", required=True, positive=True),
+        "rise": _prefixed("ramp.", _number, s, "rise", required=True, positive=True),
+        "width": _prefixed("ramp.", _number, s, "width", fallback=1.2, positive=True),
+        "thickness": _prefixed("ramp.", _number, s, "thickness", fallback=0.2, positive=True),
+        "landing": _prefixed("ramp.", _number, s, "landing", positive=True),
+    }
+    if out["length"] > MAX_RAMP_LENGTH:
+        raise WriteToolError(f"ramp.length is at most {_fmt(MAX_RAMP_LENGTH)} m on the plan")
+    if out["rise"] >= out["length"]:
+        raise WriteToolError(
+            f"ramp.rise {_fmt(out['rise'])} m must be less than its length, {_fmt(out['length'])} m: a steeper way up "
+            "is a stair"
+        )
     return out
 
 
@@ -1888,6 +1965,23 @@ def _create_element(cs: dict[str, Any], name: str, a: dict[str, Any]) -> dict[st
     }
     if typed:
         op["type"] = typed["ref"]
+    if _given(a.get("ramp")) and cls != "IfcRamp":
+        takes = "stair" if cls == "IfcStair" else "curtain" if cls == "IfcCurtainWall" else "shape"
+        raise WriteToolError(f"ramp is for IfcRamp; {cls} takes {takes}")
+    if cls == "IfcRamp":
+        if _given(a.get("shape")) or _given(a.get("stair")) or _given(a.get("curtain")):
+            raise WriteToolError("an IfcRamp takes ramp, not shape, stair or curtain")
+        if _given(a.get("part_of")) or _given(a.get("host")):
+            raise WriteToolError(
+                "a ramp is not part_of another element and covers nothing, so part_of and host must be null"
+            )
+        if predefined and predefined != "STRAIGHT_RUN_RAMP":
+            raise WriteToolError(
+                "create_element makes straight ramps of one flight: predefined_type STRAIGHT_RUN_RAMP or null"
+            )
+        op["at"] = _point(a.get("at"), "at")
+        op["ramp"] = _ramp_of(a.get("ramp"))  # only a ramp carries ramp (additive, catalogue 1.9.0)
+        return op
     if cls == "IfcStair":
         if _given(a.get("shape")) or _given(a.get("curtain")):
             raise WriteToolError("an IfcStair takes stair, not shape or curtain")
@@ -2496,8 +2590,16 @@ _TEXTS = {
     "ai.change.shape.rectangle": "rectangle {x} × {y} m",
     "ai.change.shape.circle": "circle of radius {radius} m",
     "ai.change.shape.polygon": "outline of {n} corners",
+    "ai.change.shape.i": "I section {x} × {y} m (web {wall} mm, flanges {flange} mm)",
+    "ai.change.shape.u": "channel {x} × {y} m (web {wall} mm, flanges {flange} mm)",
+    "ai.change.shape.t": "tee {x} × {y} m (web {wall} mm, flange {flange} mm)",
+    "ai.change.shape.l": "angle {x} × {y} m, {wall} mm thick",
+    "ai.change.shape.rectangle_hollow": "rectangular tube {x} × {y} m, wall {wall} mm",
+    "ai.change.shape.circle_hollow": "round tube of radius {radius} mm, wall {wall} mm",
     "ai.change.shape.up": ", {depth} m up",
     "ai.change.shape.along": ", {depth} m long in the direction {rotation}°",
+    "ai.change.ramp": "straight ramp {length} m long on the plan and {rise} m high (slope 1:{slope}), {width} m wide, "
+    "rising in the direction {rotation}°",
     "ai.change.stair": "straight stair of {risers} risers, riser height {riser} m, tread length {tread} m, {width} m "
     "wide, rising in the direction {rotation}°",
     "ai.change.stair.landing": ", landing {landing} m",
@@ -2665,6 +2767,7 @@ def _describe_element(op: dict[str, Any]) -> str:
     s: Any = op.get("shape")
     depth = _fmt(s["depth"]) if s and s.get("depth") is not None else "–"
     stair = op.get("stair")
+    ramp = op.get("ramp")
     c = op.get("curtain")
     if c:
         bays, rows = _curtain_grid(c)
@@ -2678,6 +2781,15 @@ def _describe_element(op: dict[str, Any]) -> str:
             bays=_fmt(bays),
             rows=_fmt(rows),
         ) + (_t("ai.change.curtain.base", base=_fmt(c["base"])) if c.get("base") else "")
+    elif ramp:
+        body = _t(
+            "ai.change.ramp",
+            length=_fmt(ramp["length"]),
+            rise=_fmt(ramp["rise"]),
+            width=_fmt(ramp["width"]),
+            slope=_fmt(round(ramp["length"] / ramp["rise"] * 10) / 10),
+            rotation=_fmt(op["rotation"]),
+        ) + (_t("ai.change.stair.landing", landing=_fmt(ramp["landing"])) if ramp.get("landing") else "")
     elif stair:
         body = _t(
             "ai.change.stair",
@@ -2688,16 +2800,23 @@ def _describe_element(op: dict[str, Any]) -> str:
             rotation=_fmt(op["rotation"]),
         ) + (_t("ai.change.stair.landing", landing=_fmt(stair["landing"])) if stair.get("landing") else "")
     else:
-        body = _t(
-            "ai.change.shape." + s["profile"],
-            x=_fmt(s["x"]),
-            y=_fmt(s["y"]),
-            radius=_fmt(s["radius"]),
-            n=str(len(s["outline"] or [])),
-        ) + (
-            _t("ai.change.shape.along", depth=depth, rotation=_fmt(op["rotation"]))
-            if s["along"] == "x"
-            else _t("ai.change.shape.up", depth=depth)
+        mm = 1000 if s["profile"] == "circle_hollow" else 1
+        body = (
+            (s["section"] + ", " if s.get("section") else "")
+            + _t(
+                "ai.change.shape." + s["profile"],
+                x=_fmt(s["x"]),
+                y=_fmt(s["y"]),
+                radius=_fmt(s["radius"] * mm if s["radius"] is not None else None),
+                n=str(len(s["outline"] or [])),
+                wall=_fmt((s.get("wall") or 0) * 1000),
+                flange=_fmt((s.get("flange") or 0) * 1000),
+            )
+            + (
+                _t("ai.change.shape.along", depth=depth, rotation=_fmt(op["rotation"]))
+                if s["along"] == "x"
+                else _t("ai.change.shape.up", depth=depth)
+            )
         )
     whole = _t("ai.change.storey.whole") if op.get("part_of") else _t("ai.change.storey.lowest")
     return (

@@ -630,7 +630,7 @@ dess `location`), `change_type` (element som får en annan typ av sin klass), `p
 profiler som inget använder tas bort, med `confirm`), `rotate_elements`, `mirror_elements`, `copy_elements` (varje
 kopia får en ref, i den ordning elementen anges) och `edit_fill_type` (en dörr- eller fönstertyps karm och bågar
 ändras på plats): operationerna i
-katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.8.0), som kapabiliteterna listar som
+katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.10.0), som kapabiliteterna listar som
 `ifc_changes.ops_tools`. Katalogens operationer på ett typbibliotek (`append_type`, `update_type` och `lift_type`)
 namnger biblioteket med dess `id` ur `GET …/type-libraries`; servern öppnar bara de som den som föreslår når
 från ändringssetets container, och vägrar alla andra med 400 på `library`, sagt likadant för varje orsak (ADR
@@ -678,7 +678,10 @@ båda med `width`, `height` och `lining_depth`, och IfcOpenShell ritar deras geo
 ur skikten, och en dörr eller ett fönster typens storlek och geometri, i liv med väggens vänstra sida eller, med
 `side` `right`, dess högra. `create_element` gör de byggdelar som inte har ett eget verktyg: pelare, balkar, stänger,
 grundläggning, pålar, beklädnader, räcken, skorstenar, solskydd, sanitetsdon, möbler och raka trappor, en `IfcStair`
-med trapplopp och vilplan; `part_of` gör ett element till en del av ett annat, och `host` anger vad en beklädnad
+med trapplopp och vilplan, och raka ramper, en `IfcRamp` med längd, höjd och vilplan, dess lutning angiven i
+`Pset_RampFlightCommon`. En form är en rektangel, en cirkel, en kontur eller en stål- eller träprofil som IFC:s egen
+profil: `i`, `l`, `u`, `t`, `rectangle_hollow` eller `circle_hollow`, med sina godstjocklekar och sin beteckning,
+till exempel IPE 300, angivna i meter så som tabellerna ger dem; `part_of` gör ett element till en del av ett annat, och `host` anger vad en beklädnad
 täcker. `edit_element` ändrar en vägg, ett bjälklag, en öppning med dess dörr eller fönster, eller ett tak på plats,
 så att det behåller sitt GlobalId. `create_wall` och `create_slab` tar `load_bearing`, de och `create_roof` `status`,
 `assign` materialets `category`, en våning `description` och `long_name`, ett listat rum `number` och `room_type`, och
