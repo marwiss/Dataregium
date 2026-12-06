@@ -41,7 +41,9 @@ SERVER_WORDS = (
      "property 1: give the number only, without its unit (0.18)"),
     (" with vertical_datum NN 1900", " with this vertical_datum"),
     ("IfcStair or IfcCurtainWall;", "IfcStair, IfcCurtainWall or IfcRamp;"),  # catalogue 1.9.0
-    ("rectangle, circle or polygon", "rectangle, circle, polygon, i, l, u, t, rectangle_hollow or circle_hollow"),
+    ("rectangle, circle or polygon", "rectangle, circle, polygon, i, l, u, t, rectangle_hollow, circle_hollow or type"),
+    ("stairs of one flight: predefined_type", "stairs of one flight and, with stair.turn, quarter-turn and half-turn "
+     "stairs of two: predefined_type"),  # catalogue 1.13.0
 )  # fmt: skip
 
 # The calls, the client's answer to each, and the operations its toWheel gave at the end.
@@ -900,6 +902,7 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
         "set_site",
         "set_responsible_party",
         "set_document",
+        "set_group",
         "append_type",
         "update_type",
         "change_type",
@@ -917,11 +920,11 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
     ]  # fmt: skip
     assert list(write_tools.tool("define_type")["properties"]) == [
         "kind", "name", "layers", "predefined_type", "material", "material_category", "operation", "partitioning",
-        "width", "height", "lining_depth", "panel_material", "member_width", "member_depth", "panel_thickness"
+        "width", "height", "lining_depth", "panel_material", "member_width", "member_depth", "panel_thickness", "profile"
     ]  # fmt: skip
     assert list(write_tools.tool("create_element")["properties"]) == [
         "storey", "ifc_class", "predefined_type", "object_type", "type", "name", "at", "z", "rotation", "shape",
-        "stair", "curtain", "ramp", "part_of", "host"
+        "stair", "curtain", "ramp", "railing", "part_of", "host"
     ]  # fmt: skip
     assert list(write_tools.tool("edit_element")["properties"]) == [
         "id", "name", "start", "end", "thickness", "height", "type", "outline", "offset", "width", "sill", "pitch",
@@ -1209,3 +1212,102 @@ def test_a_section_is_built_and_checked_as_the_app_builds_it() -> None:
     ):
         with pytest.raises(write_tools.WriteToolError, match=said):
             write_tools.build(cs, "create_element", {**ELEMENT, "shape": wrong})
+
+
+STAIR = {"risers": 16, "riser_height": 0.175, "tread_length": 0.27, "width": None, "thickness": None, "landing": None}
+
+
+def test_a_turning_stair_a_railing_along_an_edge_and_a_types_profile_are_the_apps() -> None:
+    """Catalogue 1.11.0 to 1.16.0, as the app's build: a quarter- and a half-turn stair, a railing along an edge, a
+    column type's profile and an element that takes it, each said as the app says it."""
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+    stair = {**ELEMENT, "ifc_class": "IfcStair", "stair": {**STAIR, "turn": "Left"}}
+    quarter = write_tools.build(cs, "create_element", stair)
+    assert quarter["stair"]["turn"] == "left" and quarter["stair"]["first"] == 8 and "angle" not in quarter["stair"]
+    assert "turning left after 8 risers" in write_tools.describe({**quarter, "ref": "new-1"})
+    half = write_tools.build(cs, "create_element", {**stair, "stair": {**STAIR, "turn": "right", "angle": 180}})
+    assert half["stair"]["angle"] == 180
+    assert "turning back to the right after 8 risers" in write_tools.describe({**half, "ref": "new-2"})
+    assert "turn" not in write_tools.build(cs, "create_element", {**stair, "stair": STAIR})["stair"]
+    for wrong, said in (
+        ({"stair": {**STAIR, "turn": "up"}}, "stair.turn must be left, right or null"),
+        ({"stair": {**STAIR, "first": 4}}, "leave it null for a straight stair"),
+        ({"stair": {**STAIR, "turn": "left", "angle": 45}}, "stair.angle must be 90"),
+        ({"stair": {**STAIR, "turn": "left", "first": 15}}, "stair.first must be a whole number from 2 to 14"),
+        ({"stair": {**STAIR, "turn": "left"}, "predefined_type": "STRAIGHT_RUN_STAIR"}, "QUARTER_TURN_STAIR or null"),
+    ):
+        with pytest.raises(write_tools.WriteToolError, match=said):
+            write_tools.build(cs, "create_element", {**stair, **wrong})
+
+    edge = {"path": [[0, 0], [4, 0], [4, 3]], "height": None, "rail": None, "spacing": None, "panel": 0.04}
+    railing = write_tools.build(cs, "create_element", {**ELEMENT, "ifc_class": "IfcRailing", "railing": edge})
+    assert railing["railing"] == {"path": [[0, 0], [4, 0], [4, 3]], "height": 1.1, "rail": 0.05, "spacing": 1.2,
+                                  "panel": 0.04} and railing["rotation"] == 0 and railing["shape"] is None  # fmt: skip
+    assert write_tools.describe({**railing, "ref": "new-4"}).endswith(
+        "railing along 3 points, 7 m long and 1.1 m high, posts at most 1.2 m apart, with a 40 mm panel"
+    )
+    for wrong, said in (
+        ({**edge, "path": [[0, 0], [0, 0.001]]}, "are the same"),
+        ({**edge, "height": 4}, "railing.height is at most 3 m"),
+        ({**edge, "panel": 0.1}, "must be at most the rail's width"),
+    ):
+        with pytest.raises(write_tools.WriteToolError, match=said):
+            write_tools.build(cs, "create_element", {**ELEMENT, "ifc_class": "IfcRailing", "railing": wrong})
+    with pytest.raises(write_tools.WriteToolError, match="railing is for IfcRailing"):
+        write_tools.build(cs, "create_element", {**ELEMENT, "railing": edge})
+
+    profile = {"profile": "i", "x": 0.2, "y": 0.19, "radius": None, "wall": 0.0065, "flange": 0.01, "fillet": None,
+               "section": "HEA 200"}  # fmt: skip
+    column_type = {"kind": "column", "name": "HEA 200", "layers": None, "profile": profile, "material": "Steel"}
+    typed = write_tools.build(cs, "define_type", column_type)
+    assert typed["profile"]["section"] == "HEA 200" and typed["profile"]["wall"] == 0.0065
+    assert write_tools.describe({**typed, "ref": "new-5"}).endswith(
+        ", material Steel, profile HEA 200, I section 0.2 × 0.19 m (web 6.5 mm, flanges 10 mm)"
+    )
+    write_tools.give_refs(cs, typed)
+    cs["ops"].append(typed)
+    by_type = {**ELEMENT, "type": typed["ref"], "shape": {**SQUARE, "profile": "type", "x": None, "y": None}}
+    column = write_tools.build(cs, "create_element", by_type)
+    assert column["shape"]["profile"] == "type" and column["shape"]["depth"] == 3
+    assert "the type's profile, 3 m up" in write_tools.describe({**column, "ref": "new-6"})
+    with pytest.raises(write_tools.WriteToolError, match="give type, or a shape of its own"):
+        write_tools.build(cs, "create_element", {**by_type, "type": None})
+    with pytest.raises(write_tools.WriteToolError, match=r"profile.wall"):
+        write_tools.build(cs, "define_type", {**column_type, "name": "X", "profile": {**profile, "wall": 0.3}})
+    with pytest.raises(write_tools.WriteToolError, match="profile is for a column or beam type"):
+        write_tools.build(cs, "define_type", {"kind": "door", "name": "D", "profile": profile})
+
+
+def test_a_gambrel_roof_and_a_group_are_the_apps() -> None:
+    """Catalogue 1.14.0 and 1.15.0: a gambrel or mansard roof's lower pitch and break, and set_group's zone or
+    system."""
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+    roof = {"shape": "gambrel", "outline": [[0, 0], [8, 0], [8, 6], [0, 6]], "ridge": "x", "lower_pitch": None}
+    built = write_tools.build(cs, "create_roof", roof)
+    assert (built["pitch"], built["lower_pitch"], built["break"], built["ridge"]) == (25, 60, None, "x")
+    assert " 25° (lower faces 60° up to the break – m in)" in write_tools.describe({**built, "ref": "new-1"})
+    for wrong, said in (
+        ({**roof, "lower_pitch": 20}, "lower_pitch must be steeper than pitch"),
+        ({**roof, "break": 3}, "break must leave at least 0.05 m to the middle of the roof: less than 2.95 m"),
+        ({**roof, "shape": "gable", "break": 1}, "lower_pitch and break are for a gambrel or mansard roof"),
+    ):
+        with pytest.raises(write_tools.WriteToolError, match=said):
+            write_tools.build(cs, "create_roof", wrong)
+    assert write_tools.build(cs, "create_roof", {**roof, "shape": "mansard"})["ridge"] is None
+
+    group = {"kind": "System", "name": " VS1 ", "ids": [12, 13], "predefined_type": "heating", "long_name": None}
+    op = write_tools.build(cs, "set_group", group)
+    assert op == {"tool": "set_group", "kind": "system", "name": "VS1", "ids": [12, 13], "predefined_type": "HEATING",
+                  "long_name": None}  # fmt: skip
+    assert write_tools.describe(op) == "Group 12, 13 in the system VS1 (HEATING)"
+    removed = write_tools.build(cs, "set_group", {**group, "kind": "zone", "predefined_type": None, "remove": True})
+    assert removed["remove"] is True and write_tools.describe(removed) == "Take 12, 13 out of the zone VS1"
+    for wrong, said in (
+        ({"kind": "room"}, "kind must be zone or system"),
+        ({"name": " "}, "name is required"),
+        ({"kind": "zone"}, "a zone takes no predefined_type"),
+        ({"predefined_type": "USERDEFINED"}, "must name the system's type"),
+        ({"remove": "yes"}, "remove must be true, false or null"),
+    ):
+        with pytest.raises(write_tools.WriteToolError, match=said):
+            write_tools.build(cs, "set_group", {**group, **wrong})

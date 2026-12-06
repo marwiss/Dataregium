@@ -75,6 +75,7 @@ TITLES = {
     "set_site": "Place the model on earth",
     "set_responsible_party": "Name the responsible party",
     "set_document": "Refer elements to a document",
+    "set_group": "Group spaces in a zone or elements in a system",
     "append_type": "Take a type from a library",
     "update_type": "Update a type from its library",
     "change_type": "Give elements another type",

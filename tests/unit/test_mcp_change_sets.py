@@ -224,7 +224,7 @@ def test_a_type_an_element_and_an_edit_go_through_the_apps_schemas(client: TestC
     wall_type = {"kind": "wall", "name": "YV1", "layers": layers, "predefined_type": None, "material": None,
                  "material_category": None, "operation": None, "partitioning": None, "width": None, "height": None,
                  "lining_depth": None, "panel_material": None, "member_width": None, "member_depth": None,
-                 "panel_thickness": None}  # fmt: skip
+                 "panel_thickness": None, "profile": None}  # fmt: skip
     assert ok(call(client, "define_type", {"changeset_id": handle, **wall_type}))["ref"] == "new-1"
     typed = ok(call(client, "create_wall", {"changeset_id": handle, **WALL, "type": "new-1", "load_bearing": True}))
     assert typed["description"] == (
@@ -235,12 +235,12 @@ def test_a_type_an_element_and_an_edit_go_through_the_apps_schemas(client: TestC
              "flange": None, "fillet": None, "section": None, "depth": 3, "along": None}  # fmt: skip
     column = {"storey": None, "ifc_class": "IfcColumn", "predefined_type": None, "object_type": None, "type": None,
               "name": "P1", "at": [2, 0], "z": None, "rotation": None, "shape": shape, "stair": None, "curtain": None,
-              "ramp": None, "part_of": None, "host": None}  # fmt: skip
+              "ramp": None, "railing": None, "part_of": None, "host": None}  # fmt: skip
     assert ok(call(client, "create_element", {"changeset_id": handle, **column}))["ref"] == "new-3"
     partial = {**column, "shape": {"profile": "circle", "radius": 0.2}}
     assert "shape" in refused(call(client, "create_element", {"changeset_id": handle, **partial}))
     stair = {"risers": 1.5, "riser_height": 0.175, "tread_length": 0.27, "width": None, "thickness": None,
-             "landing": None}  # fmt: skip
+             "landing": None, "turn": None, "first": None, "angle": None}  # fmt: skip
     flight = {**column, "ifc_class": "IfcStair", "shape": None, "stair": stair}
     assert "stair.risers" in refused(call(client, "create_element", {"changeset_id": handle, **flight}))
     edit = {"id": "new-2", "name": None, "start": None, "end": [5, 0], "thickness": None, "height": None,

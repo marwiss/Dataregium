@@ -1235,6 +1235,7 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "member_width": None,
         "member_depth": None,
         "panel_thickness": None,
+        "profile": None,
     },
     "create_wall": {
         "storey": "Plan 1",
@@ -1269,6 +1270,8 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "name": "Roof",
         "type": None,
         "status": None,
+        "lower_pitch": None,
+        "break": None,
     },
     "create_opening": {
         "wall_id": WALL_A,
@@ -1307,6 +1310,7 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "stair": None,
         "curtain": None,
         "ramp": None,
+        "railing": None,
         "part_of": None,
         "host": None,
     },
@@ -1394,6 +1398,14 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "description": None,
         "remove": None,
     },
+    "set_group": {
+        "kind": "system",
+        "name": "VS1",
+        "ids": [WALL_A],
+        "predefined_type": "HEATING",
+        "long_name": "Radiators",
+        "remove": None,
+    },
     "append_type": {"library": LIBRARY, "type": "YV-01"},
     "update_type": {"id": "2O2Fr$t4X7Zf8NOew3FLOH", "library": LIBRARY},
     "change_type": {"ids": [WALL_A], "type": "2O2Fr$t4X7Zf8NOew3FLOH"},
@@ -1428,14 +1440,19 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
     "get_proposal": {"project_id": CLOUD, "topic_guid": TOPIC, "wait_seconds": None},
     "list_proposals": {"document_id": DOCUMENT, "limit": None},
 }
-STAIR = {"risers": 16, "riser_height": 0.175, "tread_length": 0.27, "width": 1, "thickness": 0.2, "landing": None}
+STAIR = {"risers": 16, "riser_height": 0.175, "tread_length": 0.27, "width": 1, "thickness": 0.2, "landing": None,
+         "turn": None, "first": None, "angle": None}  # fmt: skip
+TURNING = {**STAIR, "turn": "left", "first": 8, "angle": 180}
+RAILING = {"path": OUTLINE, "height": 1.1, "rail": 0.05, "spacing": 1.2, "panel": 0.04}
+PROFILE = {"profile": "rectangle_hollow", "x": 0.1, "y": 0.1, "radius": None, "wall": 0.005, "flange": None,
+           "fillet": None, "section": "VKR 100x100x5"}  # fmt: skip
 POLYGON = {"profile": "polygon", "x": None, "y": None, "radius": None, "outline": OUTLINE, "wall": None,
            "flange": None, "fillet": None, "section": None, "depth": 3, "along": "z"}  # fmt: skip
 SECTION = {**POLYGON, "profile": "i", "x": 0.15, "y": 0.3, "outline": None, "wall": 0.0071, "flange": 0.0107,
            "fillet": 0.015, "section": "IPE 300", "along": "x"}  # fmt: skip
 RAMP = {"length": 6, "rise": 0.5, "width": 1.2, "thickness": 0.2, "landing": 1.5}
-#: Other calls the stand-ins answer, for the arguments that a tool's call above leaves null: a stair, a polygon, a
-#: section, a ramp and an outline.
+#: Other calls the stand-ins answer, for the arguments that a tool's call above leaves null: a stair, a turning one, a
+#: polygon, a section, a ramp, a railing along an edge, a column type's profile, a gambrel roof and an outline.
 CURTAIN = {"start": [0, 0], "end": [6, 0], "height": 3, "base": None, "bays": 4, "bay_width": None, "rows": None,
            "row_height": 1.5}  # fmt: skip
 OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
@@ -1447,6 +1464,10 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
     "create_element": [
         ON_A_DRAFT["create_element"]
         | {"ifc_class": "IfcStair", "predefined_type": None, "shape": None, "stair": STAIR},
+        ON_A_DRAFT["create_element"]
+        | {"ifc_class": "IfcStair", "predefined_type": None, "shape": None, "stair": TURNING},
+        ON_A_DRAFT["create_element"]
+        | {"ifc_class": "IfcRailing", "predefined_type": "GUARDRAIL", "shape": None, "railing": RAILING},
         ON_A_DRAFT["create_element"] | {"shape": POLYGON},
         ON_A_DRAFT["create_element"] | {"ifc_class": "IfcBeam", "predefined_type": "BEAM", "shape": SECTION},
         ON_A_DRAFT["create_element"] | {"ifc_class": "IfcRamp", "predefined_type": None, "shape": None, "ramp": RAMP},
@@ -1461,7 +1482,10 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
             "curtain": CURTAIN,
         },
     ],
+    "create_roof": [ON_A_DRAFT["create_roof"] | {"shape": "gambrel", "lower_pitch": 60, "break": 0.5}],
     "define_type": [
+        ON_A_DRAFT["define_type"]
+        | {"kind": "column", "layers": None, "predefined_type": None, "material": "Steel", "profile": PROFILE},
         ON_A_DRAFT["define_type"]
         | {
             "kind": "curtain_wall",
@@ -1474,6 +1498,7 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
         },
     ],
     "set_document": [ON_A_DRAFT["set_document"] | {"remove": True, "description": "The plan the site lies in"}],
+    "set_group": [ON_A_DRAFT["set_group"] | {"kind": "zone", "predefined_type": None, "remove": True}],
     "edit_fill_type": [ON_A_DRAFT["edit_fill_type"] | {"operation": None, "partitioning": "DOUBLE_PANEL_VERTICAL"}],
     "set_responsible_party": [
         ON_A_DRAFT["set_responsible_party"] | {"role": "USERDEFINED", "user_role": "Acoustician"}

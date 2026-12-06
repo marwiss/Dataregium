@@ -19,6 +19,12 @@ are in the commit history.
   rise, width, thickness and landing) and takes steel and timber sections as IFC's parameterized profiles (`shape`
   `profile` `i`, `l`, `u`, `t`, `rectangle_hollow` or `circle_hollow`, with `wall`, `flange`, `fillet` and
   `section`). The MCP tool's schema now names `ramp` and the section fields; a call gives them as null when unused.
+- ifc-model-ops 1.20.0 (catalogue 1.16.0): `define_type` gives a column or beam type a `profile`, which an element
+  takes with `shape.profile` `type`; `create_element` makes quarter- and half-turn stairs (`stair.turn`, `first`,
+  `angle`) and railings along an edge (`railing`); `create_roof` makes gambrel and mansard roofs (`lower_pitch`,
+  `break`); and the new operation `set_group` puts spaces in a zone or elements in a system. The MCP tools'
+  schemas for `define_type`, `create_roof` and `create_element` are now the catalogue's.
+- A type library's file answers 304 when `If-None-Match` names its SHA-256.
 - Type libraries (ADR 0038): an IFC container of a project becomes a library of types at the project's, a team's or
   a file's level, under `/documents/1.0/projects/{project_id}/type-libraries`, announced as the containers' part
   `type_libraries`. A change set's `append_type`, `update_type` and `lift_type` name a library by its id and may

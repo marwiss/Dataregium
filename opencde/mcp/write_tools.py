@@ -38,6 +38,7 @@ Against the original only this differs, so that the next copy is a diff away:
 
 from __future__ import annotations
 
+import itertools
 import math
 import re
 from decimal import Decimal
@@ -66,7 +67,7 @@ _LIBRARY_TEXT = (
     " On this server library is the id of a type library that list_type_libraries gives for the project and the "
     "document; a library the change set's document does not reach is refused."
 )
-ROOF_SHAPES = ("gable", "hip", "shed", "flat")
+ROOF_SHAPES = ("gable", "hip", "shed", "flat", "gambrel", "mansard")  # gambrel and mansard: catalogue 1.14.0
 MAX_ROOMS = 200
 #: The kinds of define_type: with material layers, and without (a material at most; doors and windows with their
 #: geometry).
@@ -733,11 +734,21 @@ _FROM_CATALOGUE = {
         "edit_fill_type",
     ),
 }
+#: set_group (catalogue 1.15.0) comes after set_document, which the catalogue gives the server too.
+_FROM_CATALOGUE["set_responsible_party"] = (
+    "set_document",
+    "set_group",
+    *_FROM_CATALOGUE["set_responsible_party"][1:],
+)
 MAX_PARENTS = int(CATALOGUE["limits"]["max_parents"]["value"])
 DOCUMENT_TEXT = int(CATALOGUE["limits"]["document_text_length"]["value"])  # set_document's texts (catalogue 1.5.0)
 LOCATION_LENGTH = int(CATALOGUE["limits"]["location_length"]["value"])
 LIBRARY_LENGTH = int(CATALOGUE["limits"]["library_length"]["value"])  # a library's id (catalogue 1.6.0)
-MAX_RAMP_LENGTH = float(CATALOGUE["limits"]["max_ramp_length"]["value"])  # a ramp's length on the plan (1.9.0)
+MAX_RAMP_LENGTH = float(CATALOGUE["limits"]["max_ramp_length"]["value"])
+MAX_RAILING_HEIGHT = float(CATALOGUE["limits"]["max_railing_height"]["value"])  # a railing along an edge (1.12.0)
+GROUP_KINDS = tuple(
+    CATALOGUE["enums"]["group_kinds"]["values"]
+)  # set_group's kinds (catalogue 1.15.0)  # a ramp's length on the plan (1.9.0)
 #: The profile sections of create_element's shape (catalogue 1.10.0): IFC's parameterized profiles.
 SECTIONS = ("i", "l", "u", "t", "rectangle_hollow", "circle_hollow")
 _LOCATION = re.compile(r"[a-zA-Z][a-zA-Z0-9+.-]*:\S+\Z")  # a URI with its scheme, as the catalogue's pattern
@@ -790,8 +801,8 @@ def _with_catalogue(tools: tuple[dict[str, Any], ...]) -> tuple[dict[str, Any], 
     catalogue 1.9.0 and 1.10.0), set_classification's ``parents``, and the classification tools' ``materials``."""
     out: list[dict[str, Any]] = []
     for tool in tools:
-        if tool["name"] == "create_element":  # without the app's read tool the server does not offer
-            tool = _catalogue_tool("create_element")
+        if tool["name"] in ("define_type", "create_roof", "create_element"):  # without the app's read tool
+            tool = _catalogue_tool(tool["name"])
             tool["description"] = str(tool["description"]).replace(" (search_ifc_class gives them)", "")
         if tool["name"] == "set_classification":
             parents = _catalogue_tool("set_classification")["properties"]["parents"]
@@ -1404,6 +1415,7 @@ def _element_type(cs: dict[str, Any], a: dict[str, Any], cls: str) -> dict[str, 
         "kind": kind,
         "thickness": _layers_thickness(found["layers"]) if found["layers"] else None,
         "member_width": found.get("member_width") or None,
+        "profile": found.get("profile") or None,
     }
 
 
@@ -1504,6 +1516,21 @@ def _shape_of(s: Any, typed: dict[str, Any] | None) -> dict[str, Any]:
     out: dict[str, Any] = {
         "profile": profile, "x": None, "y": None, "radius": None, "outline": None, "depth": None, "along": along
     }  # fmt: skip
+    if profile == "type":  # the profile of the element's column or beam type (catalogue 1.11.0)
+        if not typed:
+            raise WriteToolError(
+                "shape.profile type takes the profile of the element's column or beam type; give type, or a shape of "
+                "its own"
+            )
+        if "profile" in typed and typed["profile"] is None:
+            raise WriteToolError(
+                f"type {_string(typed['ref'])} carries no profile; give define_type a profile, or the element a "
+                "shape of its own"
+            )
+        out["depth"] = _prefixed("shape.", _number, s, "depth", required=True, positive=True)
+        if out["depth"] > 200:
+            raise WriteToolError("shape.depth must be at most 200 m")
+        return out
     if profile == "rectangle":
         out["x"] = _prefixed("shape.", _number, s, "x", required=True, positive=True)
         out["y"] = _prefixed("shape.", _number, s, "y", required=True, positive=True)
@@ -1521,7 +1548,7 @@ def _shape_of(s: Any, typed: dict[str, Any] | None) -> dict[str, Any]:
             raise WriteToolError(f"shape.outline must be 3 to {MAX_OUTLINE} different [x, y] corners")
     else:
         raise WriteToolError(
-            "shape.profile must be rectangle, circle, polygon, i, l, u, t, rectangle_hollow or circle_hollow"
+            "shape.profile must be rectangle, circle, polygon, i, l, u, t, rectangle_hollow, circle_hollow or type"
         )
     depth = _prefixed("shape.", _number, s, "depth", positive=True)
     if typed and typed["thickness"] is not None:
@@ -1549,7 +1576,7 @@ def _section_of(s: dict[str, Any], profile: str) -> dict[str, Any]:
         return _prefixed("shape.", _number, s, key, positive=True, **kwargs)
 
     wall, fillet = num("wall", required=True), num("fillet")
-    section = _trim(_string(s["section"]))[:60] or None if _given(s.get("section")) else None
+    section = _slice(_trim(_string(s["section"])), 60) or None if _given(s.get("section")) else None
     out: dict[str, Any] = {"wall": wall, "flange": None, "fillet": fillet, "section": section}
     if profile == "circle_hollow":
         out["radius"] = num("radius", required=True)
@@ -1583,6 +1610,109 @@ def _section_of(s: dict[str, Any], profile: str) -> dict[str, Any]:
     if fillet is not None and fillet > room + 1e-9:
         raise WriteToolError(f"shape.fillet {_fmt(fillet)} m does not fit; at most {_fmt(round(room * 1e6) / 1e6)} m")
     return out
+
+
+def _type_profile_of(s: Any) -> dict[str, Any]:
+    """define_type's profile (catalogue 1.11.0), checked as create_element's shape takes it: a rectangle (x, y), a
+    circle (radius) or a section."""
+    if not isinstance(s, dict):
+        raise WriteToolError("profile must be {profile, x, y, radius, wall, flange, fillet, section}")
+    profile = _trim(_string(s["profile"])).lower() if _given(s.get("profile")) else ""
+    out: dict[str, Any] = {
+        "profile": profile, "x": None, "y": None, "radius": None, "wall": None, "flange": None, "fillet": None,
+        "section": None,
+    }  # fmt: skip
+    if profile == "rectangle":
+        out["x"] = _prefixed("profile.", _number, s, "x", required=True, positive=True)
+        out["y"] = _prefixed("profile.", _number, s, "y", required=True, positive=True)
+    elif profile == "circle":
+        out["radius"] = _prefixed("profile.", _number, s, "radius", required=True, positive=True)
+    elif profile in SECTIONS:
+        try:
+            out.update(_section_of(s, profile))
+        except WriteToolError as exc:  # the section's words name shape.<field>; here they are profile.<field>
+            raise WriteToolError(re.sub(r"\bshape\.", "profile.", str(exc))) from None
+    else:
+        raise WriteToolError("profile.profile must be rectangle, circle, i, l, u, t, rectangle_hollow or circle_hollow")
+    if profile in ("rectangle", "circle"):
+        out["section"] = _slice(_trim(_string(s["section"])), 60) or None if _given(s.get("section")) else None
+    return out
+
+
+def _railing_of(s: Any) -> dict[str, Any]:
+    """create_element's railing, checked: an IfcRailing along an edge, as the core's element_railing (catalogue
+    1.12.0)."""
+    if not isinstance(s, dict):
+        raise WriteToolError("an IfcRailing along an edge needs railing: {path, height, rail, spacing, panel}")
+    given = s.get("path")
+    if not isinstance(given, list) or len(given) < 2 or len(given) > MAX_OUTLINE:
+        raise WriteToolError(f"railing.path must be two to {MAX_OUTLINE} [x, y] points in metres in the storey's plane")
+    path = [_point(p, "railing.path") for p in given]
+    for i, (p, q) in enumerate(itertools.pairwise(path)):
+        if math.hypot(q[0] - p[0], q[1] - p[1]) < 0.01:
+            raise WriteToolError(f"railing.path's points {i + 1} and {i + 2} are the same; give each corner once")
+    if path[0][0] == path[-1][0] and path[0][1] == path[-1][1] and len(path) < 4:
+        raise WriteToolError("a closed railing.path needs at least three corners and its first point again at the end")
+    out = {
+        "path": path,
+        "height": _prefixed("railing.", _number, s, "height", fallback=1.1, positive=True),
+        "rail": _prefixed("railing.", _number, s, "rail", fallback=0.05, positive=True),
+        "spacing": _prefixed("railing.", _number, s, "spacing", fallback=1.2, positive=True),
+        "panel": _prefixed("railing.", _number, s, "panel", positive=True),
+    }
+    if out["height"] > MAX_RAILING_HEIGHT:
+        raise WriteToolError(f"railing.height is at most {_fmt(MAX_RAILING_HEIGHT)} m")
+    if 2 * out["rail"] >= out["height"]:
+        raise WriteToolError(
+            f"railing.rail {_fmt(out['rail'])} m must be less than half the height, {_fmt(out['height'])} m"
+        )
+    if out["spacing"] < out["rail"]:
+        raise WriteToolError(
+            f"railing.spacing {_fmt(out['spacing'])} m must be at least the rail's width, {_fmt(out['rail'])} m"
+        )
+    if out["panel"] is not None and out["panel"] > out["rail"]:
+        raise WriteToolError(
+            f"railing.panel {_fmt(out['panel'])} m must be at most the rail's width, {_fmt(out['rail'])} m, so that "
+            "it stands under the rail"
+        )
+    return out
+
+
+def _group_op(cs: dict[str, Any], tool: str, a: dict[str, Any]) -> dict[str, Any]:
+    """set_group (catalogue 1.15.0): a zone of spaces or a system of elements; which class a system becomes, the core
+    says."""
+    kind = _trim(_string(a["kind"])).lower() if _given(a.get("kind")) else ""
+    if kind not in GROUP_KINDS:
+        raise WriteToolError(f"kind must be {' or '.join(GROUP_KINDS)}")
+    group_name = _slice(_trim(_string(a["name"])), 200) if _given(a.get("name")) else ""
+    if not group_name:
+        raise WriteToolError("name is required: the zone's or system's name, such as Lgh 1101 or VS1")
+    predefined = _trim(_string(a["predefined_type"])).upper() if _given(a.get("predefined_type")) else None
+    if predefined is not None and not re.fullmatch(r"[A-Z]+", predefined):
+        raise WriteToolError(
+            "predefined_type is a value of IFC's enumeration in capitals, such as HEATING or LOADBEARING, or null"
+        )
+    if predefined is not None and kind == "zone":
+        raise WriteToolError("a zone takes no predefined_type; leave it null")
+    if predefined in ("USERDEFINED", "NOTDEFINED"):
+        raise WriteToolError(
+            "predefined_type must name the system's type, such as HEATING or LOADBEARING; null for a system of no type"
+        )
+    remove = a.get("remove")
+    if remove is not None and not isinstance(remove, bool):
+        raise WriteToolError("remove must be true, false or null")
+    long_name = (_slice(_trim(_string(a["long_name"])), 200) or None) if _given(a.get("long_name")) else None
+    op: dict[str, Any] = {
+        "tool": tool,
+        "kind": kind,
+        "name": group_name,
+        "ids": _id_list(cs, a.get("ids")),
+        "predefined_type": predefined,
+        "long_name": long_name,
+    }
+    if remove is True:
+        op["remove"] = True
+    return op
 
 
 def _ramp_of(s: Any) -> dict[str, Any]:
@@ -1627,6 +1757,28 @@ def _stair_of(s: Any) -> dict[str, Any]:
             f"stair.thickness {_fmt(out['thickness'])} m (the waist at right angles to the slope) must be at least "
             f"the riser height, {_fmt(riser)} m"
         )
+    # Only a quarter-turn stair carries turn and first (additive, catalogue 1.13.0).
+    turn = (_trim(_string(s["turn"])).lower() or None) if _given(s.get("turn")) else None
+    if turn is not None and turn not in ("left", "right"):
+        raise WriteToolError("stair.turn must be left, right or null (straight)")
+    if turn is None:
+        if _given(s.get("first")):
+            raise WriteToolError("stair.first is the risers before the turn; leave it null for a straight stair")
+        if _given(s.get("angle")):
+            raise WriteToolError("stair.angle is how far the stair turns; leave it null for a straight stair")
+        return out
+    # A half-turn stair turns 180 degrees (additive, catalogue 1.16.0); 90, the default, is kept as null.
+    angle = s.get("angle")
+    if _given(angle) and not (_integer(angle) and angle in (90, 180)):
+        raise WriteToolError("stair.angle must be 90 (a quarter turn), 180 (a half turn) or null")
+    first = s["first"] if _given(s.get("first")) else risers // 2
+    if not _integer(first) or first < 2 or first > risers - 2:
+        raise WriteToolError(
+            f"stair.first must be a whole number from 2 to {risers - 2}, so that each flight has at least two risers"
+        )
+    out.update(turn=turn, first=first)
+    if _given(angle) and angle == 180:
+        out["angle"] = 180
     return out
 
 
@@ -1696,6 +1848,10 @@ def _element_type_op(cs: dict[str, Any], tool: str, kind: str, type_name: str, a
     if material:
         op["material"] = material
         op["material_category"] = category or None
+    if _given(a.get("profile")):  # only a column or beam type carries profile (catalogue 1.11.0)
+        if kind not in ("column", "beam"):
+            raise WriteToolError("profile is for a column or beam type; leave it null")
+        op["profile"] = _type_profile_of(a["profile"])
     if kind == "curtain_wall":
         return _curtain_type_op(a, op, predefined)
     if kind not in ("door", "window"):
@@ -1883,6 +2039,8 @@ def _define_type(cs: dict[str, Any], name: str, a: dict[str, Any]) -> dict[str, 
         raise WriteToolError("name is required")
     if kind not in LAYERED_KINDS:
         return _element_type_op(cs, name, kind, type_name, a)
+    if _given(a.get("profile")):
+        raise WriteToolError("profile is for a column or beam type; leave it null")
     given = a.get("layers")
     if not isinstance(given, list) or not given or len(given) > MAX_LAYERS:
         raise WriteToolError(
@@ -1989,12 +2147,21 @@ def _create_element(cs: dict[str, Any], name: str, a: dict[str, Any]) -> dict[st
             raise WriteToolError(
                 "a stair is not part_of another element and covers nothing, so part_of and host must be null"
             )
-        if predefined and predefined != "STRAIGHT_RUN_STAIR":
-            raise WriteToolError(
-                "create_element makes straight stairs of one flight: predefined_type STRAIGHT_RUN_STAIR or null"
-            )
         op["at"] = _point(a.get("at"), "at")
         op["stair"] = _stair_of(a.get("stair"))
+        stair = op["stair"]
+        form = (
+            "STRAIGHT_RUN_STAIR"
+            if not stair.get("turn")
+            else "HALF_TURN_STAIR"
+            if stair.get("angle") == 180
+            else "QUARTER_TURN_STAIR"
+        )
+        if predefined and predefined != form:
+            raise WriteToolError(
+                "create_element makes straight stairs of one flight and, with stair.turn, quarter-turn and half-turn "
+                f"stairs of two: predefined_type {form} or null"
+            )
         return op
     if cls == "IfcCurtainWall":
         if _given(a.get("shape")) or _given(a.get("stair")):
@@ -2029,6 +2196,23 @@ def _create_element(cs: dict[str, Any], name: str, a: dict[str, Any]) -> dict[st
         raise WriteToolError(f"curtain is for IfcCurtainWall; {cls} takes shape")
     if _given(a.get("stair")):
         raise WriteToolError(f"stair is for IfcStair; {cls} takes shape")
+    if _given(a.get("railing")):
+        if cls != "IfcRailing":
+            raise WriteToolError(f"railing is for IfcRailing; {cls} takes shape")
+        if _given(a.get("shape")):
+            raise WriteToolError(
+                "an IfcRailing along an edge takes railing, not shape; for a straight railing give shape and leave "
+                "railing null"
+            )
+        if _given(a.get("host")):
+            raise WriteToolError("host is for IfcCovering; a railing on a stair or a slab is its part_of")
+        # Only a railing along an edge carries railing (additive, catalogue 1.12.0); its path is in the storey's
+        # plane, so it has no at.
+        op["rotation"] = 0
+        op["railing"] = _railing_of(a.get("railing"))
+        if _given(a.get("part_of")):
+            op["part_of"] = _whole_ref(cs, a["part_of"], "part_of", ("create_element", "create_roof"))
+        return op
     op["shape"] = _shape_of(a.get("shape"), typed)
     if op["shape"]["profile"] != "polygon":
         op["at"] = _point(a.get("at"), "at")
@@ -2124,7 +2308,10 @@ def build(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[st
     if name == "create_roof":
         shape = _string(a["shape"]).lower() if _given(a.get("shape")) else ""
         if shape not in ROOF_SHAPES:
-            raise WriteToolError("shape must be gable, hip, shed or flat")
+            raise WriteToolError("shape must be gable, hip, shed, flat, gambrel or mansard")
+        tiered = shape in ("gambrel", "mansard")
+        if not tiered and (_given(a.get("lower_pitch")) or _given(a.get("break"))):
+            raise WriteToolError("lower_pitch and break are for a gambrel or mansard roof; leave them null")
         outline = _outline_of(a)
         if _given(a.get("outline")) and (not outline or len(outline) < 3):
             raise WriteToolError(
@@ -2135,7 +2322,9 @@ def build(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[st
             if b[2] - b[0] < 0.1 or b[3] - b[1] < 0.1:
                 raise WriteToolError("outline must span at least 0.1 m along x and along y")
         flat = shape == "flat"
-        pitch = 0 if flat else _number(a, "pitch", fallback=10 if shape == "shed" else 30, unit="degrees")
+        pitch = (
+            0 if flat else _number(a, "pitch", fallback=10 if shape == "shed" else 25 if tiered else 30, unit="degrees")
+        )
         if not flat and (pitch <= 0 or pitch > 75):
             raise WriteToolError("pitch must be more than 0 and at most 75 degrees; use shape flat for a flat roof")
         overhang = _number(a, "overhang", fallback=0 if flat else 0.4)
@@ -2153,12 +2342,36 @@ def build(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[st
             "pitch": pitch,
             "overhang": overhang,
             "thickness": _typed_thickness(a, typed) if typed else _number(a, "thickness", fallback=0.25, positive=True),
-            "ridge": ridge if shape in ("gable", "shed") else None,
+            "ridge": ridge if shape in ("gable", "shed", "gambrel") else None,
             "base": _number(a, "base"),
             "name": _text(a, "name"),
         }
         if typed:
             roof["type"] = typed["ref"]
+        if tiered:
+            # Only a gambrel or mansard roof carries lower_pitch and break (additive, catalogue 1.14.0); the core takes
+            # a third of half the span as the break when it is null, since only it knows the walls' extent.
+            roof["lower_pitch"] = _number(a, "lower_pitch", fallback=60, unit="degrees")
+            if roof["lower_pitch"] <= pitch or roof["lower_pitch"] > 85:
+                raise WriteToolError(
+                    f"lower_pitch must be steeper than pitch ({_fmt(pitch)} degrees) and at most 85 degrees"
+                )
+            roof["break"] = _number(a, "break", positive=True)
+            if roof["break"] is not None and outline:
+                b = _bounds(outline)
+                span = (
+                    min(b[2] - b[0], b[3] - b[1])
+                    if shape == "mansard" or not ridge
+                    else b[3] - b[1]
+                    if ridge == "x"
+                    else b[2] - b[0]
+                )
+                half = span / 2
+                if roof["break"] > half - 0.05:
+                    raise WriteToolError(
+                        "break must leave at least 0.05 m to the middle of the roof: less than "
+                        f"{_fmt(round((half - 0.05) * 1000) / 1000)} m"
+                    )
         return _common(a, roof, False)
     if name == "create_opening":
         fill = _string(a["fill"]).lower() if _given(a.get("fill")) else None
@@ -2421,6 +2634,8 @@ def build(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[st
         return _party_op(a)
     if name == "set_document":
         return _document_op(cs, a)
+    if name == "set_group":
+        return _group_op(cs, name, a)
     raise WriteToolError(f"unknown tool {name}")
 
 
@@ -2516,6 +2731,10 @@ _TEXTS = {
     "ai.change.remove_classification": "Take {cls} of {system} off {ids}",
     "ai.change.remove_classification.all": "every class",
     "ai.change.set_document": "Refer {ids} to the document {document}",
+    "ai.change.set_group.zone": "Group {ids} in the zone {name}",
+    "ai.change.set_group.zone.remove": "Take {ids} out of the zone {name}",
+    "ai.change.set_group.system": "Group {ids} in the system {name}",
+    "ai.change.set_group.system.remove": "Take {ids} out of the system {name}",
     "ai.change.set_document.remove": "Take the document {document} off {ids}",
     "ai.change.classification.materials": "the materials {names}",
     "ai.change.classification.materials.one": "the material {names}",
@@ -2551,6 +2770,9 @@ _TEXTS = {
     "ai.change.roof.hip": "hip roof",
     "ai.change.roof.shed": "shed roof",
     "ai.change.roof.flat": "flat roof",
+    "ai.change.roof.gambrel": "gambrel roof",
+    "ai.change.roof.mansard": "mansard roof",
+    "ai.change.roof.lower": " (lower faces {lower}° up to the break {break} m in)",
     "ai.change.roof.size": "over {x} × {y} m",
     "ai.change.roof.walls": "over the walls",
     "ai.change.roof.overhang": ", overhang {overhang} m",
@@ -2583,6 +2805,7 @@ _TEXTS = {
     "ai.change.define_type.element": "{ref} {kind} {name}{predefined}",
     "ai.change.define_type.size": ": {operation}, {width}×{height} m",
     "ai.change.define_type.material": ", material {material}",
+    "ai.change.define_type.profile": ", profile {profile}",
     "ai.change.side.right": ", facing the wall's right side",
     "ai.change.create_element": "{ref} {cls}{predefined}{name} on {storey}{at}: {body}",
     "ai.change.at": " at ({x}, {y})",
@@ -2603,6 +2826,16 @@ _TEXTS = {
     "ai.change.stair": "straight stair of {risers} risers, riser height {riser} m, tread length {tread} m, {width} m "
     "wide, rising in the direction {rotation}°",
     "ai.change.stair.landing": ", landing {landing} m",
+    "ai.change.stair.turn.left": ", turning left after {first} risers over a landing",
+    "ai.change.stair.turn.right": ", turning right after {first} risers over a landing",
+    "ai.change.stair.back.left": ", turning back to the left after {first} risers over a landing",
+    "ai.change.stair.back.right": ", turning back to the right after {first} risers over a landing",
+    "ai.change.stair.quarter": "stair of two flights with {risers} risers, riser height {riser} m, tread length "
+    "{tread} m, {width} m wide, rising in the direction {rotation}°",
+    "ai.change.shape.type": "the type's profile",
+    "ai.change.railing": "railing along {n} points, {length} m long and {height} m high, posts at most {spacing} m "
+    "apart",
+    "ai.change.railing.panel": ", with a {panel} mm panel",
     "ai.change.part_of": ", part of {whole}",
     "ai.change.host": ", covering {host}",
     "ai.change.edit_element": "Change {id}: {changes}",
@@ -2757,10 +2990,25 @@ def _describe_type(op: dict[str, Any]) -> str:
             else ""
         )
         material = _t("ai.change.define_type.material", material=op["material"]) if op.get("material") else ""
+        profile = _t("ai.change.define_type.profile", profile=_profile_text(op["profile"])) if op.get("profile") else ""
         panel = _t("ai.change.define_type.panel", material=op["panel_material"]) if op.get("panel_material") else ""
-        return _t("ai.change.define_type.element", **base) + size + curtain + material + panel
+        return _t("ai.change.define_type.element", **base) + size + curtain + material + profile + panel
     layers = ", ".join(f"{layer['material']} {_fmt(layer['thickness'])} m" for layer in op["layers"])
     return _t("ai.change.define_type", **base, layers=layers, thickness=_fmt(_layers_thickness(op["layers"])))
+
+
+def _profile_text(s: dict[str, Any]) -> str:
+    """A profile in words: its section, then its kind and sizes (thicknesses and a tube's radius in millimetres)."""
+    mm = 1000 if s["profile"] == "circle_hollow" else 1
+    return (s["section"] + ", " if s.get("section") else "") + _t(
+        "ai.change.shape." + s["profile"],
+        x=_fmt(s.get("x")),
+        y=_fmt(s.get("y")),
+        radius=_fmt(s["radius"] * mm if s.get("radius") is not None else None),
+        n=str(len(s.get("outline") or [])),
+        wall=_fmt((s.get("wall") or 0) * 1000),
+        flange=_fmt((s.get("flange") or 0) * 1000),
+    )
 
 
 def _describe_element(op: dict[str, Any]) -> str:
@@ -2768,6 +3016,7 @@ def _describe_element(op: dict[str, Any]) -> str:
     depth = _fmt(s["depth"]) if s and s.get("depth") is not None else "–"
     stair = op.get("stair")
     ramp = op.get("ramp")
+    railing = op.get("railing")
     c = op.get("curtain")
     if c:
         bays, rows = _curtain_grid(c)
@@ -2781,6 +3030,16 @@ def _describe_element(op: dict[str, Any]) -> str:
             bays=_fmt(bays),
             rows=_fmt(rows),
         ) + (_t("ai.change.curtain.base", base=_fmt(c["base"])) if c.get("base") else "")
+    elif railing:
+        path = railing["path"]
+        length = sum(math.hypot(q[0] - p[0], q[1] - p[1]) for p, q in itertools.pairwise(path))
+        body = _t(
+            "ai.change.railing",
+            n=str(len(path)),
+            length=_fmt(round(length * 1000) / 1000),
+            height=_fmt(railing["height"]),
+            spacing=_fmt(railing["spacing"]),
+        ) + (_t("ai.change.railing.panel", panel=_fmt(railing["panel"] * 1000)) if railing.get("panel") else "")
     elif ramp:
         body = _t(
             "ai.change.ramp",
@@ -2791,32 +3050,31 @@ def _describe_element(op: dict[str, Any]) -> str:
             rotation=_fmt(op["rotation"]),
         ) + (_t("ai.change.stair.landing", landing=_fmt(ramp["landing"])) if ramp.get("landing") else "")
     elif stair:
-        body = _t(
-            "ai.change.stair",
-            risers=_fmt(stair["risers"]),
-            riser=_fmt(stair["riser_height"]),
-            tread=_fmt(stair["tread_length"]),
-            width=_fmt(stair["width"]),
-            rotation=_fmt(op["rotation"]),
-        ) + (_t("ai.change.stair.landing", landing=_fmt(stair["landing"])) if stair.get("landing") else "")
-    else:
-        mm = 1000 if s["profile"] == "circle_hollow" else 1
+        turn = stair.get("turn")
         body = (
-            (s["section"] + ", " if s.get("section") else "")
-            + _t(
-                "ai.change.shape." + s["profile"],
-                x=_fmt(s["x"]),
-                y=_fmt(s["y"]),
-                radius=_fmt(s["radius"] * mm if s["radius"] is not None else None),
-                n=str(len(s["outline"] or [])),
-                wall=_fmt((s.get("wall") or 0) * 1000),
-                flange=_fmt((s.get("flange") or 0) * 1000),
+            _t(
+                "ai.change.stair.quarter" if turn else "ai.change.stair",
+                risers=_fmt(stair["risers"]),
+                riser=_fmt(stair["riser_height"]),
+                tread=_fmt(stair["tread_length"]),
+                width=_fmt(stair["width"]),
+                rotation=_fmt(op["rotation"]),
             )
             + (
-                _t("ai.change.shape.along", depth=depth, rotation=_fmt(op["rotation"]))
-                if s["along"] == "x"
-                else _t("ai.change.shape.up", depth=depth)
+                _t(
+                    ("ai.change.stair.back." if stair.get("angle") == 180 else "ai.change.stair.turn.") + turn,
+                    first=_fmt(stair["first"]),
+                )
+                if turn
+                else ""
             )
+            + (_t("ai.change.stair.landing", landing=_fmt(stair["landing"])) if stair.get("landing") else "")
+        )
+    else:
+        body = (_t("ai.change.shape.type") if s["profile"] == "type" else _profile_text(s)) + (
+            _t("ai.change.shape.along", depth=depth, rotation=_fmt(op["rotation"]))
+            if s["along"] == "x"
+            else _t("ai.change.shape.up", depth=depth)
         )
     whole = _t("ai.change.storey.whole") if op.get("part_of") else _t("ai.change.storey.lowest")
     return (
@@ -2907,7 +3165,18 @@ def describe(op: dict[str, Any]) -> str:
                 name=" " + op["name"] if op.get("name") else "",
                 storey=op.get("storey") or _t("ai.change.storey.top"),
                 shape=_t("ai.change.roof." + op["shape"]),
-                pitch="" if op["shape"] == "flat" else f" {_fmt(op['pitch'])}°",
+                pitch=""
+                if op["shape"] == "flat"
+                else f" {_fmt(op['pitch'])}°"
+                + (
+                    _t(
+                        "ai.change.roof.lower",
+                        lower=_fmt(op["lower_pitch"]),
+                        **{"break": _fmt(op["break"]) if op.get("break") else "–"},
+                    )
+                    if op.get("lower_pitch")
+                    else ""
+                ),
                 extent=_t("ai.change.roof.size", x=_fmt(b[2] - b[0]), y=_fmt(b[3] - b[1]))
                 if b
                 else _t("ai.change.roof.walls"),
@@ -3053,6 +3322,14 @@ def describe(op: dict[str, Any]) -> str:
             dx=_fmt(op["dx"]),
             dy=_fmt(op["dy"]),
             dz=_fmt(op["dz"]),
+        )
+    if tool == "set_group":
+        if op.get("remove"):
+            return _t(f"ai.change.set_group.{op['kind']}.remove", ids=_ids_text(op.get("ids")), name=op["name"])
+        return (
+            _t(f"ai.change.set_group.{op['kind']}", ids=_ids_text(op.get("ids")), name=op["name"])
+            + (f" ({op['predefined_type']})" if op.get("predefined_type") else "")
+            + (f", {op['long_name']}" if op.get("long_name") else "")
         )
     if tool == "set_document":
         document = op.get("identification") or op.get("name") or op.get("location") or ""

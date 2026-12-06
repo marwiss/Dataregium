@@ -673,7 +673,7 @@ def test_a_hip_a_flat_and_a_shed_roof_and_what_a_roof_needs() -> None:
         "the roof's outline is not a rectangle along x and y (5 corners), so the roof covers its bounding box"
     ]
     dome = run(model, [{"tool": "create_roof", "shape": "dome"}], proposer="anna")
-    assert dome["failed"]["error"] == "shape must be gable, hip, shed or flat"
+    assert dome["failed"]["error"] == "shape must be gable, hip, shed, flat, gambrel or mansard"
     bare = run(model, [{"tool": "create_roof", "storey": "Level 2", "shape": "gable"}], proposer="anna")
     assert bare["failed"]["error"] == "give an outline: storey 'Level 2' has no walls whose shape the app can read"
 

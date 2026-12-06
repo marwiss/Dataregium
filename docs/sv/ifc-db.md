@@ -626,11 +626,11 @@ verktyg som `tool` och har verktygets argument bredvid sig, längder i meter: `c
 också klassas, bredvid `ids` eller i stället), `remove_classification` (också med `materials`), `assign`, `set_material`,
 `edit_element`, `transform_elements`, `delete_elements`, `set_site`, `set_responsible_party`, `set_document`
 (element som hänvisas till ett dokument utanför modellen, som detaljplanen en tomt ligger i; servern följer aldrig
-dess `location`), `change_type` (element som får en annan typ av sin klass), `purge_unused` (typer, material och
+dess `location`), `set_group` (utrymmen i en zon eller element i ett system, som en lägenhet eller ett värmesystem), `change_type` (element som får en annan typ av sin klass), `purge_unused` (typer, material och
 profiler som inget använder tas bort, med `confirm`), `rotate_elements`, `mirror_elements`, `copy_elements` (varje
 kopia får en ref, i den ordning elementen anges) och `edit_fill_type` (en dörr- eller fönstertyps karm och bågar
 ändras på plats): operationerna i
-katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.10.0), som kapabiliteterna listar som
+katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.16.0), som kapabiliteterna listar som
 `ifc_changes.ops_tools`. Katalogens operationer på ett typbibliotek (`append_type`, `update_type` och `lift_type`)
 namnger biblioteket med dess `id` ur `GET …/type-libraries`; servern öppnar bara de som den som föreslår når
 från ändringssetets container, och vägrar alla andra med 400 på `library`, sagt likadant för varje orsak (ADR
@@ -681,7 +681,10 @@ grundläggning, pålar, beklädnader, räcken, skorstenar, solskydd, sanitetsdon
 med trapplopp och vilplan, och raka ramper, en `IfcRamp` med längd, höjd och vilplan, dess lutning angiven i
 `Pset_RampFlightCommon`. En form är en rektangel, en cirkel, en kontur eller en stål- eller träprofil som IFC:s egen
 profil: `i`, `l`, `u`, `t`, `rectangle_hollow` eller `circle_hollow`, med sina godstjocklekar och sin beteckning,
-till exempel IPE 300, angivna i meter så som tabellerna ger dem; `part_of` gör ett element till en del av ett annat, och `host` anger vad en beklädnad
+till exempel IPE 300, angivna i meter så som tabellerna ger dem, eller `type`, profilen som en pelar- eller
+balktyp bär genom `define_type`s `profile`. En trappa svänger en kvarts eller halv varv över ett vilplan med `turn`,
+`first` och `angle`, ett räcke löper längs en kant med `railing`, och `create_roof` gör brutna sadeltak (`gambrel`) och mansardtak (`mansard`) med
+`lower_pitch` och `break`; `part_of` gör ett element till en del av ett annat, och `host` anger vad en beklädnad
 täcker. `edit_element` ändrar en vägg, ett bjälklag, en öppning med dess dörr eller fönster, eller ett tak på plats,
 så att det behåller sitt GlobalId. `create_wall` och `create_slab` tar `load_bearing`, de och `create_roof` `status`,
 `assign` materialets `category`, en våning `description` och `long_name`, ett listat rum `number` och `room_type`, och
