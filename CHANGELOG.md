@@ -23,7 +23,8 @@ are in the commit history.
   for its managers (`/documents/1.0/organisations/{organisation_id}/type-libraries`) and each user's own
   (`/documents/1.0/users/me/type-libraries`), each upload a version of its own. A member reaches the server's, the
   organisation's of a linked project and the member's own; the capabilities name `organisation_type_libraries_url`
-  and `my_type_libraries_url`.
+  and `my_type_libraries_url`. Each library in the list names its file (`file_name`, `size_in_bytes`, `sha256`) and
+  where it is downloaded (`links.file`), an uploaded one's at `…/type-libraries/{library_id}/file`.
 - MCP: `append_type`, `update_type` and `lift_type` as write tools, and `list_type_libraries`, which gives the
   libraries a change set may take types from with their types.
 

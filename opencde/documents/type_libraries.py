@@ -48,12 +48,14 @@ TEXT = 255
 REACHED = """
 SELECT * FROM (
 SELECT l.id AS library_id, l.level, l.team_id, l.container_id, d.document_id, NULL::text AS organisation_id,
-       d.title AS name, v.version_index, v.file_name, v.storage_key, v.creation_date AS updated_at, t.types
+       d.title AS name, v.version_index, v.file_name, v.storage_key, v.creation_date AS updated_at, v.size_in_bytes,
+       v.sha256, t.types
 FROM memberships m
 JOIN type_libraries l ON l.project_id = m.project_id AND l.document_id IS NOT NULL
 JOIN documents d ON d.document_id = l.document_id AND d.project_id = m.project_id
 JOIN LATERAL (
-    SELECT x.version_index, x.file_name, x.storage_key, x.creation_date FROM document_versions x
+    SELECT x.version_index, x.file_name, x.storage_key, x.creation_date, x.size_in_bytes, x.sha256
+    FROM document_versions x
     WHERE x.document_id = d.document_id AND version_visible(x.revision_id, d.team_id, m.role, m.user_id)
     ORDER BY x.version_index DESC LIMIT 1
 ) v ON true
@@ -69,14 +71,15 @@ WHERE m.user_id = $1 AND m.project_id = $2 AND ($4::text IS NULL OR l.id = $4)
                OR (l.level = 'team' AND l.team_id = c.team_id))))
 UNION ALL
 SELECT l.id, l.level, NULL, NULL, NULL, l.organisation_id, l.name, v.version_index, v.file_name, v.storage_key,
-       v.uploaded_at, t.types
+       v.uploaded_at, v.size_in_bytes, v.sha256, t.types
 FROM memberships m
 JOIN projects p ON p.project_id = m.project_id
 JOIN type_libraries l ON l.document_id IS NULL
      AND (l.level = 'server' OR (l.level = 'organisation' AND l.organisation_id = p.organisation_id)
           OR (l.level = 'user' AND l.user_id = m.user_id))
 JOIN LATERAL (
-    SELECT x.version_index, x.file_name, x.storage_key, x.uploaded_at FROM type_library_versions x
+    SELECT x.version_index, x.file_name, x.storage_key, x.uploaded_at, x.size_in_bytes, x.sha256
+    FROM type_library_versions x
     WHERE x.library_id = l.id ORDER BY x.version_index DESC LIMIT 1
 ) v ON true
 LEFT JOIN type_library_types t ON t.library_id = l.id AND t.version_index = v.version_index
@@ -221,6 +224,15 @@ async def reach(
     return out
 
 
+def file_url(base: str, row: dict[str, Any]) -> str:
+    """Where the library's version is downloaded: a container's through the Documents API, an uploaded one's through
+    ``…/type-libraries/{id}/file``. ``base`` is ``…/documents/1.0/projects/{project_id}``."""
+    if row["document_id"]:
+        api = base.rsplit("/projects/", 1)[0]
+        return f"{api}/documents/{row['document_id']}/versions/{row['version_index']}/download"
+    return f"{base}/type-libraries/{row['library_id']}/file"
+
+
 def described(row: dict[str, Any], base: str) -> dict[str, Any]:
     """A library as the list gives it."""
     types = row.get("types")
@@ -235,7 +247,8 @@ def described(row: dict[str, Any], base: str) -> dict[str, Any]:
         "team_id": row["team_id"],
         "container_id": row["container_id"],
         "organisation_id": row.get("organisation_id"),
-        "links": {"types": f"{base}/type-libraries/{row['library_id']}/types"},
+        "file": {"file_name": row["file_name"], "size_in_bytes": row["size_in_bytes"], "sha256": row["sha256"]},
+        "links": {"types": f"{base}/type-libraries/{row['library_id']}/types", "file": file_url(base, row)},
     }
 
 

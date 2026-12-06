@@ -139,6 +139,8 @@ def test_a_change_set_takes_a_type_from_a_library_its_file_reaches(settings: Set
         library = added.json()["id"]
         (listed,) = client.get(libraries, headers=editor.headers).json()["items"]
         assert listed["types"] is not None and listed["types"] >= 1, listed
+        assert listed["links"]["file"].endswith(f"/documents/{library_version['document_id']}/versions/1/download")
+        assert client.get(f"{libraries}/{library}/file", headers=editor.headers).status_code == 404, "the API's"
         types = client.get(f"{libraries}/{library}/types", headers=editor.headers)
         assert types.status_code == 200, types.text
         found = {item["guid"]: item for item in types.json()["items"]}
@@ -237,6 +239,15 @@ def test_the_server_an_organisation_and_a_user_keep_uploaded_libraries(
             (own_library, "user"), (organisation_library, "organisation"), (server_library, "server")
         ]  # fmt: skip
         assert levels(viewer) == [(organisation_library, "organisation"), (server_library, "server")]
+        listed = {item["id"]: item for item in client.get(libraries, headers=viewer).json()["items"]}
+        assert listed[organisation_library]["version"] == 2 and listed[organisation_library]["file"]["sha256"]
+        download = listed[server_library]["links"]["file"]
+        assert download.endswith(f"/projects/{world.project_id}/type-libraries/{server_library}/file")
+        got = client.get(download, headers=viewer)
+        assert got.status_code == 200 and got.content == library, got.text
+        assert got.headers["etag"] == f'"{listed[server_library]["file"]["sha256"]}"'
+        assert client.get(f"{libraries}/{own_library}/file", headers=viewer).status_code == 404, "another's own"
+        assert client.get(f"{libraries}/{own_library}/file", headers=editor.headers).content == library
         types = client.get(f"{libraries}/{server_library}/types", headers=viewer)
         assert types.status_code == 200, types.text
         assert LIBRARY_GUID in {item["guid"] for item in types.json()["items"]}

@@ -5,7 +5,9 @@ Under ``/documents/1.0/projects/{project_id}``:
 
 * ``GET …/type-libraries``: the libraries a member reaches, the project's, its organisation's, the server's and the
   member's own, and with ``container_id`` also the team's and the file's that the container reaches, each with its
-  level, name, latest version the member sees and how many types it has; ``GET …/type-libraries/{id}/types``: the types of one, as a change set's ``append_type`` names them.
+  level, name, latest version the member sees, how many types it has, its file's name, size and SHA-256 and where
+  it is downloaded; ``GET …/type-libraries/{id}/types``: the types of one, as a change set's ``append_type`` names
+  them; ``GET …/type-libraries/{id}/file``: an uploaded one's file.
 * ``POST …/type-libraries``: a container of the project made a library at the project's level (its managers), a
   team's (the team's responsible or a manager) or a file's (whoever may change that container);
   ``DELETE …/type-libraries/{id}``: undone by the same.
@@ -21,12 +23,14 @@ from __future__ import annotations
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Path, Query, Request, Response
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from opencde import audit
 from opencde.accounts.roles import Role
 from opencde.auth.dependencies import DocumentsPrincipal
-from opencde.deps import AuditLogDep, PostgresDep, SettingsDep, UsersDep, client_ip
+from opencde.bcf.binary import file_response
+from opencde.deps import AuditLogDep, PostgresDep, SettingsDep, StorageDep, UsersDep, client_ip
 from opencde.documents import type_libraries
 from opencde.documents.routes_containers import ProjectId, _base, _database, _one, _role, _rows
 from opencde.errors import CODE_CONFLICT, CODE_VALIDATION, ApiError
@@ -116,6 +120,37 @@ async def libraries_list(
     rows = await _with_types(database, ifcgraph, pid, rows, READS_PER_LIST)
     base = f"{_base(settings)}/projects/{pid}"
     return {"items": [type_libraries.described(row, base) for row in rows]}
+
+
+@router.get(
+    "/projects/{project_id}/type-libraries/{library_id}/file",
+    summary="Type libraries (extension): the file of an uploaded one",
+    response_class=StreamingResponse,
+)
+async def library_file(
+    principal: DocumentsPrincipal,
+    project_id: ProjectId,
+    library_id: LibraryId,
+    users: UsersDep,
+    postgres: PostgresDep,
+    storage: StorageDep,
+    container_id: ContainerQuery = None,
+) -> StreamingResponse:
+    """The file of the latest version of an uploaded library (the server's, an organisation's, the caller's own) that
+    the caller reaches, with its SHA-256 as the `ETag`; the list gives its name, size and SHA-256. A container's
+    library is downloaded through the Documents API, as `links.file` says. 404 for one the caller does not reach."""
+    database = _database(postgres)
+    pid, _role_of = await _role(users, principal, project_id)
+    container = await _container(database, principal, pid, container_id)
+    lid = normalize_guid(library_id) if is_uuid(library_id) else None
+    rows = await type_libraries.reached(database, principal.user_id, pid, container, lid) if lid else []
+    if not rows or rows[0]["document_id"]:
+        raise HTTPException(404, "Type library not found")
+    answer = file_response(
+        storage, str(rows[0]["storage_key"]), media_type="application/octet-stream", filename=str(rows[0]["file_name"])
+    )
+    answer.headers["ETag"] = f'"{rows[0]["sha256"]}"'
+    return answer
 
 
 @router.get(

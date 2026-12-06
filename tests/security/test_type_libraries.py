@@ -75,6 +75,7 @@ def test_the_routes_want_a_token_first(tmp_path: Path) -> None:
         libraries = f"/documents/1.0/projects/{'0' * 32}/type-libraries"
         assert client.get(libraries).status_code == 401
         assert client.get(f"{libraries}/{'0' * 32}/types").status_code == 401
+        assert client.get(f"{libraries}/{'0' * 32}/file").status_code == 401
         assert client.post(libraries, json={"document_id": "0" * 32, "level": "project"}).status_code == 401
         assert client.delete(f"{libraries}/{'0' * 32}").status_code == 401
         uploaded = (
