@@ -73,9 +73,20 @@ def test_the_gherkin_rules_read_and_run_from_their_environment(tmp_path: Path) -
             wrap([*command[:-1], Tree(tmp_path / "nowhere")], Path(scratch), tmp_path / "data")
 
 
-def test_an_ifcmcp_edit_runs_as_before(tmp_path: Path) -> None:
-    command = [sys.executable, "-m", "opencde.ifcgraph.mcp_worker", File(tmp_path), "tool", "--write"]
-    assert wrap(command, tmp_path, tmp_path) == [str(part) for part in command]
+def test_an_ifcmcp_edit_reads_the_copy_and_writes_in_its_jobs_folder(tmp_path: Path) -> None:
+    """The edited file is written in the job's folder and moved in by the server, never beside the other copies."""
+    copy = tmp_path / "data" / "copies" / "model.ifc"
+    copy.parent.mkdir(parents=True)
+    copy.write_bytes(b"ISO-10303-21;")
+    with tempfile.TemporaryDirectory(prefix="ifcmcp-") as job, tempfile.TemporaryDirectory() as scratch:
+        listed, written = Path(job) / "arguments.json", Path(job) / "written.ifc"
+        listed.write_text("{}")
+        command = [
+            *[sys.executable, "-m", "opencde.ifcgraph.mcp_worker", File(copy), "ifc_edit", File(listed)],
+            *["--write", "--written", File(written)],
+        ]
+        read, write, _rest = _options(wrap(command, Path(scratch), tmp_path / "data"))
+        assert read == [str(copy.resolve())] and write == [scratch, str(Path(job).resolve())]
 
 
 def test_a_checkout_gives_its_packages_and_not_its_secrets(tmp_path: Path) -> None:

@@ -59,8 +59,10 @@ extrapaketet `ifc-db` lägger till de arbetsprocesser som gör det.
    spärras den här arbetsprocessen och de andra nedan in till de filer de får
    och sin egen tillfälliga mapp, så att en fil som tar över IfcOpenShell inte
    kan öppna andra projekts filer eller serverns nycklar. Gherkin-reglerna
-   spärras också in, med sin egen miljö att läsa och köra från; IfcMCP:s
-   ändringar körs utan inspärrning, och `opencde doctor` visar vilket.
+   spärras också in, med sin egen miljö att läsa och köra från, och likaså
+   IfcMCP:s ändringar, som skriver i sin egen mapp så att servern flyttar in
+   filen; arbetaren som håller en stor arbetskopia körs utan inspärrning, och
+   `opencde doctor` säger det.
 4. Posterna importeras i batchar av `UNWIND … CREATE` (portabel Cypher,
    ingen APOC). `Conversion` hamnar i tillståndet `done` med antal och
    `IfcProject`-guid, eller `failed` med ett fel.

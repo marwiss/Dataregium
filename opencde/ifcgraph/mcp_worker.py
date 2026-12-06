@@ -1,10 +1,12 @@
 # This file was generated with the assistance of an AI coding tool.
 """IfcMCP's tools on one IFC file, in a worker process of its own (ADR 0031, F60, F205 d).
 
-``python -m opencde.ifcgraph.mcp_worker <file> <tool> <arguments.json> [--write] [--max-step-id N] [--proposer P]``
+``python -m opencde.ifcgraph.mcp_worker <file> <tool> <arguments.json> [--write [--written OUT]] [--max-step-id N]
+[--proposer P]``
 opens the file in IfcOpenShell, hands it to IfcMCP's ``IfcSession`` as its model and runs one tool: a reading one
 (``READING``) or, on a working copy, an editing one (``EDITING``). ``--write`` writes the file back after an edit,
-beside it and then renamed in, with IfcOpenShell's counter raised to the document's highest STEP id first and the
+to ``OUT`` in the job's own folder, which the server then moves in, so that the worker, shut in with Landlock, writes
+nowhere else (or beside the file and renamed in, without ``--written``), with IfcOpenShell's counter raised to the document's highest STEP id first and the
 owner histories naming the proposer and this server, as the apply worker does. The answer is one line of JSON on
 stdout, ``{"result": …}``, cut to ``--budget`` bytes with ``truncated``; a tool's own failure is ``{"error": …}``.
 
@@ -234,9 +236,10 @@ def run(
     max_step_id: int,
     proposer: str,
     held: Held | None = None,
+    written: Path | None = None,
 ) -> Any:
     """One tool on the file at ``path`` (none for the tools that need no model); the edited file is written back
-    with ``write``, at once, or by ``held`` after the answer."""
+    with ``write``, at once (to ``written`` when it is given), or by ``held`` after the answer."""
     if tool not in TOOLS:
         raise Refused("the tool is not offered")
     from ifcmcp.core import IfcSession
@@ -273,7 +276,7 @@ def run(
             arguments = {**arguments, "params": {name: _as_text(value) for name, value in dict(given).items()}}
         if tool == "ifc_shape" and not _shape_allowed(str(arguments.get("method"))):
             raise Refused("the method is not one an AI may run on this server; ifc_shape_list names them")
-        return _change(session, model, path, tool, arguments, max_step_id, proposer, held)
+        return _change(session, model, written or path, tool, arguments, max_step_id, proposer, held)
     session.model = model
     return getattr(session, tool)(**arguments)
 
@@ -393,6 +396,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("arguments", type=Path, nargs="?")
     parser.add_argument("--serve", action="store_true")
     parser.add_argument("--write", action="store_true")
+    parser.add_argument("--written", type=Path)
     parser.add_argument("--no-model", action="store_true")
     parser.add_argument("--max-step-id", type=int, default=0)
     parser.add_argument("--proposer", default="")
@@ -418,6 +422,7 @@ def main(argv: list[str] | None = None) -> int:
             write=args.write,
             max_step_id=args.max_step_id,
             proposer=args.proposer,
+            written=args.written,
         )
         answer = _cut(result, args.budget)
     except Refused as exc:

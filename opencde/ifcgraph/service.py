@@ -25,6 +25,7 @@ import contextlib
 import hashlib
 import importlib.metadata
 import json
+import os
 import re
 import shutil
 import sys
@@ -233,6 +234,14 @@ def _unreached_issue(node: dict[str, Any]) -> dict[str, Any]:
         "STEP id names it.",
         "step_id": int(node["step"]),
     }
+
+
+def _replace_with(written: Path, path: Path) -> None:
+    """A working copy replaced by the file a confined worker wrote in its own folder: copied in beside it and then
+    renamed in, so that a reader sees the old file or the new one, never a part."""
+    beside = path.with_name(path.name + ".tmp")
+    shutil.copyfile(written, beside)
+    os.replace(beside, path)
 
 
 class IfcGraphService:
@@ -1489,6 +1498,7 @@ class IfcGraphService:
             with tempfile.TemporaryDirectory(prefix="ifcmcp-") as tmp:
                 listed = Path(tmp) / "arguments.json"
                 listed.write_text(json.dumps(arguments), encoding="utf-8")
+                written = Path(tmp) / "written.ifc"  # the edited file, in the job's folder, which is moved in
                 command = [
                     sys.executable,
                     "-m",
@@ -1502,10 +1512,12 @@ class IfcGraphService:
                     str(int(known or 0)),
                     f"--proposer={proposer}",
                     f"--budget={int(budget)}",
-                    *(["--write"] if write else []),
+                    *(["--write", "--written", File(written)] if write else []),
                     *(["--no-model"] if path is None else []),
                 ]
                 answer = await self._in_a_process(command, f"the tool {tool}")
+                if write and path is not None and written.is_file():
+                    await asyncio.to_thread(_replace_with, written, path)
         return dict(json.loads(answer.strip().splitlines()[-1]))
 
     async def diff(

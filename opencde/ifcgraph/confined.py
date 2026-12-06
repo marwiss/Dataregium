@@ -50,28 +50,15 @@ class Tree(str):
         return super().__new__(cls, str(path))
 
 
-#: The workers that run unconfined, and why. An IfcMCP edit (``--write``) renames the written file in beside the copy, among every
-#: project's working copies. The worker that holds a large working copy (``residents.py``) writes it too, and starts
-#: without this module.
-UNCONFINED: tuple[str, ...] = ()
-
-
-def confines(command: Sequence[str]) -> bool:
-    """Whether :func:`wrap` shuts the worker in."""
-    module = command[2] if len(command) > 2 else ""
-    return module not in UNCONFINED and not (module == "opencde.ifcgraph.mcp_worker" and "--write" in command)
-
-
 def wrap(command: Sequence[str], scratch: Path, storage: Path, *, memory_mb: int = 0) -> list[str]:
-    """``python -m MODULE ARGUMENT...`` run confined, or as it is where :func:`confines` says no. The files are the
+    """``python -m MODULE ARGUMENT...`` run confined. The worker that holds a large working copy (``residents.py``)
+    writes it in place and starts without this module. The files are the
     arguments given as a :class:`File`: one in a job's temporary folder lets the worker write in that folder (where
     its output goes), and any other, such as a stored file, is read and must exist; a :class:`Tree` is a folder
     that is read and run from, and must exist. ``scratch`` is the worker's own
     folder for its temporary files, and ``memory_mb`` an address-space limit for a module that sets none itself."""
     if len(command) < 3 or command[1] != "-m":
         raise ValueError("a worker is run as python -m MODULE")
-    if not confines(command):
-        return [str(argument) for argument in command]
     temp, storage = Path(tempfile.gettempdir()).resolve(), storage.resolve()
     read: list[Path] = []
     run: list[Path] = []

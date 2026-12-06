@@ -57,8 +57,9 @@ the `ifc-db` extra adds the worker processes that do.
    the files they are given and their own temporary folder, so that a file made
    to take over IfcOpenShell cannot open another project's files or the
    server's keys. The gherkin rules are shut in too, with their own
-   environment to read and run from; IfcMCP's edits run unconfined, and
-   `opencde doctor` shows which.
+   environment to read and run from, and so are IfcMCP's edits, which write
+   in their own folder for the server to move the file in; the worker that
+   holds a large working copy runs unconfined, and `opencde doctor` says so.
 4. The records are imported in batches of `UNWIND … CREATE` (portable Cypher,
    no APOC). The `Conversion` ends in state `done` with counts and the
    `IfcProject` guid, or `failed` with an error.
