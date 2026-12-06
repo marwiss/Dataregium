@@ -271,6 +271,14 @@ compact with the payload attached, its protected header exactly
 referenced as the comment arrived, sorted by guid), `topic_status` and `labels`. Verify it with the key set of
 `GET /documents/1.0/jwks`. The document downloads as `application/octet-stream`, as every BCF document does.
 
+With the IFC-DB module, an IFC version of a container that holds a control plan is signed the same way (F268 a). The
+plan's own topic is the project's topic whose guid is the IfcWorkPlan's GlobalId expanded to a UUID and which has the
+label `Kontrollplan`; the server reads the version's IfcWorkPlan GlobalIds in a confined worker, only when the project
+has a topic with the label, and adds a BCF document `<document_id>-v<version_index>.jws` referenced from that topic.
+Its payload has `kind` `container_version`, `topic_guid`, `document_id`, `version_index`, `file_sha256`, `state` (the
+revision's, or null) and `previous`, the SHA-256 of the JWS of the document's last signed version for that topic, or
+null. A version uploaded before its plan's topic exists is not signed.
+
 A `performer` reaches only the topics assigned to it and sets their status, and of the project's BCF documents only
 those a document reference of such a topic names (`GET …/documents`, `GET …/documents/{guid}`); a `commenter` reads
 the project and comments. An administrator makes a project from a template with `POST /admin/api/projects`

@@ -316,6 +316,8 @@ class IfcGraphService:
             if version_id is not None and file_name.lower().endswith(IDS_SUFFIX):
                 await self.recheck_after_ids(project_id)
             return None
+        if version_id is not None and self.postgres is not None:
+            self._spawn(self._sign_version(project_id, version_id, storage_key, file_name), f"kplversion-{version_id}")
         if version_id is not None and self.settings.ifcgraph_validate_uploads:
             if checked is None:
                 await self._queue_validation(version_id, storage_key, file_name)
@@ -335,6 +337,53 @@ class IfcGraphService:
         )
         self._start(model_id, storage_key, file_name)
         return model_id
+
+    def _spawn(self, work: Coroutine[Any, Any, None], name: str) -> None:
+        task = asyncio.create_task(work, name=name)
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def _sign_version(self, project_id: str, version_id: str, storage_key: str, file_name: str) -> None:
+        """Sign a version that holds a control plan whose topic has the label (F266 d, F268 a). The file is read only
+        when the project has a topic with the label, and then by a worker that answers with the plans' GlobalIds
+        alone; a failure is logged by its type and leaves the version unsigned."""
+        from opencde.kpl import versions
+        from opencde.kpl.arrival import LABEL
+        from opencde.store.bcf.postgres import bcf_document_store, link_store
+
+        database = self.postgres
+        if database is None:
+            return
+        try:
+            if await database.one(versions.LABELLED, project_id, LABEL) is None:
+                return
+            with tempfile.TemporaryDirectory(prefix="ifcplans-") as tmp:
+                source = await asyncio.to_thread(self._prepare_input, storage_key, file_name, Path(tmp))
+                command = [
+                    sys.executable,
+                    "-m",
+                    "opencde.ifcgraph.work_plans",
+                    File(source),
+                    "--memory-mb",
+                    str(self.settings.ifcgraph_memory_mb),
+                ]
+                answer = json.loads((await self._in_a_process(command, "reading the control plans")).splitlines()[-1])
+            plans = [str(guid) for guid in answer.get("work_plans", []) if isinstance(guid, str)]
+            if not plans:
+                return
+            topics = topic_store(self.store, database, id_prefix=self.settings.server_assigned_id_prefix)
+            signed = await versions.sign_version(
+                database,
+                self.storage,
+                self.settings,
+                bcf_document_store(self.store, database),
+                link_store(self.store, database, topics),
+                version_id,
+                plans,
+            )
+            log.info("version_signed", version_id=version_id, signatures=signed)
+        except Exception as exc:  # the version stands unsigned; nothing of the file goes to the log
+            log.warning("version_signing_failed", version_id=version_id, error=type(exc).__name__)
 
     def _start(self, model_id: str, storage_key: str, file_name: str) -> None:
         task = asyncio.create_task(self._run(model_id, storage_key, file_name), name=f"ifcgraph-{model_id}")

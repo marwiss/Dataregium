@@ -247,6 +247,12 @@ SERVER_PROCESSES_OUT = "SELECT to_jsonb(t) AS data FROM server_processes t ORDER
 SERVER_PROCESSES_IN = (
     "INSERT INTO server_processes SELECT * FROM jsonb_populate_recordset(NULL::server_processes, $1::jsonb)"
 )
+VERSION_SIGNATURES_OUT = (
+    "SELECT to_jsonb(t) AS data FROM version_signatures t ORDER BY t.version_id, t.topic_guid OFFSET $1 LIMIT $2"
+)
+VERSION_SIGNATURES_IN = (
+    "INSERT INTO version_signatures SELECT * FROM jsonb_populate_recordset(NULL::version_signatures, $1::jsonb)"
+)
 TYPE_LIBRARIES_OUT = "SELECT to_jsonb(t) AS data FROM type_libraries t ORDER BY t.id OFFSET $1 LIMIT $2"
 TYPE_LIBRARIES_IN = "INSERT INTO type_libraries SELECT * FROM jsonb_populate_recordset(NULL::type_libraries, $1::jsonb)"
 TYPE_LIBRARY_VERSIONS_OUT = (
@@ -330,6 +336,7 @@ TABLES: tuple[Table, ...] = (
     Table("type_library_types", 26, TYPE_LIBRARY_TYPES_OUT, TYPE_LIBRARY_TYPES_IN),
     Table("revision_signatures", 27, REVISION_SIGNATURES_OUT, REVISION_SIGNATURES_IN),
     Table("server_processes", 28, SERVER_PROCESSES_OUT, SERVER_PROCESSES_IN),
+    Table("version_signatures", 30, VERSION_SIGNATURES_OUT, VERSION_SIGNATURES_IN),
 )
 BY_NAME = {table.name: table for table in TABLES}
 #: Every table at once, for ``restore --force`` and ``seed --reset``, into a database with every migration.
@@ -344,7 +351,7 @@ TRUNCATE users, projects, memberships, teams, team_members, web_sessions, oauth_
          information_model_journal, information_requirements, revision_requirements,
          organisations, organisation_members, organisation_teams, assets, project_handovers, handover_containers,
          container_locks, type_libraries, type_library_versions, type_library_types, revision_signatures,
-         server_processes
+         server_processes, version_signatures
 CASCADE
 """
 #: The tables of the database's own schema, but those an extension owns (PostGIS's spatial_ref_sys, ADR 0033).

@@ -6,6 +6,7 @@ syntax tree for statements built from strings."""
 
 from __future__ import annotations
 
+import asyncio
 import re
 from dataclasses import replace
 from typing import Any
@@ -426,7 +427,9 @@ async def test_the_service_without_a_graph_converts_nothing_and_answers_what_the
     service = IfcGraphService(None, LocalStorage(tmp_path), settings, store=object(), postgres=postgres)  # ty: ignore[invalid-argument-type]
     assert service.graph is None and isinstance(service.conversions, PostgresConversionRepository)
     made = await service.schedule(project_id="p", storage_key="documents/x", file_name="model.ifc", version_id="v")
-    assert made is None and not service._tasks, "nothing to convert into a graph"
+    assert made is None, "nothing to convert into a graph"
+    assert [task.get_name() for task in service._tasks] == ["kplversion-v"], "only a control plan's signature is sought"
+    await asyncio.gather(*service._tasks)  # which finds no database here and gives up quietly
     assert await service.link_viewpoint(project_id="p", viewpoint_guid="g") == 0
     with pytest.raises(RuntimeError, match="no models in a graph"):
         await service.unreached("m")

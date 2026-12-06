@@ -277,6 +277,14 @@ dess payload RFC 8785-JSON med `v` 1, `kind` `control_plan_verification`, `serve
 och `labels`. Verifiera den med nycklarna i `GET /documents/1.0/jwks`. Dokumentet laddas ned som
 `application/octet-stream`, som varje BCF-dokument.
 
+Med IFC-DB-modulen signeras en IFC-version av en container som innehåller en kontrollplan på samma sätt (F268 a).
+Planens eget ärende är det ärende i projektet vars guid är IfcWorkPlan:s GlobalId utvidgat till UUID och som har
+etiketten `Kontrollplan`; servern läser versionens IfcWorkPlan-GlobalId i en avgränsad arbetare, bara när projektet har
+ett ärende med etiketten, och lägger ett BCF-dokument `<document_id>-v<version_index>.jws` med referens från det
+ärendet. Dess payload har `kind` `container_version`, `topic_guid`, `document_id`, `version_index`, `file_sha256`,
+`state` (revisionens, eller null) och `previous`, SHA-256 av JWS:en för dokumentets senast signerade version för det
+ärendet, eller null. En version som laddas upp innan planens ärende finns signeras inte.
+
 En `performer` når bara de ärenden som tilldelats den och sätter deras status, och av projektets BCF-dokument bara
 dem som en dokumentreferens från ett sådant ärende anger (`GET …/documents`, `GET …/documents/{guid}`); en `commenter`
 läser projektet och kommenterar. En administratör skapar ett projekt från en mall med `POST /admin/api/projects`

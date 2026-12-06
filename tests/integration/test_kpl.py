@@ -210,3 +210,88 @@ def test_a_project_made_from_the_template_before_gets_the_label(plan: tuple[Test
     assert row["extensions"] == {"topic_label": ["Kontrollplan", "Egenskapskrav 1", "Mätning"], "stage": ["Grund"]}
     after = call(postgres.run, "SELECT project_id, extensions FROM projects WHERE project_id <> $1", world.project_id)
     assert after == before, "a project of no template stays as it was"
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("store_kind", ["postgres"], indirect=True)
+def test_a_version_holding_a_control_plan_is_signed_as_a_jws_document(settings: Settings, clean_database: None) -> None:
+    """F266 d, F268 a: a version whose IfcWorkPlan has the GlobalId of a topic with the label is signed as a JWS in a
+    BCF document the topic references, each next version naming the one before; a plan without such a topic is not."""
+    pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
+    import hashlib
+    import time
+    import uuid
+
+    import ifcopenshell.api.root
+    import ifcopenshell.guid
+
+    from tests.integration.conftest import bim_settings
+    from tests.integration.test_git_repos import _upload
+    from tests.integration.test_web_signin import web_sign_in
+    from tests.unit.test_ifc_ops import new_model
+
+    settings = bim_settings(settings, ifcgraph_validate_uploads=False)
+    world = build_world(settings)
+    with TestClient(create_app(settings, startup_wait_seconds=30)) as client:
+        postgres = client.app.state.postgres  # type: ignore[attr-defined]
+        client.portal.call(  # type: ignore[union-attr]
+            postgres.execute,
+            "UPDATE projects SET extensions = extensions || $2::jsonb WHERE project_id = $1",
+            world.project_id,
+            {"topic_label": ["Kontrollplan"]},
+        )
+        manager = login_as(client, world, "manager").headers
+        editor = login_as(client, world, "editor")
+        web_sign_in(client, world, "editor")
+        base = f"/bcf/3.0/projects/{world.project_id}"
+        plan_topic = str(uuid.uuid4())
+        made = client.post(
+            f"{base}/topics", json={"guid": plan_topic, "title": "Kontrollplan", "labels": ["Kontrollplan"]},
+            headers=manager,
+        )  # fmt: skip
+        assert made.status_code == 201, made.text
+
+        model = new_model()
+        plan = ifcopenshell.api.root.create_entity(model, ifc_class="IfcWorkPlan", name="Kontrollplan")
+        plan.GlobalId = ifcopenshell.guid.compress(uuid.UUID(plan_topic).hex)
+        stray = ifcopenshell.api.root.create_entity(model, ifc_class="IfcWorkPlan", name="Utan ärende")
+        first_file = model.to_string().encode("utf-8")
+        first = _upload(client, world, editor, {"file_name": "modell.ifc"}, first_file, "1")
+
+        def signatures(count: int) -> list[dict[str, Any]]:
+            for _ in range(240):
+                found = [
+                    r
+                    for r in client.get(f"{base}/topics/{plan_topic}/document_references", headers=manager).json()
+                    if r["description"] == "Serverns signatur (JWS)"
+                ]
+                if len(found) >= count:
+                    return found
+                time.sleep(0.5)
+            raise AssertionError("the version was not signed")
+
+        def payload(reference: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+            token = client.get(f"{base}/documents/{reference['document_guid']}", headers=manager).content.decode()
+            signed = signing.jws_payload(token, client.get("/documents/1.0/jwks").json())
+            assert signed is not None, "it verifies with the published key set"
+            return token, signed
+
+        (one,) = signatures(1)
+        token, signed = payload(one)
+        assert signed["kind"] == "container_version" and signed["v"] == 1
+        assert (signed["document_id"], signed["version_index"]) == (first["document_id"], 1)
+        assert signed["topic_guid"] == plan_topic and signed["previous"] is None
+        assert len(signed["file_sha256"]) == 64 and signed["project_id"] == world.project_id
+        listed = {d["guid"]: d["filename"] for d in client.get(f"{base}/documents", headers=manager).json()}
+        assert listed[one["document_guid"]] == f"{first['document_id']}-v1.jws"
+
+        stray.Name = "Ändrad"
+        second_file = model.to_string().encode("utf-8")
+        _upload(client, world, editor, {"file_name": "modell.ifc", "document_id": first["document_id"],
+                "base_version_index": 1}, second_file, "2")  # fmt: skip
+        later = [r for r in signatures(2) if r["document_guid"] != one["document_guid"]]
+        (two,) = later
+        _, next_signed = payload(two)
+        assert next_signed["version_index"] == 2
+        assert next_signed["previous"] == hashlib.sha256(token.encode()).hexdigest(), "the chain"
+        assert next_signed["file_sha256"] != signed["file_sha256"]
