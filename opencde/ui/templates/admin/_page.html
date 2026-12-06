@@ -4,7 +4,7 @@
 {% block nav %}{{ user_nav(web_user, signout_token) }}{% endblock %}
 {% block main_class %}admin-layout{% endblock %}
 {% block content %}
-{{ admin_nav(active) }}
+{{ admin_nav(active, admin_pages if admin_pages is defined else []) }}
 <div class="admin-content">
   {{ notice_box(notice, notice_kind) }}
   {% block admin %}{% endblock %}

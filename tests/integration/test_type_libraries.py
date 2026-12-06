@@ -317,3 +317,55 @@ def test_an_ai_lists_the_libraries_and_takes_a_type_through_mcp(settings: Settin
         assert taken["ref"] == "new-1", taken
         steps = _ok(_tool(client, ai, "manage_changeset", {"changeset_id": handle, "action": "list"}))
         assert len(steps["steps"]) == 1, steps
+
+
+@pytest.mark.parametrize("store_kind", ["postgres"], indirect=True)
+def test_an_administrator_keeps_the_servers_libraries_on_a_page(made: tuple[TestClient, World]) -> None:
+    """ADR 0033 and 0038: the module's page in the administration uploads a library and its next version from a form
+    without JavaScript, refuses a file that is no IFC file, and removes a library with the administrator's password;
+    no one else sees it."""
+    from tests.integration.test_web_signin import form_token
+
+    client, world = made
+    page = "/admin/cde/type-libraries"
+    web_sign_in(client, world, "editor")
+    assert client.get(page).status_code == 404, "an HTML 404 for anyone but an administrator"
+    client.cookies.clear()
+    web_sign_in(client, world, "admin")
+    shown = client.get(page)
+    assert shown.status_code == 200 and 'enctype="multipart/form-data"' in shown.text
+
+    def send(path: str, html: str, files: dict[str, Any] | None = None, **fields: str) -> str:
+        sent = client.post(
+            path, data={"form_token": form_token(html), **fields}, files=files or {}, follow_redirects=False
+        )
+        assert sent.status_code == 303, sent.text[:300]
+        return sent.headers["location"]
+
+    assert send(page, shown.text, {"file": ("typer.txt", b"ISO-10303-21;")}, name="Servertyper").endswith(
+        "notice=file_refused"
+    )
+    assert send(page, shown.text, {"file": ("typer.ifc", b"")}, name="Servertyper").endswith("notice=file_refused")
+    assert send(page, shown.text, {"file": ("typer.ifc", b"ISO-10303-21;")}, name="Servertyper").endswith(
+        "notice=created"
+    )
+    admin = login_with_scope(client, world, "admin", "profile admin").headers
+    (library,) = client.get("/admin/api/type-libraries", headers=admin).json()["items"]
+    assert (library["name"], library["version"], library["versions"][0]["file_name"]) == ("Servertyper", 1, "typer.ifc")
+
+    shown = client.get(page)
+    forms = shown.text.split(f'action="{page}/{library["id"]}"')
+    assert len(forms) == 3, "the next version and the removal"
+    action = f"{page}/{library['id']}"
+    assert send(action, forms[1], {"file": ("typer2.ifczip", b"PK\x03\x04")}, action="version").endswith("notice=saved")
+    assert client.get("/admin/api/type-libraries", headers=admin).json()["items"][0]["version"] == 2
+    assert send(action, forms[1], {"file": ("x.ifc", b"ISO")}, action="version").endswith("notice=saved")
+    assert send(page, forms[1], {"file": ("x.ifc", b"ISO")}, name="Other").endswith("notice=form_expired"), (
+        "a library's token is not the new library's"
+    )
+    assert send(action, forms[2], action="remove", confirm_password="wrong").endswith("notice=wrong_password")
+    assert send(action, forms[2], action="remove", confirm_password=world.password).endswith("notice=deleted")
+    assert client.get("/admin/api/type-libraries", headers=admin).json()["items"] == []
+    assert client.post(action, data={"form_token": form_token(forms[2])}).status_code == 404
+    events = [e["type"] for e in client.get("/admin/api/audit", headers=admin).json()["items"]]
+    assert {"admin.type_library_added", "admin.type_library_version", "admin.type_library_removed"} <= set(events)

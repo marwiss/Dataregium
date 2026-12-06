@@ -29,6 +29,7 @@ ADMIN_PAGES = (
     "/admin/projects",
     "/admin/projects/new",
     "/admin/organisations",
+    "/admin/cde/type-libraries",
     "/admin/clients",
     "/admin/clients/new",
     "/admin/sessions",

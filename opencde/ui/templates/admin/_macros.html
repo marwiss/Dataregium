@@ -1,6 +1,6 @@
 {# Building blocks of the admin pages. Texts come from t(). #}
 
-{% macro admin_nav(active) %}
+{% macro admin_nav(active, pages=[]) %}
 <nav class="sidenav" aria-label="{{ t('nav.administration') }}">
   <ul class="sidenav__list">
     {% for key, href in [
@@ -8,6 +8,7 @@
       ("users", "/admin/users"),
       ("projects", "/admin/projects"),
       ("organisations", "/admin/organisations"),
+    ] + pages + [
       ("clients", "/admin/clients"),
       ("sessions", "/admin/sessions"),
       ("audit", "/admin/audit"),

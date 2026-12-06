@@ -25,6 +25,10 @@ are in the commit history.
   `break`); and the new operation `set_group` puts spaces in a zone or elements in a system. The MCP tools'
   schemas for `define_type`, `create_roof` and `create_element` are now the catalogue's.
 - A type library's file answers 304 when `If-None-Match` names its SHA-256.
+- The administration's page for the server's type libraries, `/admin/cde/type-libraries`, the OpenCDE module's first
+  page in the administration (ADR 0033): upload a library or its next version from a form, and remove one with the
+  administrator's password. A module names its pages (`admin_pages`) and the menu links them; Caddy sends
+  `/admin/cde/*` to the module's process.
 - The installation's processes (ADR 0033): each process writes its roles and version in `server_processes`
   (migration 0028) at every round of the cleaner, and the administration's overview lists them.
 - ifc-model-ops 1.21.0 (catalogue 1.17.0): the new operation `set_approval` puts objects under an approval

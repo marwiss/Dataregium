@@ -36,6 +36,7 @@ from opencde.documents import routes_requirements as documents_requirements
 from opencde.documents import routes_revert as documents_revert
 from opencde.documents import routes_revision_signatures as documents_revision_signatures
 from opencde.documents import routes_type_libraries as documents_type_libraries
+from opencde.documents import routes_type_library_admin as documents_type_library_admin
 from opencde.documents import routes_type_library_files as documents_type_library_files
 from opencde.documents import routes_ui as documents_ui
 from opencde.documents import routes_unreachable as documents_unreachable
@@ -109,6 +110,7 @@ def routers(settings: Settings) -> list[APIRouter]:
             documents_type_libraries.router,
             documents_type_library_files.router,
             documents_type_library_files.admin_router,
+            documents_type_library_admin.router,
             documents_model_ops.router,
             documents_requirements.router,
             documents_organisations.router,
@@ -221,6 +223,7 @@ module = Module(
         *bcf_router.BINARY_UPLOAD_PATHS,
         *documents_ui.BROWSER_UPLOAD_PATHS,
         *documents_type_library_files.UPLOAD_PATHS,
+        *documents_type_library_admin.UPLOAD_PATHS,
     ),
     start=start,
     prepared=prepared,
@@ -231,4 +234,5 @@ module = Module(
     figures=figures,
     capabilities=capabilities,
     repositories=_repositories,
+    admin_pages=(("type_libraries", documents_type_library_admin.PAGE),),
 )

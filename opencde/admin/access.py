@@ -20,6 +20,7 @@ from fastapi.responses import RedirectResponse, Response
 from opencde import audit
 from opencde.auth.forms import FormTokenError
 from opencde.deps import client_ip
+from opencde.modules import installed
 from opencde.store.accounts.sessions import WebUser
 from opencde.store.protocols import AuditLogStore, UserStore
 from opencde.ui.i18n import tr
@@ -54,6 +55,7 @@ NOTICES = {
         "invalid",
         "name_taken",
         "in_use",
+        "file_refused",
     )
 }
 
@@ -170,8 +172,11 @@ def admin_context(request: Request, admin: WebUser, active: str, **extra: Any) -
         active=active,
         notice=NOTICES.get(notice or ""),
         notice_kind="error"
-        if notice in ("wrong_password", "form_expired", "not_yourself", "invalid", "name_taken", "in_use")
+        if notice
+        in ("wrong_password", "form_expired", "not_yourself", "invalid", "name_taken", "in_use", "file_refused")
         else "success",
+        # The installed modules' pages in the menu (ADR 0033); the overview tells which roles run.
+        admin_pages=[page for module in installed(request.app.state.settings) for page in module.admin_pages],
         **extra,
     )
 

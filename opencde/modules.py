@@ -91,6 +91,8 @@ class Module:
     doctor: Callable[[Settings, Postgres | None], Awaitable[list[Check]]] | None = None
     #: Its checks of information requirements.
     requirement_checks: tuple[RequirementCheck, ...] = ()
+    #: Its pages in the administration under ``/admin/<name>/``, as (key, path); the menu names each ``nav.<key>``.
+    admin_pages: tuple[tuple[str, str], ...] = ()
 
 
 def load(name: str) -> Module:

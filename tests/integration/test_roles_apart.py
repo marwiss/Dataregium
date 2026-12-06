@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 from opencde.main import create_app
 from opencde.settings import Settings
 from tests.integration.conftest_accounts import World, build_world, login_as, login_with_scope
+from tests.integration.test_web_signin import web_sign_in
 
 pytestmark = [pytest.mark.integration, pytest.mark.parametrize("store_kind", ["postgres"], indirect=True)]
 
@@ -53,6 +54,16 @@ def test_the_servers_type_libraries_are_the_modules_admin_routes(apart: tuple[Te
     assert listed.status_code == 200 and listed.json() == {"items": [], "total": 0}, listed.text
     editor = login_as(signing, world, "editor")
     assert serving.get("/admin/api/type-libraries", headers=editor.headers).status_code == 403
+
+    # ADR 0033: the module's page in the administration is the module's too, opened with the core's session cookie,
+    # and the core's menu links it; the overview lists both processes.
+    web_sign_in(signing, world, "admin")
+    serving.cookies = signing.cookies
+    overview = signing.get("/admin")
+    assert 'href="/admin/cde/type-libraries"' in overview.text and "core" in overview.text
+    assert signing.get("/admin/cde/type-libraries").status_code == 404, "not the core's"
+    page = serving.get("/admin/cde/type-libraries")
+    assert page.status_code == 200 and "Type libraries" in page.text, page.text[:300]
 
 
 def test_a_token_revoked_in_the_core_is_refused_by_the_module(apart: tuple[TestClient, TestClient, World]) -> None:
