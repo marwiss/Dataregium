@@ -6,3 +6,7 @@ e093f434b3d840d0235a955252341d1d447de33e:tests/integration/test_forced_password_
 # or a run by hand) reads it, a push only its new commits.
 06fa4aa068a5d8425511274a0c3ca16bd91579f7:tests/ui/test_admin_browser.py:generic-api-key:193
 06fa4aa068a5d8425511274a0c3ca16bd91579f7:tests/integration/test_forced_password_change.py:generic-api-key:22
+# RFC 8037's published Ed25519 example (A.4): its JWS signing input, read as a key.
+15bb9e9f1e1b67d98d28f2b5dec12eb76db665b4:tests/unit/test_kpl_signing.py:generic-api-key:64
+# A route's summary that names the server's public signing keys.
+d53e4a9399743ce87d9a1d106696b3da288928b4:opencde/kpl/routes.py:generic-api-key:211
