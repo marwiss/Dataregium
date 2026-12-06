@@ -14,6 +14,10 @@ are in the commit history.
   `asset_type_libraries_url`. Libraries list `asset_id`, and the level `asset` comes between the project's and the
   organisation's.
 - An organisation or an asset is not deleted while it keeps type libraries (409), so that their files go with them.
+- Removed: the verifikat's own signature routes, deprecated in 0.6.0: `GET /kpl/1.0/signing-key` and `GET`/`POST
+  /kpl/1.0/projects/{project_id}/topics/{topic_id}/comments/{comment_id}/signature`, and `signature_url` and
+  `signing_key_url` in `extensions.kpl`. A control plan's comment is signed as it arrives, as a JWS in BCF; verify it
+  with `/documents/1.0/jwks`.
 
 ## 0.6.0 — 2026-12-06
 

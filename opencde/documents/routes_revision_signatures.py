@@ -6,7 +6,7 @@
   or published revision signed; no body, since everything signed is the server's own record. 201; 409 when the
   revision is signed in its state already or is in work.
 * ``GET`` the same: the latest signature, for every member who sees the revision; 404 before.
-* ``GET /documents/1.0/signing-key``: the server's public keys, the same as ``/kpl/1.0/signing-key``.
+* ``GET /documents/1.0/signing-key``: the server's public keys, which also sign the verifikat.
 * ``GET /documents/1.0/jwks``: the same keys as a JWK Set (RFC 7517), for the JWS signatures (F266 d).
 
 The signed text is RFC 8785's canonical JSON of the revision as the server holds it, with ``kind``

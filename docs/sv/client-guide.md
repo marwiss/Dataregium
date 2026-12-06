@@ -62,7 +62,7 @@ anpassar sig i stället för att prova sig fram:
     "ifc_merge": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ifc-merge", "report_url": "/documents/1.0/projects/{project_id}/ifc-merge/report", "prepare_url": "/documents/1.0/projects/{project_id}/ifc-merge/prepare", "choices": ["a", "b", "new"], "roles": ["manager"]},
     "graph_query": {"enabled": true, "url": "/admin/api/graph/query", "max_rows": 1000, "timeout_seconds": 10.0},
     "ai_policy": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ai-policy", "default": "local"},
-    "kpl": {"enabled": true, "version": "1.0", "projects_url": "/kpl/1.0/projects", "properties_url": "/kpl/1.0/projects/{project_id}/topics/{topic_id}/properties", "signature_url": "/kpl/1.0/projects/{project_id}/topics/{topic_id}/comments/{comment_id}/signature", "signing_key_url": "/kpl/1.0/signing-key", "templates": ["kontrollplan-pbl"], "roles": ["commenter", "performer"]},
+    "kpl": {"enabled": true, "version": "1.0", "projects_url": "/kpl/1.0/projects", "properties_url": "/kpl/1.0/projects/{project_id}/topics/{topic_id}/properties", "templates": ["kontrollplan-pbl"], "roles": ["commenter", "performer"]},
     "mcp": {"enabled": true, "url": "/mcp", "protocol_versions": ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26"], "scopes": ["mcp", "mcp:propose"], "default_ai_policy": "local", "ai_policy_url": "/documents/1.0/projects/{project_id}/ai-policy"}
   },
   "limits": {"max_upload_bytes": 1073741824, "max_image_bytes": 10485760, "access_token_ttl_seconds": 3600},
@@ -254,20 +254,14 @@ serverns egna data i PostgreSQL; `extensions.kpl.enabled` säger om det är på,
 | `GET /kpl/1.0/projects` | `{user, projects: [{project_id, name, role, template, links}], links}`: anroparens projekt, dess roll i vart och ett och mallen projektet skapades från |
 | `GET …/projects/{p}/topics/{t}/properties` | `{properties}` med en `ETag`: `measured_value {value, unit}`, `certificate_number`, `plan_version`, `requirements` (egenskapskrav 1–11), `requirement_refs [{source, section, version}]`, `method`, `stage`, `basis`, `documentation` |
 | `PUT …/properties` `{properties}` | ersätter hela uppsättningen; kräver `update` på ärendet; `If-Match` med en inaktuell ETag ger 412 |
-| `POST …/topics/{t}/comments/{c}/signature` | föråldrad (F266 d; JWS:en i BCF och `/documents/1.0/jwks` ersätter den, och en senare utgåva tar bort den): servern signerar kommentaren åt dess författare, en gång: 201 med `{key_id, algorithm: "Ed25519", signed, signature, signed_at}`; 403 för alla andra, 409 när den redan är signerad |
-| `GET …/comments/{c}/signature` | föråldrad, som ovan: signaturen, för varje medlem; 404 så länge den inte är signerad |
-| `GET /kpl/1.0/signing-key` | föråldrad, som ovan: `{keys: [{key_id, algorithm, public_key, active, created_at}]}`, utan token; en pensionerad nyckel ligger kvar så att gamla signaturer kan verifieras |
 
-`signed` är texten servern signerade, i RFC 8785:s kanoniska JSON: servern, projektet, ärendet och dess status,
-kommentarens guid och SHA-256 av dess text, SHA-256 av dess vypunkts ögonblicksbild, författaren, planens version och
-tiden. `signature` är Ed25519 över dess UTF-8-byte, base64url utan utfyllnad, och `public_key` är den råa nyckeln i
-base64url. Vem som helst verifierar ett verifikat med den publicerade nyckeln, utan servern. En signerad kommentar
+En signerad kommentar
 ändras inte och tas inte bort: `PUT` och `DELETE` på den svarar 409, i BCF 3.0 och 2.1. Dess ärende tas inte
 heller bort (409), och dess vypunkt står kvar så länge kommentaren hänvisar till den; ett ärende som inte
 längre gäller får statusen `Utgår`.
 
 En kommentar på ett ärende med etiketten `Kontrollplan` (i mallens `topic_label`) signeras av servern när den kommer
-in, genom BCF 3.0 och 2.1 likadant, så att `POST …/signature` svarar 409 för den (F266 d). Servern lägger också
+in, genom BCF 3.0 och 2.1 likadant (F266 d). Servern lägger också
 signaturen som en JWS i ett BCF-dokument i projektet, `<comment_guid>.jws`, med en referens från ärendet med
 beskrivningen `Serverns signatur (JWS)`; den som når ärendet, också dess utförare, når dokumentet. JWS:en är kompakt
 med payloaden bifogad, dess skyddade header exakt `{"alg":"EdDSA","kid":…,"typ":"JOSE","cty":"application/json"}`,
@@ -539,7 +533,7 @@ förenligt med ISO 19650 förrän dess kontrollista är byggd och prövad.
 | `PUT …/containers/{document_id}/lock` | Med `lock` i `parts`: containerns team eller en projektansvarig, med en redaktörs roll, tar låset med `{minutes?, note?}` (240 minuter om det utelämnas, 1 till 1440; `note` högst 200 tecken), och innehavaren förnyar det på samma sätt. Svarar med containern och dess nya `ETag`; 423 när någon annan har det |
 | `DELETE …/containers/{document_id}/lock` | Innehavaren släpper låset, eller en projektansvarig släpper vems som helst; 403 för andra. Svarar med containern och dess nya `ETag`, också när det inte fanns något lås |
 | `POST …/containers/{document_id}/revisions/{revision_id}/signature` | Med `revision_signature` i `parts` (ADR 0039): en projektansvarig låter servern signera en revision som är `shared` eller `published`; ingen kropp. 201 med `{key_id, algorithm, signed, signature, signed_at}`; 409 för en revision i `wip` eller en som redan är signerad i sitt tillstånd (en revision som signerades som delad signeras på nytt när den publiceras). `signed` är RFC 8785:s kanoniska JSON av `{kind: "container_revision_status", v: 1, server, project_id, document_id, information_id, revision_id, revision_number, code, status, state, version_index, files: [{file_name, sha256}], user: {id, name}, key_id, signed_at}`, allt ur serverns egna uppgifter; journalen får `signed` |
-| `GET …/containers/{document_id}/revisions/{revision_id}/signature` | Revisionens senaste signatur, för varje medlem som ser revisionen; 404 innan den är signerad. Verifiera Ed25519 över `signed` med nyckeln för `key_id` ur `GET /documents/1.0/signing-key` (samma nycklar som `/kpl/1.0/signing-key`), och pröva `kind` först: en text utan `kind` är ett verifikat ur en kontrollplan |
+| `GET …/containers/{document_id}/revisions/{revision_id}/signature` | Revisionens senaste signatur, för varje medlem som ser revisionen; 404 innan den är signerad. Verifiera Ed25519 över `signed` med nyckeln för `key_id` ur `GET /documents/1.0/signing-key`, och pröva `kind` först: en text utan `kind` är ett verifikat ur en kontrollplan |
 | `GET /documents/1.0/jwks` | Samma nycklar som en JWK Set (RFC 7517, `application/jwk-set+json`), utan inloggning, var och en `{kty: "OKP", crv: "Ed25519", x, kid, use: "sig", alg: "EdDSA"}`; en pensionerad nyckel står kvar, eftersom den verifierar äldre signaturer. Den verifierar serverns JWS-signaturer (F266 d): kompakta, med payloaden bifogad och den skyddade headern exakt `{"alg":"EdDSA","kid","typ":"JOSE","cty":"application/json"}`, payloaden RFC 8785-JSON med `v` och `kind`. Annonseras som `jwks_url` |
 | `GET …/type-libraries?container_id=` | Med `type_libraries` i `parts`: de typbibliotek anroparen når, projektets, dess förvaltningsobjekts och organisations, serverns och anroparens egna, och med `container_id` (en container anroparen ser) också dess teams och dess fils, filens först och serverns sist. Vart och ett med `id`, `level` (`file`, `user`, `team`, `project`, `asset`, `organisation`, `server`), `name`, `version` (den senaste anroparen ser), `types` (hur många, eller null medan de inte är lästa eller utan IFC-DB-modulen), `updated_at`, `document_id`, `team_id`, `container_id`, `organisation_id`, `asset_id`, `file` (`file_name`, `size_in_bytes`, `sha256`) och `links` (`types`, och `file`: Documents API:s nedladdning för en containers bibliotek, `…/type-libraries/{library_id}/file` för ett uppladdat) (ADR 0038) |
 | `GET …/type-libraries/{library_id}/file` | Filen i den senaste versionen av ett uppladdat bibliotek som anroparen når, med dess SHA-256 som `ETag`, och 304 när `If-None-Match` anger den; 404 för en containers bibliotek, som Documents API ger |

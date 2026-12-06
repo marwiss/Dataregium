@@ -55,7 +55,7 @@ class Arrival:
 
     async def comment(self, topic: TopicContext, comment: CommentGET) -> None:
         """Sign the comment when its topic is a control plan's; a failure is logged by its type and leaves the comment
-        unsigned, which its author may still have signed through ``/kpl/1.0``."""
+        unsigned."""
         if self.postgres is None or LABEL not in (topic.topic.labels or []):
             return
         try:

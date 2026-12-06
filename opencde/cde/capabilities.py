@@ -86,8 +86,6 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                     "version": "1.0",
                     "projects_url": "/kpl/1.0/projects",
                     "properties_url": "/kpl/1.0/projects/{project_id}/topics/{topic_id}/properties",
-                    "signature_url": "/kpl/1.0/projects/{project_id}/topics/{topic_id}/comments/{comment_id}/signature",
-                    "signing_key_url": "/kpl/1.0/signing-key",
                     "templates": sorted(TEMPLATES),
                     "roles": ["commenter", "performer"],
                 }

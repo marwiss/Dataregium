@@ -5,10 +5,10 @@
   assigned topics it performs (F228 a), with the project's template.
 * ``GET``/``PUT /kpl/1.0/projects/{project_id}/topics/{guid}/properties``: a control point's fields that BCF has no
   place for (F229 a), replaced whole, guarded by If-Match; reading follows the topic's, writing its ``update``.
-* ``GET /kpl/1.0/signing-key``: the server's public keys (F230 a).
-* ``POST``/``GET /kpl/1.0/projects/{project_id}/topics/{guid}/comments/{comment_guid}/signature``: the server's
-  signature on a verifikat, made once, by the comment's author; the comment is then neither changed nor deleted.
-  Deprecated with ``/signing-key`` (F266 d): a control plan's comment is signed as it arrives, as a JWS in BCF.
+
+A comment on a control plan's topic is signed as it arrives, as a JWS in BCF (F266 d, ``opencde.kpl.arrival``); a
+signed comment is then neither changed nor deleted. The verifikat's own signature routes and ``/signing-key`` are
+removed; ``/documents/1.0/jwks`` publishes the keys.
 
 A BCF token reaches them, as the topics do, and a project or a topic the caller cannot see is 404. They need the
 server's own data in PostgreSQL; without it they answer 404.
@@ -24,24 +24,18 @@ from fastapi import APIRouter, Header, HTTPException, Path, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from opencde.auth.dependencies import BcfPrincipal
-from opencde.bcf.access import parse_guid
 from opencde.bcf.schemas import CommentGET
 from opencde.bcf.topic_access import TopicContext, TopicCtx
-from opencde.deps import PostgresDep, SettingsDep, StorageDep
+from opencde.deps import PostgresDep, SettingsDep
 from opencde.kpl import signing
 from opencde.postgres.database import Postgres
 from opencde.settings import Settings
 from opencde.storage import Storage
-from opencde.store.bcf.comments import CommentsDep
-from opencde.store.bcf.viewpoints import ViewpointsDep
 from opencde.store.cde import ViewpointStore
 from opencde.timeutil import now_iso
 
 router = APIRouter(prefix="/kpl/1.0", tags=["Control plans (extension)"])
 VERSION = "1.0"
-#: The verifikat's own signature routes and keys, which the JWS in BCF and ``/documents/1.0/jwks`` replace (F266 d);
-#: they stay for older clients and are removed in a later release.
-DEPRECATED = True
 TEXT = 2000
 
 CommentId = Annotated[str, Path(max_length=64)]
@@ -205,73 +199,6 @@ async def properties_put(
         raise HTTPException(412, "The properties have changed since they were read")
     response.headers["ETag"] = etag
     return {"properties": given}
-
-
-@router.get(
-    "/signing-key", summary="Control plans (extension): the server's public signing keys", deprecated=DEPRECATED
-)
-async def signing_key(postgres: PostgresDep) -> dict[str, Any]:
-    return {"keys": await signing.keys(_database(postgres))}
-
-
-def _signed_answer(row: dict[str, Any]) -> dict[str, Any]:
-    return {
-        "key_id": row["key_id"],
-        "algorithm": signing.ALGORITHM,
-        "signed": row["signed"],
-        "signature": row["signature"],
-        "signed_at": row["signed_at"],
-    }
-
-
-@router.get(
-    "/projects/{project_id}/topics/{topic_id}/comments/{comment_id}/signature",
-    summary="Control plans (extension): a verifikat's signature",
-    deprecated=DEPRECATED,
-)
-async def signature_get(
-    topic: TopicCtx, comment_id: CommentId, comments: CommentsDep, postgres: PostgresDep
-) -> dict[str, Any]:
-    guid = parse_guid(comment_id, "Comment")
-    if await comments.get(user_id=topic.user_id, project_id=topic.project_id, topic_guid=topic.guid, guid=guid) is None:
-        raise HTTPException(404, "Comment not found")
-    row = await _database(postgres).one(SIGNATURE, guid, topic.project_id, topic.guid)
-    if row is None:
-        raise HTTPException(404, "The comment is not signed")
-    return _signed_answer(row)
-
-
-@router.post(
-    "/projects/{project_id}/topics/{topic_id}/comments/{comment_id}/signature",
-    summary="Control plans (extension): sign a verifikat",
-    deprecated=DEPRECATED,
-    status_code=201,
-)
-async def signature_post(
-    topic: TopicCtx,
-    comment_id: CommentId,
-    comments: CommentsDep,
-    viewpoints: ViewpointsDep,
-    postgres: PostgresDep,
-    storage: StorageDep,
-    settings: SettingsDep,
-) -> dict[str, Any]:
-    """The server signs the comment as its author made it: the topic, the comment's SHA-256 and that of its
-    viewpoint's snapshot, the author, the topic's status and the plan's version, and when (F230 a). Its author
-    alone, once; 409 when it is signed already."""
-    database = _database(postgres)
-    guid = parse_guid(comment_id, "Comment")
-    comment = await comments.get(user_id=topic.user_id, project_id=topic.project_id, topic_guid=topic.guid, guid=guid)
-    if comment is None:
-        raise HTTPException(404, "Comment not found")
-    if comment.author != topic.username:
-        raise HTTPException(403, "Only the comment's author has it signed")
-    if await database.one(SIGNATURE, guid, topic.project_id, topic.guid) is not None:
-        raise HTTPException(409, "The comment is signed already")
-    signed = await sign_comment(topic, comment, viewpoints, database, storage, settings)
-    if signed is None:
-        raise HTTPException(409, "The comment is signed already")
-    return _signed_answer(signed)
 
 
 async def sign_comment(

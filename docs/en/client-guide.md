@@ -62,7 +62,7 @@ of probing:
     "ifc_merge": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ifc-merge", "report_url": "/documents/1.0/projects/{project_id}/ifc-merge/report", "prepare_url": "/documents/1.0/projects/{project_id}/ifc-merge/prepare", "choices": ["a", "b", "new"], "roles": ["manager"]},
     "graph_query": {"enabled": true, "url": "/admin/api/graph/query", "max_rows": 1000, "timeout_seconds": 10.0},
     "ai_policy": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ai-policy", "default": "local"},
-    "kpl": {"enabled": true, "version": "1.0", "projects_url": "/kpl/1.0/projects", "properties_url": "/kpl/1.0/projects/{project_id}/topics/{topic_id}/properties", "signature_url": "/kpl/1.0/projects/{project_id}/topics/{topic_id}/comments/{comment_id}/signature", "signing_key_url": "/kpl/1.0/signing-key", "templates": ["kontrollplan-pbl"], "roles": ["commenter", "performer"]},
+    "kpl": {"enabled": true, "version": "1.0", "projects_url": "/kpl/1.0/projects", "properties_url": "/kpl/1.0/projects/{project_id}/topics/{topic_id}/properties", "templates": ["kontrollplan-pbl"], "roles": ["commenter", "performer"]},
     "mcp": {"enabled": true, "url": "/mcp", "protocol_versions": ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26"], "scopes": ["mcp", "mcp:propose"], "default_ai_policy": "local", "ai_policy_url": "/documents/1.0/projects/{project_id}/ai-policy"}
   },
   "limits": {"max_upload_bytes": 1073741824, "max_image_bytes": 10485760, "access_token_ttl_seconds": 3600},
@@ -248,20 +248,13 @@ PostgreSQL; `extensions.kpl.enabled` says whether it is on, and a BCF token reac
 | `GET /kpl/1.0/projects` | `{user, projects: [{project_id, name, role, template, links}], links}`: the caller's projects, its role in each and the template the project was made from |
 | `GET …/projects/{p}/topics/{t}/properties` | `{properties}` with an `ETag`: `measured_value {value, unit}`, `certificate_number`, `plan_version`, `requirements` (egenskapskrav 1–11), `requirement_refs [{source, section, version}]`, `method`, `stage`, `basis`, `documentation` |
 | `PUT …/properties` `{properties}` | replaces the whole set; needs `update` on the topic; `If-Match` with a stale ETag gives 412 |
-| `POST …/topics/{t}/comments/{c}/signature` | deprecated (F266 d; the JWS in BCF and `/documents/1.0/jwks` replace it, and a later release removes it): the server signs the comment for its author, once: 201 with `{key_id, algorithm: "Ed25519", signed, signature, signed_at}`; 403 for anyone else, 409 when signed already |
-| `GET …/comments/{c}/signature` | deprecated, as above: the signature, for every member; 404 while unsigned |
-| `GET /kpl/1.0/signing-key` | deprecated, as above: `{keys: [{key_id, algorithm, public_key, active, created_at}]}`, without a token; a retired key stays, so that old signatures verify |
 
-`signed` is the text the server signed, in RFC 8785's canonical JSON: the server, the project, the topic and its
-status, the comment's guid and the SHA-256 of its text, the SHA-256 of its viewpoint's snapshot, the author, the
-plan's version and the time. `signature` is Ed25519 over its UTF-8 bytes, base64url without padding, and
-`public_key` is the raw key in base64url. Anyone verifies a verifikat with the published key, without the server. A
-signed comment is neither changed nor deleted: `PUT` and `DELETE` on it answer 409, in BCF 3.0 and 2.1. Its
+A signed comment is neither changed nor deleted: `PUT` and `DELETE` on it answer 409, in BCF 3.0 and 2.1. Its
 topic is not deleted either (409), and its viewpoint stays while the comment refers to it; a topic that no
 longer applies gets the status `Utgår`.
 
 A comment on a topic with the label `Kontrollplan` (in the template's `topic_label`) is signed by the server as it
-arrives, through BCF 3.0 and 2.1 alike, so that `POST …/signature` answers 409 for it (F266 d). The server also adds
+arrives, through BCF 3.0 and 2.1 alike (F266 d). The server also adds
 the signature as a JWS in a BCF document of the project, `<comment_guid>.jws`, referenced from the topic with the
 description `Serverns signatur (JWS)`; whoever reaches the topic, its performer too, reaches the document. The JWS is
 compact with the payload attached, its protected header exactly
@@ -529,7 +522,7 @@ missing. Nothing in the server is called compliant with ISO 19650 until its chec
 | `PUT …/containers/{document_id}/lock` | With `lock` in `parts`: the container's team or a manager, with an editor's role, takes the lock with `{minutes?, note?}` (240 minutes when left out, 1 to 1440; `note` at most 200 characters), and the holder renews it the same way. Answers with the container and its new `ETag`; 423 when someone else holds it |
 | `DELETE …/containers/{document_id}/lock` | The holder releases the lock, or a manager releases anyone's; 403 for anyone else. Answers with the container and its new `ETag`, also when there was no lock |
 | `POST …/containers/{document_id}/revisions/{revision_id}/signature` | With `revision_signature` in `parts` (ADR 0039): a manager has a `shared` or `published` revision signed; no body. 201 with `{key_id, algorithm, signed, signature, signed_at}`; 409 for a revision in `wip` or one signed in its state already (a revision signed when shared is signed anew when published). `signed` is RFC 8785's canonical JSON of `{kind: "container_revision_status", v: 1, server, project_id, document_id, information_id, revision_id, revision_number, code, status, state, version_index, files: [{file_name, sha256}], user: {id, name}, key_id, signed_at}`, all from the server's record; the journal gets `signed` |
-| `GET …/containers/{document_id}/revisions/{revision_id}/signature` | The revision's latest signature, for every member who sees the revision; 404 before it is signed. Verify Ed25519 over `signed` with the key of `key_id` from `GET /documents/1.0/signing-key` (the same keys as `/kpl/1.0/signing-key`), and check `kind` first: a text without `kind` is a control plan's verifikat |
+| `GET …/containers/{document_id}/revisions/{revision_id}/signature` | The revision's latest signature, for every member who sees the revision; 404 before it is signed. Verify Ed25519 over `signed` with the key of `key_id` from `GET /documents/1.0/signing-key`, and check `kind` first: a text without `kind` is a control plan's verifikat |
 | `GET /documents/1.0/jwks` | The same keys as a JWK Set (RFC 7517, `application/jwk-set+json`), without a sign-in, each `{kty: "OKP", crv: "Ed25519", x, kid, use: "sig", alg: "EdDSA"}`; a retired key stays, since it verifies older signatures. It verifies the server's JWS signatures (F266 d): compact, with the payload attached and the protected header exactly `{"alg":"EdDSA","kid","typ":"JOSE","cty":"application/json"}`, the payload RFC 8785 JSON with `v` and `kind`. Announced as `jwks_url` |
 | `GET …/type-libraries?container_id=` | With `type_libraries` in `parts`: the type libraries the caller reaches, the project's, its asset's and organisation's, the server's and the caller's own, and with `container_id` (a container the caller sees) also its team's and its file's, the file's first and the server's last. Each with `id`, `level` (`file`, `user`, `team`, `project`, `asset`, `organisation`, `server`), `name`, `version` (the latest the caller sees), `types` (how many, or null while unread or without the IFC-DB module), `updated_at`, `document_id`, `team_id`, `container_id`, `organisation_id`, `asset_id`, `file` (`file_name`, `size_in_bytes`, `sha256`) and `links` (`types`, and `file`: the Documents API's download for a container's library, `…/type-libraries/{library_id}/file` for an uploaded one) (ADR 0038) |
 | `GET …/type-libraries/{library_id}/file` | The file of the latest version of an uploaded library the caller reaches, with its SHA-256 as the `ETag`, and 304 when `If-None-Match` names it; 404 for a container's library, which the Documents API gives |

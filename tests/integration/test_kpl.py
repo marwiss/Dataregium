@@ -1,10 +1,9 @@
 # This file was generated with the assistance of an AI coding tool.
 """``/kpl/1.0`` (F228 a to F231 a, Dataspatium's B-102): the caller's projects with its role, a control point's
-properties under If-Match, the server's signature on a verifikat, which then stays as it was, and the template."""
+properties under If-Match, a verifikat signed as it arrives, which then stays as it was, and the template."""
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterator
 from typing import Any
 
@@ -65,50 +64,50 @@ def test_projects_and_properties(plan: tuple[TestClient, World, Settings]) -> No
     assert client.get(url, headers=outsider).status_code == 404
 
 
+def _control_plan(client: TestClient, world: World, settings: Settings) -> tuple[str, dict[str, str], dict[str, str]]:
+    """A project made from the template, with the manager and the contributor as its performer."""
+    admin = login_with_scope(client, world, "admin", "profile admin").headers
+    made = client.post("/admin/api/projects", json={"name": "Villa Ek", "template": "kontrollplan-pbl"}, headers=admin)
+    assert made.status_code == 201, made.text
+    project_id = made.json()["project_id"]
+    _role(settings, project_id, world.users["manager"], Role.MANAGER)
+    _role(settings, project_id, world.users["contributor"], Role.PERFORMER)
+    return project_id, login_as(client, world, "manager").headers, login_as(client, world, "contributor").headers
+
+
+def _labelled(client: TestClient, project_id: str, manager: dict[str, str], labels: list[str]) -> str:
+    body = {"title": "Fuktmätning", "assigned_to": "contributor", "labels": labels}
+    created = client.post(f"/bcf/3.0/projects/{project_id}/topics", json=body, headers=manager)
+    assert created.status_code == 201, created.text
+    return created.json()["guid"]
+
+
 @pytest.mark.parametrize("store_kind", ["postgres"], indirect=True)
-def test_a_signed_verifikat_verifies_and_stays(plan: tuple[TestClient, World, Settings]) -> None:
+def test_a_signed_verifikat_stays(plan: tuple[TestClient, World, Settings]) -> None:
+    """F230 a: a comment signed as it arrived is neither changed nor deleted, nor is its topic."""
     client, world, settings = plan
-    manager = login_as(client, world, "manager").headers
-    performer = login_as(client, world, "contributor").headers
-    topic = _topic(client, world, manager, "Fuktmätning", "contributor")
-    base = f"/bcf/3.0/projects/{world.project_id}/topics/{topic}"
-    client.put(
-        f"/kpl/1.0/projects/{world.project_id}/topics/{topic}/properties",
-        json={"properties": {"plan_version": "B"}},
-        headers=performer,
-    )
+    project_id, manager, performer = _control_plan(client, world, settings)
+    topic = _labelled(client, project_id, manager, ["Kontrollplan"])
+    base = f"/bcf/3.0/projects/{project_id}/topics/{topic}"
     said = client.post(f"{base}/comments", json={"comment": "Uppmätt 2,1 %"}, headers=performer)
     assert said.status_code == 201, said.text
     comment = said.json()["guid"]
-    url = f"/kpl/1.0/projects/{world.project_id}/topics/{topic}/comments/{comment}/signature"
-    assert client.get(url, headers=performer).status_code == 404, "not signed yet"
-    assert client.post(url, headers=manager).status_code == 403, "its author alone has it signed"
-
-    made = client.post(url, headers=performer)
-    assert made.status_code == 201, made.text
-    answer: dict[str, Any] = made.json()
-    assert answer["algorithm"] == "Ed25519"
-    keys = client.get("/kpl/1.0/signing-key").json()["keys"]
-    (key,) = [k for k in keys if k["key_id"] == answer["key_id"]]
-    assert key["active"] and signing.verify(key["public_key"], answer["signed"], answer["signature"])
-    signed = json.loads(answer["signed"])
-    assert signed["comment_guid"] == comment and signed["user"]["id"] == "contributor"
-    assert signed["plan_version"] == "B" and signed["server"] == settings.public_url.rstrip("/")
-    assert client.get(url, headers=manager).json() == answer, "every member reads it"
-    assert client.post(url, headers=performer).status_code == 409, "signed once"
 
     changed = client.put(f"{base}/comments/{comment}", json={"comment": "Uppmätt 1,9 %"}, headers=performer)
     assert changed.status_code == 409, "a signed verifikat is not changed"
     assert client.delete(f"{base}/comments/{comment}", headers=manager).status_code == 409, "nor deleted"
-    legacy = f"/bcf/2.1/projects/{world.project_id}/topics/{topic}/comments/{comment}"
+    legacy = f"/bcf/2.1/projects/{project_id}/topics/{topic}/comments/{comment}"
     assert client.put(legacy, json={"comment": "x"}, headers=performer).status_code == 409, "nor through BCF 2.1"
     assert client.get(f"{base}/comments/{comment}", headers=manager).json()["comment"] == "Uppmätt 2,1 %"
     assert client.delete(base, headers=manager).status_code == 409, "nor its topic"
-    legacy_topic = f"/bcf/2.1/projects/{world.project_id}/topics/{topic}"
+    legacy_topic = f"/bcf/2.1/projects/{project_id}/topics/{topic}"
     assert client.delete(legacy_topic, headers=manager).status_code == 409, "in BCF 2.1 either"
     assert client.get(base, headers=manager).status_code == 200
-    unsigned = _topic(client, world, manager, "Ingen signatur", None)
-    assert client.delete(f"/bcf/3.0/projects/{world.project_id}/topics/{unsigned}", headers=manager).status_code == 200
+    unsigned = _labelled(client, project_id, manager, ["Mätning"])
+    assert client.delete(f"/bcf/3.0/projects/{project_id}/topics/{unsigned}", headers=manager).status_code == 200
+    gone = f"/kpl/1.0/projects/{project_id}/topics/{topic}/comments/{comment}/signature"
+    assert client.get(gone, headers=performer).status_code == 404, "the verifikat's own routes are removed"
+    assert client.get("/kpl/1.0/signing-key").status_code in (401, 404)
 
 
 @pytest.mark.parametrize("store_kind", ["postgres"], indirect=True)
@@ -140,22 +139,9 @@ def test_a_comment_on_a_control_plans_topic_is_signed_as_a_jws_document(
     import hashlib
 
     client, world, settings = plan
-    admin = login_with_scope(client, world, "admin", "profile admin").headers
-    made = client.post("/admin/api/projects", json={"name": "Villa Ek", "template": "kontrollplan-pbl"}, headers=admin)
-    project_id = made.json()["project_id"]
-    _role(settings, project_id, world.users["manager"], Role.MANAGER)
-    _role(settings, project_id, world.users["contributor"], Role.PERFORMER)
-    manager = login_as(client, world, "manager").headers
-    performer = login_as(client, world, "contributor").headers
+    project_id, manager, performer = _control_plan(client, world, settings)
     base = f"/bcf/3.0/projects/{project_id}"
-
-    def topic(labels: list[str]) -> str:
-        body = {"title": "Fuktmätning", "assigned_to": "contributor", "labels": labels}
-        created = client.post(f"{base}/topics", json=body, headers=manager)
-        assert created.status_code == 201, created.text
-        return created.json()["guid"]
-
-    point = topic(["Kontrollplan", "Mätning"])
+    point = _labelled(client, project_id, manager, ["Kontrollplan", "Mätning"])
     disposition = {"Content-Disposition": 'attachment; filename="protokoll.pdf"'}
     attachment = client.post(f"{base}/documents", content=b"protokoll", headers={**manager, **disposition}).json()
     reference = {"document_guid": attachment["guid"], "description": "Bilaga"}
@@ -164,9 +150,6 @@ def test_a_comment_on_a_control_plans_topic_is_signed_as_a_jws_document(
     said = client.post(f"{base}/topics/{point}/comments", json={"comment": "Uppmätt 2,1 %"}, headers=performer)
     assert said.status_code == 201, said.text
     comment = said.json()["guid"]
-    kpl = f"/kpl/1.0/projects/{project_id}/topics/{point}/comments/{comment}/signature"
-    assert client.get(kpl, headers=performer).status_code == 200, "signed as it arrived, as F230 a keeps it"
-    assert client.post(kpl, headers=performer).status_code == 409
     changed = client.put(f"{base}/topics/{point}/comments/{comment}", json={"comment": "1,9 %"}, headers=performer)
     assert changed.status_code == 409, "a signed verifikat is not changed"
 
@@ -184,10 +167,9 @@ def test_a_comment_on_a_control_plans_topic_is_signed_as_a_jws_document(
     assert payload["documents"] == [{"guid": attachment["guid"], "sha256": hashlib.sha256(b"protokoll").hexdigest()}]
     assert payload["server"] == settings.public_url.rstrip("/") and payload["viewpoint_guid"] is None
 
-    other = topic(["Mätning"])
-    plain = client.post(f"{base}/topics/{other}/comments", json={"comment": "Noterat"}, headers=performer).json()
-    unsigned = f"/kpl/1.0/projects/{project_id}/topics/{other}/comments/{plain['guid']}/signature"
-    assert client.get(unsigned, headers=performer).status_code == 404, "a topic without the label is no control plan's"
+    other = _labelled(client, project_id, manager, ["Mätning"])
+    plain = client.post(f"{base}/topics/{other}/comments", json={"comment": "Noterat"}, headers=performer)
+    assert plain.status_code == 201, "a topic without the label is no control plan's, and its comment is not signed"
     assert client.get(f"{base}/topics/{other}/document_references", headers=performer).json() == []
 
 
