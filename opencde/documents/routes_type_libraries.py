@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, HTTPException, Path, Query, Request, Response
+from fastapi import APIRouter, Header, HTTPException, Path, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -34,6 +34,7 @@ from opencde.deps import AuditLogDep, PostgresDep, SettingsDep, StorageDep, User
 from opencde.documents import type_libraries
 from opencde.documents.routes_containers import ProjectId, _base, _database, _one, _role, _rows
 from opencde.errors import CODE_CONFLICT, CODE_VALIDATION, ApiError
+from opencde.etag import matches
 from opencde.ids import is_uuid, new_id, normalize_guid
 from opencde.ifcgraph.service import IfcGraphDep
 from opencde.logging import get_logger
@@ -135,10 +136,12 @@ async def library_file(
     postgres: PostgresDep,
     storage: StorageDep,
     container_id: ContainerQuery = None,
-) -> StreamingResponse:
+    if_none_match: Annotated[str | None, Header(alias="If-None-Match", max_length=200)] = None,
+) -> Response:
     """The file of the latest version of an uploaded library (the server's, an organisation's, the caller's own) that
-    the caller reaches, with its SHA-256 as the `ETag`; the list gives its name, size and SHA-256. A container's
-    library is downloaded through the Documents API, as `links.file` says. 404 for one the caller does not reach."""
+    the caller reaches, with its SHA-256 as the `ETag`, and 304 when `If-None-Match` names it; the list gives its
+    name, size and SHA-256. A container's library is downloaded through the Documents API, as `links.file` says. 404
+    for one the caller does not reach."""
     database = _database(postgres)
     pid, _role_of = await _role(users, principal, project_id)
     container = await _container(database, principal, pid, container_id)
@@ -146,10 +149,13 @@ async def library_file(
     rows = await type_libraries.reached(database, principal.user_id, pid, container, lid) if lid else []
     if not rows or rows[0]["document_id"]:
         raise HTTPException(404, "Type library not found")
+    etag = f'"{rows[0]["sha256"]}"'
+    if matches(if_none_match, etag):
+        return Response(status_code=304, headers={"ETag": etag})
     answer = file_response(
         storage, str(rows[0]["storage_key"]), media_type="application/octet-stream", filename=str(rows[0]["file_name"])
     )
-    answer.headers["ETag"] = f'"{rows[0]["sha256"]}"'
+    answer.headers["ETag"] = etag
     return answer
 
 

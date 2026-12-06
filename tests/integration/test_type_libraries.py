@@ -246,6 +246,11 @@ def test_the_server_an_organisation_and_a_user_keep_uploaded_libraries(
         got = client.get(download, headers=viewer)
         assert got.status_code == 200 and got.content == library, got.text
         assert got.headers["etag"] == f'"{listed[server_library]["file"]["sha256"]}"'
+        unchanged = client.get(download, headers={**viewer, "If-None-Match": got.headers["etag"]})
+        assert (
+            unchanged.status_code == 304 and unchanged.headers["etag"] == got.headers["etag"] and not unchanged.content
+        )
+        assert client.get(download, headers={**viewer, "If-None-Match": '"0"'}).content == library
         assert client.get(f"{libraries}/{own_library}/file", headers=viewer).status_code == 404, "another's own"
         assert client.get(f"{libraries}/{own_library}/file", headers=editor.headers).content == library
         types = client.get(f"{libraries}/{server_library}/types", headers=viewer)
