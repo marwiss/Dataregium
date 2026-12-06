@@ -260,3 +260,44 @@ def test_the_server_an_organisation_and_a_user_keep_uploaded_libraries(
         assert levels(editor.headers) == []
         kept = [p for p in settings.data_dir.rglob("*") if "type-libraries" in p.parts and p.is_file()]
         assert kept == [], "the versions' files go with their library"
+
+
+@pytest.mark.parametrize("store_kind", ["postgres"], indirect=True)
+def test_an_ai_lists_the_libraries_and_takes_a_type_through_mcp(settings: Settings, clean_database: None) -> None:
+    """PLAN 12 d: list_type_libraries gives the libraries and their types; append_type names one by its id, and a
+    library the document does not reach is refused when the step is added, quoting nothing."""
+    pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
+    from tests.integration.test_mcp_change_sets import _bound, _ok, _tool
+
+    settings = bim_settings(settings, mcp_enabled=True)
+    world = build_world(settings)
+    with TestClient(create_app(settings, startup_wait_seconds=30)) as client:
+        admin = login_with_scope(client, world, "admin", "profile admin").headers
+        policy = client.patch(f"/admin/api/projects/{world.project_id}", json={"ai_policy": "cloud"}, headers=admin)
+        assert policy.status_code == 200, policy.text
+        editor = login_as(client, world, "editor")
+        web_sign_in(client, world, "editor")
+        version = upload(client, world, editor, "modell.ifc", _ifc4(library=False))
+        checked(client, editor, version)
+        made = _send(client, "/admin/api/type-libraries", admin, _ifc4(library=True), "Servertyper")
+        library = made.json()["id"]
+        ai = _bound(client, world, "editor", "mcp mcp:propose")
+
+        listed = _ok(_tool(client, ai, "list_type_libraries", {"project_id": world.project_id, "document_id": None}))
+        (found,) = listed["libraries"]
+        assert (found["id"], found["level"], found["version"]) == (library, "server", 1)
+        assert LIBRARY_GUID in {item["guid"] for item in found["types"]}, "the types read for the AI"
+
+        opened = _ok(
+            _tool(client, ai, "open_changeset", {"document_id": version["document_id"], "version_index": None})
+        )
+        handle = opened["changeset_id"]
+        stranger = "6f6f6f6f-6f6f-4f6f-8f6f-6f6f6f6f6f6f"
+        refused = _tool(client, ai, "append_type", {"changeset_id": handle, "library": stranger, "type": LIBRARY_TYPE})
+        assert refused["isError"] is True and stranger not in refused["content"][0]["text"]
+        taken = _ok(
+            _tool(client, ai, "append_type", {"changeset_id": handle, "library": library, "type": LIBRARY_TYPE})
+        )
+        assert taken["ref"] == "new-1", taken
+        steps = _ok(_tool(client, ai, "manage_changeset", {"changeset_id": handle, "action": "list"}))
+        assert len(steps["steps"]) == 1, steps

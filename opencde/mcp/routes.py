@@ -52,6 +52,7 @@ from opencde.mcp.protocol import (
 )
 from opencde.mcp.publication import GET_PUBLICATION
 from opencde.mcp.queries import SERVER_QUERY
+from opencde.mcp.type_libraries import LIST_TYPE_LIBRARIES
 from opencde.postgres.database import PostgresUnavailable
 from opencde.ratelimit import RATE_MCP_TOOL_CALLS, wait_seconds
 from opencde.settings import Settings
@@ -71,6 +72,7 @@ TOOLS: tuple[registry.Tool, ...] = (
     GET_PUBLICATION,
     START_CLASH_CHECK,
     GET_CLASH_CHECK,
+    LIST_TYPE_LIBRARIES,
     *IFCMCP_TOOLS,  # IfcMCP's, last, as what is added comes last (ADR 0031)
 )
 _BY_NAME = {tool.name: tool for tool in TOOLS}

@@ -161,6 +161,16 @@ tool result with `isError: true` that the AI can read; the answer is
   The three are listed only while the IFC-DB module is on. A user has at most
   two checks waiting or running, in all their projects together; a third is
   refused, and the audit log records `mcp.denied` with the reason `limit`.
+- `list_type_libraries` (scope `mcp`): the [type libraries](client-guide.md)
+  a change set in one project may take types from, by `project_id`, and with
+  `document_id` also the team's and the file's: each with its `id`, `level`,
+  `name`, `version` and `types` (`guid`, `name`, `ifc_class`,
+  `predefined_type`), or `types` null while the server has not read the file;
+  `truncated` when there was no room for more. The write tools `append_type`,
+  `update_type` and `lift_type` take that `id` as `library`; a library the
+  change set's document does not reach is refused when the step is added, in
+  the same words for every cause (ADR 0038). Listed only while the BIM
+  functions are on.
 
 ```json
 {"name": "elements", "columns": ["global_id", "class", "name", "container"],

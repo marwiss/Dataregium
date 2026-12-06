@@ -30,6 +30,7 @@ from pydantic import AfterValidator, AllowInfNan, ConfigDict, Field, Strict, Wit
 from opencde.accounts.roles import PROPOSER, Role, at_least
 from opencde.auth.scopes import MCP_PROPOSE
 from opencde.bcf.schemas import TEXT_MAX
+from opencde.documents import type_libraries
 from opencde.documents.changes import ATTRIBUTE, GUID, PATH, SCHEMA_PATH
 from opencde.documents.changes import problems as change_set_problems
 from opencde.documents.draft_proposal import EMPTY as EMPTY_DRAFT
@@ -74,11 +75,14 @@ TITLES = {
     "set_site": "Place the model on earth",
     "set_responsible_party": "Name the responsible party",
     "set_document": "Refer elements to a document",
+    "append_type": "Take a type from a library",
+    "update_type": "Update a type from its library",
     "change_type": "Give elements another type",
     "purge_unused": "Purge what nothing uses",
     "rotate_elements": "Turn elements",
     "mirror_elements": "Mirror elements",
     "copy_elements": "Copy elements",
+    "lift_type": "Lift a type into this library",
     "edit_fill_type": "Change a door or window type",
     "manage_changeset": "List or mend the change set",
 }
@@ -263,6 +267,14 @@ async def _step(context: ToolContext, changeset_id: str, name: str, arguments: d
     """One call of a write tool on the caller's draft, as the app's ``call()`` makes it: an operation appended with
     its ref, or the steps listed or removed; the app's error is the tool's."""
     draft = await _owned(context, changeset_id)
+    if name in write_tools.LIBRARY_OPS:
+        step = {"tool": name, "library": arguments.get("library")}
+        try:
+            await type_libraries.check(
+                context.postgres, context.principal.user_id, draft.project_id, draft.document_id, [step]
+            )
+        except type_libraries.LibraryRefused as refused:
+            raise ToolRefusal(str(refused)) from None
     answer: dict[str, Any] = {}
 
     def add(found: ChangeSetDraft) -> ChangeSetDraft:

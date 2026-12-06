@@ -898,11 +898,14 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
         "set_site",
         "set_responsible_party",
         "set_document",
+        "append_type",
+        "update_type",
         "change_type",
         "purge_unused",
         "rotate_elements",
         "mirror_elements",
         "copy_elements",
+        "lift_type",
         "edit_fill_type",
         "manage_changeset",
     ]
@@ -1040,8 +1043,10 @@ def test_the_catalogue_s_examples_are_what_the_tools_build() -> None:
             assert built == example["operation"], name
             write_tools.give_refs(cs, built)
             cs["ops"].append(built)
-    tools = [op["name"] for op in write_tools.CATALOGUE["operations"] if op["name"] not in write_tools.LIBRARY_OPS]
-    assert [tool["name"] for tool in write_tools.TOOLS[:-1]] == tools, "the library operations are no MCP tools yet"
+    tools = [op["name"] for op in write_tools.CATALOGUE["operations"]]
+    assert [tool["name"] for tool in write_tools.TOOLS[:-1]] == tools, (
+        "every operation a tool, in the catalogue's order"
+    )
 
 
 def test_a_classification_names_materials_beside_or_instead_of_ids() -> None:
@@ -1103,7 +1108,7 @@ def test_turning_mirroring_and_purging_are_checked_as_the_app_checks_them() -> N
     assert on_itself["refs"] == ["new-1", "new-2"] and cs["ops"][0]["dx"] == 0
     assert write_tools.describe(cs["ops"][0]) == "Copy 12, 13 by (0, 0, 0) m"
     for name in write_tools.LIBRARY_OPS:
-        assert not write_tools.has(name)
+        assert write_tools.has(name) and "list_type_libraries" in write_tools._BY_NAME[name]["description"]
 
 
 def test_a_door_or_window_type_is_changed_as_the_app_checks_it() -> None:

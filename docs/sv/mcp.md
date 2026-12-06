@@ -161,6 +161,15 @@ verktygsresultat med `isError: true` som AI:n kan läsa; svaret är
   De tre listas bara när IFC-DB-modulen är på. En användare har högst två
   krocktester som väntar eller körs, i alla sina projekt tillsammans; ett tredje
   vägras, och granskningsloggen antecknar `mcp.denied` med skälet `limit`.
+- `list_type_libraries` (scopet `mcp`): de [typbibliotek](client-guide.md) som
+  ett ändringsset i ett projekt får ta typer ur, med `project_id`, och med
+  `document_id` också teamets och filens: vart och ett med `id`, `level`,
+  `name`, `version` och `types` (`guid`, `name`, `ifc_class`,
+  `predefined_type`), eller `types` null medan servern inte har läst filen;
+  `truncated` när det inte fanns plats för fler. Skrivverktygen `append_type`,
+  `update_type` och `lift_type` tar det `id`:t som `library`; ett bibliotek som
+  ändringssetets dokument inte når vägras när steget läggs till, med samma ord
+  för varje orsak (ADR 0038). Listas bara när BIM-funktionerna är på.
 
 ```json
 {"name": "elements", "columns": ["global_id", "class", "name", "container"],

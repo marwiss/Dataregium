@@ -24,6 +24,8 @@ are in the commit history.
   (`/documents/1.0/users/me/type-libraries`), each upload a version of its own. A member reaches the server's, the
   organisation's of a linked project and the member's own; the capabilities name `organisation_type_libraries_url`
   and `my_type_libraries_url`.
+- MCP: `append_type`, `update_type` and `lift_type` as write tools, and `list_type_libraries`, which gives the
+  libraries a change set may take types from with their types.
 
 ## 0.5.0 — 2026-12-05
 

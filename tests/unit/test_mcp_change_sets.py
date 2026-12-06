@@ -92,6 +92,7 @@ def test_the_change_sets_follow_list_models_in_dataspatiums_order(client: TestCl
         "get_publication",
         "start_clash_check",
         "get_clash_check",
+        "list_type_libraries",
         *(tool.name for tool in IFCMCP_TOOLS),  # IfcMCP's last (ADR 0031)
     ]
     by_name = {tool["name"]: tool for tool in listed}

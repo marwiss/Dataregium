@@ -60,8 +60,12 @@ CREATES = (
     "lift_type",
 )
 #: Catalogue 1.6.0's operations on a library of types, which the core takes from the type libraries the server opens
-#: (ADR 0038, F260): operations a change set carries, but no MCP tools until the endpoint lists the libraries.
+#: (ADR 0038, F260): their library is an id that list_type_libraries gives, checked when the step is added.
 LIBRARY_OPS = ("append_type", "update_type", "lift_type")
+_LIBRARY_TEXT = (
+    " On this server library is the id of a type library that list_type_libraries gives for the project and the "
+    "document; a library the change set's document does not reach is refused."
+)
 ROOF_SHAPES = ("gable", "hip", "shed", "flat")
 MAX_ROOMS = 200
 #: The kinds of define_type: with material layers, and without (a material at most; doors and windows with their
@@ -717,11 +721,14 @@ _FROM_CATALOGUE = {
     "assign": ("set_material",),
     "set_responsible_party": (
         "set_document",
+        "append_type",
+        "update_type",
         "change_type",
         "purge_unused",
         "rotate_elements",
         "mirror_elements",
         "copy_elements",
+        "lift_type",
         "edit_fill_type",
     ),
 }
@@ -786,6 +793,8 @@ def _with_catalogue(tools: tuple[dict[str, Any], ...]) -> tuple[dict[str, Any], 
         out.append(tool)
         for name in _FROM_CATALOGUE.get(tool["name"], ()):
             added = _catalogue_tool(name)
+            if name in LIBRARY_OPS:
+                added = {**added, "description": str(added["description"]) + _LIBRARY_TEXT}
             out.append(_targets(added) if added["name"] == "remove_classification" else added)
     return tuple(out)
 

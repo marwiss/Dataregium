@@ -39,7 +39,7 @@ from opencde.admin.graph_query import check_statement
 from opencde.auth.scopes import MCP_PROPOSE, MCP_READ
 from opencde.bcf import schemas as bcf
 from opencde.bcf.binary import attachment_header, filename_from_content_disposition, sanitize_filename
-from opencde.documents import draft_proposal
+from opencde.documents import draft_proposal, type_libraries
 from opencde.documents.changes import problems
 from opencde.documents.schemas import FileToUpload
 from opencde.documents.validation import Validation
@@ -1130,10 +1130,13 @@ def test_every_tool_of_the_endpoint_is_called_with_hostile_arguments() -> None:
 
 
 COPY = "44444444-4444-4444-8444-444444444444"
+LIBRARY = "55555555-5555-4555-8555-555555555555"
 ON_VERSION = {"copy_id": None, "document_id": DOCUMENT, "version_index": None}
-#: A call of each of IfcMCP's tools (ADR 0031), which need PostgreSQL for their working copies: here, where it is not,
-#: every call is a refusal, and none quotes what it was given. tests/integration/test_mcp_ifcmcp.py answers them.
+#: A call of each of IfcMCP's tools (ADR 0031), which need PostgreSQL for their working copies, and of
+#: list_type_libraries (ADR 0038), which needs it for the libraries: here, where it is not, every call is a refusal,
+#: and none quotes what it was given. tests/integration/test_mcp_ifcmcp.py and test_type_libraries.py answer them.
 ON_A_COPY: dict[str, dict[str, Any]] = {
+    "list_type_libraries": {"project_id": CLOUD, "document_id": DOCUMENT},
     "ifc_summary": ON_VERSION,
     "ifc_tree": ON_VERSION,
     "ifc_info": ON_VERSION | {"element_id": 1},
@@ -1386,11 +1389,14 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "description": None,
         "remove": None,
     },
+    "append_type": {"library": LIBRARY, "type": "YV-01"},
+    "update_type": {"id": "2O2Fr$t4X7Zf8NOew3FLOH", "library": LIBRARY},
     "change_type": {"ids": [WALL_A], "type": "2O2Fr$t4X7Zf8NOew3FLOH"},
     "purge_unused": {"confirm": True},
     "rotate_elements": {"ids": [WALL_A], "angle": 90, "about": [0, 0]},
     "mirror_elements": {"ids": [WALL_A], "start": [0, 5], "end": [12, 5]},
     "copy_elements": {"ids": [WALL_A], "dx": 3, "dy": None, "dz": None},
+    "lift_type": {"library": LIBRARY, "type": "YV-01"},
     "edit_fill_type": {
         "type": "2O2Fr$t4X7Zf8NOew3FLOH",
         "operation": "DOUBLE_DOOR_SINGLE_SWING",
@@ -1539,6 +1545,12 @@ def _answered_as_data(result: dict[str, Any]) -> None:
             assert shown or not any(trace in found for trace in traces(text)), (text[:40], found[:300])
 
 
+async def _library_reached(database: Any, user_id: str, project_id: str, container_id: str, ops: Any) -> None:
+    """The draft's document reaches LIBRARY alone, as type_libraries.check would find it in PostgreSQL."""
+    if any(name != LIBRARY for name in type_libraries.named(ops)):
+        raise type_libraries.LibraryRefused()
+
+
 @pytest.mark.parametrize("name", list(ON_A_DRAFT))
 def test_a_change_set_tool_refusal_never_quotes_its_arguments_and_keeps_nothing(
     name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, production_log: ProductionLog
@@ -1553,6 +1565,7 @@ def test_a_change_set_tool_refusal_never_quotes_its_arguments_and_keeps_nothing(
     monkeypatch.setattr(draft_proposal, "Proposing", FakeProposing)
     monkeypatch.setattr(draft_proposal, "TopicRepository", FakeTopics)
     monkeypatch.setattr(FakeProposing, "made", [])
+    monkeypatch.setattr(type_libraries, "check", _library_reached)
     graph, trials, writer = DraftGraph(), FakeTrials(trial()), _Writer()
     schema = routes._BY_NAME[name].definition()["inputSchema"]
     settings = {"ifcgraph_enabled": True, "request_log_enabled": True, "log_level": "INFO", "log_json": True}
