@@ -56,7 +56,11 @@ A process serves the core and every installed module unless
 processes of their own against the same database: a token or a session cookie
 that one process issued is checked in the database by the others, as long as
 they share `OPENCDE_SECRET_KEY`. A server whose own data is in a graph runs
-every role in one process.
+every role in one process. Each process writes its roles, its version and the
+time in the table `server_processes` at every round of the cleaner and removes
+its row when it stops; the administration's overview lists them, and a row of a
+process that stopped without removing it expires after three rounds (at least
+three minutes).
 
 ## The way of a request
 

@@ -9,6 +9,7 @@ those of the modules it serves (ADR 0033), which the registry in
 
 from __future__ import annotations
 
+import contextlib
 import time
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -17,7 +18,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from opencde import __version__, capabilities, health
+from opencde import __version__, capabilities, health, processes
 from opencde.accounts import routes_manage as manage_routes
 from opencde.admin import api as admin_api
 from opencde.admin import api_organisations, graph_query, routes_requests
@@ -38,6 +39,7 @@ from opencde.errors import install_error_handlers, install_openapi_errors
 from opencde.etag import ETagMiddleware
 from opencde.graph.cleanup import ExpiryCleaner
 from opencde.graph.schema import apply_schema
+from opencde.ids import new_id
 from opencde.logging import configure_logging, get_logger
 from opencde.middleware import (
     ApiCORSMiddleware,
@@ -56,6 +58,7 @@ from opencde.ratelimit import PathRateLimitMiddleware, install_rate_limiting
 from opencde.requestlog import RequestLogMiddleware, RequestLogWriter
 from opencde.settings import LOOPBACK_HOSTS, Settings
 from opencde.store.logbook.postgres import request_log_store
+from opencde.timeutil import now_iso
 from opencde.ui.templating import STATIC_DIR, render
 from opencde.web import account as account_routes
 from opencde.web import routes as web_routes
@@ -146,7 +149,22 @@ def create_app(settings: Settings | None = None, *, startup_wait_seconds: float 
             if module.start is not None:
                 await module.start(app.state, settings)
 
+        roles = [*(["core"] if core else []), *(module.name for module in modules)]
+        process_id, started_at = new_id(), now_iso()  # this process in the registry (ADR 0033)
+
         async def each_round() -> None:
+            if app.state.postgres is not None:
+                try:  # the registry's trouble never stops the round
+                    await processes.seen(
+                        app.state.postgres,
+                        process_id,
+                        roles,
+                        __version__,
+                        started_at,
+                        settings.cleanup_interval_seconds,
+                    )
+                except Exception as exc:
+                    log.warning("process_registry_failed", error=type(exc).__name__)
             if core and app.state.postgres is not None:
                 await delete_expired_rows(app.state.postgres, storage=app.state.storage)
             for module in modules:
@@ -174,7 +192,7 @@ def create_app(settings: Settings | None = None, *, startup_wait_seconds: float 
             graph_dialect=settings.graph_dialect.value if app.state.uses_graph else None,
             graph_database=settings.database_name if app.state.uses_graph else None,
             store="postgres" if app.state.postgres is not None else "graph",
-            roles=[*(["core"] if core else []), *(module.name for module in modules)],
+            roles=roles,
         )
         for old, new in settings.renamed_settings:  # names only: a setting's value can be a secret
             log.warning("setting_renamed", old=old, new=new)
@@ -199,6 +217,9 @@ def create_app(settings: Settings | None = None, *, startup_wait_seconds: float 
             yield
         finally:
             await cleaner.stop()
+            if app.state.postgres is not None:
+                with contextlib.suppress(Exception):  # the row expires anyway
+                    await processes.gone(app.state.postgres, process_id)
             for module in reversed(modules):
                 if module.stop is not None:
                     await module.stop(app.state, settings)

@@ -25,6 +25,8 @@ are in the commit history.
   `break`); and the new operation `set_group` puts spaces in a zone or elements in a system. The MCP tools'
   schemas for `define_type`, `create_roof` and `create_element` are now the catalogue's.
 - A type library's file answers 304 when `If-None-Match` names its SHA-256.
+- The installation's processes (ADR 0033): each process writes its roles and version in `server_processes`
+  (migration 0028) at every round of the cleaner, and the administration's overview lists them.
 - ifc-model-ops 1.21.0 (catalogue 1.17.0): the new operation `set_approval` puts objects under an approval
   (`IfcApproval`), such as a control area released for construction, with a status, level and date; it writes no
   person.

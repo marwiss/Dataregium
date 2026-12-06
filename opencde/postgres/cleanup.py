@@ -82,6 +82,11 @@ DELETE FROM request_log_entries WHERE id IN (SELECT id FROM request_log_entries 
 EXPIRED_SIGN_IN_THROTTLES = """
 DELETE FROM sign_in_throttles WHERE key IN (SELECT key FROM sign_in_throttles WHERE expires_at < $1 LIMIT $2)
 """
+#: A process that stopped without removing its row (ADR 0033).
+EXPIRED_SERVER_PROCESSES = """
+DELETE FROM server_processes
+WHERE process_id IN (SELECT process_id FROM server_processes WHERE expires_at < $1 LIMIT $2)
+"""
 #: The statements of the rows that own a file, each returning its key; they run first, so that a row goes before
 #: what owns it (an upload's parts before their session).
 EXPIRING_WITH_FILES = (EXPIRED_UPLOAD_PARTS, EXPIRED_PRECHECKS, EXPIRED_IFC_COPIES)
@@ -99,6 +104,7 @@ EXPIRING = (
     EXPIRED_CONTAINER_LOCKS,
     EXPIRED_REQUEST_LOG_ENTRIES,
     EXPIRED_SIGN_IN_THROTTLES,
+    EXPIRED_SERVER_PROCESSES,
 )
 
 

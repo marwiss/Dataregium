@@ -11,7 +11,7 @@ from typing import Any
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import Response
 
-from opencde import audit
+from opencde import audit, processes
 from opencde.admin import queries
 from opencde.admin.access import AdminDep, AdminForm, admin_context, redirect_with_notice, text
 from opencde.admin.doctor import run_checks
@@ -85,6 +85,7 @@ async def overview(
     reachable = await queries.store_answers(graph, postgres, settings)
     counts = await figures.counts() if reachable else {}
     recent = await audit.recent(audit_log, limit=10) if reachable else []
+    running = await processes.running(postgres) if reachable and postgres is not None else []
     return render(
         request,
         "admin/overview.html",
@@ -94,6 +95,8 @@ async def overview(
             "overview",
             counts=counts,
             recent=recent,
+            processes=running,
+            registry=postgres is not None,
             graph_ok=reachable,
             dialect="postgres" if postgres is not None else graph.dialect.name.value,  # the store's
             tier=settings.tier.value,

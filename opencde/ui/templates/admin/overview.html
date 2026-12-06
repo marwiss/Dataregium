@@ -25,6 +25,27 @@
   <p><a href="/admin/settings">{{ t("admin.overview.config_link") }}</a></p>
 </section>
 
+{% if registry %}
+<section class="card">
+  <h2>{{ t("admin.overview.processes") }}</h2>
+  <p class="muted">{{ t("admin.overview.processes_lead") }}</p>
+  {% if processes %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th scope="col">{{ t("admin.overview.roles") }}</th><th scope="col">{{ t("common.version") }}</th><th scope="col">{{ t("admin.overview.started") }}</th><th scope="col">{{ t("admin.overview.seen") }}</th></tr></thead>
+      <tbody>
+        {% for process in processes %}
+        <tr><td>{{ process.roles|join(", ") }}</td><td>{{ process.version }}</td><td>{{ when(process.started_at) }}</td><td>{{ when(process.seen_at) }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">{{ t("admin.overview.no_processes") }}</p>
+  {% endif %}
+</section>
+{% endif %}
+
 <section class="card">
   <h2>{{ t("admin.overview.recent") }}</h2>
   {% if recent %}

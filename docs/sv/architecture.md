@@ -54,7 +54,11 @@ En process kör kärnan och varje installerad modul om inte
 eller `--role cde`. Med serverns egna data i PostgreSQL kan rollerna köras i
 egna processer mot samma databas: en token eller en sessionskaka som en process
 gav prövas i databasen av de andra, så länge de delar `OPENCDE_SECRET_KEY`. En
-server vars egna data ligger i en graf kör varje roll i en process.
+server vars egna data ligger i en graf kör varje roll i en process. Varje
+process skriver sina roller, sin version och tiden i tabellen `server_processes`
+vid varje runda av städaren och tar bort sin rad när den stannar;
+administrationens översikt listar dem, och raden för en process som stannade
+utan att ta bort den går ut efter tre rundor (minst tre minuter).
 
 ## Ett anrops väg
 
