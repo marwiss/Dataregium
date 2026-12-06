@@ -92,6 +92,7 @@ def test_capabilities_document_has_the_agreed_shape_and_no_secrets(client: TestC
         "set_responsible_party",
         "set_document",
         "set_group",
+        "set_approval",
         "append_type",
         "update_type",
         "change_type",

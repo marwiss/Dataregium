@@ -903,6 +903,7 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
         "set_responsible_party",
         "set_document",
         "set_group",
+        "set_approval",
         "append_type",
         "update_type",
         "change_type",
@@ -1311,3 +1312,26 @@ def test_a_gambrel_roof_and_a_group_are_the_apps() -> None:
     ):
         with pytest.raises(write_tools.WriteToolError, match=said):
             write_tools.build(cs, "set_group", {**group, **wrong})
+
+
+def test_set_approval_is_built_and_described_as_the_apps() -> None:
+    """Catalogue 1.17.0, as the app's build at 2c54acbb: an approval of objects, with no person."""
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+    approval = {"name": " Release of control area B2 ", "identifier": "KO-B2", "status": "Released",
+                "level": " MMI 400 ", "description": " ", "date": "2026-12-07", "ids": [12], "remove": None}  # fmt: skip
+    op = write_tools.build(cs, "set_approval", approval)
+    assert op == {"tool": "set_approval", "name": "Release of control area B2", "identifier": "KO-B2",
+                  "status": "Released", "level": "MMI 400", "description": None, "date": "2026-12-07",
+                  "ids": [12]}  # fmt: skip
+    assert write_tools.describe(op) == "Approve 12 in Release of control area B2, Released, MMI 400, 2026-12-07"
+    removed = write_tools.build(cs, "set_approval", {**approval, "remove": True})
+    assert removed["remove"] is True
+    assert write_tools.describe(removed) == "Take 12 out of the approval Release of control area B2"
+    for wrong, said in (
+        ({"name": " "}, "name is required"),
+        ({"date": "7 December"}, "date must be YYYY-MM-DD, or null"),
+        ({"date": "２０２６-12-07"}, "date must be YYYY-MM-DD, or null"),
+        ({"remove": "yes"}, "remove must be true, false or null"),
+    ):
+        with pytest.raises(write_tools.WriteToolError, match=said):
+            write_tools.build(cs, "set_approval", {**approval, **wrong})

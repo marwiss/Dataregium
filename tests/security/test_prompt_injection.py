@@ -1406,6 +1406,16 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "long_name": "Radiators",
         "remove": None,
     },
+    "set_approval": {
+        "name": "Release of control area B2",
+        "identifier": "KO-B2",
+        "status": "Released",
+        "level": "MMI 400",
+        "description": None,
+        "date": "2026-12-07",
+        "ids": [WALL_A],
+        "remove": None,
+    },
     "append_type": {"library": LIBRARY, "type": "YV-01"},
     "update_type": {"id": "2O2Fr$t4X7Zf8NOew3FLOH", "library": LIBRARY},
     "change_type": {"ids": [WALL_A], "type": "2O2Fr$t4X7Zf8NOew3FLOH"},
@@ -1499,6 +1509,7 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
     ],
     "set_document": [ON_A_DRAFT["set_document"] | {"remove": True, "description": "The plan the site lies in"}],
     "set_group": [ON_A_DRAFT["set_group"] | {"kind": "zone", "predefined_type": None, "remove": True}],
+    "set_approval": [ON_A_DRAFT["set_approval"] | {"remove": True, "description": "Concrete works", "date": None}],
     "edit_fill_type": [ON_A_DRAFT["edit_fill_type"] | {"operation": None, "partitioning": "DOUBLE_PANEL_VERTICAL"}],
     "set_responsible_party": [
         ON_A_DRAFT["set_responsible_party"] | {"role": "USERDEFINED", "user_role": "Acoustician"}

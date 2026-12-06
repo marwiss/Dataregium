@@ -734,10 +734,12 @@ _FROM_CATALOGUE = {
         "edit_fill_type",
     ),
 }
-#: set_group (catalogue 1.15.0) comes after set_document, which the catalogue gives the server too.
+#: set_group (catalogue 1.15.0) and set_approval (1.17.0) come after set_document, which the catalogue gives the
+#: server too.
 _FROM_CATALOGUE["set_responsible_party"] = (
     "set_document",
     "set_group",
+    "set_approval",
     *_FROM_CATALOGUE["set_responsible_party"][1:],
 )
 MAX_PARENTS = int(CATALOGUE["limits"]["max_parents"]["value"])
@@ -1715,6 +1717,37 @@ def _group_op(cs: dict[str, Any], tool: str, a: dict[str, Any]) -> dict[str, Any
     return op
 
 
+def _approval_op(cs: dict[str, Any], tool: str, a: dict[str, Any]) -> dict[str, Any]:
+    """set_approval (catalogue 1.17.0): objects under an approval, such as a control area released for construction;
+    no person is written, since who approved is the server's journal and signature."""
+    approval_name = _slice(_trim(_string(a["name"])), 200) if _given(a.get("name")) else ""
+    if not approval_name:
+        raise WriteToolError("name is required: the approval's name, such as Release of control area B2")
+
+    def optional(key: str) -> str | None:
+        return (_slice(_trim(_string(a[key])), 200) or None) if _given(a.get(key)) else None
+
+    date = optional("date")
+    if date is not None and not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", date):
+        raise WriteToolError("date must be YYYY-MM-DD, or null")
+    remove = a.get("remove")
+    if remove is not None and not isinstance(remove, bool):
+        raise WriteToolError("remove must be true, false or null")
+    op: dict[str, Any] = {
+        "tool": tool,
+        "name": approval_name,
+        "identifier": optional("identifier"),
+        "status": optional("status"),
+        "level": optional("level"),
+        "description": optional("description"),
+        "date": date,
+        "ids": _id_list(cs, a.get("ids")),
+    }
+    if remove is True:
+        op["remove"] = True
+    return op
+
+
 def _ramp_of(s: Any) -> dict[str, Any]:
     """create_element's ramp, checked: the flight of a straight ramp (catalogue 1.9.0)."""
     if not isinstance(s, dict):
@@ -2636,6 +2669,8 @@ def build(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[st
         return _document_op(cs, a)
     if name == "set_group":
         return _group_op(cs, name, a)
+    if name == "set_approval":
+        return _approval_op(cs, name, a)
     raise WriteToolError(f"unknown tool {name}")
 
 
@@ -2735,6 +2770,8 @@ _TEXTS = {
     "ai.change.set_group.zone.remove": "Take {ids} out of the zone {name}",
     "ai.change.set_group.system": "Group {ids} in the system {name}",
     "ai.change.set_group.system.remove": "Take {ids} out of the system {name}",
+    "ai.change.set_approval": "Approve {ids} in {name}",
+    "ai.change.set_approval.remove": "Take {ids} out of the approval {name}",
     "ai.change.set_document.remove": "Take the document {document} off {ids}",
     "ai.change.classification.materials": "the materials {names}",
     "ai.change.classification.materials.one": "the material {names}",
@@ -3330,6 +3367,12 @@ def describe(op: dict[str, Any]) -> str:
             _t(f"ai.change.set_group.{op['kind']}", ids=_ids_text(op.get("ids")), name=op["name"])
             + (f" ({op['predefined_type']})" if op.get("predefined_type") else "")
             + (f", {op['long_name']}" if op.get("long_name") else "")
+        )
+    if tool == "set_approval":
+        if op.get("remove"):
+            return _t("ai.change.set_approval.remove", ids=_ids_text(op.get("ids")), name=op["name"])
+        return _t("ai.change.set_approval", ids=_ids_text(op.get("ids")), name=op["name"]) + "".join(
+            f", {x}" for x in (op.get("status"), op.get("level"), op.get("date")) if x
         )
     if tool == "set_document":
         document = op.get("identification") or op.get("name") or op.get("location") or ""

@@ -626,11 +626,11 @@ verktyg som `tool` och har verktygets argument bredvid sig, längder i meter: `c
 också klassas, bredvid `ids` eller i stället), `remove_classification` (också med `materials`), `assign`, `set_material`,
 `edit_element`, `transform_elements`, `delete_elements`, `set_site`, `set_responsible_party`, `set_document`
 (element som hänvisas till ett dokument utanför modellen, som detaljplanen en tomt ligger i; servern följer aldrig
-dess `location`), `set_group` (utrymmen i en zon eller element i ett system, som en lägenhet eller ett värmesystem), `change_type` (element som får en annan typ av sin klass), `purge_unused` (typer, material och
+dess `location`), `set_group` (utrymmen i en zon eller element i ett system, som en lägenhet eller ett värmesystem), `set_approval` (objekt under ett godkännande, som ett kontrollområde som släppts för byggnation, med status, nivå och datum; ingen person skrivs, eftersom vem som godkände står i serverns journal och signatur), `change_type` (element som får en annan typ av sin klass), `purge_unused` (typer, material och
 profiler som inget använder tas bort, med `confirm`), `rotate_elements`, `mirror_elements`, `copy_elements` (varje
 kopia får en ref, i den ordning elementen anges) och `edit_fill_type` (en dörr- eller fönstertyps karm och bågar
 ändras på plats): operationerna i
-katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.16.0), som kapabiliteterna listar som
+katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.17.0), som kapabiliteterna listar som
 `ifc_changes.ops_tools`. Katalogens operationer på ett typbibliotek (`append_type`, `update_type` och `lift_type`)
 namnger biblioteket med dess `id` ur `GET …/type-libraries`; servern öppnar bara de som den som föreslår når
 från ändringssetets container, och vägrar alla andra med 400 på `library`, sagt likadant för varje orsak (ADR
