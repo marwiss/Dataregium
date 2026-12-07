@@ -84,6 +84,8 @@ def test_a_member_asks_the_walls_their_classes_storey_materials_and_gtin(
     gtin = rows_of(ask(client, editor, walls, "property", pset="Reuse", property="GTIN"))
     assert sorted(row["value"] for row in gtin) == ["1", "2", "3"] and {row["type"] for row in gtin} == {"IFCLABEL"}
     assert ask(client, editor, walls, "property", pset="Reuse", property="GTIN", **{"class": "IfcDoor"})["rows"] == []
+    own = rows_of(ask(client, editor, walls, "element-properties", global_id="1Xezbq735AdBO_4DerG66G"))
+    assert {(row["pset"], row["property"], row["source"]) for row in own} >= {("Reuse", "GTIN", "occurrence")}
     assert ask(client, editor, walls, "spaces")["rows"] == []
     (wall,) = rows_of(ask(client, editor, walls, "entity", global_id="1Xezbq735AdBO_4DerG66G"))
     assert wall["class"].startswith("IfcWall") and wall["step_id"] == 242 and wall["attributes"]["Name"] == "YVT-A"

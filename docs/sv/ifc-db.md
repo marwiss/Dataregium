@@ -554,6 +554,7 @@ GET /documents/1.0/documents/{id}/versions/1/ifc-queries/property?pset=Reuse&pro
 | `areas` | | Nettogolvarean för varje vånings rum, summerad, med våningens nivå i meter |
 | `materials` | `class` | Varje elements material: ett eget, eller dess skikts, listas eller beståndsdelars |
 | `property` | `pset`, `property`, `class` | Värdet av en egenskap på varje objekt som har den, med dess IFC-typ |
+| `element-properties` | `global_id` | Varje egenskap hos ett objekt, ur dess egna egenskapsuppsättningar och ur dess typs: uppsättningen, egenskapen, värdet och IFC-typen, och `source` (`occurrence` eller `type`) |
 | `entity` | `global_id` | En rotad entitet: dess klass, varje literalt attribut och vad den refererar till och refereras av, var och en med IFC-attribut, STEP-id och klass |
 | `site` | | Var byggnaden står: tomtens referenslatitud, -longitud och -höjd, och kartomvandlingen med sitt koordinatsystem (östlig och nordlig koordinat, höjd, vridning och skala) där modellen har en |
 | `changed-since` | `since` | Vad som ändrats i dokumentet sedan en version: en rad per ändring i varje versions ändringsset fram till den här, eller en rad med `whole_file` för en version som laddats upp som hel fil; svaras ur versionerna, så den behöver ingen graf |

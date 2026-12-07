@@ -18,6 +18,8 @@ are in the commit history.
   /kpl/1.0/projects/{project_id}/topics/{topic_id}/comments/{comment_id}/signature`, and `signature_url` and
   `signing_key_url` in `extensions.kpl`. A control plan's comment is signed as it arrives, as a JWS in BCF; verify it
   with `/documents/1.0/jwks`.
+- The named IFC query `element-properties` (`global_id`): every property of one object, from its own property sets
+  and from its type's, with `source`. IFC-DB is locked at c8d2d67 (was bfb1c49).
 - buildingSMART's gherkin rules and IfcMCP's edits run shut in with Landlock as the other IFC workers do, also the
   worker that holds a large working copy: the rules read the file and run from their own environment, an edit writes
   the file in the worker's own folder and the server moves it in, and none writes anywhere else. A confined worker may

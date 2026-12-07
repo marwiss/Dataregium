@@ -135,7 +135,7 @@ members = ["client"]
 [tool.uv.sources]
 opencde-client = { workspace = true }
 # From its repository, at a fixed commit, until it is on PyPI (ADR 0014).
-ifc-db = { git = "https://github.com/marwiss/IFC-DB", rev = "bfb1c49" }
+ifc-db = { git = "https://github.com/marwiss/IFC-DB", rev = "c8d2d67" }
 # The release v0.8.1, by its commit (ADR 0030); the package is used as it is.
 ifc-three-way-merge = { git = "https://github.com/marwiss/ifc-three-way-merge", rev = "54fc4296d8e818c2fb0f0a85f90195aaafd0cc9c", subdirectory = "python" }
 ifc-three-way-merge-speedups = [
