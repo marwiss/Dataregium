@@ -216,6 +216,12 @@ class Settings(BaseSettings):
         SecretStr(""),
         description="Signs form tokens and session cookies. At least 32 characters; required in production.",
     )
+    secret_key_previous: SecretStr = Field(
+        SecretStr(""),
+        description="The secret key before a rotation. While it is set, the form tokens it signed still hold and the "
+        "forges' tokens it sealed are sealed again with the new key at their next push; remove it once they have "
+        "been. Empty when no rotation is under way.",
+    )
     trusted_proxies: list[str] = Field(
         ["127.0.0.1"],
         description="Proxies whose X-Forwarded-* headers are trusted (Caddy, a tunnel). Nothing else is trusted.",
@@ -769,6 +775,11 @@ class Settings(BaseSettings):
             if len(self.secret_key.get_secret_value()) < MIN_SECRET_KEY_LENGTH:
                 raise ValueError(
                     f"OPENCDE_SECRET_KEY must have at least {MIN_SECRET_KEY_LENGTH} characters in production"
+                )
+            previous = self.secret_key_previous.get_secret_value()
+            if previous and len(previous) < MIN_SECRET_KEY_LENGTH:
+                raise ValueError(
+                    f"OPENCDE_SECRET_KEY_PREVIOUS must have at least {MIN_SECRET_KEY_LENGTH} characters in production"
                 )
             if self.allow_localhost_redirects:
                 raise ValueError("OPENCDE_ALLOW_LOCALHOST_REDIRECTS is only allowed outside production")

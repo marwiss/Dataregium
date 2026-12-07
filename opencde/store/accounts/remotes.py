@@ -42,6 +42,8 @@ SELECT project_id, url, token, auth, max_file_bytes, pushed, sources, status, le
 FROM project_remotes WHERE attempt_at <= $1 AND expires_at > $1
 ORDER BY attempt_at LIMIT $2
 """
+#: A token sealed again with the server's new secret, unless it was given again meanwhile.
+REMOTE_RESEAL = "UPDATE project_remotes SET token = $4 WHERE project_id = $1 AND url = $2 AND token = $3"
 REMOTE_DONE = """
 UPDATE project_remotes SET status = $3, error = $4, attempt_at = $5,
     pushed = COALESCE($6::jsonb, pushed), sources = COALESCE($7::jsonb, sources),
@@ -82,6 +84,10 @@ class PostgresRemotes:
         """The connection gone; its address, or None for none."""
         row = await self.postgres.one(REMOTE_DELETE, project_id)
         return str(row["url"]) if row else None
+
+    async def reseal(self, project_id: str, url: str, sealed: str, again: str) -> None:
+        """The token ``sealed`` replaced by ``again``, the same token sealed with the server's new secret."""
+        await self.postgres.execute(REMOTE_RESEAL, project_id, url, sealed, again)
 
     async def due(self, most: int) -> list[dict[str, Any]]:
         return await self.postgres.run(REMOTE_DUE, now_iso(), most)

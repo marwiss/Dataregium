@@ -16,7 +16,7 @@ import pytest
 
 from opencde.repos import remote
 from opencde.repos.git import MAIN, Git, proposal_ref
-from opencde.repos.remote import RemoteRefused, check_url, held, mirror, push, seal, sources, unseal
+from opencde.repos.remote import RemoteRefused, check_url, held, mirror, opened, push, seal, sources, unseal
 from opencde.repos.writer import prepare, trailers
 from opencde.settings import Settings
 
@@ -65,6 +65,8 @@ def test_a_token_is_sealed_with_the_servers_secret_and_never_kept_as_it_came() -
     assert unseal(secret, first) == TOKEN
     with pytest.raises(RemoteRefused, match="another secret"):
         unseal("b" * 48, first)
+    assert unseal("b" * 48, first, previous=secret) == TOKEN, "the secret before a rotation still opens it"
+    assert opened("b" * 48, first, secret) == (TOKEN, True) and opened(secret, first) == (TOKEN, False)
 
 
 def test_only_the_last_paragraph_of_a_message_holds_trailers() -> None:

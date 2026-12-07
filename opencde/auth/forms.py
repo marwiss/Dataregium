@@ -20,8 +20,10 @@ class FormTokenError(ValueError):
 
 
 class FormTokens:
-    def __init__(self, secret_key: str, max_age_seconds: int) -> None:
-        self._serializer = URLSafeTimedSerializer(secret_key, salt="opencde.form")
+    def __init__(self, secret_key: str, max_age_seconds: int, previous: str = "") -> None:
+        """Signed with ``secret_key``; a token signed with ``previous``, the key before a rotation, still holds."""
+        keys: str | list[str] = [previous, secret_key] if previous else secret_key  # the last one signs
+        self._serializer = URLSafeTimedSerializer(keys, salt="opencde.form")
         self.max_age = max_age_seconds
 
     def sign(self, purpose: str, payload: dict[str, Any]) -> str:

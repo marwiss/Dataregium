@@ -179,6 +179,7 @@ async def each_round(state: Any, settings: Settings) -> None:
                 audit_log_store(state.store, postgres),
                 settings.git_remote_hosts,
                 _app(settings),
+                settings.secret_key_previous.get_secret_value(),
             )
         )
 

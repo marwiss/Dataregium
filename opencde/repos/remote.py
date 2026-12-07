@@ -97,16 +97,26 @@ def seal(secret: str, token: str) -> str:
     return base64.urlsafe_b64encode(nonce + sealed).decode("ascii")
 
 
-def unseal(secret: str, sealed: str) -> str:
+def unseal(secret: str, sealed: str, previous: str = "") -> str:
     """The token again; ``RemoteRefused`` when the server's secret has changed since it was sealed."""
+    return opened(secret, sealed, previous)[0]
+
+
+def opened(secret: str, sealed: str, previous: str = "") -> tuple[str, bool]:
+    """The token, and whether it was sealed with ``previous``, the server's secret before a rotation, so that it is
+    sealed again with the new one; ``RemoteRefused`` when neither seals it."""
     from cryptography.exceptions import InvalidTag
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-    try:
-        raw = base64.urlsafe_b64decode(sealed.encode("ascii"))
-        return AESGCM(_key(secret)).decrypt(raw[:_NONCE], raw[_NONCE:], _INFO).decode("utf-8")
-    except (InvalidTag, ValueError):
-        raise RemoteRefused("The token was sealed with another secret of the server: give it again") from None
+    for key, old in ((secret, False), (previous, True)):
+        if not key:
+            continue
+        try:
+            raw = base64.urlsafe_b64decode(sealed.encode("ascii"))
+            return AESGCM(_key(key)).decrypt(raw[:_NONCE], raw[_NONCE:], _INFO).decode("utf-8"), old
+        except (InvalidTag, ValueError):
+            continue
+    raise RemoteRefused("The token was sealed with another secret of the server: give it again")
 
 
 # -- the mirror ------------------------------------------------------------------------------------------------------
@@ -304,11 +314,13 @@ async def push_round(
     audit_log: AuditLogStore,
     hosts: list[str],
     app: tuple[int, Path] | None = None,
+    previous: str = "",
 ) -> int:
     """One attempt for each connection that is due and whose server refs moved since its last push; returns how
     many were pushed. The address is checked again, as its host may resolve elsewhere now, and the hosts may have
     changed. An error waits ``RETRY_SECONDS`` before the next attempt. A connection through the GitHub App gets a
-    token of the app's installation for that repository at each push, ``app`` being its id and key file (F206 c)."""
+    token of the app's installation for that repository at each push, ``app`` being its id and key file (F206 c).
+    A token sealed with ``previous``, the server's secret before a rotation, is sealed again with ``secret``."""
     pushed = 0
     slow = Git(git.root, git.executable, max(git.timeout, PUSH_SECONDS))  # for the forge, beyond the server
     for row in await remotes.due(MOST_PER_ROUND):
@@ -327,7 +339,9 @@ async def push_round(
                     raise RemoteRefused("the server's GitHub App is not configured")
                 token = await installation_token(app[0], app[1], url)
             else:
-                token = unseal(secret, row["token"])
+                token, old = opened(secret, row["token"], previous)
+                if old:
+                    await remotes.reseal(project_id, url, row["token"], seal(secret, token))
             try:
                 mirrored = await mirror(git, repository, now, int(row["max_file_bytes"]))
                 after, changed = await push(slow, repository, url, token, mirrored, row["pushed"] or {})

@@ -102,7 +102,10 @@ flyttar till PostgreSQL med en säkerhetskopia och en återställning, se
 - Behåll `OPENCDE_DYNAMIC_CLIENT_REGISTRATION=false` om du inte behöver
   självbetjänad klientregistrering (Foundation API 2.2.3); registrera klienter
   i `/admin`.
-- Rotera den hemliga nyckeln och databaslösenordet enligt din policy, starta om och logga in igen.
+- Rotera den hemliga nyckeln och databaslösenordet enligt din policy, starta om och logga in igen. För att rotera den
+  hemliga nyckeln utan att bryta formulär som redan är öppna och speglade projekts token till forgen flyttar du den gamla
+  nyckeln till `OPENCDE_SECRET_KEY_PREVIOUS` och sätter en ny `OPENCDE_SECRET_KEY`; varje token till en forge förseglas
+  med den nya nyckeln vid sin nästa push. Ta bort `OPENCDE_SECRET_KEY_PREVIOUS` när speglarna har pushat.
 - Kör `testssl.sh https://cde.example.org` och kontrollera
   <https://observatory.mozilla.org> efter första starten.
 - Brandvägg: tillåt bara 22 (från dina adresser), 80 och 443.

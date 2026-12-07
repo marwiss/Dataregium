@@ -19,7 +19,11 @@ MAX_NEXT_LENGTH = 2000
 
 def form_tokens(request: Request) -> FormTokens:
     settings = request.app.state.settings
-    return FormTokens(settings.secret_key.get_secret_value(), settings.form_token_ttl_seconds)
+    return FormTokens(
+        settings.secret_key.get_secret_value(),
+        settings.form_token_ttl_seconds,
+        settings.secret_key_previous.get_secret_value(),
+    )
 
 
 async def current_web_user(request: Request, sessions: WebSessionsDep) -> WebUser | None:

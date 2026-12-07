@@ -232,3 +232,41 @@ def test_an_administrator_mirrors_a_project_through_the_github_app(
         state.postgres.one, "SELECT token, auth FROM project_remotes WHERE project_id = $1", world.project_id
     )
     assert row == {"token": "", "auth": "github-app"}, "no token kept"
+
+
+def test_a_token_sealed_before_a_rotation_of_the_secret_is_sealed_again_at_its_push(
+    mirroring: tuple[TestClient, World, Settings], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """OPENCDE_SECRET_KEY_PREVIOUS: the token sealed with the old secret still opens, and is sealed with the new."""
+    client, world, settings = mirroring
+    address = f"/manage/1.0/projects/{world.project_id}/remote"
+    manager = login_with_scope(client, world, "manager", "profile bcf documents project")
+    editor = login_as(client, world, "editor")
+    web_sign_in(client, world, "editor")
+    forge = tmp_path / "forge.git"
+    subprocess.run([str(GIT), "init", "--bare", "--quiet", str(forge)], check=True)  # noqa: S603
+    monkeypatch.setattr(routes_remote, "check_url", lambda url, hosts: forge.as_posix())
+    monkeypatch.setattr(remote, "check_url", lambda url, hosts: url)
+    monkeypatch.setattr(remote, "PROTOCOLS", ("file",))
+    body = {"url": URL, "token": TOKEN, "acknowledged": True}
+    assert client.put(address, json=body, headers=manager.headers).status_code == 200
+    _upload(client, world, editor, {"file_name": "model.ifc"}, DATA, "1")
+    state: Any = client.app.state  # type: ignore[attr-defined]
+    query = "SELECT token FROM project_remotes WHERE project_id = $1"
+    before = client.portal.call(state.postgres.one, query, world.project_id)["token"]  # type: ignore[union-attr]
+    old, new = settings.secret_key.get_secret_value(), "n" * 48
+    pushed = client.portal.call(  # type: ignore[union-attr]
+        remote.push_round,
+        state.git,
+        PostgresRemotes(state.postgres),
+        new,
+        audit_log_store(state.store, state.postgres),
+        settings.git_remote_hosts,
+        None,
+        old,
+    )
+    assert pushed == 1 and client.get(address, headers=manager.headers).json()["status"] == "pushed"
+    after = client.portal.call(state.postgres.one, query, world.project_id)["token"]  # type: ignore[union-attr]
+    assert after != before and remote.unseal(new, after) == TOKEN, "sealed again with the new secret"
+    with pytest.raises(remote.RemoteRefused):
+        remote.unseal(old, after)

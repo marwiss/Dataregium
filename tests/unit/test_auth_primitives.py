@@ -31,6 +31,10 @@ def test_form_tokens_round_trip_and_rejections() -> None:
         tokens.load(None, "login")
     with pytest.raises(FormTokenError):
         FormTokens("other-key-" * 4, max_age_seconds=60).load(signed, "login")
+    rotated = FormTokens("r" * 40, max_age_seconds=60, previous="k" * 40)
+    assert rotated.load(signed, "login") == {"client_id": "c1", "state": "s"}, "signed before the rotation"
+    with pytest.raises(FormTokenError):
+        tokens.load(rotated.sign("login", {}), "login")  # signed with the new key alone
     expired = FormTokens("k" * 40, max_age_seconds=0)
     stale = expired.sign("login", {})
     time.sleep(1.1)

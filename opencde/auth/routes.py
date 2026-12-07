@@ -71,7 +71,11 @@ FORM_PURPOSE = "oauth2-authorize"
 
 def form_tokens(request: Request) -> FormTokens:
     settings = request.app.state.settings
-    return FormTokens(settings.secret_key.get_secret_value(), settings.form_token_ttl_seconds)
+    return FormTokens(
+        settings.secret_key.get_secret_value(),
+        settings.form_token_ttl_seconds,
+        settings.secret_key_previous.get_secret_value(),
+    )
 
 
 # ---------------------------------------------------------------------------- helpers

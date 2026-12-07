@@ -24,6 +24,8 @@ are in the commit history.
   now make and remove folders in its own temporary folder.
 - On https the web session's cookie is `__Host-opencde_session`, which neither a subdomain nor plain http can set or
   overwrite. Everyone signed in to the web pages signs in again once after the update.
+- `OPENCDE_SECRET_KEY_PREVIOUS` rotates the secret key: the form tokens the old key signed still hold, and the forges'
+  tokens it sealed open and are sealed again with the new key at their next push.
 
 ## 0.6.0 — 2026-12-06
 
