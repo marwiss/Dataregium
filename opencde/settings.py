@@ -131,6 +131,14 @@ def _stored_secret_key(data_dir: Path) -> str:
     return key
 
 
+# An age X25519 recipient: "age1" and 58 characters of Bech32 (ADR 0040).
+AGE_RECIPIENT = re.compile(r"age1[02-9ac-hj-np-z]{58}")
+
+
+def _recipients(value: str) -> list[str]:
+    return [part for part in re.split(r"[\s,]+", value.strip()) if part]
+
+
 class GraphDialect(StrEnum):
     """Graph databases the server can talk to through the Bolt protocol."""
 
@@ -221,6 +229,11 @@ class Settings(BaseSettings):
         description="The secret key before a rotation. While it is set, the form tokens it signed still hold and the "
         "forges' tokens it sealed are sealed again with the new key at their next push; remove it once they have "
         "been. Empty when no rotation is under way.",
+    )
+    backup_age_recipients: str = Field(
+        "",
+        description="Public age keys (age1…), separated by commas or spaces, that `opencde backup` encrypts every "
+        "backup to (ADR 0040): the server can write a backup but not read it. Empty: backups are plain folders.",
     )
     trusted_proxies: list[str] = Field(
         ["127.0.0.1"],
@@ -617,6 +630,18 @@ class Settings(BaseSettings):
         if not value:
             raise ValueError('OPENCDE_APIS must name at least one of "bcf-3.0", "bcf-2.1" and "documents"')
         return list(dict.fromkeys(value))
+
+    @field_validator("backup_age_recipients")
+    @classmethod
+    def _age_recipients(cls, value: str) -> str:
+        for part in _recipients(value):
+            if not AGE_RECIPIENT.fullmatch(part):
+                raise ValueError("OPENCDE_BACKUP_AGE_RECIPIENTS holds something that is no age public key (age1…)")
+        return value
+
+    @property
+    def backup_recipients(self) -> list[str]:
+        return _recipients(self.backup_age_recipients)
 
     @field_validator("public_url")
     @classmethod

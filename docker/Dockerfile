@@ -43,9 +43,10 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 FROM python:3.13-slim-trixie AS runtime
 # Apply the distribution's security updates and remove pip: the runtime needs no
 # package manager, and pip's vendored libraries are what image scanners flag
-# between rebuilds of the base image. git writes the projects' repositories (ADR 0030).
+# between rebuilds of the base image. git writes the projects' repositories (ADR 0030), and age encrypts the
+# backups (ADR 0040).
 RUN apt-get update && apt-get -y upgrade --no-install-recommends \
-    && apt-get install -y --no-install-recommends git \
+    && apt-get install -y --no-install-recommends git age \
     && rm -rf /var/lib/apt/lists/* \
     && python -m pip uninstall -y pip \
     && groupadd --system --gid 10001 opencde \

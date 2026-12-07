@@ -67,10 +67,36 @@ grafen. Det som saknar plats i tabellerna vägras, allt i ett meddelande, och
 ingen rad går in. En kopia som håller IFC-DB:s modeller kräver en server med
 graf (nivå 3), och en kopia av PostgreSQL återställs inte i en graf.
 
+## Krypterade säkerhetskopior
+
+Med `OPENCDE_BACKUP_AGE_RECIPIENTS`, en eller flera publika nycklar för
+[age](https://age-encryption.org) åtskilda med komman, skriver `opencde backup`
+varje säkerhetskopia som en fil, `opencde-backup-<UTC-tid>.tar.age`, krypterad
+till de nycklarna, och tar bort mappen den skrev först. Servern har bara de
+publika nycklarna: den kan skriva en säkerhetskopia men inte läsa den, så varken
+en kopia av volymen eller en stulen server röjer säkerhetskopiorna. Gör ett
+nyckelpar någon annanstans än på servern och förvara den privata nyckeln där
+(två nycklar på två ställen, om en kan gå förlorad):
+
+```sh
+age-keygen -o backup-key.txt          # den privata nyckeln: aldrig på servern
+age-keygen -y backup-key.txt          # den publika nyckeln, age1…, till inställningen
+```
+
+Vid återställning anges den privata nyckeln; filen packas upp i en arbetsmapp
+(`--work-dir`, annars systemets temporära mapp) som tas bort efteråt:
+
+```sh
+opencde restore DIR/opencde-backup-20261105T031700Z.tar.age --identity backup-key.txt
+```
+
+Imagen har `age`. Utan inställningen är säkerhetskopiorna vanliga mappar, som
+förut; kryptera då volymen.
+
 ## I Docker Compose
 
 `docker/compose.prod.yaml` kör en tjänst `backup` som anropar `opencde backup /backups`
-en gång om dagen och behåller de 14 nyaste mapparna i volymen `backups`. Den
+en gång om dagen och behåller de 14 nyaste mapparna, eller krypterade filerna, i volymen `backups`. Den
 väntar på PostgreSQL och säkerhetskopierar den med de lagrade filerna och, i
 nivå 3, grafens modeller. Kopiera den volymen någon annanstans (en annan värd,
 objektlagring); en säkerhetskopia på samma disk som datat är bara en halv

@@ -57,6 +57,8 @@ jobs:
       - run: uv sync $EXTRAS
         env:
           EXTRAS: ${{ matrix.extras }}
+      # age for the encrypted backups' round trips (ADR 0040).
+      - run: sudo apt-get install -y --no-install-recommends age
       - run: uv run pytest -m "not integration and not e2e and not ui"
 
   postgres:

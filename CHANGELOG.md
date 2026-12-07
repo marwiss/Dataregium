@@ -21,6 +21,9 @@ are in the commit history.
 - An administrator reaches the administration pages and API only once two-step sign-in is on for their account
   (`OPENCDE_TWO_STEP_FOR_ADMINS`, on by default): the pages send them to `/account`, and the API answers `403` with
   `code: two_step_required`.
+- `OPENCDE_BACKUP_AGE_RECIPIENTS` encrypts every backup with age to public keys: `opencde backup` writes one file,
+  `opencde-backup-<time>.tar.age`, that the server itself cannot read, and `opencde restore FILE --identity KEY`
+  opens it. The image carries `age`.
 - The named IFC query `element-properties` (`global_id`): every property of one object, from its own property sets
   and from its type's, with `source`. IFC-DB is locked at c8d2d67 (was bfb1c49).
 - buildingSMART's gherkin rules and IfcMCP's edits run shut in with Landlock as the other IFC workers do, also the

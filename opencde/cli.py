@@ -17,7 +17,9 @@ import asyncio
 import json
 import os
 import secrets
+import shutil
 import sys
+import tempfile
 from collections.abc import Awaitable, Callable, Coroutine
 from pathlib import Path
 from typing import Annotated, Any, TypeVar
@@ -475,12 +477,17 @@ def backup(
     target: Annotated[Path, typer.Argument(help="Directory that receives a new, timestamped backup folder.")],
 ) -> None:
     """Export the IFC graph, the server's own data (its own graph, or its tables in PostgreSQL) and all stored files
-    to a folder (restorable into Neo4j or Memgraph, or into PostgreSQL)."""
+    to a folder (restorable into Neo4j or Memgraph, or into PostgreSQL). With OPENCDE_BACKUP_AGE_RECIPIENTS the
+    folder is written as one file encrypted with age to those keys, and the folder removed (ADR 0040)."""
     from opencde import backup as backups
+    from opencde import backup_age
     from opencde.bootstrap import make_storage
     from opencde.timeutil import now
 
-    folder = target / ("opencde-backup-" + now().strftime("%Y%m%dT%H%M%SZ"))
+    name = "opencde-backup-" + now().strftime("%Y%m%dT%H%M%SZ")
+    to = _settings().backup_recipients
+    # An encrypted backup is first written under a hidden name, which the nightly rotation leaves alone.
+    folder = plain = target / (f".{name}" if to else name)
 
     async def work(graphs, settings):
         return await backups.export(
@@ -494,9 +501,16 @@ def backup(
 
     try:
         manifest = _run_both(work)
+        if to:
+            sealed = target / (name + backup_age.SUFFIX)
+            backup_age.seal(folder, sealed, to)
+            folder = sealed
     except backups.BackupError as exc:
         raise _fail(str(exc)) from None
-    print(f"OK      {folder}")
+    finally:
+        if to:
+            shutil.rmtree(plain, ignore_errors=True)
+    print(f"OK      {folder}" + (f" (age, {len(to)} recipient{'s' if len(to) > 1 else ''})" if to else ""))
     print(f"        {manifest.nodes} nodes, {manifest.relationships} relationships, {manifest.files} files")
     if manifest.rows is not None:
         print(f"        {manifest.rows} rows of PostgreSQL, migration {manifest.store_migration:04d}")
@@ -508,12 +522,44 @@ def backup(
 
 @app.command()
 def restore(
-    source: Annotated[Path, typer.Argument(help="A backup folder written by `opencde backup`.")],
+    source: Annotated[
+        Path, typer.Argument(help="A backup folder written by `opencde backup`, or its file encrypted with age.")
+    ],
     force: Annotated[bool, typer.Option("--force", help="Wipe the database and storage first.")] = False,
+    identity: Annotated[
+        Path | None,
+        typer.Option("--identity", "-i", help="The age private key that opens an encrypted backup (ADR 0040)."),
+    ] = None,
+    work_dir: Annotated[
+        Path | None, typer.Option("--work-dir", help="Where an encrypted backup is unpacked for the restore.")
+    ] = None,
 ) -> None:
     """Load a backup. Refuses to touch a database that is not empty unless --force is given. With the server's own
     data in PostgreSQL, a backup of PostgreSQL or of a graph restores into it; a backup of PostgreSQL does not
-    restore into a graph."""
+    restore into a graph. A backup encrypted with age is unpacked with --identity into a working folder, which is
+    removed afterwards."""
+    from opencde import backup as backups
+
+    if not source.is_file():
+        _restore(source, force)
+        return
+    from opencde import backup_age
+
+    if identity is None:
+        raise _fail("an encrypted backup needs --identity, the age private key that opens it")
+    unpacked = Path(tempfile.mkdtemp(prefix="opencde-restore-", dir=work_dir))
+    try:
+        folder = backup_age.unseal(source, identity, unpacked)
+    except backups.BackupError as exc:
+        shutil.rmtree(unpacked, ignore_errors=True)
+        raise _fail(str(exc)) from None
+    try:
+        _restore(folder, force)
+    finally:
+        shutil.rmtree(unpacked, ignore_errors=True)
+
+
+def _restore(source: Path, force: bool) -> None:
     from opencde import backup as backups
     from opencde.bootstrap import make_storage
     from opencde.graph.cleanup import is_empty, wipe

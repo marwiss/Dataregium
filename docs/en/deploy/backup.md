@@ -68,10 +68,35 @@ graph. What has no place in the tables is refused, all of it in one message,
 and no row goes in. A backup that holds IFC-DB's models needs a server with a
 graph (tier 3), and a backup of PostgreSQL does not restore into a graph.
 
+## Encrypted backups
+
+With `OPENCDE_BACKUP_AGE_RECIPIENTS`, one or more [age](https://age-encryption.org)
+public keys separated by commas, `opencde backup` writes each backup as one
+file, `opencde-backup-<UTC time>.tar.age`, encrypted to those keys, and removes
+the folder it wrote first. The server holds the public keys only: it can write
+a backup but not read one, so neither a copy of the volume nor a stolen server
+gives the backups away. Make a key pair away from the server and keep the
+private key there (two keys in two places, if one may be lost):
+
+```sh
+age-keygen -o backup-key.txt          # the private key: never on the server
+age-keygen -y backup-key.txt          # the public key, age1…, for the setting
+```
+
+To restore, give the private key; the file is unpacked into a working folder
+(`--work-dir`, else the system's temporary folder) that is removed afterwards:
+
+```sh
+opencde restore DIR/opencde-backup-20261105T031700Z.tar.age --identity backup-key.txt
+```
+
+The image carries `age`. Without the setting the backups are plain folders, as
+before; encrypt the volume then.
+
 ## In Docker Compose
 
 `docker/compose.prod.yaml` runs a `backup` service that calls `opencde backup /backups`
-once a day and keeps the newest 14 folders in the `backups` volume. It waits for
+once a day and keeps the newest 14 folders, or encrypted files, in the `backups` volume. It waits for
 PostgreSQL and backs it up with the stored files and, in tier 3, the graph's
 models. Copy that volume somewhere else (another host, object storage); a backup
 on the same disk as the data is only half a backup:
