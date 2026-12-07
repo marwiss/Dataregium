@@ -23,6 +23,9 @@ from opencde.store.protocols import WebSessionStore
 from opencde.timeutil import later_iso, now_iso
 
 COOKIE_NAME = "opencde_session"
+#: The name on https: a browser keeps a ``__Host-`` cookie only when it is Secure, has ``Path=/`` and no ``Domain``,
+#: so that neither a subdomain nor plain http can set or overwrite the session.
+SECURE_COOKIE_NAME = "__Host-" + COOKIE_NAME
 MAX_COOKIE_LENGTH = 128
 
 
@@ -110,21 +113,30 @@ class WebSessionRepository:
         return counters.nodes_deleted > 0
 
 
+def _https(settings: Settings) -> bool:
+    return settings.public_url.startswith("https://")
+
+
+def cookie_name(settings: Settings) -> str:
+    """The session cookie's name: with the ``__Host-`` prefix on https, where the cookie is Secure."""
+    return SECURE_COOKIE_NAME if _https(settings) else COOKIE_NAME
+
+
 def set_session_cookie(response: Response, token: str, settings: Settings) -> None:
-    """HttpOnly, SameSite=Strict, Secure on https, limited to the absolute session lifetime."""
+    """HttpOnly, SameSite=Strict, Secure and ``__Host-`` on https, limited to the absolute session lifetime."""
     response.set_cookie(
-        COOKIE_NAME,
+        cookie_name(settings),
         token,
         max_age=settings.web_session_ttl_seconds,
         httponly=True,
-        secure=settings.public_url.startswith("https://"),
+        secure=_https(settings),
         samesite="strict",
         path="/",
     )
 
 
-def clear_session_cookie(response: Response) -> None:
-    response.delete_cookie(COOKIE_NAME, path="/")
+def clear_session_cookie(response: Response, settings: Settings) -> None:
+    response.delete_cookie(cookie_name(settings), path="/", secure=_https(settings), httponly=True, samesite="strict")
 
 
 def web_sessions(graph: GraphDep, postgres: PostgresDep, settings: SettingsDep) -> WebSessionStore:

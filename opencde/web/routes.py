@@ -20,7 +20,7 @@ from opencde.auth import throttle
 from opencde.auth.forms import FormTokenError
 from opencde.deps import AuditLogDep, SettingsDep, SignInThrottleDep, UsersDep, client_ip
 from opencde.ratelimit import limiter, sign_in_limit
-from opencde.store.accounts.sessions import COOKIE_NAME, WebSessionsDep, clear_session_cookie, set_session_cookie
+from opencde.store.accounts.sessions import WebSessionsDep, clear_session_cookie, cookie_name, set_session_cookie
 from opencde.ui.i18n import tr
 from opencde.ui.templating import render
 from opencde.web.dependencies import (
@@ -121,9 +121,9 @@ async def signout(
                 ),
                 status_code=400,
             )
-        cookie = request.cookies.get(COOKIE_NAME)
+        cookie = request.cookies.get(cookie_name(request.app.state.settings))
         if cookie:
             await sessions.delete(cookie)
         await audit.record(audit_log, "web.sign_out", actor=web_user.user.id, ip=client_ip(request))
-    clear_session_cookie(response)
+    clear_session_cookie(response, request.app.state.settings)
     return response

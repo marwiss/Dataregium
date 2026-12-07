@@ -20,8 +20,10 @@ are in the commit history.
   with `/documents/1.0/jwks`.
 - buildingSMART's gherkin rules and IfcMCP's edits run shut in with Landlock as the other IFC workers do, also the
   worker that holds a large working copy: the rules read the file and run from their own environment, an edit writes
-  the file in the worker's own folder and the server moves it in, and none writes anywhere else. A confined worker may now make and
-  remove folders in its own temporary folder.
+  the file in the worker's own folder and the server moves it in, and none writes anywhere else. A confined worker may
+  now make and remove folders in its own temporary folder.
+- On https the web session's cookie is `__Host-opencde_session`, which neither a subdomain nor plain http can set or
+  overwrite. Everyone signed in to the web pages signs in again once after the update.
 
 ## 0.6.0 — 2026-12-06
 

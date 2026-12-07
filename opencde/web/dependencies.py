@@ -10,7 +10,7 @@ from fastapi import Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from opencde.auth.forms import FormTokens
-from opencde.store.accounts.sessions import COOKIE_NAME, WebSessionsDep, WebUser
+from opencde.store.accounts.sessions import WebSessionsDep, WebUser, cookie_name
 
 NO_STORE = {"Cache-Control": "no-store", "Pragma": "no-cache"}
 SIGNOUT_PURPOSE = "web-signout"
@@ -24,7 +24,7 @@ def form_tokens(request: Request) -> FormTokens:
 
 async def current_web_user(request: Request, sessions: WebSessionsDep) -> WebUser | None:
     """The browser's signed-in user, or None. Never raises: pages decide how to ask for sign-in."""
-    token = request.cookies.get(COOKIE_NAME)
+    token = request.cookies.get(cookie_name(request.app.state.settings))
     if not token:
         return None
     web_user = await sessions.resolve(token)
