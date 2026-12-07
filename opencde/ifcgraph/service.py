@@ -25,7 +25,6 @@ import contextlib
 import hashlib
 import importlib.metadata
 import json
-import os
 import re
 import shutil
 import sys
@@ -60,7 +59,7 @@ from opencde.ifcgraph.bsdd import ruleset as bsdd_ruleset
 from opencde.ifcgraph.confined import File, Tree, wrap
 from opencde.ifcgraph.gltf import LODS, build_glb
 from opencde.ifcgraph.maintenance import delete_geometry, drop_partial
-from opencde.ifcgraph.residents import Residents
+from opencde.ifcgraph.residents import Residents, replace_with
 from opencde.logging import get_logger
 from opencde.postgres.database import Postgres
 from opencde.repos.git import Git, GitError
@@ -234,14 +233,6 @@ def _unreached_issue(node: dict[str, Any]) -> dict[str, Any]:
         "STEP id names it.",
         "step_id": int(node["step"]),
     }
-
-
-def _replace_with(written: Path, path: Path) -> None:
-    """A working copy replaced by the file a confined worker wrote in its own folder: copied in beside it and then
-    renamed in, so that a reader sees the old file or the new one, never a part."""
-    beside = path.with_name(path.name + ".tmp")
-    shutil.copyfile(written, beside)
-    os.replace(beside, path)
 
 
 class IfcGraphService:
@@ -1517,7 +1508,7 @@ class IfcGraphService:
                 ]
                 answer = await self._in_a_process(command, f"the tool {tool}")
                 if write and path is not None and written.is_file():
-                    await asyncio.to_thread(_replace_with, written, path)
+                    await asyncio.to_thread(replace_with, written, path)
         return dict(json.loads(answer.strip().splitlines()[-1]))
 
     async def diff(

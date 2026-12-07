@@ -9,6 +9,10 @@ it, a worker writes its edits when the server asks: after the copy's calls have 
 proposal reads the file (``settled``) and when it is let go. A worker that ends or runs out of time is let go, the next call opens the file
 again, and the answer says that an edit not yet written may be lost (``CopyLost``). A version's file is never held:
 only a working copy, which its user's calls alone reach.
+
+The worker is shut in with Landlock (``confined.py``) to the copy, which it reads, and a folder of its own, where it
+writes its edits; the server moves the written file in beside the copy and renames it, after a write the worker
+answers and after the worker that was let go has ended.
 """
 
 from __future__ import annotations
@@ -16,7 +20,10 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import os
+import shutil
 import sys
+import tempfile
 import time
 from collections.abc import AsyncGenerator
 from dataclasses import dataclass, field
@@ -25,6 +32,7 @@ from typing import Any
 
 from ifc_db.files import worker_environment
 
+from opencde.ifcgraph.confined import File, wrap
 from opencde.ifcgraph.mcp_worker import CHANGING
 
 IDLE_SECONDS = 15 * 60  # a held model unused this long is let go
@@ -37,13 +45,27 @@ class CopyLost(RuntimeError):
     """The worker holding a copy ended or ran out of time; its text is the server's, for the AI."""
 
 
+def replace_with(written: Path, path: Path) -> None:
+    """A working copy replaced by the file a confined worker wrote in its own folder: copied in beside it and then
+    renamed in, so that a reader sees the old file or the new one, never a part."""
+    beside = path.with_name(path.name + ".tmp")
+    shutil.copyfile(written, beside)
+    os.replace(beside, path)
+
+
 @dataclass
 class _Worker:
     process: asyncio.subprocess.Process
+    path: Path  # the copy
+    folder: Path  # the worker's own, where it writes the copy's edits (``written``)
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     used: float = field(default_factory=time.monotonic)
     unwritten: bool = False  # an edit answered and not yet written
     quiet: asyncio.Task[None] | None = None  # the write asked for once the calls pause
+
+    @property
+    def written(self) -> Path:
+        return self.folder / "written.ifc"
 
 
 class Residents:
@@ -113,6 +135,7 @@ class Residents:
         if worker is not None:
             _cancel(worker)
             await _kill(worker.process)
+            _clean(worker)
 
     async def reap(self, now: float | None = None) -> None:
         """Let go of the workers unused for ``IDLE_SECONDS``; each ends after its last write, in the background."""
@@ -121,7 +144,7 @@ class Residents:
             if moment - worker.used >= IDLE_SECONDS and not worker.lock.locked():
                 self._held.pop(key, None)
                 _cancel(worker)
-                task = asyncio.create_task(_close(worker.process, self.timeout))
+                task = asyncio.create_task(_retire(worker, self.timeout))
                 self._closing.add(task)
                 task.add_done_callback(self._closing.discard)
 
@@ -135,19 +158,23 @@ class Residents:
         held, self._held = list(self._held.values()), {}
         for worker in held:
             _cancel(worker)
-        closing = [_close(worker.process, self.timeout) for worker in held]
+        closing = [_retire(worker, self.timeout) for worker in held]
         await asyncio.gather(*closing, *self._closing, return_exceptions=True)
 
     async def _start(self, path: Path) -> _Worker:
+        folder = Path(tempfile.mkdtemp(prefix="ifcmcp-held-"))
         command = [
             sys.executable,
             "-m",
             "opencde.ifcgraph.mcp_worker",
-            str(path),
+            File(path),
             "--serve",
+            "--written",
+            File(folder / "written.ifc"),
             "--memory-mb",
             str(self.memory_mb),
         ]
+        command = wrap(command, folder, path.parent)  # the copy read, the folder written
         process = await asyncio.create_subprocess_exec(
             *command,
             stdin=asyncio.subprocess.PIPE,
@@ -156,7 +183,7 @@ class Residents:
             env=worker_environment(),
             limit=LINE_BYTES,
         )
-        worker = _Worker(process)
+        worker = _Worker(process, path, folder)
         self._held[str(path)] = worker
         if self._reaper is None or self._reaper.done():
             self._reaper = asyncio.create_task(self._reap_often())
@@ -174,16 +201,20 @@ class Residents:
         except TimeoutError:
             self._let_go(key, worker)
             await _kill(process)
+            _clean(worker)
             raise CopyLost(_lost(f"The call took longer than {self.timeout} s", worker)) from None
         except (OSError, ValueError, ConnectionError):
             line = b""
         if not line:
             self._let_go(key, worker)
             await _kill(process)
+            _clean(worker)
             raise CopyLost(_lost("The worker holding the copy ended, in the memory a call has", worker))
         worker.used = time.monotonic()
         answer = dict(json.loads(line))
         if request.get("op") == "ping":
+            if answer.get("written"):
+                await asyncio.to_thread(replace_with, worker.written, worker.path)
             worker.unwritten = False
         elif request.get("tool") in CHANGING and "error" not in answer:
             worker.unwritten = True
@@ -228,6 +259,20 @@ def _lost(what: str, worker: _Worker) -> str:
     if worker.unwritten:
         return f"{what}: the copy is as its worker last wrote it, and an edit since then may be lost; read it again"
     return f"{what}; the next call opens the copy again"
+
+
+async def _retire(worker: _Worker, seconds: float) -> None:
+    """A worker let go: its last edits, written as it ends, moved in, and its folder removed."""
+    try:
+        await _close(worker.process, seconds)
+        if worker.unwritten and worker.process.returncode == 0 and worker.written.is_file():
+            await asyncio.to_thread(replace_with, worker.written, worker.path)
+    finally:
+        _clean(worker)
+
+
+def _clean(worker: _Worker) -> None:
+    shutil.rmtree(worker.folder, ignore_errors=True)
 
 
 async def _close(process: asyncio.subprocess.Process, seconds: float) -> None:

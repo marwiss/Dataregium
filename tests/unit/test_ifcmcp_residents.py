@@ -144,3 +144,22 @@ async def test_the_edits_are_written_when_the_calls_pause_and_when_a_copy_is_let
         assert _name(copy) == "Last"
     finally:
         await held.close()
+
+
+async def test_the_worker_writes_in_its_own_folder_and_the_server_moves_the_file_in(tmp_path: Path) -> None:
+    """Shut in with Landlock where the system has it, the worker writes beside nothing but its own folder."""
+    copy = _copy(tmp_path)
+    held, starting = Residents(most=1, least_bytes=0, memory_mb=4096, timeout=120), asyncio.Semaphore(1)
+    try:
+        await held.call(copy, _asked("ifc_edit", _rename("Moved"), write=True), starting)
+        worker = held._held[str(copy)]
+        assert worker.folder.is_dir() and not worker.written.exists(), "in memory until the calls pause"
+        async with held.settled(copy):
+            assert worker.written.is_file() and _name(copy) == "Moved"
+        beside = await asyncio.to_thread(lambda: sorted(p.name for p in tmp_path.iterdir()))
+        assert beside == ["copy.ifc"], "nothing left beside the copy"
+        await held.call(copy, _asked("ifc_edit", _rename("Last"), write=True), starting)
+    finally:
+        await held.close()
+    assert _name(copy) == "Last", "the last edit, written as the worker ended, moved in"
+    assert not worker.folder.exists()

@@ -61,8 +61,8 @@ extrapaketet `ifc-db` lägger till de arbetsprocesser som gör det.
    kan öppna andra projekts filer eller serverns nycklar. Gherkin-reglerna
    spärras också in, med sin egen miljö att läsa och köra från, och likaså
    IfcMCP:s ändringar, som skriver i sin egen mapp så att servern flyttar in
-   filen; arbetaren som håller en stor arbetskopia körs utan inspärrning, och
-   `opencde doctor` säger det.
+   filen, också när en arbetare håller en stor arbetskopia mellan anropen;
+   `opencde doctor` säger om systemet har Landlock.
 4. Posterna importeras i batchar av `UNWIND … CREATE` (portabel Cypher,
    ingen APOC). `Conversion` hamnar i tillståndet `done` med antal och
    `IfcProject`-guid, eller `failed` med ett fel.

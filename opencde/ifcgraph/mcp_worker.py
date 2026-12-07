@@ -10,7 +10,8 @@ nowhere else (or beside the file and renamed in, without ``--written``), with If
 owner histories naming the proposer and this server, as the apply worker does. The answer is one line of JSON on
 stdout, ``{"result": …}``, cut to ``--budget`` bytes with ``truncated``; a tool's own failure is ``{"error": …}``.
 
-``python -m opencde.ifcgraph.mcp_worker <file> --serve`` holds a working copy's model instead (F210 c): it reads one
+``python -m opencde.ifcgraph.mcp_worker <file> --serve [--written OUT]`` holds a working copy's model instead (F210 c),
+writing its edits to ``OUT`` for the server to move in when it is given: it reads one
 request a line on stdin, ``{"tool", "arguments", "write", "max_step_id", "proposer", "budget"}`` or ``{"op": "ping"}``,
 and answers each with a line on stdout. The model is opened on the first call and kept. An edit stays in memory
 until a ping (which the server sends when the calls pause and before a proposal reads the file) or stdin closes,
@@ -201,8 +202,9 @@ def _listed(result: Any, allowed: list[str], module: str) -> Any:
 class Held:
     """A working copy's model, held between the calls of the ``--serve`` mode (F210 c)."""
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, written: Path | None = None) -> None:
         self.path = path
+        self.written = written  # where the edits go, in the worker's own folder; the server moves the file in
         self.model: Any = None
         self.unwritten = False
 
@@ -210,7 +212,8 @@ class Held:
         if self.model is None:
             import ifcopenshell
 
-            self.model = ifcopenshell.open(str(self.path))
+            last = self.written if self.written is not None and self.written.is_file() else self.path
+            self.model = ifcopenshell.open(str(last))  # as last written: the copy the server moved it to
         return self.model
 
     def forget(self) -> None:
@@ -221,10 +224,13 @@ class Held:
             _ifc_ids.pop(id(self.model), None)
         self.model, self.unwritten = None, False
 
-    def write_back(self) -> None:
-        if self.unwritten:
-            _write(self.model, self.path)
-            self.unwritten = False
+    def write_back(self) -> bool:
+        """Write the edits not yet written; whether there were any."""
+        if not self.unwritten:
+            return False
+        _write(self.model, self.written or self.path)
+        self.unwritten = False
+        return True
 
 
 def run(
@@ -331,18 +337,18 @@ def _write(model: Any, path: Path) -> None:
     os.replace(written, path)
 
 
-def serve(path: Path) -> int:
+def serve(path: Path, written: Path | None = None) -> int:
     """The ``--serve`` mode: a request a line on stdin, an answer a line on stdout, until stdin closes; the edits are
     written on a ping and when stdin closes. One thread alone: on Windows a thread blocked reading the pipe would hold
     up a library loading a DLL in another."""
-    held = Held(path)
+    held = Held(path, written)
     for line in sys.stdin:
         asked: dict[str, Any] = {}
         try:
             asked = json.loads(line)
             if asked.get("op") == "ping":
-                held.write_back()  # a failure here ends the worker, and the server opens the file again
-                answer: dict[str, Any] = {"ok": True}
+                wrote = held.write_back()  # a failure here ends the worker, and the server opens the file again
+                answer: dict[str, Any] = {"ok": True, "written": wrote}
             else:
                 arguments = asked.get("arguments")
                 if not isinstance(arguments, dict):
@@ -408,7 +414,7 @@ def main(argv: list[str] | None = None) -> int:
     keep_stdout_for_the_answer()
     logging.basicConfig(level=logging.WARNING, stream=sys.stderr)
     if args.serve:
-        return serve(args.file)
+        return serve(args.file, args.written)
     if args.tool is None or args.arguments is None:
         parser.error("a tool and its arguments, or --serve")
     try:
