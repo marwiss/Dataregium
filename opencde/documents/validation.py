@@ -68,11 +68,16 @@ class Validation:
 
     @property
     def ids_specifications(self) -> list[dict[str, Any]]:
-        """Each specification of the IDS check, with the title of its document."""
+        """Each specification of the IDS check, with the title of its document or of the organisation's requirement
+        whose file it comes from (SA-261)."""
         check = self.ids_check or {}
-        titles = {document["document_id"]: document.get("title") for document in check.get("documents", [])}
+
+        def key(entry: dict[str, Any]) -> Any:
+            return entry.get("document_id") or ("requirement", entry.get("requirement_id"))
+
+        titles = {key(document): document.get("title") for document in check.get("documents", [])}
         return [
-            {**specification, "document_title": titles.get(specification.get("document_id"))}
+            {**specification, "document_title": titles.get(key(specification))}
             for specification in check.get("specifications", [])
         ]
 

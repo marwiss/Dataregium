@@ -80,8 +80,8 @@ def test_an_organisations_requirements_reach_its_projects(made: tuple[TestClient
     assert made_requirement(air).json()["field"] == "asset_id", "an AIR names its asset"
     assert made_requirement({**air, "asset_id": world.project_id}).json()["field"] == "asset_id"
     assert made_requirement({**air, "level": "OIR", "asset_id": asset["asset_id"]}).json()["field"] == "asset_id"
-    ids = made_requirement({**air, "level": "OIR", "check": {"kind": "ids"}})
-    assert ids.status_code == 400 and ids.json()["field"] == "check"
+    ids = made_requirement({**air, "level": "OIR", "check": {"kind": "ids", "ids_document_id": world.project_id}})
+    assert ids.status_code == 400 and ids.json()["field"] == "check", "an OIR holds its own IDS file"
     town = made_requirement({**air, "asset_id": asset["asset_id"]})
     assert town.status_code == 201 and town.json()["asset"]["name"] == "Town hall"
     school = made_requirement({**air, "code": "AIR-2", "asset_id": other_asset["asset_id"]})

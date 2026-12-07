@@ -214,6 +214,10 @@ An IDS document that cannot be read, such as one with a DTD, is listed under
 `rules_not_run` with the reason, and the others are checked all the same. The
 version's page shows the specifications in a table of their own.
 
+The IDS files of the OIR and AIR that reach the project, at most 50 more, are checked the same way. A finding
+from one names the requirement in `requirement_id` instead of `document_id`, and the check lists it with `level`,
+`title` (code and title) and the file's `sha256`. A new file has the projects the requirement reaches checked again.
+
 ### buildingSMART Data Dictionary (bSDD)
 
 With `OPENCDE_BSDD_ENABLED=true`, an upload is also checked against buildingSMART's Data Dictionary, after the IDS

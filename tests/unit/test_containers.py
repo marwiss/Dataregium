@@ -120,6 +120,7 @@ def test_the_containers_are_announced_with_postgresql_alone(tmp_path: Path) -> N
                 "lock",
                 "type_libraries",
                 "revision_signature",
+                "requirement_ids",
             ],
             "states": ["wip", "shared", "published"],
             "team_visibility": True,
@@ -136,6 +137,8 @@ def test_the_containers_are_announced_with_postgresql_alone(tmp_path: Path) -> N
             "organisation_requirements_url": "/documents/1.0/organisations/{organisation_id}/information-requirements",
             "organisation_requirement_url": "/documents/1.0/organisations/{organisation_id}/information-requirements/"
             "{requirement_id}",
+            "organisation_requirement_ids_url": "/documents/1.0/organisations/{organisation_id}"
+            "/information-requirements/{requirement_id}/ids",
             "project_organisation_url": "/documents/1.0/projects/{project_id}/organisation",
             "handover_url": "/documents/1.0/projects/{project_id}/handover",
             "asset_information_url": "/documents/1.0/organisations/{organisation_id}/assets/{asset_id}/information",

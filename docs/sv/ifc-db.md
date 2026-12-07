@@ -215,6 +215,10 @@ gav. Ett IDS-dokument som inte kan läsas, till exempel ett med en DTD, listas
 under `rules_not_run` med skälet, och de andra kontrolleras ändå. Versionens
 sida visar specifikationerna i en egen tabell.
 
+IDS-filerna i de OIR och AIR som når projektet, högst 50 till, kontrolleras på samma sätt. En anmärkning från en
+sådan anger kravet i `requirement_id` i stället för `document_id`, och kontrollen listar det med `level`, `title`
+(kod och titel) och filens `sha256`. En ny fil gör att de projekt kravet når kontrolleras om.
+
 ### buildingSMART Data Dictionary (bSDD)
 
 Med `OPENCDE_BSDD_ENABLED=true` kontrolleras en uppladdning också mot buildingSMARTs Data Dictionary, efter

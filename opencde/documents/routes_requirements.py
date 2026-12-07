@@ -63,7 +63,7 @@ LIST = """
 SELECT q.id AS requirement_id, q.level, q.team_id, t.name AS team_name, q.code, q.title, q.description, q.check_kind,
        q.ids_document_id, q.container_types, q.classifications, q.retired_at, q.created_at, q.created_by,
        q.updated_at, q.updated_by, q.organisation_id, o.name AS organisation_name, q.asset_id, a.name AS asset_name,
-       q.check_options, count(*) OVER () AS total
+       q.check_options, q.ids_file, count(*) OVER () AS total
 FROM projects p
 JOIN memberships m ON m.project_id = p.project_id AND m.user_id = $1
 JOIN information_requirements q
@@ -178,12 +178,25 @@ def _id(value: str, what: str) -> str:
     return normalize_guid(value)
 
 
-def requirement_view(row: dict[str, Any], manager: bool, seen: set[str]) -> dict[str, Any]:
+def requirement_view(row: dict[str, Any], manager: bool, seen: set[str], base: str = "") -> dict[str, Any]:
     """A requirement as a member reads it; ``manager`` when the caller keeps it (the project's or the
-    organisation's manager)."""
+    organisation's manager). An organisation's own IDS file has its ``url`` under ``base`` where that is given."""
     named = row["ids_document_id"]
-    check = requirements.check_of(row["check_kind"], named if named in seen else None, row["check_options"])
-    if row["check_kind"] == "ids" and named not in seen:
+    own = bool(row["organisation_id"])
+    url = (
+        f"{base}/organisations/{row['organisation_id']}/information-requirements/{row['requirement_id']}/ids"
+        if own and base
+        else None
+    )
+    check = requirements.check_of(
+        row["check_kind"],
+        named if named in seen else None,
+        row["check_options"],
+        row.get("ids_file"),
+        own=own,
+        file_url=url,
+    )
+    if row["check_kind"] == "ids" and not own and named not in seen:
         check.pop("ids_document_id")
     retired = row["retired_at"] is not None
     return {

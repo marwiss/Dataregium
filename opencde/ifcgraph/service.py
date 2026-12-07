@@ -46,7 +46,7 @@ from ifc_db.spatial import geometry_issues, import_spatial
 from ifc_db.validation import MAX_REPORTED, pack_report, unpack_report
 
 from opencde.admin.graph_query import ReadingGraph
-from opencde.documents import type_libraries
+from opencde.documents import requirements, type_libraries
 from opencde.documents.step import protect_stored
 from opencde.documents.validation import IfcRooms
 from opencde.graph.graph import Graph
@@ -233,6 +233,18 @@ def _unreached_issue(node: dict[str, Any]) -> dict[str, Any]:
         "STEP id names it.",
         "step_id": int(node["step"]),
     }
+
+
+def _ids_source(document: dict[str, Any]) -> dict[str, Any]:
+    """How the IDS check names a source: a project's IDS document by id and version, an organisation's requirement by
+    id, level and the SHA-256 of its file (SA-261)."""
+    if "requirement_id" in document:
+        return {
+            "requirement_id": str(document["requirement_id"]),
+            "level": str(document["level"]),
+            "sha256": str(document["sha256"]),
+        }
+    return {"document_id": str(document["document_id"]), "version_index": int(document["version_index"])}
 
 
 class IfcGraphService:
@@ -1660,11 +1672,12 @@ class IfcGraphService:
 
     async def _ids_documents(self, project_id: str) -> list[dict[str, Any]]:
         """The latest version of every IDS document in the project of the file being checked (ADR 0015); a
-        document's title is its latest version's."""
+        document's title is its latest version's. Then the IDS files of the organisation's OIR and the asset's AIR
+        that reach the project (SA-261), each named by its requirement's id instead of a document's."""
         heads = await self.documents.project_heads(
             project_id=project_id, suffixes=[IDS_SUFFIX], limit=MAX_IDS_DOCUMENTS
         )
-        return [
+        found: list[dict[str, Any]] = [
             {
                 "document_id": head.document_id,
                 "version_index": head.version_index,
@@ -1673,6 +1686,9 @@ class IfcGraphService:
             }
             for head in heads
         ]
+        if self.postgres is not None:
+            found += await requirements.organisation_ids(self.postgres, project_id, MAX_IDS_DOCUMENTS)
+        return found
 
     async def _ids(self, source: Path, documents: list[dict[str, Any]]) -> dict[str, Any] | None:
         """The file against the project's IDS documents, with IFC-DB's check (ADR 0015). None when there are none.
@@ -1682,10 +1698,7 @@ class IfcGraphService:
         """
         if not documents:
             return None
-        listed = [
-            {"document_id": d["document_id"], "version_index": int(d["version_index"]), "title": d["title"]}
-            for d in documents
-        ]
+        listed = [_ids_source(d) | {"title": d["title"]} for d in documents]
         paths = [File(self.storage.path(document["storage_key"])) for document in documents]
         memory = str(self.settings.ifcgraph_memory_mb)
         command = [sys.executable, "-m", "ifc_db.ids", "--memory-mb", memory, "--", File(source), *paths]
@@ -1696,22 +1709,25 @@ class IfcGraphService:
             check = {"name": "ids", "state": STATE_FAILED, "ruleset": _ids_ruleset(), "issue_count": 0}
             return {"check": {**check, "documents": listed}, "issues": [], "error_count": 0, "truncated": False}
 
-        def document_of(entry: dict[str, Any]) -> str:
-            return str(listed[int(entry["ids"])]["document_id"])
+        def source_of(entry: dict[str, Any]) -> dict[str, str]:
+            """The document, or the organisation's requirement, a finding comes from."""
+            held = listed[int(entry["ids"])]
+            key = "document_id" if "document_id" in held else "requirement_id"
+            return {key: str(held[key])}
 
         def without(entry: dict[str, Any], *keys: str) -> dict[str, Any]:
             return {key: value for key, value in entry.items() if key not in keys}
 
         not_run = [
             {
-                "rule": str(listed[int(entry["ids"])]["title"] or document_of(entry)),
+                "rule": str(listed[int(entry["ids"])]["title"] or next(iter(source_of(entry).values()))),
                 "error": str(entry["error"]),
-                "document_id": document_of(entry),
+                **source_of(entry),
             }
             for entry in report["rules_not_run"]
         ]
         specifications = [
-            {**without(spec, "ids", "title"), "document_id": document_of(spec)}
+            {**without(spec, "ids", "title"), **source_of(spec)}
             for spec in report["specifications"][:MAX_SPECIFICATIONS]
         ]
         return {
@@ -1724,7 +1740,7 @@ class IfcGraphService:
                 "documents": listed,
                 "specifications": specifications,
             },
-            "issues": [{**without(issue, "ids"), "document_id": document_of(issue)} for issue in report["issues"]],
+            "issues": [{**without(issue, "ids"), **source_of(issue)} for issue in report["issues"]],
             "error_count": int(report["error_count"]),
             "truncated": bool(report["truncated"]),
         }
@@ -1772,7 +1788,7 @@ class IfcGraphService:
                 continue
             listed.append(
                 {
-                    "document_id": str(document["document_id"]),
+                    **{key: str(document[key]) for key in ("document_id", "requirement_id") if key in document},
                     "title": document.get("title") or entry.get("title"),
                     "uris": list(entry.get("uris") or []),
                     "cut": bool(entry.get("cut")),

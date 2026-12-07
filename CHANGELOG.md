@@ -9,6 +9,11 @@ are in the commit history.
 
 ## Unreleased
 
+- An organisation's OIR and AIR may check against IDS with a file of their own: `PUT`/`GET
+  /documents/1.0/organisations/{organisation_id}/information-requirements/{requirement_id}/ids`, announced as
+  `organisation_requirement_ids_url` and the part `requirement_ids`. The requirement's `check` carries `ids_file`
+  (`name`, `sha256`, `size`, `uploaded_at`, and `url` in the organisation's lists); the IFC check of the projects it
+  reaches names it in `requirement_id`, and a container's entry follows the file's SHA-256.
 - Type libraries at an asset's level: `/documents/1.0/organisations/{organisation_id}/assets/{asset_id}/type-libraries`,
   kept by the organisation's managers and reached from the files of the projects linked to the asset, announced as
   `asset_type_libraries_url`. Libraries list `asset_id`, and the level `asset` comes between the project's and the

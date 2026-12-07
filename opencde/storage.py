@@ -35,6 +35,7 @@ CATEGORIES = frozenset(
         "backups",
         "published",
         "type-libraries",  # the uploaded type libraries' versions (ADR 0038)
+        "requirements",  # an organisation's IDS files on its OIR and AIR (SA-261)
         "copies",  # the working copies an AI edits through IfcMCP (ADR 0031), until they expire
     }
 )

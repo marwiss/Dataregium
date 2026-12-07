@@ -10,22 +10,28 @@ its assets' AIR, which reach the containers of its projects as a project's own r
   assets; 404 for one the caller is no member of.
 * ``GET``/``POST organisations/{organisation_id}/information-requirements`` and ``GET``/``PATCH``/``DELETE …/{r}``:
   the organisation's OIR and AIR, for its members; a manager writes, under If-Match; ``DELETE`` retires.
+* ``PUT``/``GET organisations/{organisation_id}/information-requirements/{r}/ids``: an ``ids`` requirement's own IDS
+  file (SA-261), which a manager replaces under If-Match and every member reads.
 * ``GET projects/{project_id}/organisation``: the project's organisation and asset, for every member of the project.
 
 An organisation's managers see its requirements, never its projects' content (B-85). The checks are the IFC schema,
-STEP, the gherkin rules and the geodata module's (F245 a): an organisation holds no IDS files yet. They need PostgreSQL (F232 a).
+STEP, the gherkin rules, an IDS file of the requirement's own and the geodata module's (F245 a). They need
+PostgreSQL (F232 a).
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Header, HTTPException, Path, Query, Request, Response
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from opencde import audit, organisations
 from opencde.auth.dependencies import DocumentsPrincipal
-from opencde.deps import AuditLogDep, PostgresDep, SettingsDep, UsersDep, client_ip
+from opencde.deps import AuditLogDep, PostgresDep, SettingsDep, StorageDep, UsersDep, client_ip
 from opencde.documents.routes_containers import MAX_PAGE, ProjectId, _base, _database, _etag, _role
 from opencde.documents.routes_requirements import (
     CODE,
@@ -38,12 +44,15 @@ from opencde.documents.routes_requirements import (
 )
 from opencde.errors import CODE_CONFLICT, CODE_VALIDATION, ApiError
 from opencde.ids import is_uuid, new_id, normalize_guid
+from opencde.ifcgraph.service import IfcGraphDep
 from opencde.postgres.database import Postgres, Tx
+from opencde.storage import make_key
 from opencde.store.oauth2.tokens import Principal
 from opencde.timeutil import now_iso
 
 TAG = "Organisations (extension)"
-router = APIRouter(prefix="/documents/1.0", tags=[TAG])
+PATH = "/documents/1.0"
+router = APIRouter(prefix=PATH, tags=[TAG])
 
 OrganisationId = Annotated[str, Path(alias="organisation_id", max_length=64)]
 RequirementId = Annotated[str, Path(alias="requirement_id", max_length=64)]
@@ -61,7 +70,7 @@ LIST = """
 SELECT q.id AS requirement_id, q.level, NULL::text AS team_id, NULL::text AS team_name, q.code, q.title,
        q.description, q.check_kind, q.ids_document_id, q.container_types, q.classifications, q.retired_at,
        q.created_at, q.created_by, q.updated_at, q.updated_by, q.organisation_id, o.name AS organisation_name,
-       q.asset_id, a.name AS asset_name, q.check_options, count(*) OVER () AS total
+       q.asset_id, a.name AS asset_name, q.check_options, q.ids_file, count(*) OVER () AS total
 FROM organisation_members om
 JOIN organisations o ON o.id = om.organisation_id
 JOIN information_requirements q ON q.organisation_id = o.id AND q.project_id IS NULL
@@ -84,13 +93,28 @@ RETURNING id
 UPDATE = """
 UPDATE information_requirements SET level = $2, asset_id = $3, code = $4, title = $5, description = $6,
     check_kind = $7, container_types = $8::jsonb, classifications = $9::jsonb, updated_at = $10, updated_by = $11,
-    check_options = $12::jsonb
+    check_options = $12::jsonb, ids_file = CASE WHEN $7 = 'ids' THEN ids_file END
 WHERE id = $1
 """
 CODE_TAKEN = """
 SELECT 1 FROM information_requirements WHERE organisation_id = $1 AND project_id IS NULL AND code = $2 AND id <> $3
 """
 ASSET_OF = "SELECT 1 FROM assets WHERE id = $1 AND organisation_id = $2"
+IDS_FILE = "SELECT ids_file FROM information_requirements WHERE id = $1 AND organisation_id = $2 AND project_id IS NULL"
+SET_IDS_FILE = (
+    "UPDATE information_requirements SET ids_file = $2::jsonb, updated_at = $3, updated_by = $4 WHERE id = $1"
+)
+#: The projects an OIR reaches (every project of the organisation) or an AIR (those of its asset), to check again.
+REACHED = """
+SELECT p.project_id FROM information_requirements q
+JOIN projects p ON p.organisation_id = q.organisation_id AND (q.level = 'OIR' OR p.asset_id = q.asset_id)
+WHERE q.id = $1 AND q.project_id IS NULL
+ORDER BY p.project_id
+LIMIT 500
+"""
+#: The largest IDS file a requirement holds, and what the file must name to be taken for one.
+MAX_IDS_BYTES = 10 * 1024 * 1024
+IDS_NAMESPACE = b"http://standards.buildingsmart.org/IDS"
 
 
 Kinds = list[Annotated[str, Field(min_length=1, max_length=40)]]
@@ -216,7 +240,7 @@ async def _rows(
     skip: int,
 ) -> tuple[list[dict[str, Any]], int]:
     rows = await database.run(LIST, user_id, oid, retired, one, top, skip)
-    return [requirement_view(row, manager, set()) for row in rows], int(rows[0]["total"]) if rows else 0
+    return [requirement_view(row, manager, set(), PATH) for row in rows], int(rows[0]["total"]) if rows else 0
 
 
 async def _view(database: Postgres | Tx, user_id: str, oid: str, rid: str, manager: bool) -> dict[str, Any]:
@@ -228,8 +252,6 @@ async def _view(database: Postgres | Tx, user_id: str, oid: str, rid: str, manag
 
 async def _owner(database: Postgres, oid: str, level: str, asset_id: str | None, kind: str) -> str | None:
     """400 naming the field for an owner or a check an organisation's requirement cannot have; the asset's id."""
-    if kind == "ids":
-        raise _invalid("an OIR or an AIR has no ids check until organisations hold IDS files", "check")
     if level == "OIR":
         if asset_id is not None:
             raise _invalid("an OIR is the organisation's and names no asset", "asset_id")
@@ -302,6 +324,8 @@ async def requirement_post(
     if organisation["role"] != "manager":
         raise HTTPException(403, "Only a manager of the organisation sets its requirements")
     oid = organisation["organisation_id"]
+    if body.check.ids_document_id is not None:
+        raise _invalid("an OIR or an AIR holds its own IDS file and names no container", "check")
     aid = await _owner(database, oid, body.level, body.asset_id, body.check.kind)
     options = body.check.options(settings)
     rid = new_id()
@@ -398,12 +422,13 @@ async def requirement_patch(
     body: RequirementPATCH,
     postgres: PostgresDep,
     settings: SettingsDep,
+    storage: StorageDep,
     audit_log: AuditLogDep,
     response: Response,
     if_match: Annotated[str | None, Header(alias="If-Match", max_length=100)] = None,
 ) -> dict[str, Any]:
     """A manager of the organisation changes a requirement under If-Match; revisions in wip follow it, frozen ones
-    keep theirs."""
+    keep theirs. A check that is no longer ``ids`` lets the requirement's IDS file go."""
     database = _database(postgres)
     given = body.model_dump(exclude_unset=True)
     for kept in ("level", "code", "title", "check", "container_types", "classifications"):
@@ -415,11 +440,14 @@ async def requirement_patch(
     asset = given["asset_id"] if "asset_id" in given else (current["asset"] or {}).get("asset_id")
     if "level" in given and level == "OIR" and "asset_id" not in given:
         asset = None
+    if body.check is not None and body.check.ids_document_id is not None:
+        raise _invalid("an OIR or an AIR holds its own IDS file and names no container", "check")
     aid = await _owner(database, oid, level, asset, kind)
     if body.check is not None:
         options = body.check.options(settings)
     else:
-        options = {k: v for k, v in current["check"].items() if k not in ("kind", "ids_document_id")} or None
+        options = {k: v for k, v in current["check"].items() if k not in ("kind", "ids_document_id", "ids_file")}
+        options = options or None
     wanted = {
         "code": given.get("code", current["code"]),
         "title": given.get("title", current["title"]),
@@ -428,10 +456,11 @@ async def requirement_patch(
         "classifications": sorted(set(given.get("classifications", current["classifications"]))),
     }
 
-    async def work(tx: Tx) -> None:
+    async def work(tx: Tx) -> str | None:
         await _locked(tx, principal, oid, rid, if_match or "")
         if await tx.one(CODE_TAKEN, oid, wanted["code"], rid):
             raise _code_taken()
+        held = await tx.one(IDS_FILE, rid, oid)
         await tx.execute(
             UPDATE,
             rid,
@@ -447,8 +476,11 @@ async def requirement_patch(
             principal.username,
             options,
         )
+        return _key_of(held) if kind != "ids" else None
 
-    await _write(database, work)
+    gone = await _write(database, work)
+    if gone:
+        storage.delete(gone)
     await _audit(
         request, audit_log, principal, "organisation_requirements.update", organisation_id=oid, requirement_id=rid
     )
@@ -485,6 +517,129 @@ async def requirement_delete(
         request, audit_log, principal, "organisation_requirements.retire", organisation_id=oid, requirement_id=rid
     )
     return Response(status_code=204)
+
+
+def _held(row: dict[str, Any] | None) -> dict[str, Any] | None:
+    """A requirement's IDS file as it is kept, None without one."""
+    held = (row or {}).get("ids_file")
+    if isinstance(held, str):
+        held = json.loads(held)
+    return held if isinstance(held, dict) and held.get("storage_key") else None
+
+
+def _key_of(row: dict[str, Any] | None) -> str | None:
+    held = _held(row)
+    return str(held["storage_key"]) if held else None
+
+
+async def _ids_body(request: Request) -> bytes:
+    """The IDS file in the request's body: 413 past :data:`MAX_IDS_BYTES`, 400 for what names no IDS."""
+    received = bytearray()
+    async for chunk in request.stream():
+        received += chunk
+        if len(received) > MAX_IDS_BYTES:
+            raise HTTPException(413, f"An IDS file holds at most {MAX_IDS_BYTES} bytes")
+    if not received:
+        raise _invalid("send the IDS file as the request's body", "body")
+    if IDS_NAMESPACE not in received[:65536]:
+        raise _invalid("the body is no IDS file: it names no http://standards.buildingsmart.org/IDS", "body")
+    return bytes(received)
+
+
+@router.put(
+    "/organisations/{organisation_id}/information-requirements/{requirement_id}/ids",
+    summary="Organisations (extension): put a requirement's IDS file",
+)
+async def requirement_ids_put(
+    request: Request,
+    principal: DocumentsPrincipal,
+    organisation_id: OrganisationId,
+    requirement_id: RequirementId,
+    postgres: PostgresDep,
+    storage: StorageDep,
+    ifcgraph: IfcGraphDep,
+    audit_log: AuditLogDep,
+    response: Response,
+    if_match: Annotated[str | None, Header(alias="If-Match", max_length=100)] = None,
+    x_file_name: Annotated[str | None, Header(alias="X-File-Name", max_length=200)] = None,
+) -> dict[str, Any]:
+    """A manager of the organisation gives an ``ids`` requirement its IDS file, or replaces it, under If-Match with
+    the requirement's ETag: the body is the file (``application/xml``, at most 10 MiB) and ``X-File-Name`` its name.
+    The IFC files of the projects it reaches are checked again, and the revisions in wip are judged against the new
+    file once they are; frozen ones keep their result. 400 for a requirement whose check is not ``ids`` and for a
+    body that is no IDS file."""
+    database = _database(postgres)
+    oid, rid, current = await _guarded(database, principal, organisation_id, requirement_id, if_match)
+    if current["check"]["kind"] != "ids":
+        raise _invalid("only an ids requirement holds an IDS file", "check")
+    data = await _ids_body(request)
+    name = (x_file_name or "").strip().replace("/", "_").replace("\\", "_")[:200] or f"{current['code']}.ids"
+    key = make_key("requirements", new_id(), "ids")
+    storage.write_bytes(key, data)
+    held = {
+        "name": name,
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "size": len(data),
+        "uploaded_at": now_iso(),
+        "storage_key": key,
+    }
+
+    async def work(tx: Tx) -> str | None:
+        await _locked(tx, principal, oid, rid, if_match or "")
+        before = await tx.one(IDS_FILE, rid, oid)
+        await tx.execute(SET_IDS_FILE, rid, held, held["uploaded_at"], principal.username)
+        return _key_of(before)
+
+    try:
+        gone = await _write(database, work)
+    except BaseException:
+        storage.delete(key)
+        raise
+    if gone:
+        storage.delete(gone)
+    if ifcgraph is not None:
+        for row in await database.run(REACHED, rid):
+            await ifcgraph.recheck_after_ids(row["project_id"])
+    await _audit(
+        request,
+        audit_log,
+        principal,
+        "organisation_requirements.ids_file",
+        organisation_id=oid,
+        requirement_id=rid,
+        sha256=held["sha256"],
+    )
+    found = await _view(database, principal.user_id, oid, rid, True)
+    response.headers["ETag"] = _etag(found)
+    return found
+
+
+@router.get(
+    "/organisations/{organisation_id}/information-requirements/{requirement_id}/ids",
+    summary="Organisations (extension): a requirement's IDS file",
+    response_class=FileResponse,
+)
+async def requirement_ids_get(
+    principal: DocumentsPrincipal,
+    organisation_id: OrganisationId,
+    requirement_id: RequirementId,
+    postgres: PostgresDep,
+    storage: StorageDep,
+    request: Request,
+) -> Response:
+    """The requirement's IDS file, for every member of the organisation; 404 before one is uploaded."""
+    database = _database(postgres)
+    organisation = await _organisation(database, principal.user_id, organisation_id)
+    oid, rid = organisation["organisation_id"], _id(requirement_id, "Requirement")
+    held = _held(await database.one(IDS_FILE, rid, oid))
+    if held is None:
+        raise HTTPException(404, "The information requirement has no IDS file")
+    key = str(held["storage_key"])
+    etag = f'"{held["sha256"]}"'
+    headers = {"ETag": etag, "Cache-Control": "private, no-cache", "X-Content-Type-Options": "nosniff"}
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=headers)
+    return FileResponse(storage.path(key), media_type="application/xml", filename=str(held["name"]), headers=headers)
 
 
 @router.get("/projects/{project_id}/organisation", summary="Organisations (extension): a project's")

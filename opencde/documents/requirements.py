@@ -46,7 +46,7 @@ REQUIREMENTS = """
 SELECT q.id AS requirement_id, q.level, q.team_id, t.name AS team_name, q.code, q.title, q.description, q.check_kind,
        q.ids_document_id, q.container_types, q.classifications, q.retired_at, q.created_at, q.created_by,
        q.updated_at, q.updated_by, q.organisation_id, o.name AS organisation_name, q.asset_id, a.name AS asset_name,
-       q.check_options
+       q.check_options, q.ids_file
 FROM projects p
 JOIN information_requirements q
   ON q.project_id = p.project_id
@@ -56,6 +56,16 @@ LEFT JOIN organisations o ON o.id = q.organisation_id
 LEFT JOIN assets a ON a.id = q.asset_id
 WHERE p.project_id = $1
 ORDER BY q.code COLLATE "C", q.id COLLATE "C"
+"""
+#: The IDS files of the organisation's OIR and the asset's AIR that reach a project (SA-261), not retired.
+ORGANISATION_IDS = """
+SELECT q.id AS requirement_id, q.level, q.code, q.title, q.ids_file
+FROM projects p
+JOIN information_requirements q
+  ON q.project_id IS NULL AND q.organisation_id = p.organisation_id AND (q.level = 'OIR' OR q.asset_id = p.asset_id)
+WHERE p.project_id = $1 AND q.check_kind = 'ids' AND q.ids_file IS NOT NULL AND q.retired_at IS NULL
+ORDER BY q.code COLLATE "C", q.id COLLATE "C"
+LIMIT $2
 """
 CHOICES = """
 SELECT c.revision_id, c.requirement_id, c.source, c.applies, c.reason, c.level, c.code, c.title, c.check_kind,
@@ -195,9 +205,11 @@ def judge(
     ids_latest: dict[str, int],
     options: dict[str, Any] | None = None,
     found: dict[str, Any] | None = None,
+    own_ids: tuple[str, str | None] | None = None,
 ) -> Judged:
     """A requirement's result on a revision's latest version (``facts``): see the module and the guide. A module's
-    check judges its ``options`` on what it found of the version (``found``)."""
+    check judges its ``options`` on what it found of the version (``found``). ``own_ids`` is an OIR's or an AIR's
+    id and the SHA-256 of its own IDS file (SA-261), judged as a project's IDS container is."""
     if facts is None or facts.get("version_index") is None:
         return Judged("not_checked", "the revision has no version yet")
     if kind not in FILE_TYPES:
@@ -239,6 +251,8 @@ def judge(
             return Judged("not_checked", f"{len(rules['rules_not_run'])} rule(s) could not run", at)
         return Judged("passed", None, at)
     check = checks.get("ids")
+    if own_ids is not None:
+        return _judge_own_ids(check, own_ids, at)
     if ids_document_id is None:
         return Judged("not_checked", "the requirement has no IDS container")
     if check is None or check.get("state") != "done":
@@ -258,6 +272,27 @@ def judge(
     return Judged("passed", None, at)
 
 
+def _judge_own_ids(check: dict[str, Any] | None, own_ids: tuple[str, str | None], at: str | None) -> Judged:
+    requirement_id, sha256 = own_ids
+    if sha256 is None:
+        return Judged("not_checked", "the requirement has no IDS file yet")
+    if check is None or check.get("state") != "done":
+        return Judged("not_checked", None, at)
+    source = next((d for d in check.get("documents", []) if d.get("requirement_id") == requirement_id), None)
+    if source is None:
+        return Judged("not_checked", "the file was not checked against this IDS", at)
+    if source.get("sha256") != sha256:
+        return Judged("not_checked", "the file was checked against an older IDS", at)
+    failed = [
+        str(spec.get("name"))
+        for spec in check.get("specifications", [])
+        if spec.get("requirement_id") == requirement_id and spec.get("status") == "failed"
+    ]
+    if failed:
+        return Judged("failed", "; ".join(failed)[:DETAIL], at)
+    return Judged("passed", None, at)
+
+
 def in_scope(requirement: dict[str, Any], container: dict[str, Any]) -> bool:
     """Whether a requirement reaches a container (F244): a PIR every container of the project, an EIR its team's;
     either narrowed to the container types and classifications it names."""
@@ -271,8 +306,37 @@ def in_scope(requirement: dict[str, Any], container: dict[str, Any]) -> bool:
     return not classes or container["classification"] in classes
 
 
-def check_of(kind: str, ids_document_id: str | None, options: Any = None) -> dict[str, Any]:
-    return {"kind": kind, **({"ids_document_id": ids_document_id} if kind == "ids" else {}), **_options(options)}
+def check_of(
+    kind: str,
+    ids_document_id: str | None,
+    options: Any = None,
+    ids_file: Any = None,
+    *,
+    own: bool = False,
+    file_url: str | None = None,
+) -> dict[str, Any]:
+    """A requirement's check as it is read: a project's ``ids`` names its IDS container, an organisation's (``own``)
+    holds its own file instead (``ids_file``, null until one is uploaded, with ``url`` where it is fetched)."""
+    if not (own and kind == "ids"):
+        return {"kind": kind, **({"ids_document_id": ids_document_id} if kind == "ids" else {}), **_options(options)}
+    check = {"kind": kind, **_options(options)}
+    if "ids_file" not in check:  # a frozen copy carries the file's description in its options
+        held = _options(ids_file)
+        shown = {key: held[key] for key in ("name", "sha256", "size", "uploaded_at") if key in held}
+        check["ids_file"] = shown | ({"url": file_url} if file_url else {}) if held else None
+    return check
+
+
+def own_ids(requirement: dict[str, Any]) -> tuple[str, str | None] | None:
+    """An organisation's ``ids`` requirement's id and its file's SHA-256 (None before a file); None for any other."""
+    if (
+        requirement["check_kind"] != "ids"
+        or requirement.get("ids_document_id")
+        or not requirement.get("organisation_id")
+    ):
+        return None
+    held = _options(requirement.get("ids_file"))
+    return requirement["requirement_id"], held.get("sha256")
 
 
 def owners(row: dict[str, Any]) -> dict[str, Any]:
@@ -291,7 +355,13 @@ def _entry(requirement: dict[str, Any], source: str, applies: bool, reason: str 
         "level": requirement["level"],
         "code": requirement["code"],
         "title": requirement["title"],
-        "check": check_of(requirement["check_kind"], requirement["ids_document_id"], requirement["check_options"]),
+        "check": check_of(
+            requirement["check_kind"],
+            requirement["ids_document_id"],
+            requirement["check_options"],
+            requirement.get("ids_file"),
+            own=bool(requirement.get("organisation_id")),
+        ),
         "file_types": list(file_types_of(requirement["check_kind"])),
         **owners(requirement),
         "source": source,
@@ -306,7 +376,9 @@ def _frozen(row: dict[str, Any]) -> dict[str, Any]:
         "level": row["level"],
         "code": row["code"],
         "title": row["title"],
-        "check": check_of(row["check_kind"], row["ids_document_id"], row["check_options"]),
+        "check": check_of(
+            row["check_kind"], row["ids_document_id"], row["check_options"], own=bool(row.get("organisation_id"))
+        ),
         "file_types": list(file_types_of(row["check_kind"])),
         **owners(row),
         "source": row["source"],
@@ -373,7 +445,9 @@ async def assess(database: Postgres | Tx, project_id: str, revisions: list[dict[
             held = by_id[entry["requirement_id"]]
             kind = held["check_kind"]
             known = found_by_kind.get(kind, {}).get(version_id) if version_id else None
-            judged = judge(kind, held["ids_document_id"], fact, ids_latest, _options(held["check_options"]), known)
+            judged = judge(
+                kind, held["ids_document_id"], fact, ids_latest, _options(held["check_options"]), known, own_ids(held)
+            )
             entry.update(
                 status=judged.status,
                 detail=judged.detail,
@@ -443,7 +517,12 @@ async def freeze(tx: Tx, project_id: str, revision_id: str) -> None:
             "title": e["title"],
             "check_kind": e["check"]["kind"],
             "ids_document_id": e["check"].get("ids_document_id"),
-            "check_options": {k: v for k, v in e["check"].items() if k not in ("kind", "ids_document_id")} or None,
+            "check_options": {
+                k: ({x: y for x, y in v.items() if x != "url"} if k == "ids_file" and v else v)
+                for k, v in e["check"].items()
+                if k not in ("kind", "ids_document_id")
+            }
+            or None,
             "status": e["status"],
             "detail": e["detail"],
             "checked_at": e["checked_at"],
@@ -456,6 +535,25 @@ async def freeze(tx: Tx, project_id: str, revision_id: str) -> None:
 
 async def inherit(tx: Tx, previous_id: str, revision_id: str) -> None:
     await tx.execute(INHERIT, previous_id, revision_id)
+
+
+async def organisation_ids(database: Postgres | Tx, project_id: str, limit: int) -> list[dict[str, Any]]:
+    """The IDS files of the OIR and AIR that reach the project, as sources of the IDS check (SA-261): the
+    requirement's id, level and its code and title as ``title``, the file's SHA-256 and its storage key."""
+    found = []
+    for row in await database.run(ORGANISATION_IDS, project_id, limit):
+        held = _options(row["ids_file"])
+        if held.get("storage_key") and held.get("sha256"):
+            found.append(
+                {
+                    "requirement_id": row["requirement_id"],
+                    "level": row["level"],
+                    "title": f"{row['code']} {row['title']}",
+                    "sha256": held["sha256"],
+                    "storage_key": held["storage_key"],
+                }
+            )
+    return found
 
 
 async def seen(database: Postgres | Tx, user_id: str, project_id: str, named: list[str]) -> set[str]:
