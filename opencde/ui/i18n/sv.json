@@ -659,6 +659,7 @@
   "account.two_step.disable": "Slå av tvåstegsinloggning",
   "notice.two_step_off": "Tvåstegsinloggning är av.",
   "notice.two_step_reset": "Användarens tvåstegsinloggning är av; nästa inloggning frågar inte efter någon kod.",
+  "notice.two_step_required": "Administrationen kräver tvåstegsinloggning av administratörer: slå på den nedan först.",
   "admin.user.two_step_reset": "Slå av tvåstegsinloggning",
   "admin.user.two_step_hint": "För en användare som har tappat både appen och reservkoderna. Kontrollera att det är användaren själv som frågar.",
   "admin.user.two_step_confirm": "Slå av tvåstegsinloggning för {user}?"

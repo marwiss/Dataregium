@@ -19,11 +19,19 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from opencde.auth import two_step
 from opencde.deps import GraphDep, PostgresDep, SettingsDep
-from opencde.errors import CODE_INSUFFICIENT_SCOPE, CODE_REAUTHENTICATION_REQUIRED, CODE_UNAUTHENTICATED, ApiError
+from opencde.errors import (
+    CODE_INSUFFICIENT_SCOPE,
+    CODE_REAUTHENTICATION_REQUIRED,
+    CODE_TWO_STEP_REQUIRED,
+    CODE_UNAUTHENTICATED,
+    ApiError,
+)
 from opencde.graph.graph import Graph
 from opencde.postgres.database import Postgres
 from opencde.settings import Settings
+from opencde.store.accounts.two_step import TwoStepDep
 from opencde.store.oauth2.postgres import token_store
 from opencde.store.oauth2.tokens import Principal
 from opencde.store.protocols import TokenStore
@@ -108,10 +116,19 @@ BcfPrincipal = Annotated[Principal, Depends(require_scope("bcf"))]
 DocumentsPrincipal = Annotated[Principal, Depends(require_scope("documents"))]
 
 
-def admin_principal(principal: Annotated[Principal, Depends(require_scope("admin"))]) -> Principal:
-    """The administration API: the ``admin`` scope and the administrator role, both."""
+async def admin_principal(
+    principal: Annotated[Principal, Depends(require_scope("admin"))], settings: SettingsDep, second: TwoStepDep
+) -> Principal:
+    """The administration API: the ``admin`` scope and the administrator role, both, and the second step of the
+    sign-in turned on where the server asks it of administrators (F271 a)."""
     if not principal.is_admin:
         raise HTTPException(403, "This operation needs an administrator account")
+    if await two_step.missing(second, settings, principal.user_id, True):
+        raise ApiError(
+            403,
+            "This operation needs the second step of the sign-in; turn it on from the account page",
+            code=CODE_TWO_STEP_REQUIRED,
+        )
     return principal
 
 

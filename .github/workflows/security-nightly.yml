@@ -53,6 +53,7 @@ jobs:
           # The scan is to see every page it asks for, and the same answer to the same question.
           echo "OPENCDE_RATE_LIMITS_ENABLED=false" >> .env
           echo "OPENCDE_SIGN_IN_THROTTLE_ENABLED=false" >> .env
+          echo "OPENCDE_TWO_STEP_FOR_ADMINS=false" >> .env  # the scan signs in with a password alone
           docker compose up -d --build --wait
           docker compose exec -T api opencde seed --password demo-password-for-zap-only > seed.txt
           echo "CLIENT_ID=$(awk '/client +public/ {print $3}' seed.txt)" >> "$GITHUB_ENV"

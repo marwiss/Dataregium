@@ -104,6 +104,8 @@ graph. It moves to PostgreSQL with a backup and a restore, see
   without breaking the forms already open and the forges' tokens of mirrored projects, move the old key to
   `OPENCDE_SECRET_KEY_PREVIOUS` and set a new `OPENCDE_SECRET_KEY`; each forge token is sealed again with the new key
   at its next push. Remove `OPENCDE_SECRET_KEY_PREVIOUS` once the mirrors have pushed.
+- Administrators turn on two-step sign-in under `/account` before the administration lets them in
+  (`OPENCDE_TWO_STEP_FOR_ADMINS`, on by default); keep their recovery codes somewhere safe.
 - Run `testssl.sh https://cde.example.org` and check
   <https://observatory.mozilla.org> after the first start.
 - Firewall: allow 22 (from your addresses), 80 and 443 only.

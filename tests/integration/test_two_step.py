@@ -18,7 +18,7 @@ from opencde.auth import totp
 from opencde.main import create_app
 from opencde.settings import Settings
 from tests.integration.conftest_accounts import World, build_world
-from tests.integration.helpers import authorize
+from tests.integration.helpers import authorize, exchange
 from tests.integration.test_web_signin import form_token, web_sign_in
 
 pytestmark = [
@@ -166,3 +166,37 @@ def test_an_administrator_turns_it_off_for_a_user_who_lost_the_app(server: tuple
     )
     assert reset.status_code == 303 and "two_step_reset" in reset.headers["location"]
     assert _sign_in(client, world, "editor") == 302
+
+
+def test_the_administration_asks_an_administrator_for_the_second_step(settings: Settings, clean_database: None) -> None:
+    """With ``two_step_for_admins`` (F271 a), an administrator without the second step is sent to the account page
+    from the administration pages and refused by the administration API until it is on; other users are as before."""
+    required = settings.model_copy(update={"two_step_for_admins": True})
+    world = build_world(required)
+    with TestClient(create_app(required, startup_wait_seconds=30)) as client:
+        code, _query, verifier = authorize(
+            client,
+            client_id=world.public_client_id,
+            redirect_uri=world.redirect,
+            username="admin",
+            password=world.password,
+            scope="profile admin",
+        )
+        assert code is not None
+        bearer = exchange(
+            client, code=code, verifier=verifier, client_id=world.public_client_id, redirect_uri=world.redirect
+        )
+        refused = client.get("/admin/api/overview", headers=bearer.headers)
+        assert refused.status_code == 403 and refused.json()["code"] == "two_step_required", refused.text
+
+        web_sign_in(client, world, "admin")
+        sent = client.get("/admin", follow_redirects=False)
+        assert sent.status_code == 303 and sent.headers["location"] == "/account?notice=two_step_required"
+        assert "two_step_begin" in client.get("/account").text, "the account page lets them turn it on"
+
+        secret, _codes = _turn_on(client, world, "admin")
+        used = [totp.step_now()]
+        assert client.get("/admin/api/overview", headers=bearer.headers).status_code == 200, "on: the API lets them in"
+        assert _sign_in(client, world, "admin", _fresh_code(secret, used)) == 302
+        assert client.get("/admin", follow_redirects=False).status_code == 200
+        assert _sign_in(client, world, "editor") == 302, "a user who is no administrator signs in as before"

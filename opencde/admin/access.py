@@ -18,10 +18,12 @@ from fastapi import Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 
 from opencde import audit
+from opencde.auth import two_step
 from opencde.auth.forms import FormTokenError
 from opencde.deps import client_ip
 from opencde.modules import installed
 from opencde.store.accounts.sessions import WebUser
+from opencde.store.accounts.two_step import TwoStepDep
 from opencde.store.protocols import AuditLogStore, UserStore
 from opencde.ui.i18n import tr
 from opencde.ui.templating import render
@@ -58,6 +60,7 @@ NOTICES = {
         "file_refused",
         "two_step_off",
         "two_step_reset",
+        "two_step_required",
     )
 }
 
@@ -74,13 +77,19 @@ class PasswordChangeRequired(Exception):
     """Raised by page dependencies when the user has a password someone else knows."""
 
 
-async def current_admin(web_user: WebUserDep) -> WebUser:
+class TwoStepRequired(Exception):
+    """Raised for an administrator who has yet to turn the second step of the sign-in on (F271 a)."""
+
+
+async def current_admin(request: Request, web_user: WebUserDep, second: TwoStepDep) -> WebUser:
     if web_user is None:
         raise SignInRequired
     if not web_user.user.is_admin:
         raise PageNotFound
     if web_user.user.must_change_password:
         raise PasswordChangeRequired
+    if await two_step.missing(second, request.app.state.settings, web_user.user.id, True):
+        raise TwoStepRequired
     return web_user
 
 
@@ -105,6 +114,9 @@ def install_page_handlers(app: Any) -> None:
     async def _change_password(request: Request, _exc: PasswordChangeRequired) -> Response:
         return password_change_redirect(request)
 
+    async def _two_step(_request: Request, _exc: TwoStepRequired) -> Response:
+        return redirect_with_notice("/account", "two_step_required")
+
     async def _not_found(request: Request, _exc: PageNotFound) -> Response:
         return render(
             request,
@@ -120,6 +132,7 @@ def install_page_handlers(app: Any) -> None:
 
     app.add_exception_handler(SignInRequired, _sign_in)
     app.add_exception_handler(PasswordChangeRequired, _change_password)
+    app.add_exception_handler(TwoStepRequired, _two_step)
     app.add_exception_handler(PageNotFound, _not_found)
 
 

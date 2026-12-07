@@ -132,7 +132,8 @@ Passwords, tokens and secrets are stored only as hashes, and tokens and sessions
 expire and are cleaned up by the server. What the server must read again, a
 forge's token and a two-step key, is encrypted with its secret key. Each user can
 turn on two-step sign-in under `/account`: the sign-in then also asks for a code
-from an authenticator app, and ten recovery codes stand in for a lost phone. The server stores accounts, project
+from an authenticator app, and ten recovery codes stand in for a lost phone.
+An administrator reaches the administration only once two-step sign-in is on. The server stores accounts, project
 memberships, issues, files and versions with who made them, and an audit log;
 whoever runs the server for others is the controller of this data. An
 administrator deletes an account under `/admin/users`. Report vulnerabilities as

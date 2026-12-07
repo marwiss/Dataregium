@@ -78,7 +78,9 @@ async def _page(
             notice=None
             if notice == "change_password" and web_user.user.must_change_password
             else NOTICES.get(notice or ""),
-            notice_kind="error" if notice in ("wrong_password", "form_expired", "invalid") else "success",
+            notice_kind="error"
+            if notice in ("wrong_password", "form_expired", "invalid", "two_step_required")
+            else "success",
             must_change=web_user.user.must_change_password,
             error=error,
             two_step=state,

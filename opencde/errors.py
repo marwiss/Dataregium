@@ -44,6 +44,7 @@ CODE_INVALID_TOKEN = "invalid_token"  # 401: a label for a stale token, not a se
 CODE_INSUFFICIENT_SCOPE = "insufficient_scope"  # 403: token lacks the scope the route needs
 CODE_FORBIDDEN = "forbidden"  # 403: the role does not allow the action
 CODE_REAUTHENTICATION_REQUIRED = "reauthentication_required"  # 403: a fresh sign-in is needed (administration)
+CODE_TWO_STEP_REQUIRED = "two_step_required"  # 403: an administrator without the second step (administration)
 CODE_NOT_FOUND = "not_found"  # 404: absent, outside the user's projects, or a feature that is off
 CODE_CONFLICT = "conflict"  # 409: a guid that already exists
 CODE_VERSION_CONFLICT = "version_conflict"  # 412: the upload builds on a version that is no longer the latest

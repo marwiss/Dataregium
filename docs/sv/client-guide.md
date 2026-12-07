@@ -845,6 +845,7 @@ servern inte kan läsa, som servern svarar, där FastAPI själv skulle ange `422
 | `insufficient_scope` | 403 | Tokenen saknar det scope som rutten kräver, till exempel `admin` | Auktorisera igen med det scopet |
 | `forbidden` | 403 | Användarens roll i projektet tillåter inte handlingen (Foundation API 1.5), eller användaren är inte administratör på administrations-API:t | Visa meddelandet |
 | `reauthentication_required` | 403 | En farlig administrationshandling och inloggningen är äldre än tio minuter | Auktorisera igen, upprepa sedan anropet |
+| `two_step_required` | 403 | Ett administrationsanrop av en administratör som inte slagit på tvåstegsinloggning, där servern kräver det (`OPENCDE_TWO_STEP_FOR_ADMINS`, på som standard) | Slå på den under `/account`, upprepa sedan anropet |
 | `not_found` | 404 | Ingen sådan resurs, en resurs utanför användarens projekt, eller en funktion som är avstängd (registrering, begärandelogg, administrations-API) | Visa meddelandet, läs om listorna |
 | `conflict` | 409 | Ett guid som redan finns, eller en dubblerad länk | Hämta igen |
 | `version_conflict` | 412 | Uppladdningen angav `base_version_index`, och dokumentet har redan en nyare version, på en server som inte sammanfogar eller med det båda sidor ändrat i `conflicts` och `conflict_details`; eller ett ändringsset krockar med det som ändrats sedan dess bas, i samma form, eller kan inte sammanfogas på den här servern (`["*"]`) | Hämta den senaste versionen, sammanfoga och ladda upp igen |

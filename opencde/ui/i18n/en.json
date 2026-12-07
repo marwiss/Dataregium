@@ -659,6 +659,7 @@
   "account.two_step.disable": "Turn off two-step sign-in",
   "notice.two_step_off": "Two-step sign-in is off.",
   "notice.two_step_reset": "The user's two-step sign-in is off; the next sign-in asks for no code.",
+  "notice.two_step_required": "The administration asks administrators for two-step sign-in: turn it on below first.",
   "admin.user.two_step_reset": "Turn off two-step sign-in",
   "admin.user.two_step_hint": "For a user who has lost both the app and the recovery codes. Make sure it is the user who asks.",
   "admin.user.two_step_confirm": "Turn off two-step sign-in for {user}?"

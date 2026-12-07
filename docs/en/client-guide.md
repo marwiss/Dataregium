@@ -833,6 +833,7 @@ server cannot read, as the server answers, where FastAPI itself would say `422`.
 | `insufficient_scope` | 403 | The token lacks the scope the route needs, such as `admin` | Authorize again with that scope |
 | `forbidden` | 403 | The user's role in the project does not allow the action (Foundation API 1.5), or the user is not an administrator on the administration API | Show the message |
 | `reauthentication_required` | 403 | A dangerous administration action and the sign-in is older than ten minutes | Authorize again, then repeat the call |
+| `two_step_required` | 403 | An administration call by an administrator who has not turned two-step sign-in on, where the server asks it (`OPENCDE_TWO_STEP_FOR_ADMINS`, on by default) | Turn it on under `/account`, then repeat the call |
 | `not_found` | 404 | No such resource, a resource outside the user's projects, or a feature that is off (registration, request log, administration API) | Show the message, refresh lists |
 | `conflict` | 409 | A guid that already exists, or a duplicate link | Fetch again |
 | `version_conflict` | 412 | The upload gave `base_version_index`, and the document already has a newer version, on a server that does not merge or with what both sides changed in `conflicts` and `conflict_details`; or a change set collides with what was changed since its base, in the same form, or cannot be merged on this server (`["*"]`) | Fetch the latest version, merge, and upload again |

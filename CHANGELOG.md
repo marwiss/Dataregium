@@ -18,6 +18,9 @@ are in the commit history.
   /kpl/1.0/projects/{project_id}/topics/{topic_id}/comments/{comment_id}/signature`, and `signature_url` and
   `signing_key_url` in `extensions.kpl`. A control plan's comment is signed as it arrives, as a JWS in BCF; verify it
   with `/documents/1.0/jwks`.
+- An administrator reaches the administration pages and API only once two-step sign-in is on for their account
+  (`OPENCDE_TWO_STEP_FOR_ADMINS`, on by default): the pages send them to `/account`, and the API answers `403` with
+  `code: two_step_required`.
 - The named IFC query `element-properties` (`global_id`): every property of one object, from its own property sets
   and from its type's, with `source`. IFC-DB is locked at c8d2d67 (was bfb1c49).
 - buildingSMART's gherkin rules and IfcMCP's edits run shut in with Landlock as the other IFC workers do, also the

@@ -31,3 +31,12 @@ async def passes(store: PostgresTwoStep | None, settings: Settings, user_id: str
         return False
     step = totp.matching_step(secret, code)
     return step is not None and await store.use_step(user_id, step)
+
+
+async def missing(store: PostgresTwoStep | None, settings: Settings, user_id: str, is_admin: bool) -> bool:
+    """Whether an administrator still has to turn the second step on before the administration lets them in (F271 a):
+    only where the server keeps second steps (PostgreSQL) and ``two_step_for_admins`` is on."""
+    if store is None or not is_admin or not settings.two_step_for_admins:
+        return False
+    held = await store.get(user_id)
+    return held is None or not held.enabled

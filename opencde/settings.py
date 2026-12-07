@@ -411,6 +411,11 @@ class Settings(BaseSettings):
         SecretStr("memory://"),
         description="Where the counts live. Several server processes share a store such as redis://host:6379/0.",
     )
+    two_step_for_admins: bool = Field(
+        True,
+        description="An administrator reaches the administration pages and API only once the second step of the "
+        "sign-in is on for their account (PostgreSQL); until then the pages send them to their account page.",
+    )
     sign_in_throttle_enabled: bool = Field(True, description="Make a user name wait after repeated failed sign-ins.")
     sign_in_free_attempts: int = Field(5, ge=1, description="Failures in a row before the wait begins.")
     sign_in_delay_seconds: int = Field(30, ge=1, description="The first wait; each further failure doubles it.")

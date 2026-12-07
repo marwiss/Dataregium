@@ -130,7 +130,8 @@ Lösenord, token och hemligheter lagras bara som hashar, och token och sessioner
 går ut och städas av servern. Det som servern måste kunna läsa igen, en forges
 token och en tvåstegsnyckel, krypteras med serverns hemliga nyckel. Varje användare
 kan slå på tvåstegsinloggning under `/account`: inloggningen frågar då också efter
-en kod från en autentiseringsapp, och tio reservkoder ersätter en förlorad telefon. Servern lagrar konton, projektmedlemskap, ärenden,
+en kod från en autentiseringsapp, och tio reservkoder ersätter en förlorad telefon.
+En administratör når administrationen först när tvåstegsinloggningen är på. Servern lagrar konton, projektmedlemskap, ärenden,
 filer och versioner med vem som gjorde dem, och en granskningslogg; den som driver
 servern åt andra är personuppgiftsansvarig. En administratör tar bort ett konto
 under `/admin/users`. Sårbarheter rapporteras enligt [SECURITY.md](SECURITY.md).
