@@ -31,6 +31,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from opencde import audit, organisations
 from opencde.auth.dependencies import DocumentsPrincipal
+from opencde.bcf.binary import filename_from_content_disposition
 from opencde.deps import AuditLogDep, PostgresDep, SettingsDep, StorageDep, UsersDep, client_ip
 from opencde.documents.routes_containers import MAX_PAGE, ProjectId, _base, _database, _etag, _role
 from opencde.documents.routes_requirements import (
@@ -561,10 +562,9 @@ async def requirement_ids_put(
     audit_log: AuditLogDep,
     response: Response,
     if_match: Annotated[str | None, Header(alias="If-Match", max_length=100)] = None,
-    x_file_name: Annotated[str | None, Header(alias="X-File-Name", max_length=200)] = None,
 ) -> dict[str, Any]:
     """A manager of the organisation gives an ``ids`` requirement its IDS file, or replaces it, under If-Match with
-    the requirement's ETag: the body is the file (``application/xml``, at most 10 MiB) and ``X-File-Name`` its name.
+    the requirement's ETag: the body is the file (``application/xml``, at most 10 MiB), named in ``Content-Disposition``.
     The IFC files of the projects it reaches are checked again, and the revisions in wip are judged against the new
     file once they are; frozen ones keep their result. 400 for a requirement whose check is not ``ids`` and for a
     body that is no IDS file."""
@@ -573,7 +573,8 @@ async def requirement_ids_put(
     if current["check"]["kind"] != "ids":
         raise _invalid("only an ids requirement holds an IDS file", "check")
     data = await _ids_body(request)
-    name = (x_file_name or "").strip().replace("/", "_").replace("\\", "_")[:200] or f"{current['code']}.ids"
+    named = filename_from_content_disposition(request.headers.get("content-disposition"))
+    name = (named or "")[:200] or f"{current['code']}.ids"
     key = make_key("requirements", new_id(), "ids")
     storage.write_bytes(key, data)
     held = {

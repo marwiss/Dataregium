@@ -94,7 +94,11 @@ def test_an_oir_holds_its_ids_file_and_judges_the_projects_files(made: tuple[Tes
     assert client.get(url, headers=viewer).status_code == 404, "no file yet"
 
     etag = client.get(one, headers=owner).headers["ETag"]
-    put = {**owner, "Content-Type": "application/xml", "X-File-Name": "walls.ids"}
+    put = {
+        **owner,
+        "Content-Type": "application/xml",
+        "Content-Disposition": "attachment; filename=\"vaggar.ids\"; filename*=UTF-8''v%C3%A4ggar.ids",
+    }
     assert client.put(url, content=IDS, headers=put).status_code == 428
     assert client.put(url, content=IDS, headers={**put, "If-Match": '"stale"'}).status_code == 412
     assert client.put(url, content=IDS, headers={**viewer, "If-Match": etag}).status_code == 403
@@ -107,7 +111,7 @@ def test_an_oir_holds_its_ids_file_and_judges_the_projects_files(made: tuple[Tes
     assert done.status_code == 200, done.text
     sha256 = hashlib.sha256(IDS).hexdigest()
     held = done.json()["check"]["ids_file"]
-    assert (held["name"], held["sha256"], held["size"], held["url"]) == ("walls.ids", sha256, len(IDS), url)
+    assert (held["name"], held["sha256"], held["size"], held["url"]) == ("väggar.ids", sha256, len(IDS), url)
     assert "storage_key" not in held
 
     fetched = client.get(url, headers=viewer)
