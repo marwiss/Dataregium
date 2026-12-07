@@ -25,6 +25,7 @@ from opencde.auth.dependencies import TokensDep
 from opencde.deps import AuditLogDep, ProjectsDep, UsersDep
 from opencde.ids import is_uuid
 from opencde.store.accounts.sessions import WebSessionsDep
+from opencde.store.accounts.two_step import PostgresTwoStep, TwoStepDep
 from opencde.store.accounts.users import AccountError, User
 from opencde.store.protocols import ProjectStore, UserStore, WebSessionStore
 from opencde.ui.i18n import tr, tr_error
@@ -49,8 +50,10 @@ async def _user_page(
     sessions: WebSessionStore,
     error: str | None = None,
     status_code: int = 200,
+    second: PostgresTwoStep | None = None,
 ) -> Response:
     form = AdminForm(request, admin, "admin-user", user.id)
+    held = await second.get(user.id) if second is not None else None
     memberships = await users.memberships(user.id)
     member_of = {project_id for project_id, _, _ in memberships}
     return render(
@@ -67,6 +70,7 @@ async def _user_page(
             web_sessions=await sessions.live(user_id=user.id),
             form_token=form.token(),
             is_self=user.id == admin.user.id,
+            two_step_on=held is not None and held.enabled,
             error=error,
         ),
         status_code=status_code,
@@ -146,11 +150,12 @@ async def user_page(
     users: UsersDep,
     projects: ProjectsDep,
     sessions: WebSessionsDep,
+    second: TwoStepDep,
 ) -> Response:
     user = await users.get(user_id) if is_uuid(user_id) else None
     if user is None:
         raise not_found()
-    return await _user_page(request, admin, user, users, projects, sessions)
+    return await _user_page(request, admin, user, users, projects, sessions, second=second)
 
 
 @router.post("/{user_id}")
@@ -162,6 +167,7 @@ async def user_action(
     projects: ProjectsDep,
     tokens: TokensDep,
     audit_log: AuditLogDep,
+    second: TwoStepDep,
 ) -> Response:
     user = await users.get(user_id) if is_uuid(user_id) else None
     if user is None:
@@ -232,6 +238,13 @@ async def user_action(
                 back_text=tr(request, "admin.secret.back_user"),
             ),
         )
+
+    if action == "reset_two_step":
+        if not await password_confirmed(users, admin, data.get("confirm_password")):
+            return redirect_with_notice(page, "wrong_password")
+        if second is not None and await second.disable(user.id):
+            await form.record(audit_log, "user.reset_two_step", user_id=user.id)
+        return redirect_with_notice(page, "two_step_reset")
 
     if action == "revoke_sessions":
         await tokens.revoke_all_for_user(user.id)

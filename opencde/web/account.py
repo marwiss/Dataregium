@@ -1,8 +1,8 @@
 # This file was generated with the assistance of an AI coding tool.
 """``/account``: every signed-in user's own page.
 
-Change the password (the current one is required), see which applications
-hold a refresh token and revoke them, see and end browser sessions.
+Change the password (the current one is required), turn two-step sign-in on and off (F270 a), see which
+applications hold a refresh token and revoke them, see and end browser sessions.
 """
 
 from __future__ import annotations
@@ -14,10 +14,13 @@ from fastapi.responses import RedirectResponse, Response
 
 from opencde import audit
 from opencde.admin.access import NOTICES, SignedInDep, redirect_with_notice, text
+from opencde.auth import totp, two_step
 from opencde.auth.dependencies import TokensDep
 from opencde.auth.forms import FormTokenError
-from opencde.deps import AuditLogDep, UsersDep, client_ip
+from opencde.deps import AuditLogDep, SettingsDep, UsersDep, client_ip
+from opencde.settings import Settings
 from opencde.store.accounts.sessions import WebSessionsDep
+from opencde.store.accounts.two_step import PostgresTwoStep, TwoStepDep
 from opencde.store.accounts.users import AccountError
 from opencde.store.protocols import WebSessionStore
 from opencde.ui.i18n import tr, tr_error
@@ -49,9 +52,18 @@ async def _page(
     sessions: WebSessionStore,
     error: str | None = None,
     status_code: int = 200,
+    second: PostgresTwoStep | None = None,
+    two_step_setup: dict[str, str] | None = None,
+    two_step_codes: list[str] | None = None,
 ) -> Response:
     notice = request.query_params.get("notice")
     going_on = _going_on(request)
+    held = await second.get(web_user.user.id) if second is not None else None
+    state = (
+        None
+        if second is None
+        else {"enabled": held is not None and held.enabled, "recovery_left": held.recovery_left if held else 0}
+    )
     return render(
         request,
         "web/account.html",
@@ -69,16 +81,25 @@ async def _page(
             notice_kind="error" if notice in ("wrong_password", "form_expired", "invalid") else "success",
             must_change=web_user.user.must_change_password,
             error=error,
+            two_step=state,
+            two_step_setup=two_step_setup,
+            two_step_codes=two_step_codes,
         ),
         status_code=status_code,
+        headers=NO_STORE,  # a page may show the two-step key or the recovery codes, once
     )
+
+
+def _setup(secret: str, username: str, settings: Settings) -> dict[str, str]:
+    issuer = settings.public_url.split("://", 1)[-1].split("/", 1)[0] or "OpenCDE"
+    return {"grouped": totp.grouped(secret), "address": totp.address(secret, username, issuer)}
 
 
 @router.get("/account")
 async def account_page(
-    request: Request, web_user: SignedInDep, tokens: TokensDep, sessions: WebSessionsDep
+    request: Request, web_user: SignedInDep, tokens: TokensDep, sessions: WebSessionsDep, second: TwoStepDep
 ) -> Response:
-    return await _page(request, web_user, tokens, sessions)
+    return await _page(request, web_user, tokens, sessions, second=second)
 
 
 @router.post("/account")
@@ -89,6 +110,8 @@ async def account_action(
     tokens: TokensDep,
     sessions: WebSessionsDep,
     audit_log: AuditLogDep,
+    second: TwoStepDep,
+    settings: SettingsDep,
 ) -> Response:
     require_same_origin(request)
     data = await request.form()
@@ -121,6 +144,76 @@ async def account_action(
         if going_on != "/":
             return RedirectResponse(going_on, status_code=303, headers=NO_STORE)
         return redirect_with_notice("/account", "password_changed")
+
+    if action.startswith("two_step_"):
+        if second is None:
+            return _back_to_account(request, "invalid")
+        user_id = web_user.user.id
+        current, previous = two_step.keys(settings)
+
+        async def page(
+            setup: dict[str, str] | None = None,
+            codes: list[str] | None = None,
+            error: str | None = None,
+            status_code: int = 200,
+        ) -> Response:
+            return await _page(
+                request,
+                web_user,
+                tokens,
+                sessions,
+                error=error,
+                status_code=status_code,
+                second=second,
+                two_step_setup=setup,
+                two_step_codes=codes,
+            )
+
+        if action == "two_step_begin":
+            secret = totp.new_secret()
+            if not await second.begin(user_id, totp.seal(current, secret)):
+                return _back_to_account(request, "invalid")  # on already
+            await audit.record(audit_log, "account.two_step.begun", actor=user_id, ip=ip)
+            return await page(setup=_setup(secret, web_user.user.username, settings))
+
+        if action == "two_step_confirm":
+            held = await second.get(user_id)
+            if held is None or held.enabled:
+                return _back_to_account(request, "invalid")
+            try:
+                secret = totp.unseal(current, held.sealed, previous)
+            except totp.SealError:
+                return _back_to_account(request, "invalid")
+            step = totp.matching_step(secret, text(data, "setup_code", max_length=32))
+            if step is None:
+                return await page(
+                    setup=_setup(secret, web_user.user.username, settings),
+                    error=tr(request, "account.two_step.wrong_code"),
+                    status_code=400,
+                )
+            codes = totp.new_recovery_codes()
+            if not await second.enable(user_id, held.sealed, step, [totp.recovery_hash(code) for code in codes]):
+                return _back_to_account(request, "invalid")
+            await audit.record(audit_log, "account.two_step.enabled", actor=user_id, ip=ip)
+            return await page(codes=codes)
+
+        if action == "two_step_disable":
+            password, code = text(data, "off_password", max_length=256), text(data, "off_code", max_length=32)
+            held = await second.get(user_id)
+            proved = await users.authenticate(web_user.user.username, password) is not None
+            if (
+                held is None
+                or not held.enabled
+                or not proved
+                or not await two_step.passes(second, settings, user_id, code)
+            ):
+                await audit.record(audit_log, "account.two_step.failed", actor=user_id, ip=ip)
+                return _back_to_account(request, "wrong_password")
+            await second.disable(user_id)
+            await audit.record(audit_log, "account.two_step.disabled", actor=user_id, ip=ip)
+            return redirect_with_notice("/account", "two_step_off")
+
+        return _back_to_account(request, "invalid")
 
     if action == "revoke_app":
         await tokens.revoke_family(text(data, "family_id", max_length=64), user_id=web_user.user.id)

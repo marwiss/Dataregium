@@ -56,6 +56,8 @@ NOTICES = {
         "name_taken",
         "in_use",
         "file_refused",
+        "two_step_off",
+        "two_step_reset",
     )
 }
 

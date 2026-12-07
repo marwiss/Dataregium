@@ -43,6 +43,7 @@ def authorize(
     state: str = "state-123",
     decision: str = "allow",
     resource: str | None = None,
+    code: str = "",
 ) -> tuple[str | None, dict[str, list[str]], str]:
     """Run GET + POST on the authorization endpoint. Returns (code, redirect query, verifier)."""
     verifier = secrets.token_urlsafe(48)
@@ -64,7 +65,13 @@ def authorize(
     assert match, "sign-in form carries a form token"
     response = client.post(
         "/foundation/oauth2/auth",
-        data={"form_token": match.group(1), "username": username, "password": password, "decision": decision},
+        data={
+            "form_token": match.group(1),
+            "username": username,
+            "password": password,
+            "decision": decision,
+            **({"code": code} if code else {}),
+        },
         follow_redirects=False,
     )
     if response.status_code != 302:

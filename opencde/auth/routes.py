@@ -46,6 +46,7 @@ from opencde.ids import secrets_equal
 from opencde.logging import get_logger
 from opencde.ratelimit import RATE_EXCHANGE, limiter, registration_limit, sign_in_limit
 from opencde.store.accounts.sessions import WebSessionsDep, set_session_cookie
+from opencde.store.accounts.two_step import TwoStepDep
 from opencde.store.oauth2.clients import (
     LOCALHOST_REFUSED,
     MAX_DESCRIPTION,
@@ -220,9 +221,11 @@ async def authorize_submit(
     throttles: SignInThrottleDep,
     settings: SettingsDep,
     sessions: WebSessionsDep,
+    second: TwoStepDep,
     form_token: Annotated[str | None, Form()] = None,
     username: Annotated[str, Form(max_length=128)] = "",
     password: Annotated[str, Form(max_length=256)] = "",
+    code: Annotated[str, Form(max_length=32)] = "",
     decision: Annotated[str, Form(max_length=16)] = "allow",
 ) -> Response:
     try:
@@ -260,7 +263,7 @@ async def authorize_submit(
         )
 
     try:
-        user = await throttle.authenticate(users, throttles, settings, username, password)
+        user = await throttle.authenticate(users, throttles, settings, username, password, second, code)
     except throttle.SignInThrottled as exc:
         details = {"username": username[:128]}
         await audit.record(audit_log, "auth.sign_in.throttled", client_id=client.client_id, ip=ip, details=details)

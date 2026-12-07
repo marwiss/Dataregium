@@ -26,6 +26,11 @@ are in the commit history.
   overwrite. Everyone signed in to the web pages signs in again once after the update.
 - `OPENCDE_SECRET_KEY_PREVIOUS` rotates the secret key: the form tokens the old key signed still hold, and the forges'
   tokens it sealed open and are sealed again with the new key at their next push.
+- Two-step sign-in (TOTP, RFC 6238): each user turns it on under `/account` with an authenticator app and gets ten
+  recovery codes, shown once. The sign-in page and the OAuth2 authorization page then ask for a code as well; a code
+  is good once, and a wrong one counts as a failed sign-in. An administrator turns it off for a user who has lost
+  both. It needs the server's own data in PostgreSQL (migration 0032), and the key is kept encrypted with the
+  server's secret key.
 
 ## 0.6.0 — 2026-12-06
 

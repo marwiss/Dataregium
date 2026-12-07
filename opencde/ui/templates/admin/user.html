@@ -108,6 +108,16 @@
       {{ confirm_password("reset") }}
       {{ button(t("admin.user.reset"), "danger") }}
     </form>
+    {% if two_step_on is defined and two_step_on %}
+    <form method="post" action="/admin/users/{{ user.id }}" class="stack" data-confirm="{{ t('admin.user.two_step_confirm', user=user.username) }}">
+      <input type="hidden" name="form_token" value="{{ form_token }}">
+      <input type="hidden" name="action" value="reset_two_step">
+      <h3>{{ t("admin.user.two_step_reset") }}</h3>
+      <p class="muted">{{ t("admin.user.two_step_hint") }}</p>
+      {{ confirm_password("two-step") }}
+      {{ button(t("admin.user.two_step_reset"), "danger") }}
+    </form>
+    {% endif %}
     {% if not is_self %}
     <form method="post" action="/admin/users/{{ user.id }}" class="stack" data-confirm="{{ t('admin.user.delete_confirm', user=user.username) }}">
       <input type="hidden" name="form_token" value="{{ form_token }}">

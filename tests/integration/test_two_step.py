@@ -1,0 +1,168 @@
+# This file was generated with the assistance of an AI coding tool.
+"""Two-step sign-in (F270 a): a user turns it on from the account page with a code from the app and gets recovery
+codes once; then the browser's sign-in and the OAuth2 authorization page ask for a code, a code is good once, a
+recovery code once, a wrong code says no more than a wrong password, and turning it off needs both. An administrator
+turns it off for a user who has lost the app and the codes. PostgreSQL alone, where it is kept."""
+
+from __future__ import annotations
+
+import html
+import re
+import time
+from collections.abc import Iterator
+
+import pytest
+from fastapi.testclient import TestClient
+
+from opencde.auth import totp
+from opencde.main import create_app
+from opencde.settings import Settings
+from tests.integration.conftest_accounts import World, build_world
+from tests.integration.helpers import authorize
+from tests.integration.test_web_signin import form_token, web_sign_in
+
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.security,
+    pytest.mark.parametrize("store_kind", ["postgres"], indirect=True),
+]
+KEY = re.compile(r"<code>([A-Z2-7 ]{32,})</code>")
+RECOVERY = re.compile(r"<code>([a-z2-9]{5}-[a-z2-9]{5})</code>")
+
+
+@pytest.fixture
+def server(settings: Settings, clean_database: None) -> Iterator[tuple[TestClient, World]]:
+    world = build_world(settings)
+    with TestClient(create_app(settings, startup_wait_seconds=30)) as client:
+        yield client, world
+
+
+def _turn_on(client: TestClient, world: World, username: str) -> tuple[str, list[str]]:
+    client.cookies.clear()
+    web_sign_in(client, world, username)
+    page = client.get("/account")
+    assert "two_step_begin" in page.text
+    begun = client.post("/account", data={"form_token": form_token(page.text), "action": "two_step_begin"})
+    assert begun.status_code == 200 and begun.headers["cache-control"] == "no-store", begun.text[:300]
+    secret = KEY.search(begun.text).group(1).replace(" ", "")  # type: ignore[union-attr]
+    assert html.escape("otpauth://totp/") in begun.text or "otpauth://totp/" in begun.text
+    wrong = client.post(
+        "/account", data={"form_token": form_token(begun.text), "action": "two_step_confirm", "setup_code": "000000"}
+    )
+    assert wrong.status_code == 400 and secret in wrong.text.replace(" ", ""), "asked again, the key shown again"
+    step = totp.step_now()
+    done = client.post(
+        "/account",
+        data={
+            "form_token": form_token(wrong.text),
+            "action": "two_step_confirm",
+            "setup_code": totp.code_at(secret, step),
+        },
+    )
+    assert done.status_code == 200, done.text[:300]
+    codes = RECOVERY.findall(done.text)
+    assert len(codes) == totp.RECOVERY_CODES
+    assert secret not in client.get("/account").text.replace(" ", ""), "the key is never shown again"
+    client.cookies.clear()
+    return secret, codes
+
+
+def _sign_in(client: TestClient, world: World, username: str, code: str = "") -> int:
+    client.cookies.clear()
+    page = client.get("/signin")
+    data = {"form_token": form_token(page.text), "username": username, "password": world.password}
+    if code:
+        data["code"] = code
+    return client.post("/signin", data=data, follow_redirects=False).status_code
+
+
+def _fresh_code(secret: str, used: list[int]) -> str:
+    """A code of a later step than the last one used (``used[0]``), waiting for the next step when it must."""
+    for _ in range(80):
+        step = totp.step_now()
+        if step > used[0]:
+            used[0] = step
+            return totp.code_at(secret, step)
+        time.sleep(0.5)
+    raise AssertionError("no new step came")
+
+
+def test_two_step_on_asks_every_sign_in_for_a_code_good_once(server: tuple[TestClient, World]) -> None:
+    client, world = server
+    assert _sign_in(client, world, "editor") == 302, "off: as before"
+    secret, codes = _turn_on(client, world, "editor")
+    used = [totp.step_now()]  # turning it on used this step
+
+    assert _sign_in(client, world, "editor") == 200, "no code, no sign-in"
+    assert _sign_in(client, world, "editor", "123456") == 200
+    code = _fresh_code(secret, used)
+    assert _sign_in(client, world, "editor", code) == 302
+    assert _sign_in(client, world, "editor", code) == 200, "the same code is not good twice"
+    assert _sign_in(client, world, "editor", codes[0]) == 302, "a recovery code"
+    assert _sign_in(client, world, "editor", codes[0]) == 200, "once"
+    assert _sign_in(client, world, "viewer") == 302, "another user's sign-in is as before"
+
+    refused, _query, _verifier = authorize(
+        client,
+        client_id=world.public_client_id,
+        redirect_uri=world.redirect,
+        username="editor",
+        password=world.password,
+    )
+    assert refused is None, "the OAuth2 page asks for the code too"
+    granted, _query, _verifier = authorize(
+        client,
+        client_id=world.public_client_id,
+        redirect_uri=world.redirect,
+        username="editor",
+        password=world.password,
+        code=_fresh_code(secret, used),
+    )
+    assert granted is not None
+
+    web_sign_in_with = _fresh_code(secret, used)
+    assert _sign_in(client, world, "editor", web_sign_in_with) == 302
+    page = client.get("/account")
+    assert "two_step_disable" in page.text and "9 recovery codes are left" in page.text
+    token = form_token(page.text)
+    kept = client.post(
+        "/account",
+        data={"form_token": token, "action": "two_step_disable", "off_password": world.password, "off_code": "000000"},
+        follow_redirects=False,
+    )
+    assert kept.status_code == 303 and "wrong_password" in kept.headers["location"], "a wrong code keeps it on"
+    off = client.post(
+        "/account",
+        data={
+            "form_token": token,
+            "action": "two_step_disable",
+            "off_password": world.password,
+            "off_code": _fresh_code(secret, used),
+        },
+        follow_redirects=False,
+    )
+    assert off.status_code == 303 and "two_step_off" in off.headers["location"]
+    assert _sign_in(client, world, "editor") == 302, "off again: as before"
+
+
+def test_an_administrator_turns_it_off_for_a_user_who_lost_the_app(server: tuple[TestClient, World]) -> None:
+    client, world = server
+    _turn_on(client, world, "editor")
+    web_sign_in(client, world, "admin")
+    user_id = world.users["editor"]
+    page = client.get(f"/admin/users/{user_id}")
+    assert "reset_two_step" in page.text
+    token = form_token(page.text)
+    wrong = client.post(
+        f"/admin/users/{user_id}",
+        data={"form_token": token, "action": "reset_two_step", "confirm_password": "not it"},
+        follow_redirects=False,
+    )
+    assert "wrong_password" in wrong.headers["location"], "the administrator's own password first"
+    reset = client.post(
+        f"/admin/users/{user_id}",
+        data={"form_token": token, "action": "reset_two_step", "confirm_password": world.password},
+        follow_redirects=False,
+    )
+    assert reset.status_code == 303 and "two_step_reset" in reset.headers["location"]
+    assert _sign_in(client, world, "editor") == 302

@@ -12,8 +12,10 @@ what keeps that a nuisance rather than a lockout, and nothing here ever disables
 
 from __future__ import annotations
 
+from opencde.auth import two_step
 from opencde.ids import hash_secret
 from opencde.settings import Settings
+from opencde.store.accounts.two_step import PostgresTwoStep
 from opencde.store.accounts.users import User
 from opencde.store.protocols import SignInThrottleStore, UserStore
 from opencde.timeutil import later_iso, now_iso, parse_iso
@@ -64,15 +66,22 @@ async def forget(throttles: SignInThrottleStore, username: str) -> None:
 
 
 async def authenticate(
-    users: UserStore, throttles: SignInThrottleStore, settings: Settings, username: str, password: str
+    users: UserStore,
+    throttles: SignInThrottleStore,
+    settings: Settings,
+    username: str,
+    password: str,
+    second: PostgresTwoStep | None = None,
+    code: str = "",
 ) -> User | None:
-    """``users.authenticate`` behind the wait. Raises :class:`SignInThrottled` without looking at the password."""
+    """``users.authenticate`` and the second step (F270 a) behind the wait; a wrong code counts as a failure, and the
+    answer does not say which was wrong. Raises :class:`SignInThrottled` without looking at the password."""
     if not settings.sign_in_throttle_enabled:
-        return await users.authenticate(username, password)
+        return await _both(users, settings, username, password, second, code)
     seconds = await wait_seconds(throttles, username)
     if seconds:
         raise SignInThrottled(seconds)
-    user = await users.authenticate(username, password)
+    user = await _both(users, settings, username, password, second, code)
     if user is None:
         await record_failure(throttles, username, settings)
     else:
@@ -81,3 +90,12 @@ async def authenticate(
 
 
 __all__ = ["SignInThrottled", "authenticate", "delay_after", "forget", "record_failure", "wait_seconds"]
+
+
+async def _both(
+    users: UserStore, settings: Settings, username: str, password: str, second: PostgresTwoStep | None, code: str
+) -> User | None:
+    user = await users.authenticate(username, password)
+    if user is None or not await two_step.passes(second, settings, user.id, code):
+        return None
+    return user

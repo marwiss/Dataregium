@@ -21,6 +21,7 @@ from opencde.auth.forms import FormTokenError
 from opencde.deps import AuditLogDep, SettingsDep, SignInThrottleDep, UsersDep, client_ip
 from opencde.ratelimit import limiter, sign_in_limit
 from opencde.store.accounts.sessions import WebSessionsDep, clear_session_cookie, cookie_name, set_session_cookie
+from opencde.store.accounts.two_step import TwoStepDep
 from opencde.ui.i18n import tr
 from opencde.ui.templating import render
 from opencde.web.dependencies import (
@@ -61,9 +62,11 @@ async def signin_submit(
     audit_log: AuditLogDep,
     throttles: SignInThrottleDep,
     settings: SettingsDep,
+    second: TwoStepDep,
     form_token: Annotated[str | None, Form()] = None,
     username: Annotated[str, Form(max_length=128)] = "",
     password: Annotated[str, Form(max_length=256)] = "",
+    code: Annotated[str, Form(max_length=32)] = "",
 ) -> Response:
     require_same_origin(request)
     try:
@@ -74,7 +77,7 @@ async def signin_submit(
     ip = client_ip(request)
 
     try:
-        user = await throttle.authenticate(users, throttles, settings, username, password)
+        user = await throttle.authenticate(users, throttles, settings, username, password, second, code)
     except throttle.SignInThrottled as exc:
         await audit.record(audit_log, "web.sign_in.throttled", ip=ip, details={"username": username[:128]})
         error = tr(request, "signin.error.throttled", seconds=exc.seconds)

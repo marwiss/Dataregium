@@ -33,6 +33,45 @@
 </section>
 
 <section class="card">
+  <h2>{{ t("account.two_step") }}</h2>
+  {% if two_step is not defined or two_step is none %}
+  <p class="muted">{{ t("account.two_step.unavailable") }}</p>
+  {% elif two_step_codes is defined and two_step_codes %}
+  {{ alert("success", t("account.two_step.enabled")) }}
+  <p>{{ t("account.two_step.recovery_lead") }}</p>
+  <ul class="stack">{% for code in two_step_codes %}<li><code>{{ code }}</code></li>{% endfor %}</ul>
+  {% elif two_step.enabled %}
+  <p>{{ t("account.two_step.on", left=two_step.recovery_left) }}</p>
+  <form method="post" action="/account" class="stack">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <input type="hidden" name="action" value="two_step_disable">
+    {{ field("off_password", t("account.current_password"), type="password", autocomplete="current-password", required=true, maxlength=256) }}
+    {{ field("off_code", t("signin.code"), autocomplete="one-time-code", required=true, maxlength=32) }}
+    <div class="cluster">{{ button(t("account.two_step.disable"), "danger") }}</div>
+  </form>
+  {% elif two_step_setup is defined and two_step_setup %}
+  <p>{{ t("account.two_step.setup_lead") }}</p>
+  <dl class="facts">
+    <dt>{{ t("account.two_step.key") }}</dt><dd><code>{{ two_step_setup.grouped }}</code></dd>
+    <dt>{{ t("account.two_step.address") }}</dt><dd><code>{{ two_step_setup.address }}</code></dd>
+  </dl>
+  <form method="post" action="/account" class="stack">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <input type="hidden" name="action" value="two_step_confirm">
+    {{ field("setup_code", t("signin.code"), autocomplete="one-time-code", required=true, maxlength=32, hint=t("account.two_step.confirm_hint")) }}
+    <div class="cluster">{{ button(t("account.two_step.confirm")) }}</div>
+  </form>
+  {% else %}
+  <p>{{ t("account.two_step.off") }}</p>
+  <form method="post" action="/account" class="cluster">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <input type="hidden" name="action" value="two_step_begin">
+    {{ button(t("account.two_step.begin"), "secondary") }}
+  </form>
+  {% endif %}
+</section>
+
+<section class="card">
   <h2>{{ t("account.apps") }}</h2>
   {% if apps %}
   <div class="table-wrap">

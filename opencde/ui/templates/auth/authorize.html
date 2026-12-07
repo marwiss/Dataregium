@@ -16,6 +16,7 @@
     <input type="hidden" name="form_token" value="{{ form_token }}">
     {{ field("username", t("common.username"), autocomplete="username", required=true, autofocus=true, maxlength=128) }}
     {{ field("password", t("common.password"), type="password", autocomplete="current-password", required=true, maxlength=256) }}
+    {{ field("code", t("signin.code"), autocomplete="one-time-code", maxlength=32, hint=t("signin.code_hint")) }}
 
     <div class="consent">
       <h2 class="consent__title">{{ t("consent.will") }}</h2>
