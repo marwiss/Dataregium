@@ -3,7 +3,11 @@ name: Release
 # A tag v* builds the multi-arch image, scans it, publishes it to GHCR with an
 # SBOM, and creates a GitHub release carrying the SBOM and the scan report.
 # The image with buildingSMART's rules, tagged -gherkin, is built, scanned and
-# published the same way; both are scanned before either is published.
+# published the same way; both are scanned before either is published. The
+# digests published are read back from GHCR and must be those the build made,
+# and release.json beside them gives those who run the server the release's
+# facts beside the release before it: the migrations, the settings, the routes
+# and whether going back needs the backup (.github/release/).
 
 on:
   push:
@@ -27,6 +31,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0  # the tags, to find the release before this one
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
@@ -119,6 +124,7 @@ jobs:
           severity: HIGH,CRITICAL
 
       - name: Publish multi-arch image
+        id: publish
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -135,6 +141,7 @@ jobs:
           # zlib1g's CVE-2026-76844 and CVE-2026-85091 in the first build of 2.0.0. The builder stage stays cached.
           no-cache-filters: runtime
       - name: Publish multi-arch image with buildingSMART's rules
+        id: publish-gherkin
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -154,13 +161,44 @@ jobs:
           # zlib1g's CVE-2026-76844 and CVE-2026-85091 in the first build of 2.0.0. The builder stage stays cached.
           no-cache-filters: runtime
 
+      # What GHCR holds under the release's tags must be what the build pushed (Servern's point 5).
+      - name: Check the published digests
+        env:
+          TAG: ${{ github.ref_name }}
+          DIGEST: ${{ steps.publish.outputs.digest }}
+          GHERKIN_DIGEST: ${{ steps.publish-gherkin.outputs.digest }}
+        run: |
+          version="${TAG#v}"
+          for pair in "$version=$DIGEST" "$version-gherkin=$GHERKIN_DIGEST"; do
+            name="${pair%%=*}"; wanted="${pair#*=}"
+            found=$(docker buildx imagetools inspect "$IMAGE:$name" --format '{{json .Manifest}}' | python3 -c 'import json, sys; print(json.load(sys.stdin)["digest"])')
+            test "$found" = "$wanted" || { echo "$IMAGE:$name is $found, the build pushed $wanted"; exit 1; }
+            echo "$IMAGE:$name $found"
+          done
+      - name: The facts of this release and the one before
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          previous=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' "$TAG^")
+          echo "PREVIOUS_TAG=$previous" >> "$GITHUB_ENV"
+          for pair in "now=$IMAGE:scan" "before=$IMAGE:${previous#v}"; do
+            docker run --rm --network none --entrypoint python -v "$PWD/.github/release:/release:ro" "${pair#*=}" /release/facts.py > "facts-${pair%%=*}.json"
+          done
+
       # The runner's own gh CLI creates the release (zizmor: no third-party action needed for this), with the notes
-      # of the release's section of CHANGELOG.md (F86 a); a tag without one is refused rather than released bare.
-      - name: GitHub release with SBOM and scan report
+      # of the release's section of CHANGELOG.md (F86 a) and the paragraph on going back; a tag without a section is
+      # refused rather than released bare.
+      - name: GitHub release with release.json, SBOM and scan report
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+          COMMIT: ${{ github.sha }}
+          DIGEST: ${{ steps.publish.outputs.digest }}
+          GHERKIN_DIGEST: ${{ steps.publish-gherkin.outputs.digest }}
         run: |
           awk -v version="${TAG#v}" '$0 ~ "^## " version " " { found = 1; next } found && /^## / { exit } found' CHANGELOG.md > notes.md
           test -s notes.md || { echo "CHANGELOG.md has no section for $TAG"; exit 1; }
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --notes-file notes.md sbom.spdx.json trivy.sarif
+          python3 .github/release/manifest.py --current facts-now.json --previous facts-before.json \
+            --tag "$TAG" --previous-tag "$PREVIOUS_TAG" --commit "$COMMIT" --image "$IMAGE" \
+            --digest "$DIGEST" --gherkin-digest "$GHERKIN_DIGEST" --out release.json --notes notes.md
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --notes-file notes.md release.json sbom.spdx.json trivy.sarif

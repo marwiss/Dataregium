@@ -7,6 +7,23 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
+## Unreleased
+
+- Updating is easier for those who run the server:
+  - Each GitHub release carries `release.json`, and its notes end with a paragraph on going back. `release.json`
+    holds the tag, the commit and the images' digests, which are read back from GHCR and must match the build. It
+    also holds the migrations before and after, the settings added, removed or given another default, the routes
+    added and removed, and whether the release before can read the database afterwards.
+  - `opencde upgrade-check`, run in the new image before the restart, changes nothing. It runs the doctor's checks
+    for what the process serves and names the migrations the release will apply. It also says whether going back then
+    needs the backup, and whether the process writes the stored files or only reads them. It exits 1 when the upgrade
+    is not safe.
+  - In compose.prod.yaml a service `migrate` runs `opencde migrate` before the new server starts, so only the `api`
+    container is swapped. The servers start with `OPENCDE_MIGRATE_AT_START=false` and refuse a database that lacks a
+    migration.
+  - The compose overlays set each service's `OPENCDE_ROLES`, so `opencde doctor` in a container checks what that
+    service serves. In `geo` that means reading `/data`, which is mounted read-only.
+
 ## 0.7.2 — 2026-12-20
 
 - A proposed IFC file may go as a STEP patch, the lines that differ from its base version's bytes (F282 a): a topic's

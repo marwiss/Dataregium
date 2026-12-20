@@ -186,6 +186,7 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Path", "f
 "client/opencde_client/__main__.py" = ["T20"]     # so does the client's command line
 "docs/examples/**" = ["T20"]                      # examples print their results
 "tests/security/zap/*.py" = ["T20"]                           # they hand their results to the job through standard output
+".github/release/*.py" = ["T20"]                              # facts.py hands the image's facts to the job the same way
 "opencde/mcp/write_tools.py" = ["RUF001"]          # Dataspatium's lines, as written (× and –)
 "tests/unit/test_mcp_{write_tools,change_sets}.py" = ["RUF001"]  # and what they answer
 
