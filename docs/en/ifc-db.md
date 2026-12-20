@@ -792,6 +792,25 @@ are not those `base.sha256` names, `422 invalid_patch` with `field` (such as
 the whole file. The capabilities give the type, form and schema as
 `ifc_changes.patch_snippet_type`, `patch_form` and `patch_schema`.
 
+A new version of an IFC document can go as the same patch, without a topic
+(F284 a). The client starts an upload as the Documents API has it, with the
+document's `document_id` for the file, and instead of asking for the
+instructions it sends the patch as JSON to
+`POST /documents/1.0/upload-sessions/{session_id}/patches/{session_file_id}`,
+where `session_id` is the segment of `upload_documents_url` before
+`/instructions` and `session_file_id` the one it named. The patch's base is a
+version of that document, and the version the file names as
+`base_version_index`, where it names one; the base's SHA-256 is the version's
+`sha256` metadata entry. The server applies the patch and completes the file as
+an upload built on that version: the ids moved, the merge with the versions
+since and the checks are those of an upload, `412 version_conflict` included,
+and the answer is the completion's, the new version, with any keep-alive
+whitespace before it. The patch's `provenance` becomes the version's `ai_model`
+and `tool_call` metadata. After `409 base_changed`, `422 invalid_patch`,
+`422 patch_mismatch` or `413` the file is as it was, and the client asks for the
+instructions and uploads the whole file in the same session. The capabilities
+give the address as `ifc_changes.version_patch_url`.
+
 A `manager` approves a clean trial with `POST …/ifc-proposal/approve`: the
 applied file becomes the next version of the base document, with
 `base_version_index`, `change_set_id` (the topic's guid), `proposed_by` and

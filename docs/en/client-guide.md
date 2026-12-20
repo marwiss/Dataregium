@@ -380,7 +380,8 @@ upload that did not merge is kept a day as a commit of its own: the 412 gives it
 as `conflict_commit` with `conflict_expires_at`, for the client to compare it
 with the latest version before it uploads again.
 
-A completion (`POST …/upload-sessions/{id}/files/{n}/complete`) that takes more than 15 seconds, as a large file or a
+A completion (`POST …/upload-sessions/{id}/files/{n}/complete`, or a new version sent as a STEP patch to
+`POST …/upload-sessions/{id}/patches/{session_file_id}`, an extension described in [ifc-db.md](ifc-db.md)) that takes more than 15 seconds, as a large file or a
 merge may, answers `200` at once and keeps the connection open with spaces, one a second, before the JSON; a JSON
 parser skips them. A refusal then comes after the spaces as the error body, with the status already sent: the body's
 `code` decides (`version_conflict` is the 412 above, `ifc_validation_failed` the 422 of a project that refuses uploads

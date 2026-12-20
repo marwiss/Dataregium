@@ -800,6 +800,24 @@ när patchen inte har sin form eller inte passar sin bas, och
 filen. Förmågorna ger typen, formen och schemat som
 `ifc_changes.patch_snippet_type`, `patch_form` och `patch_schema`.
 
+En ny version av ett IFC-dokument kan gå som samma patch, utan ärende
+(F284 a). Klienten börjar en uppladdning som Documents API beskriver den, med
+dokumentets `document_id` för filen, och i stället för att be om
+instruktionerna skickar den patchen som JSON till
+`POST /documents/1.0/upload-sessions/{session_id}/patches/{session_file_id}`,
+där `session_id` är ledet i `upload_documents_url` före `/instructions` och
+`session_file_id` det den angav. Patchens bas är en version av det dokumentet,
+och den version filen anger som `base_version_index`, där den anger någon;
+basens SHA-256 är versionens metadatapost `sha256`. Servern tillämpar patchen
+och slutför filen som en uppladdning byggd på den versionen: de flyttade id:na,
+sammanfogningen med versionerna sedan dess och kontrollerna är en uppladdnings,
+`412 version_conflict` inräknad, och svaret är slutförandets, den nya
+versionen, med eventuella mellanslag för att hålla förbindelsen före. Patchens
+`provenance` blir versionens metadata `ai_model` och `tool_call`. Efter
+`409 base_changed`, `422 invalid_patch`, `422 patch_mismatch` eller `413` är
+filen som förut, och klienten ber om instruktionerna och laddar upp hela filen
+i samma session. Förmågorna ger adressen som `ifc_changes.version_patch_url`.
+
 En `manager` godkänner en ren prövning med `POST …/ifc-proposal/approve`:
 den tillämpade filen blir basdokumentets nästa version, med
 `base_version_index`, `change_set_id` (ärendets guid), `proposed_by` och

@@ -24,21 +24,17 @@ from opencde.bcf.schemas import (
 )
 from opencde.bcf.topic_access import TopicCtx
 from opencde.deps import PostgresDep, SettingsDep, StorageDep
-from opencde.documents import patch as step_patch
-from opencde.documents import type_libraries
+from opencde.documents import patching, type_libraries
 from opencde.documents.changes import FILE_SNIPPET_TYPE, MAX_CHANGE_SET_BYTES, SNIPPET_TYPE, problems
 from opencde.documents.patch import PATCH_SNIPPET_TYPE
+from opencde.documents.patching import MAX_PROVENANCE
 from opencde.documents.step import is_step
-from opencde.errors import (
-    CODE_BASE_CHANGED,
-    CODE_INVALID_PATCH,
-    CODE_PATCH_MISMATCH,
-    CODE_VALIDATION,
-    ApiError,
-)
+from opencde.errors import CODE_VALIDATION, ApiError
 from opencde.ids import is_uuid, new_id, normalize_guid
 from opencde.ifcgraph.service import IfcGraphDep
 from opencde.ratelimit import RATE_UPLOAD, limiter
+from opencde.repos.deps import GitDep
+from opencde.repos.git import Git
 from opencde.repos.writer import clean
 from opencde.storage import LocalStorage, make_key, snippet_key
 from opencde.store.bcf.topic_links import LinksDep
@@ -47,7 +43,6 @@ from opencde.store.documents.versions import DocumentsDep
 router = APIRouter(prefix="/projects/{project_id}/topics/{topic_id}", tags=["BCF API"])
 
 ReferenceId = Annotated[str, Path(alias="reference_id", max_length=64)]
-MAX_PROVENANCE = 200  # an AI model's name or a tool call's, as the change set's provenance holds them
 
 
 # -- BIM snippet (3.2.6, 3.2.7) -----------------------------------------------------------------
@@ -73,6 +68,7 @@ async def snippet_put(
     ifcgraph: IfcGraphDep,
     documents: DocumentsDep,
     postgres: PostgresDep,
+    git: GitDep,
     base_document_id: Annotated[str | None, Query(max_length=64)] = None,
     base_version_index: Annotated[int | None, Query(ge=1, le=1_000_000_000)] = None,
     ai_model: Annotated[str | None, Query(max_length=MAX_PROVENANCE)] = None,
@@ -107,7 +103,7 @@ async def snippet_put(
     patched: tuple[dict[str, Any], str, dict[str, str]] | None = None
     if kind == PATCH_SNIPPET_TYPE:
         try:
-            patched = await _patched(documents, storage, topic, received, settings.max_upload_bytes)
+            patched = await _patched(documents, storage, git, topic, received, settings.max_upload_bytes)
         except BaseException:
             storage.delete(received)
             raise
@@ -194,70 +190,16 @@ async def snippet_put(
 
 
 async def _patched(
-    documents: Any, storage: LocalStorage, topic: TopicCtx, received: str, max_bytes: int
+    documents: Any, storage: LocalStorage, git: Git | None, topic: TopicCtx, received: str, max_bytes: int
 ) -> tuple[dict[str, Any], str, dict[str, str]]:
     """The file a STEP patch makes of its base (F282 a), kept under the server's own key: its base, that key and the
     provenance the patch names. Raises the answer the client gets where it makes none."""
-    raw = await anyio.to_thread.run_sync(_read_bytes, storage, received)
-    try:
-        patch = await anyio.to_thread.run_sync(step_patch.read, raw)
-    except step_patch.PatchRefused as refused:
-        raise _refused(refused) from None
-    del raw
-    record = await documents.version(
-        user_id=topic.user_id,
-        document_id=normalize_guid(patch.base.document_id),
-        version_index=patch.base.version_index,
-    )
-    if record is None or record.project_id != topic.project_id or not is_step(record.file_name):
-        raise HTTPException(400, "The base is not a version of an IFC document of this project")
+    patch = await patching.read_received(storage, received)
+    record = await patching.base_of(documents, topic.user_id, patch, topic.project_id)
     result = make_key("proposals", new_id(), "ifc")
-    try:
-        await anyio.to_thread.run_sync(_apply_patch, storage, record.storage_key, patch, result, max_bytes)
-    except step_patch.BaseChanged:
-        raise ApiError(409, "The base version's bytes are not those the patch names", code=CODE_BASE_CHANGED) from None
-    except step_patch.PatchRefused as refused:
-        raise _refused(refused) from None
-    except step_patch.Mismatch:
-        raise ApiError(
-            422, "The patch makes another file than the one it names: send the whole file", code=CODE_PATCH_MISMATCH
-        ) from None
-    except step_patch.TooLarge:
-        raise HTTPException(413, f"The patched file exceeds {max_bytes} bytes") from None
-    provenance = {
-        name: clean(value, MAX_PROVENANCE)
-        for name, value in (
-            ("ai_model", patch.provenance.ai_model if patch.provenance else None),
-            ("tool_call", patch.provenance.tool_call if patch.provenance else None),
-        )
-        if value and clean(value, MAX_PROVENANCE)
-    }
-    return {"document_id": record.document_id, "version_index": record.version_index}, result, provenance
-
-
-def _refused(refused: step_patch.PatchRefused) -> ApiError:
-    return ApiError(
-        422,
-        f"The snippet is not a STEP patch its base takes: {refused}",
-        code=CODE_INVALID_PATCH,
-        details={"field": refused.field} if refused.field else None,
-    )
-
-
-def _read_bytes(storage: LocalStorage, key: str) -> bytes:
-    with storage.open_read(key) as handle:
-        return handle.read()
-
-
-def _apply_patch(storage: LocalStorage, base_key: str, patch: step_patch.IfcPatch, key: str, max_bytes: int) -> None:
-    base = _read_bytes(storage, base_key)
-    target = storage.path(key)
-    try:
-        with target.open("wb") as out:
-            step_patch.apply(base, patch, out, max_bytes)
-    except BaseException:
-        target.unlink(missing_ok=True)
-        raise
+    await patching.apply_to(storage, git, record, patch, result, max_bytes)
+    base = {"document_id": record.document_id, "version_index": record.version_index}
+    return base, result, patching.provenance(patch)
 
 
 async def _file_base(

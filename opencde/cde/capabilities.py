@@ -254,6 +254,7 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                     "patch_form": PATCH_FORM,
                     "patch_schema": PATCH_SCHEMA_PATH,
                     "max_patch_lines": MAX_PATCH_LINES,
+                    "version_patch_url": "/documents/1.0/upload-sessions/{session_id}/patches/{session_file_id}",
                     "max_changes": MAX_CHANGES,
                     "tried": settings.bim_on,
                     "proposal_url": "/bcf/3.0/projects/{project_id}/topics/{topic_guid}/ifc-proposal",

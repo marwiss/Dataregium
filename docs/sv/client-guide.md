@@ -389,7 +389,8 @@ eftersom servern aldrig behåller en sammanfogning som kan tömma en sådan. Ett
 en egen commit: 412 ger den som `conflict_commit` med `conflict_expires_at`, så
 att klienten kan jämföra den med den senaste versionen innan den laddar upp igen.
 
-En slutförd uppladdning (`POST …/upload-sessions/{id}/files/{n}/complete`) som tar mer än 15 sekunder, som en stor fil
+En slutförd uppladdning (`POST …/upload-sessions/{id}/files/{n}/complete`, eller en ny version skickad som STEP-patch
+till `POST …/upload-sessions/{id}/patches/{session_file_id}`, ett tillägg som beskrivs i [ifc-db.md](ifc-db.md)) som tar mer än 15 sekunder, som en stor fil
 eller en sammanfogning kan, svarar `200` direkt och håller förbindelsen öppen med mellanslag, ett i sekunden, före
 JSON-svaret; en JSON-läsare hoppar över dem. En vägran kommer då efter mellanslagen som felkroppen, med statusen redan
 skickad: kroppens `code` avgör (`version_conflict` är 412 ovan, `ifc_validation_failed` 422 i ett projekt som vägrar

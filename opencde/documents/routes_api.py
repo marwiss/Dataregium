@@ -10,6 +10,8 @@ are fixed here and handed to clients inside the responses, never guessed:
   ``…/cancel``.
 * ``POST /select-documents`` → ``select_documents_url`` (browser), later
   ``selected_documents_url`` = ``GET /selection-sessions/{id}/documents``.
+* ``POST /upload-sessions/{id}/patches/{session_file_id}``: a new version of an IFC document as a STEP patch on one
+  of its versions, in place of the instructions, the parts and the completion (an extension, F284 a).
 * ``GET /documents/{id}/versions[/{index}[/metadata|/download]]`` and
   ``POST /document-versions`` with ``ETag``/``If-None-Match``.
 """
@@ -22,7 +24,7 @@ import json
 import pathlib
 import shutil
 import tempfile
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Coroutine
 from typing import Annotated, Any
 
 import anyio
@@ -34,9 +36,10 @@ from opencde.accounts.roles import may_upload
 from opencde.auth.dependencies import DocumentsPrincipal
 from opencde.bcf.binary import file_response, receive_upload
 from opencde.deps import AuditLogDep, ClientsDep, ProjectsDep, SettingsDep, StorageDep, UsersDep, client_ip
-from opencde.documents import three_way
+from opencde.documents import patching, three_way
 from opencde.documents.assembly import AssemblyError, assemble
 from opencde.documents.links import api_base, part_ranges, precheck_url, publication_url, validation_report_url
+from opencde.documents.schemas import MAX_ID as MAX_SESSION_FILE_ID
 from opencde.documents.schemas import (
     DocumentDiscoverySessionInitialization,
     DocumentMetadata,
@@ -97,6 +100,7 @@ PartId = Annotated[str, Path(alias="part_id", max_length=64)]
 DocumentId = Annotated[str, Path(alias="document_id", max_length=64)]
 VersionIndex = Annotated[int, Path(alias="version_index", ge=1, le=1_000_000_000)]
 FileIndex = Annotated[int, Path(alias="file_index", ge=0, le=1000)]
+SessionFileId = Annotated[str, Path(alias="session_file_id", min_length=1, max_length=MAX_SESSION_FILE_ID)]
 
 KEEPALIVE_AFTER_SECONDS = 15.0
 KEEPALIVE_INTERVAL_SECONDS = 1.0
@@ -585,6 +589,11 @@ async def _complete(
             )
             + _renumbered(protection)
             + merge_entries
+            + [
+                DocumentMetadataEntry(name=name, value=[str(item[name])], data_type="string")
+                for name in ("ai_model", "tool_call")
+                if item.get(name)
+            ]
             + (
                 [
                     DocumentMetadataEntry(
@@ -685,7 +694,7 @@ async def upload_completion(
         raise HTTPException(400, "This file is not being uploaded")
     await _may_upload(users, principal.user_id, session.project_id or item.get("project_id"))
 
-    task = asyncio.ensure_future(
+    return await _answered(
         _complete(
             session,
             file_index,
@@ -698,6 +707,12 @@ async def upload_completion(
             git=git,
         )
     )
+
+
+async def _answered(completion: Coroutine[Any, Any, DocumentVersion]) -> Response:
+    """The new version's answer; after a few seconds it starts with whitespace to keep the connection alive and ends
+    with the JSON, the error's body included (a JSON parser skips leading whitespace)."""
+    task = asyncio.ensure_future(completion)
     done, _ = await asyncio.wait({task}, timeout=KEEPALIVE_AFTER_SECONDS)
     if done:
         return JSONResponse(task.result().model_dump(exclude_none=True))
@@ -741,6 +756,102 @@ async def upload_cancellation(
         files[file_index]["state"] = FILE_CANCELLED
     await sessions.update(session.id, files=files)
     return Response(status_code=204)
+
+
+@router.post(
+    "/upload-sessions/{session_id}/patches/{session_file_id}",
+    summary="Upload a new version of an IFC document as a STEP patch on one of its versions (extension)",
+    response_model=DocumentVersion,
+    response_model_exclude_none=True,
+)
+@limiter.limit(RATE_UPLOAD)
+async def upload_patch(
+    request: Request,
+    principal: DocumentsPrincipal,
+    session_id: SessionId,
+    session_file_id: SessionFileId,
+    sessions: UploadSessionsDep,
+    documents: DocumentsDep,
+    projects: ProjectsDep,
+    users: UsersDep,
+    storage: StorageDep,
+    settings: SettingsDep,
+    ifcgraph: IfcGraphDep,
+    git: GitDep,
+) -> Response:
+    """The body is a `DataregiumIfcPatch` (`GET /documents/1.0/ifc-patch/schema`) on a version of the document the
+    session's file names, in place of the instructions, the parts and the completion (F284 a). The server applies it
+    to that version's bytes and completes the file as an upload built on that version: the answer is the completion's.
+
+    409 `base_changed`, 422 `invalid_patch` with `field`, 422 `patch_mismatch` and 413 leave the file as it was: the
+    client then asks for the instructions and uploads the whole file in the same session.
+    """
+    session = await _own_upload_session(sessions, session_id, principal)
+    if session.state == STATE_NEW:
+        raise HTTPException(400, "The document metadata has not been saved in the browser yet")
+    if session.state == STATE_CANCELLED:
+        raise HTTPException(400, "The upload was cancelled")
+    files = list(session.files)
+    file_index = next((n for n, entry in enumerate(files) if entry["session_file_id"] == session_file_id), None)
+    if file_index is None:
+        raise HTTPException(404, "No such file in this upload")
+    item = files[file_index]
+    base = api_base(settings)
+    if item["state"] == FILE_DONE and item.get("document_id") and item.get("version_index"):
+        existing = await documents.version(
+            user_id=principal.user_id, document_id=item["document_id"], version_index=int(item["version_index"])
+        )
+        if existing is not None:  # the answer to a patch sent again after its answer was lost
+            return JSONResponse(existing.to_model(base).model_dump(exclude_none=True))
+    if item["state"] == FILE_DONE:
+        raise HTTPException(400, f"'{session_file_id}' has already been uploaded")
+    if not item.get("document_id") or not is_step(str(item["file_name"])):
+        raise HTTPException(400, "Only a new version of an IFC document in STEP goes as a patch")
+    project_id = session.project_id or item.get("project_id")
+    await _may_upload(users, principal.user_id, project_id)
+    received = make_key("parts", new_id())
+    result = make_key("parts", new_id())
+    try:
+        await receive_upload(request, storage, received, settings.max_upload_bytes)
+        patch = await patching.read_received(storage, received)
+        if normalize_guid(patch.base.document_id) != item["document_id"]:
+            raise HTTPException(400, "The patch's base is not a version of the document this file adds a version to")
+        named = item.get("base_version_index")
+        if named is not None and int(named) != patch.base.version_index:
+            raise HTTPException(400, f"The upload builds on version {named}, the patch on another")
+        record = await patching.base_of(documents, principal.user_id, patch, str(project_id))
+        await patching.apply_to(storage, git, record, patch, result, settings.max_upload_bytes)
+    except BaseException:
+        storage.delete(result)
+        raise
+    finally:
+        storage.delete(received)
+    size = storage.path(result).stat().st_size
+    try:
+        for key in await sessions.delete_parts(session.id, file_index):  # the parts of a whole file begun: gone
+            storage.delete(key)
+        (part_id,) = await sessions.create_parts(session.id, file_index, [(0, size - 1)])
+        await sessions.mark_received(part_id, result, size)
+    except BaseException:
+        storage.delete(result)
+        raise
+    item.update(size_in_bytes=size, state=FILE_PARTS, base_version_index=patch.base.version_index)
+    item.update(patching.provenance(patch))
+    await sessions.update(session.id, files=files, extend=True)
+    session = await _own_upload_session(sessions, session_id, principal)
+    return await _answered(
+        _complete(
+            session,
+            file_index,
+            sessions=sessions,
+            documents=documents,
+            projects=projects,
+            storage=storage,
+            base=base,
+            ifcgraph=ifcgraph,
+            git=git,
+        )
+    )
 
 
 # ---------------------------------------------------------------------------- download flow
