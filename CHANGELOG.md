@@ -7,7 +7,7 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
-## Unreleased
+## 0.7.2 — 2026-12-20
 
 - A proposed IFC file may go as a STEP patch, the lines that differ from its base version's bytes (F282 a): a topic's
   `bim_snippet` of the type `DataregiumIfcPatch`, with the schema at `GET /documents/1.0/ifc-patch/schema`. The server
