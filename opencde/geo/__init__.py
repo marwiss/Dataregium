@@ -16,6 +16,7 @@ from opencde.admin.doctor import Check
 from opencde.geo import imports, requirements, schema
 from opencde.modules import Module
 from opencde.postgres.database import PostgresUnavailable
+from opencde.postgres.schema import compare
 
 if TYPE_CHECKING:
     from fastapi import APIRouter
@@ -79,8 +80,16 @@ async def prepared(state: Any, settings: Settings) -> None:
     """The module's own migrations, after the server's, in the server's PostgreSQL, and the claims on files that a
     stopped process was reading, so that they are read again."""
     if state.postgres is not None:
-        await schema.migrate(state.postgres)
+        if settings.migrate_at_start:
+            await schema.migrate(state.postgres)
+        else:
+            await schema.require_current(state.postgres)
         await imports.forget_left(state.postgres)
+
+
+async def pending_migrations(postgres: Postgres) -> tuple[list[str], list[int]]:
+    """The module's migrations the database lacks, and those it has that this release does not ship."""
+    return compare(await schema.applied(postgres), schema.migrations(schema.MIGRATIONS_DIR))
 
 
 async def each_round(state: Any, settings: Settings) -> None:
@@ -118,6 +127,8 @@ module = Module(
     routers=routers,
     api_prefixes=("/geo/",),
     prepared=prepared,
+    migrate=schema.migrate,
+    pending_migrations=pending_migrations,
     each_round=each_round,
     doctor=checks,
     capabilities=capabilities,

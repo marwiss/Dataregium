@@ -9,6 +9,8 @@
 services:
   api:
     command: ["serve", "--host", "0.0.0.0", "--port", "8000", "--role", "core"]
+    environment:
+      OPENCDE_ROLES: '["core"]'  # also for `opencde doctor` and `upgrade-check` run in the container
 
   cde:
     image: ghcr.io/marwiss/opencdeserver:${OPENCDE_IMAGE_TAG:-0.7.2}
@@ -18,6 +20,8 @@ services:
     depends_on:
       store:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     env_file:
       - ../.env
     environment:
@@ -25,6 +29,8 @@ services:
       OPENCDE_TRUSTED_PROXIES: '["172.16.0.0/12", "10.0.0.0/8", "192.168.0.0/16"]'
       OPENCDE_STORE_URL: "${OPENCDE_STACK_STORE_URL-postgresql://opencde@store:5432/opencde}"
       OPENCDE_DATA_DIR: /data
+      OPENCDE_ROLES: '["cde"]'
+      OPENCDE_MIGRATE_AT_START: "false"  # the service migrate ran them before this one starts
     volumes:
       - api-data:/data  # the documents, the repositories and the working copies, as the core's process has them
     networks:

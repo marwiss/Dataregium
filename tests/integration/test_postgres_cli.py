@@ -305,3 +305,47 @@ def test_on_postgresql_the_command_line_runs_with_no_graph(
 async def _emptied(target: PostgresTarget) -> None:
     postgres = await emptied_postgres(target)
     await postgres.close()
+
+
+def test_on_postgresql_a_server_that_does_not_migrate_waits_for_opencde_migrate(
+    postgres_target: PostgresTarget, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Servern's points 2 and 3: with OPENCDE_MIGRATE_AT_START=false a server refuses a database that lacks a
+    migration and changes nothing; `opencde upgrade-check` names it, `opencde migrate` applies it, and the server
+    starts."""
+    from fastapi.testclient import TestClient
+
+    from opencde.main import create_app
+    from opencde.postgres.schema import MigrationError
+
+    last = migrations()[-1]
+
+    async def behind() -> None:
+        postgres = await emptied_postgres(postgres_target)
+        try:
+            await postgres.execute("DELETE FROM schema_migrations WHERE version = $1", last.version)
+        finally:
+            await postgres.close()
+
+    asyncio.run(behind())
+    settings = make_settings(
+        tmp_path,
+        store_url=postgres_target.url,
+        store_password=SecretStr(postgres_target.password),
+        graph_connect_timeout_seconds=10.0,
+        ifcgraph_enabled=False,
+        migrate_at_start=False,
+        ntp_server="",
+    )
+    with pytest.raises(MigrationError, match="run `opencde migrate` first"), TestClient(create_app(settings)):
+        pass
+    monkeypatch.setattr("opencde.cli._settings", lambda: settings)
+    checked = CliRunner().invoke(app, ["upgrade-check"])
+    assert checked.exit_code == 0, checked.output
+    assert f" applies {last.name}" in checked.output and "needs the backup taken before" in checked.output
+    migrated = CliRunner().invoke(app, ["migrate"])
+    assert migrated.exit_code == 0 and f"PostgreSQL has its {last.version} migrations" in migrated.output
+    with TestClient(create_app(settings)) as client:
+        assert client.get("/healthz").status_code == 200
+    again = CliRunner().invoke(app, ["upgrade-check"])
+    assert "applies none" in again.output and "reads the database as it is" in again.output

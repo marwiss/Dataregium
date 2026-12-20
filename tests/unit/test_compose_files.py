@@ -181,3 +181,33 @@ def test_the_geodata_module_gets_postgis_and_a_service_of_its_own(tmp_path: Path
     (data,) = alone["geo"]["volumes"]
     assert data["target"] == "/data" and not data.get("read_only"), "the geodata service stores the files it is sent"
     assert list(alone["geo"]["networks"]) == ["geo"]
+    assert alone["api"]["environment"]["OPENCDE_ROLES"] == '["core"]'
+
+
+def test_an_update_migrates_before_the_new_server_starts(tmp_path: Path) -> None:
+    """Servern's point 3: in production the service migrate applies the new release's migrations and stops, and the
+    servers wait for it and start without migrating; each says its roles, so that `opencde doctor` in its container
+    checks what it serves (a geodata service reads /data mounted read-only)."""
+    services = _config(tmp_path / "prod", "compose.prod.yaml")
+    migrate = services["migrate"]
+    assert (
+        migrate["command"] == ["migrate"]
+        and migrate["restart"] == "no"
+        and migrate["image"] == services["api"]["image"]
+    )
+    assert migrate["pull_policy"] == "always" and migrate["read_only"] and "ports" not in migrate
+    assert migrate["environment"]["OPENCDE_STORE_URL"] == STORE and "volumes" not in migrate
+    assert services["api"]["depends_on"]["migrate"]["condition"] == "service_completed_successfully"
+    assert services["api"]["environment"]["OPENCDE_MIGRATE_AT_START"] == "false"
+    both = _config(tmp_path / "both", "compose.prod.yaml", "compose.geo.yaml", "compose.roles.yaml")
+    assert both["api"]["environment"]["OPENCDE_ROLES"] == '["core"]'
+    assert both["cde"]["environment"]["OPENCDE_ROLES"] == '["cde"]'
+    assert both["cde"]["depends_on"]["migrate"]["condition"] == "service_completed_successfully"
+    assert both["geo"]["environment"]["OPENCDE_ROLES"] == '["geo"]'
+    for name in ("cde", "geo"):
+        assert both[name]["environment"]["OPENCDE_MIGRATE_AT_START"] == "false"
+    geo = _config(tmp_path / "geo", "compose.prod.yaml", "compose.geo.yaml")
+    assert geo["api"]["environment"]["OPENCDE_ROLES"] == '["core", "cde"]'
+    development = _config(tmp_path / "dev", "compose.dev.yaml")
+    assert "migrate" not in development, "a development stack migrates as its server starts"
+    assert "OPENCDE_MIGRATE_AT_START" not in development["api"]["environment"]

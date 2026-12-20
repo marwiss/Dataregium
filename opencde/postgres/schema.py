@@ -93,6 +93,23 @@ async def migrate(postgres: Postgres, folder: Path = MIGRATIONS_DIR, *, until: i
     return ran
 
 
+async def require_current(postgres: Postgres, folder: Path = MIGRATIONS_DIR) -> None:
+    """Refuse a database that lacks a migration this server ships, or has one it does not know, without changing it:
+    the start of a server that leaves the migrations to ``opencde migrate`` (``OPENCDE_MIGRATE_AT_START=false``)."""
+    pending, unknown = compare(await applied(postgres), migrations(folder))
+    if unknown:
+        raise MigrationError(f"the database has migrations this server does not know: {unknown}; a newer release")
+    if pending:
+        raise MigrationError(f"the database lacks the migrations {pending}: run `opencde migrate` first")
+
+
+def compare(had: dict[int, str], shipped: list[Migration]) -> tuple[list[str], list[int]]:
+    """The shipped migrations the database lacks, by name, and the versions it has that this server does not ship."""
+    known = {migration.version for migration in shipped}
+    pending = [migration.name for migration in shipped if migration.version not in had]
+    return pending, sorted(set(had) - known)
+
+
 async def applied(postgres: Postgres) -> dict[int, str]:
     """The migrations the database has, by version: none before the first ran. Reads only, for the doctor and the
     restore, which must not migrate first."""

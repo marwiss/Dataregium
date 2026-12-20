@@ -65,13 +65,34 @@ PostgreSQL does not answer.
 
 | Task | Command |
 |---|---|
-| Update to the latest image | `docker compose pull && docker compose up -d` |
+| Update to the latest image | `docker compose pull`, `docker compose run --rm --no-deps api upgrade-check`, `docker compose up -d` (below) |
 | Pin a version | `OPENCDE_IMAGE_TAG=0.7.2` in `.env` (tags follow the GitHub releases) |
 | Offer only some APIs | `OPENCDE_APIS=["bcf-2.1"]` in `.env` for a server for BCF API 2.1 alone, `["documents"]` for a document server; all three by default, and the Documents API alone in tier 1 |
 | Logs | `docker compose logs -f api` (JSON lines) |
 | Health | `https://cde.example.org/readyz`; the admin UI's Settings page |
 | Backups | nightly into the `backups` volume by the `backup` service: PostgreSQL, the stored files and, in tier 3, the graph's models; see [backup.md](backup.md) |
 | Revoke access in an incident | `docker compose ... exec api opencde revoke --all` (or `--user`, `--client`) |
+
+### Updating
+
+Each release's GitHub page carries `release.json`: the tag, the commit, the
+images' digests as read back from GHCR after they were published, the migrations
+before and after, the settings added, removed or given another default, the
+routes added and removed, and whether the release before can read the database
+afterwards. Its notes end with a paragraph on going back.
+
+After `docker compose pull`, `docker compose run --rm --no-deps api upgrade-check`
+runs in the new image and changes nothing: the doctor's checks for what the
+service serves, the migrations the release will apply, whether going back then
+needs the backup, and whether the service writes the stored files or only reads
+them. It exits 1 when the upgrade is not safe, as when the database was used by
+a newer release. `docker compose up -d` then runs the new release's migrations
+in the service `migrate` while the server before still answers, and only then
+replaces `api`, which starts without migrating
+(`OPENCDE_MIGRATE_AT_START=false`, and it refuses a database that lacks a
+migration). Without migrations no release before refuses the database; with
+them, going back is the backup taken before the upgrade, restored with
+`opencde restore`.
 
 An installation from before PostgreSQL keeps the server's own data in the
 graph. It moves to PostgreSQL with a backup and a restore, see
@@ -163,9 +184,9 @@ image, against the same PostgreSQL and files: add `docker/compose.roles.yaml`
 after `docker/compose.prod.yaml`. Caddy sends the APIs' paths to the `cde`
 service and everything else to `api`, on the one address, so a token or a
 session from the one holds in the other. Each can then be restarted or given
-memory of its own; at rest each takes about 140 MiB. `opencde doctor --role`
-with a service's roles, for example `docker compose exec cde opencde doctor --role cde`,
-checks only what that service serves.
+memory of its own; at rest each takes about 140 MiB. Each service's
+`OPENCDE_ROLES` names what it serves, so `docker compose exec cde opencde doctor`
+checks only that.
 
 ```sh
 # .env: COMPOSE_FILE=docker/compose.yaml:docker/compose.prod.yaml:docker/compose.roles.yaml
@@ -188,8 +209,9 @@ file it cannot read is marked failed and not read again. The worker is shut in
 with Landlock (Linux 5.13 and later) to the one file it reads, and in production
 a system without Landlock leaves the files unread until
 `OPENCDE_GEO_ALLOW_UNCONFINED=true`:
-`docker compose exec geo opencde doctor --role geo` checks the module's process
-alone, its confinement included, and only reads the files. A server without the OpenCDE module adds
+`docker compose exec geo opencde doctor` checks the module's process alone
+(the overlay sets its `OPENCDE_ROLES`), its confinement included, and only
+reads the files, which the service has read-only. A server without the OpenCDE module adds
 `docker/compose.geo-only.yaml` after `docker/compose.geo.yaml` and sets
 `OPENCDE_MODULES=["geo"]`: the core runs alone in `api`, and `geo` stores the
 files that come in through `/geo/1.0/projects/{id}/files`

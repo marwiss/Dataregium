@@ -13,10 +13,10 @@ from pathlib import Path
 
 import pytest
 
-from opencde.geo import checks, imports, schema
+from opencde.geo import checks, imports, pending_migrations, schema
 from opencde.postgres import tables
 from opencde.postgres.database import Postgres
-from opencde.postgres.schema import migrate
+from opencde.postgres.schema import MigrationError, migrate
 from opencde.store.accounts.postgres import PostgresProjectRepository, PostgresUserRepository
 from opencde.store.documents.postgres import PostgresDocumentRepository
 from opencde.store.documents.versions import default_metadata
@@ -118,3 +118,19 @@ async def test_drop_takes_the_schema_away_and_the_next_start_makes_it_anew(postg
     found = await checks(test_settings(tmp_path, store_url=STORE), postgis)
     assert (found[0].ok, found[0].detail_key) == (False, "geo_short")
     assert await schema.migrate(postgis) == SHIPPED
+
+
+async def test_a_server_that_does_not_migrate_names_the_modules_migrations_and_waits_for_them(
+    postgis: Postgres,
+) -> None:
+    shipped = [migration.name for migration in schema.migrations(schema.MIGRATIONS_DIR)]
+    assert await pending_migrations(postgis) == (shipped, [])
+    with pytest.raises(MigrationError, match="run `opencde migrate` first"):
+        await schema.require_current(postgis)
+    assert await schema.migrate(postgis) == SHIPPED
+    assert await pending_migrations(postgis) == ([], [])
+    await schema.require_current(postgis)
+    await postgis.execute("INSERT INTO geo.migrations (version, name, applied_at) VALUES (999, 'newer', 'x')")
+    assert await pending_migrations(postgis) == ([], [999])
+    with pytest.raises(MigrationError, match="does not know"):
+        await schema.require_current(postgis)

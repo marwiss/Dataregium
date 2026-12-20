@@ -66,13 +66,34 @@ PostgreSQL inte svarar.
 
 | Uppgift | Kommando |
 |---|---|
-| Uppdatera till senaste image | `docker compose pull && docker compose up -d` |
+| Uppdatera till senaste image | `docker compose pull`, `docker compose run --rm --no-deps api upgrade-check`, `docker compose up -d` (nedan) |
 | Lås en version | `OPENCDE_IMAGE_TAG=0.7.2` i `.env` (taggarna följer GitHub-releaserna) |
 | Erbjud bara några API:er | `OPENCDE_APIS=["bcf-2.1"]` i `.env` för en server för bara BCF API 2.1, `["documents"]` för en dokumentserver; alla tre som standard, och bara Documents API i nivå 1 |
 | Loggar | `docker compose logs -f api` (JSON-rader) |
 | Hälsa | `https://cde.example.org/readyz`; sidan Inställningar i administrationen |
 | Säkerhetskopior | nattligen till volymen `backups` av tjänsten `backup`: PostgreSQL, de lagrade filerna och, i nivå 3, grafens modeller; se [backup.md](backup.md) |
 | Återkalla åtkomst vid en incident | `docker compose ... exec api opencde revoke --all` (eller `--user`, `--client`) |
+
+### Uppdatera
+
+Varje utgåvas sida på GitHub har `release.json`: taggen, commiten, avbildernas
+digest som de lästes tillbaka från GHCR efter publiceringen, migreringarna före
+och efter, inställningarna som lagts till, tagits bort eller fått ett annat
+standardvärde, vägarna som lagts till och tagits bort, och om utgåvan före kan
+läsa databasen efteråt. Noterna slutar med ett stycke om att gå tillbaka.
+
+Efter `docker compose pull` kör `docker compose run --rm --no-deps api upgrade-check`
+i den nya avbilden och ändrar ingenting: doctors kontroller för det tjänsten
+betjänar, migreringarna utgåvan kommer att köra, om en återgång då kräver
+säkerhetskopian, och om tjänsten skriver de lagrade filerna eller bara läser
+dem. Den avslutar med 1 när uppgraderingen inte är säker, som när databasen har
+använts av en nyare utgåva. `docker compose up -d` kör sedan den nya utgåvans
+migreringar i tjänsten `migrate` medan servern före fortfarande svarar, och byter
+först därefter ut `api`, som startar utan att migrera
+(`OPENCDE_MIGRATE_AT_START=false`, och den vägrar en databas som saknar en
+migrering). Utan migreringar vägrar ingen tidigare utgåva databasen; med dem är
+återgången säkerhetskopian från före uppgraderingen, återställd med
+`opencde restore`.
 
 En installation från före PostgreSQL har serverns egna data i grafen. Den
 flyttar till PostgreSQL med en säkerhetskopia och en återställning, se
@@ -170,9 +191,8 @@ avbild, mot samma PostgreSQL och samma filer: lägg till
 API:ernas sökvägar till tjänsten `cde` och allt annat till `api`, på samma
 adress, så att en token eller en session från den ena gäller i den andra. Var
 och en kan då startas om eller få eget minne; i vila tar var och en ungefär 140
-MiB. `opencde doctor --role` med en tjänsts roller, till exempel
-`docker compose exec cde opencde doctor --role cde`, kontrollerar bara det som
-tjänsten betjänar.
+MiB. Varje tjänsts `OPENCDE_ROLES` anger vad den betjänar, så
+`docker compose exec cde opencde doctor` kontrollerar bara det.
 
 ```sh
 # .env: COMPOSE_FILE=docker/compose.yaml:docker/compose.prod.yaml:docker/compose.roles.yaml
@@ -195,8 +215,9 @@ kan läsa markeras som misslyckad och läses inte igen. Arbetsprocessen spärras
 med Landlock (Linux 5.13 och senare) till den enda fil den läser, och i
 produktion lämnar ett system utan Landlock filerna olästa tills
 `OPENCDE_GEO_ALLOW_UNCONFINED=true`:
-`docker compose exec geo opencde doctor --role geo` kontrollerar modulens
-process ensam, inspärrningen också, och läser bara filerna. En server utan OpenCDE-modulen lägger till
+`docker compose exec geo opencde doctor` kontrollerar modulens process ensam
+(överlägget sätter dess `OPENCDE_ROLES`), inspärrningen också, och läser bara
+filerna, som tjänsten har skrivskyddade. En server utan OpenCDE-modulen lägger till
 `docker/compose.geo-only.yaml` efter `docker/compose.geo.yaml` och sätter
 `OPENCDE_MODULES=["geo"]`: kärnan kör ensam i `api`, och `geo` sparar filerna
 som kommer in genom `/geo/1.0/projects/{id}/files` (`OPENCDE_GEO_MAX_FILE_BYTES`,

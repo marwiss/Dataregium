@@ -87,6 +87,11 @@ class Module:
     capabilities: Callable[[Settings], dict[str, Any]] | None = None
     #: The projects' repositories it keeps, for the backup, if any.
     repositories: Callable[[Settings], Any] | None = None
+    #: Its own migrations in the server's PostgreSQL: applied by ``opencde migrate``, returning how many ran, and
+    #: compared by ``opencde upgrade-check``, as the shipped ones the database lacks, by name, and the versions it has
+    #: that this release does not ship.
+    migrate: Callable[[Postgres], Awaitable[int]] | None = None
+    pending_migrations: Callable[[Postgres], Awaitable[tuple[list[str], list[int]]]] | None = None
     #: Its rows of the doctor, given the settings and the server's PostgreSQL when it has one.
     doctor: Callable[[Settings, Postgres | None], Awaitable[list[Check]]] | None = None
     #: Its checks of information requirements.

@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from opencde.logging import get_logger
-from opencde.postgres.schema import LOCK, LOCK_KEY, MigrationError, migrations
+from opencde.postgres.schema import LOCK, LOCK_KEY, MigrationError, compare, migrations
 from opencde.timeutil import now_iso
 
 if TYPE_CHECKING:
@@ -64,6 +64,16 @@ async def migrate(postgres: Postgres, folder: Path = MIGRATIONS_DIR) -> int:
     ran = await postgres.write(work)
     (log.info if ran else log.debug)("geo_migrated", ran=ran, version=len(shipped))
     return ran
+
+
+async def require_current(postgres: Postgres, folder: Path = MIGRATIONS_DIR) -> None:
+    """Refuse a database that lacks one of the module's migrations or has one it does not know, without changing it
+    (``OPENCDE_MIGRATE_AT_START=false``)."""
+    pending, unknown = compare(await applied(postgres), migrations(folder))
+    if unknown:
+        raise MigrationError(f"the geodata module's schema has migrations this server does not know: {unknown}")
+    if pending:
+        raise MigrationError(f"the geodata module's schema lacks the migrations {pending}: run `opencde migrate` first")
 
 
 async def applied(postgres: Postgres) -> dict[int, str]:

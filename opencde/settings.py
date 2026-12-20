@@ -283,6 +283,12 @@ class Settings(BaseSettings):
         "and 2, where the server uses no graph unless IFC-DB is on (F58 a); it excludes OPENCDE_STORE_GRAPH_URI.",
     )
     store_password: SecretStr = SecretStr("")
+    migrate_at_start: bool = Field(
+        True,
+        description="Apply PostgreSQL's migrations, the geodata module's too, when the server starts. With false the "
+        "server only checks that the database has them all and refuses to start otherwise: `opencde migrate` applies "
+        "them first, as compose.prod.yaml's service migrate does before the new server starts (ADR 0029).",
+    )
     cleanup_interval_seconds: int = Field(
         60, ge=5, description="How often expired codes, tokens and sessions are deleted."
     )

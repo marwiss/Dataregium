@@ -4,6 +4,8 @@
 opencde init [--dev]            write .env with fresh secrets
 opencde serve                   start the HTTP server
 opencde doctor                  check configuration and the database
+opencde migrate                 apply the migrations, then stop
+opencde upgrade-check           before a restart on a new release: is the upgrade safe?
 opencde seed                    load demonstration data into an empty database
 opencde user ...                create, list, disable users; set passwords; grant project roles
 opencde project ...             create and list projects, manage members and extensions
@@ -432,6 +434,57 @@ def doctor(role: RoleOption = None) -> None:
             return await run_checks(
                 settings, graph, make_storage(settings), store=store, postgres=postgres, served_only=True
             )
+        finally:
+            if postgres is not None:
+                await postgres.close()
+            if store is not graph:
+                await store.close()
+            await graph.close()
+
+    checks = asyncio.run(work())
+    for check in checks:
+        print(f"{'OK' if check.ok else 'FAIL':7} {check.name}: {check.detail}")
+    if not all(check.ok for check in checks):
+        raise typer.Exit(code=1)
+
+
+@app.command()
+def migrate() -> None:
+    """Apply PostgreSQL's migrations, those of the installed modules, and the graph's schema, then stop: before the
+    new server starts, as compose.prod.yaml's service migrate does (OPENCDE_MIGRATE_AT_START=false)."""
+    from opencde.modules import installed
+    from opencde.postgres.schema import applied
+
+    async def work(graphs, settings):
+        if graphs.postgres is None:
+            return "the graph's schema is applied; this server keeps no data in PostgreSQL"
+        done = [f"PostgreSQL has its {len(await applied(graphs.postgres))} migrations"]
+        for module in installed(settings):
+            if module.migrate is not None:
+                ran = await module.migrate(graphs.postgres)
+                done.append(f"the module {module.name} ran {ran} of its own")
+        return "; ".join(done)
+
+    print(f"OK      {_run_both(work)}")
+
+
+@app.command(name="upgrade-check")
+def upgrade_check(role: RoleOption = None) -> None:
+    """Before the server is restarted on a new release, in its image: the doctor's checks for what this process
+    serves, the migrations the new release will apply, and whether the release before it can still read the database
+    afterwards. Changes nothing; exits 1 when the upgrade is not safe."""
+    from opencde.admin.upgrade import upgrade_checks
+    from opencde.bootstrap import make_graph, make_postgres, make_storage, make_store
+
+    _set_roles(role)
+    settings = _settings()
+
+    async def work():
+        graph = make_graph(settings)
+        store = make_store(settings) or graph
+        postgres = make_postgres(settings)
+        try:
+            return await upgrade_checks(settings, graph, make_storage(settings), store=store, postgres=postgres)
         finally:
             if postgres is not None:
                 await postgres.close()

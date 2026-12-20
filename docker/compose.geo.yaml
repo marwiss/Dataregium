@@ -18,6 +18,8 @@ services:
   api:
     # The core and the OpenCDE server; compose.roles.yaml after this file gives it the core alone.
     command: ["serve", "--host", "0.0.0.0", "--port", "8000", "--role", "core,cde"]
+    environment:
+      OPENCDE_ROLES: '["core", "cde"]'  # also for `opencde doctor` and `upgrade-check` run in the container
 
   geo:
     image: ghcr.io/marwiss/opencdeserver:${OPENCDE_IMAGE_TAG:-0.7.2}
@@ -36,6 +38,8 @@ services:
       OPENCDE_TRUSTED_PROXIES: '["172.16.0.0/12", "10.0.0.0/8", "192.168.0.0/16"]'
       OPENCDE_STORE_URL: "${OPENCDE_STACK_STORE_URL-postgresql://opencde@store:5432/opencde}"
       OPENCDE_DATA_DIR: /data
+      OPENCDE_ROLES: '["geo"]'  # also for `opencde doctor` there, which then only reads /data
+      OPENCDE_MIGRATE_AT_START: "false"  # the service migrate ran them, before the api this one waits for
     volumes:
       - api-data:/data:ro  # it reads the geodata files the OpenCDE server stored, and writes none
     networks:

@@ -238,3 +238,81 @@ async def test_the_store_session_chooses_the_repositories_of_postgresql(world: W
         assert isinstance(store.clients, PostgresClientRepository)
         assert isinstance(store.tokens, PostgresTokenRepository)
     assert world.database.closed and world.ifc.closed and world.waited == []
+
+
+def test_migrate_applies_the_migrations_and_stops(world: World) -> None:
+    """Servern's point 3: `opencde migrate` before the new server starts."""
+    done = CliRunner().invoke(app, ["migrate"])
+    assert done.exit_code == 0, done.output
+    assert world.migrated == 1 and "OK      PostgreSQL has its 34 migrations" in done.output
+
+
+def test_the_upgrade_check_names_the_migrations_and_the_way_back(world: World) -> None:
+    """Servern's points 2 and 4, run in the new release's image before the restart: nothing changes."""
+    world.database.answer = lambda query, args: (
+        SHIPPED[:33] if query == schema.APPLIED else {"present": True} if query == schema.LEDGER_PRESENT else None
+    )
+    done = CliRunner().invoke(app, ["upgrade-check"])
+    assert done.exit_code == 0, done.output
+    for line in (
+        "OK      Schema of the server's own data: 33 of 34 migrations applied, the last 0033_requirement_ids_files; "
+        "the upgrade applies the rest",
+        "OK      Migrations of the upgrade: ",
+        " applies 0034_ifc_patch",
+        "OK      Going back: after the migrations a release before ",
+        "OK      This process: serves core, cde and writes the stored files",
+    ):
+        assert line in done.output, done.output
+    assert world.migrated == 0 and world.database.closed, "it migrates nothing"
+
+    world.database.answer = lambda query, args: (
+        SHIPPED if query == schema.APPLIED else {"present": True} if query == schema.LEDGER_PRESENT else None
+    )
+    done = CliRunner().invoke(app, ["upgrade-check"])
+    assert done.exit_code == 0 and "applies none: the database has them all" in done.output, done.output
+    assert "reads the database as it is" in done.output
+
+    newer = [*SHIPPED, {"version": 35, "name": "0035_later"}]
+    world.database.answer = lambda query, args: (
+        newer if query == schema.APPLIED else {"present": True} if query == schema.LEDGER_PRESENT else None
+    )
+    done = CliRunner().invoke(app, ["upgrade-check"])
+    assert done.exit_code == 1 and "FAIL    Schema of the server's own data: " in done.output, done.output
+
+
+async def test_a_server_that_does_not_migrate_refuses_a_database_behind_or_ahead() -> None:
+    """OPENCDE_MIGRATE_AT_START=false: the start only compares, and says what to run."""
+    for ledger, words in (
+        (SHIPPED[:33], "lacks the migrations ['0034_ifc_patch']: run `opencde migrate` first"),
+        ([*SHIPPED, {"version": 35, "name": "0035_later"}], "does not know: [35]"),
+    ):
+        database = Database()
+        database.answer = lambda query, args, ledger=ledger: (
+            ledger if query == schema.APPLIED else {"present": True} if query == schema.LEDGER_PRESENT else None
+        )
+        with pytest.raises(schema.MigrationError, match=words.replace("[", r"\[").replace("]", r"\]")):
+            await schema.require_current(database)  # ty: ignore[invalid-argument-type]
+        assert not any("INSERT INTO schema_migrations" in query for query, _ in database.statements)
+    database = Database()
+    await schema.require_current(database)  # ty: ignore[invalid-argument-type]
+
+
+async def test_the_upgrade_check_tells_a_reading_role_from_a_writing_one(tmp_path: Path) -> None:
+    """Servern: the geodata module's process beside the OpenCDE server only reads /data, mounted read-only."""
+    from opencde.admin.upgrade import upgrade_checks
+    from opencde.storage import LocalStorage
+
+    for roles, modules, words in (
+        (["geo"], ["cde", "geo"], "serves geo and only reads the stored files"),
+        (["core", "cde"], ["cde", "geo"], "serves core, cde and writes the stored files"),
+        (["geo"], ["geo"], "serves geo and writes the stored files"),
+    ):
+        settings = make_settings(tmp_path, store_url=URL, roles=roles, modules=modules, ntp_server="")
+        checks = await upgrade_checks(
+            settings,
+            Graph("ifc", []),  # ty: ignore[invalid-argument-type]
+            LocalStorage(tmp_path / "data"),
+            store=None,
+            postgres=None,
+        )
+        assert words in checks[-1].detail, [c.detail for c in checks]

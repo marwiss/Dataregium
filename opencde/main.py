@@ -53,7 +53,7 @@ from opencde.middleware import (
 from opencde.modules import served
 from opencde.postgres.cleanup import delete_expired as delete_expired_rows
 from opencde.postgres.database import wait_for_postgres
-from opencde.postgres.schema import migrate
+from opencde.postgres.schema import migrate, require_current
 from opencde.ratelimit import PathRateLimitMiddleware, install_rate_limiting
 from opencde.requestlog import RequestLogMiddleware, RequestLogWriter
 from opencde.settings import LOOPBACK_HOSTS, Settings
@@ -208,7 +208,10 @@ def create_app(settings: Settings | None = None, *, startup_wait_seconds: float 
                 await apply_schema(app.state.workcopy)
             if app.state.postgres is not None:
                 await wait_for_postgres(app.state.postgres, startup_wait_seconds)
-                await migrate(app.state.postgres)
+                if settings.migrate_at_start:
+                    await migrate(app.state.postgres)
+                else:  # `opencde migrate` ran before this process started (compose.prod.yaml's service migrate)
+                    await require_current(app.state.postgres)
             for module in modules:
                 if module.prepared is not None:
                     await module.prepared(app.state, settings)

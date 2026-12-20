@@ -7,14 +7,52 @@
 #   docker compose up -d                          (.env: COMPOSE_FILE=docker/compose.yaml:docker/compose.prod.yaml)
 #   docker compose pull && docker compose up -d    (update)
 #
+# An update runs the new release's migrations in the service migrate first, while the server before it still
+# answers, and only then replaces the api container, which starts without migrating (OPENCDE_MIGRATE_AT_START=false).
+# `docker compose run --rm --no-deps api upgrade-check` after the pull says whether the upgrade is safe.
+#
 # Requirements: ports 80 and 443 reachable from the internet, DNS for
 # OPENCDE_DOMAIN pointing at this host. See docs/en/deploy/vps-caddy.md.
 
 services:
-  api:
+  migrate:
+    image: ghcr.io/marwiss/opencdeserver:${OPENCDE_IMAGE_TAG:-0.7.2}
     pull_policy: always
+    restart: "no"
+    command: ["migrate"]
+    # The image's health check asks the API on port 8000, which this container does not serve.
+    healthcheck:
+      disable: true
+    depends_on:
+      store:
+        condition: service_healthy
+      graph:
+        condition: service_healthy
+        required: false  # only in tier 3, and compose.external-db.yaml leaves the container out
+    env_file:
+      - ../.env
     environment:
       OPENCDE_ENVIRONMENT: production
+      OPENCDE_STORE_URL: "${OPENCDE_STACK_STORE_URL-postgresql://opencde@store:5432/opencde}"
+      OPENCDE_GRAPH_URI: "${OPENCDE_STACK_GRAPH_URI:-bolt://graph:7687}"
+    networks:
+      - internal
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  api:
+    pull_policy: always
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      OPENCDE_ENVIRONMENT: production
+      OPENCDE_MIGRATE_AT_START: "false"
       # Caddy's address on the compose network is the only trusted proxy.
       OPENCDE_TRUSTED_PROXIES: '["172.16.0.0/12", "10.0.0.0/8", "192.168.0.0/16"]'
 
