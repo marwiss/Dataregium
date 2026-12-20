@@ -7,17 +7,6 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
-## Unreleased
-
-- A new version of an IFC document may go as a STEP patch on one of its versions (F284 a): in an upload session, the
-  file's patch goes to `POST /documents/1.0/upload-sessions/{session_id}/patches/{session_file_id}` in place of the
-  instructions, the parts and the completion, and the server completes the file it makes as an upload built on that
-  version (the ids moved, the merge, `412 version_conflict`). `409 base_changed`, `422 invalid_patch`,
-  `422 patch_mismatch` and `413` leave the file for the whole upload in the same session. Announced as
-  `ifc_changes.version_patch_url`; the patch's `provenance` becomes the version's `ai_model` and `tool_call`.
-- A proposal's STEP patch on an old version whose file the server keeps only in its repository is applied; it gave
-  500. A patched file too large answers `413 upload_too_large`.
-
 ## 0.7.2 — 2026-12-20
 
 - A proposed IFC file may go as a STEP patch, the lines that differ from its base version's bytes (F282 a): a topic's
@@ -26,6 +15,12 @@ are in the commit history.
   file is. `409 base_changed`, `422 invalid_patch` with `field` and `422 patch_mismatch` tell the client to send the
   whole file. Announced as `ifc_changes.patch_snippet_type`, `patch_form`, `patch_schema` and `max_patch_lines`; a
   project that takes whole files takes patches too (migration 0034).
+- A new version of an IFC document may go as a STEP patch on one of its versions (F284 a): in an upload session, the
+  file's patch goes to `POST /documents/1.0/upload-sessions/{session_id}/patches/{session_file_id}` in place of the
+  instructions, the parts and the completion, and the server completes the file it makes as an upload built on that
+  version (the ids moved, the merge, `412 version_conflict`). `409 base_changed`, `422 invalid_patch`,
+  `422 patch_mismatch` and `413` leave the file for the whole upload in the same session. Announced as
+  `ifc_changes.version_patch_url`; the patch's `provenance` becomes the version's `ai_model` and `tool_call`.
 
 ## 0.7.1 — 2026-12-20
 
