@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse
 from opencde.auth.dependencies import DocumentsPrincipal
 from opencde.deps import SettingsDep
 from opencde.documents.changes import SCHEMA_PATH, change_set_schema
+from opencde.documents.patch import PATCH_SCHEMA_PATH, patch_schema
 from opencde.ids import is_uuid, normalize_guid
 from opencde.store.documents.versions import DocumentsDep
 
@@ -38,6 +39,21 @@ async def ifc_change_set_schema(settings: SettingsDep) -> JSONResponse:
     changes, each on one attribute of one instance. No authentication: the schema says nothing about any project."""
     return JSONResponse(
         change_set_schema(settings.public_url),
+        media_type="application/schema+json",
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
+
+
+@router.get(
+    PATCH_SCHEMA_PATH,
+    summary="The schema of a STEP patch carried by a BCF topic's bim_snippet",
+    response_class=JSONResponse,
+)
+async def ifc_patch_schema(settings: SettingsDep) -> JSONResponse:
+    """JSON Schema 2020-12 of the `DataregiumIfcPatch` snippet type (F282 a): a proposed IFC file as what differs
+    from its base version's bytes. No authentication: the schema says nothing about any project."""
+    return JSONResponse(
+        patch_schema(settings.public_url),
         media_type="application/schema+json",
         headers={"Cache-Control": "public, max-age=3600"},
     )

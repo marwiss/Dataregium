@@ -755,6 +755,43 @@ are those whose parts what differs from the base touches, and
 repositories the trial gives its `commit`, for the client to compare it with the
 base through `ifc-diff?a={base}&b={commit}`. It is approved as a change set is.
 
+A large file that differs from its base in a few lines can go as a STEP patch
+instead (an extension, F282 a): the topic's `bim_snippet` has the type
+`DataregiumIfcPatch` and the `reference_schema`
+`GET /documents/1.0/ifc-patch/schema`, which anyone may read, and
+`PUT …/snippet` uploads the patch as JSON:
+
+```json
+{
+  "form": "dataregium-ifc-patch/1",
+  "base": {"document_id": "…", "version_index": 3, "sha256": "<the version's bytes>"},
+  "header": null,
+  "lines": [[242, "#242=IFCWALL('1Xezbq735AdBO_4DerG66G',#32,'Wall A',$,$,#190,#236,$,$);"], [250, null],
+            [9001, "#9001=IFCLABEL('new');"]],
+  "result_sha256": "<the whole file it makes>",
+  "provenance": {"ai_model": "…", "tool_call": "…"}
+}
+```
+
+The server applies it to the base version's bytes as the server gives them,
+never normalising one: `header`, where it is not null, takes the place of the
+base's HEADER section, from `HEADER;` to its `ENDSEC;`; `[id, text]` replaces
+the instance `#id`, from `#id=` (whitespace may stand before `=`) to the `;`
+that ends it outside strings and comments; `[id, null]` removes it, with the
+line ending after it where it stands alone on its line; and `[id, text]` for an
+id the base lacks adds the instance before the DATA section's `ENDSEC;`, in the
+list's order, each followed by the base's line ending (its first: CRLF or LF).
+A text is the whole instance on one line of 7-bit characters (tab and 0x20 to
+0x7E, with `\X2\` escapes), at most 1 MiB; the list holds each id once and at
+most `max_patch_lines` (1,000,000). The file it makes must have the SHA-256
+`result_sha256`, and it is then proposed, tried and approved as a whole file
+is; the topic's snippet stays the patch. `409 base_changed` when the base's bytes
+are not those `base.sha256` names, `422 invalid_patch` with `field` (such as
+`lines[17]`) when the patch is not in its form or does not fit its base, and
+`422 patch_mismatch` when the file it makes is another: the client then sends
+the whole file. The capabilities give the type, form and schema as
+`ifc_changes.patch_snippet_type`, `patch_form` and `patch_schema`.
+
 A `manager` approves a clean trial with `POST …/ifc-proposal/approve`: the
 applied file becomes the next version of the base document, with
 `base_version_index`, `change_set_id` (the topic's guid), `proposed_by` and

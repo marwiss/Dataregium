@@ -24,10 +24,18 @@ from opencde.bcf.schemas import (
 )
 from opencde.bcf.topic_access import TopicCtx
 from opencde.deps import PostgresDep, SettingsDep, StorageDep
+from opencde.documents import patch as step_patch
 from opencde.documents import type_libraries
 from opencde.documents.changes import FILE_SNIPPET_TYPE, MAX_CHANGE_SET_BYTES, SNIPPET_TYPE, problems
+from opencde.documents.patch import PATCH_SNIPPET_TYPE
 from opencde.documents.step import is_step
-from opencde.errors import CODE_VALIDATION, ApiError
+from opencde.errors import (
+    CODE_BASE_CHANGED,
+    CODE_INVALID_PATCH,
+    CODE_PATCH_MISMATCH,
+    CODE_VALIDATION,
+    ApiError,
+)
 from opencde.ids import is_uuid, new_id, normalize_guid
 from opencde.ifcgraph.service import IfcGraphDep
 from opencde.ratelimit import RATE_UPLOAD, limiter
@@ -78,13 +86,17 @@ async def snippet_put(
     (`GET …/ifc-proposal`). A snippet of the type `DataregiumIfcFile` proposes a whole IFC file in STEP (an
     extension, F204 a): its base is `base_document_id` and `base_version_index`, a version of an IFC document of the
     project (400 otherwise), `ai_model` and `tool_call` say what made it where an AI did, and it is tried and
-    approved as a change set is, with nothing applied.
+    approved as a change set is, with nothing applied. A snippet of the type `DataregiumIfcPatch` (F282 a) proposes
+    the file as what differs from its base's bytes (`GET /documents/1.0/ifc-patch/schema`): the server applies it, and
+    the file it makes is proposed as a whole file is. 409 `base_changed` when the base's bytes are not those the patch
+    names, 422 `invalid_patch` with `field` when the patch is not in its form or does not fit its base, and 422
+    `patch_mismatch` when the file it makes is not the one it names; the client then sends the whole file.
     """
     topic.require_topic_action("updateBimSnippet")
     if topic.topic.bim_snippet is None:
         raise HTTPException(400, "Set bim_snippet on the topic before uploading the snippet file")
     kind = topic.topic.bim_snippet.snippet_type
-    if kind in (SNIPPET_TYPE, FILE_SNIPPET_TYPE):
+    if kind in (SNIPPET_TYPE, FILE_SNIPPET_TYPE, PATCH_SNIPPET_TYPE):
         topic.project.require_proposer()  # before a byte of it is kept
     base = None
     if kind == FILE_SNIPPET_TYPE:
@@ -92,6 +104,16 @@ async def snippet_put(
     # Received beside the topic's snippet and checked there, so that a refused upload leaves the one before in place.
     received = make_key("snippets", new_id(), "bin")
     size = await receive_upload(request, storage, received, settings.max_upload_bytes)
+    patched: tuple[dict[str, Any], str, dict[str, str]] | None = None
+    if kind == PATCH_SNIPPET_TYPE:
+        try:
+            patched = await _patched(documents, storage, topic, received, settings.max_upload_bytes)
+        except BaseException:
+            storage.delete(received)
+            raise
+        if ifcgraph is None:  # the file is not tried on this server: the patch is checked and kept, as a change set is
+            storage.delete(patched[1])
+            patched = None
     if kind == SNIPPET_TYPE:
         found = await anyio.to_thread.run_sync(_change_set_problems, storage, received, size)
         if found:
@@ -119,18 +141,23 @@ async def snippet_put(
         raise HTTPException(400, "The snippet is not an IFC file in STEP")
     key = snippet_key(topic.project_id, topic.guid)
     try:
-        storage.replace(received, key)
-    except OSError:  # the topic's file held open (Windows): the upload goes, and the one before stays
-        storage.delete(received)
+        try:
+            storage.replace(received, key)
+        except OSError:  # the topic's file held open (Windows): the upload goes, and the one before stays
+            storage.delete(received)
+            raise
+        before = await links.set_snippet(
+            project_id=topic.project_id,
+            topic_guid=topic.guid,
+            author=topic.username,
+            storage_key=key,
+            filename=filename_from_content_disposition(request.headers.get("content-disposition")),
+            size=size,
+        )
+    except BaseException:
+        if patched is not None:
+            storage.delete(patched[1])
         raise
-    before = await links.set_snippet(
-        project_id=topic.project_id,
-        topic_guid=topic.guid,
-        author=topic.username,
-        storage_key=key,
-        filename=filename_from_content_disposition(request.headers.get("content-disposition")),
-        size=size,
-    )
     if before and before != key:  # a key from before the topic's snippets had their own (snippets/<topic guid>.bin)
         with contextlib.suppress(ValueError, OSError):  # held open (Windows): it stays, as the cleanup does
             storage.delete(before)
@@ -152,7 +179,85 @@ async def snippet_put(
             base=base,
             fields={"provenance": json.dumps(provenance, separators=(",", ":"))} if provenance else None,
         )
+    if ifcgraph is not None and patched is not None:
+        base, result, given = patched
+        await ifcgraph.schedule_proposal(
+            project_id=topic.project_id,
+            topic_guid=topic.guid,
+            snippet_key=key,
+            author=topic.username,
+            base=base,
+            fields={"provenance": json.dumps(given, separators=(",", ":"))} if given else None,
+            file_key=result,
+        )
     return Response(status_code=200)
+
+
+async def _patched(
+    documents: Any, storage: LocalStorage, topic: TopicCtx, received: str, max_bytes: int
+) -> tuple[dict[str, Any], str, dict[str, str]]:
+    """The file a STEP patch makes of its base (F282 a), kept under the server's own key: its base, that key and the
+    provenance the patch names. Raises the answer the client gets where it makes none."""
+    raw = await anyio.to_thread.run_sync(_read_bytes, storage, received)
+    try:
+        patch = await anyio.to_thread.run_sync(step_patch.read, raw)
+    except step_patch.PatchRefused as refused:
+        raise _refused(refused) from None
+    del raw
+    record = await documents.version(
+        user_id=topic.user_id,
+        document_id=normalize_guid(patch.base.document_id),
+        version_index=patch.base.version_index,
+    )
+    if record is None or record.project_id != topic.project_id or not is_step(record.file_name):
+        raise HTTPException(400, "The base is not a version of an IFC document of this project")
+    result = make_key("proposals", new_id(), "ifc")
+    try:
+        await anyio.to_thread.run_sync(_apply_patch, storage, record.storage_key, patch, result, max_bytes)
+    except step_patch.BaseChanged:
+        raise ApiError(409, "The base version's bytes are not those the patch names", code=CODE_BASE_CHANGED) from None
+    except step_patch.PatchRefused as refused:
+        raise _refused(refused) from None
+    except step_patch.Mismatch:
+        raise ApiError(
+            422, "The patch makes another file than the one it names: send the whole file", code=CODE_PATCH_MISMATCH
+        ) from None
+    except step_patch.TooLarge:
+        raise HTTPException(413, f"The patched file exceeds {max_bytes} bytes") from None
+    provenance = {
+        name: clean(value, MAX_PROVENANCE)
+        for name, value in (
+            ("ai_model", patch.provenance.ai_model if patch.provenance else None),
+            ("tool_call", patch.provenance.tool_call if patch.provenance else None),
+        )
+        if value and clean(value, MAX_PROVENANCE)
+    }
+    return {"document_id": record.document_id, "version_index": record.version_index}, result, provenance
+
+
+def _refused(refused: step_patch.PatchRefused) -> ApiError:
+    return ApiError(
+        422,
+        f"The snippet is not a STEP patch its base takes: {refused}",
+        code=CODE_INVALID_PATCH,
+        details={"field": refused.field} if refused.field else None,
+    )
+
+
+def _read_bytes(storage: LocalStorage, key: str) -> bytes:
+    with storage.open_read(key) as handle:
+        return handle.read()
+
+
+def _apply_patch(storage: LocalStorage, base_key: str, patch: step_patch.IfcPatch, key: str, max_bytes: int) -> None:
+    base = _read_bytes(storage, base_key)
+    target = storage.path(key)
+    try:
+        with target.open("wb") as out:
+            step_patch.apply(base, patch, out, max_bytes)
+    except BaseException:
+        target.unlink(missing_ok=True)
+        raise
 
 
 async def _file_base(

@@ -81,10 +81,11 @@ class ProposalRepository:
         author: str,
         base_document_id: str | None,
         base_version_index: int | None,
+        storage_key: str | None = None,
     ) -> tuple[bool, list[str]]:
         """A queued trial of the topic's change set, in place of the topic's earlier one, in one transaction: whether
         it was made (False when the project has no such topic), and the storage keys of the files the earlier trials
-        leave behind."""
+        leave behind. ``storage_key`` is the trial's file where the server made it before the trial (F282 a)."""
 
         async def work(tx: Tx) -> tuple[bool, list[str]]:
             gone = await tx.run(
@@ -103,7 +104,8 @@ class ProposalRepository:
                 CREATE (t)-[:HAS_PROPOSAL]->(p:Proposal {
                     id: $id, project_id: $project_id, topic_guid: $guid, snippet_key: $snippet_key, author: $author,
                     state: $state, created_at: $now,
-                    base_document_id: $base_document_id, base_version_index: $base_version_index
+                    base_document_id: $base_document_id, base_version_index: $base_version_index,
+                    storage_key: $storage_key
                 })
                 RETURN p.id AS id
                 """,
@@ -116,6 +118,7 @@ class ProposalRepository:
                 now=now_iso(),
                 base_document_id=base_document_id,
                 base_version_index=base_version_index,
+                storage_key=storage_key,
             )
             return bool(rows), [str(row["key"]) for row in gone if row["key"]]
 

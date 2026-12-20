@@ -846,6 +846,9 @@ server cannot read, as the server answers, where FastAPI itself would say `422`.
 | `conflict` | 409 | A guid that already exists, or a duplicate link | Fetch again |
 | `version_conflict` | 412 | The upload gave `base_version_index`, and the document already has a newer version, on a server that does not merge or with what both sides changed in `conflicts` and `conflict_details`; or a change set collides with what was changed since its base, in the same form, or cannot be merged on this server (`["*"]`) | Fetch the latest version, merge, and upload again |
 | `ifc_validation_failed` | 422 | The project refuses files with validation errors, and the file has some; `report` in the body is the report's address | Show the report, let the user fix the file, and upload again |
+| `base_changed` | 409 | A STEP patch's base version does not have the bytes `base.sha256` names | Send the whole file, or a patch on the latest version |
+| `invalid_patch` | 422 | A STEP patch is not in its form or does not fit its base; `field` names the place, such as `lines[17]` | Send the whole file |
+| `patch_mismatch` | 422 | A STEP patch makes another file than the one `result_sha256` names | Send the whole file |
 | `locked` | 423 | Someone else holds the container's lock; `field: "lock"`, `held_by` and `until` | Wait, or ask the holder or a manager to release it |
 | `payload_too_large` | 413 | The request body is over the server's limit, or a BCF binary is over `max_image_bytes`/`max_upload_bytes` | Fix the request |
 | `upload_too_large` | 413 | A chosen file or part is over the upload limit (`max_size_in_bytes` in the upload instructions) | Tell the user the limit |

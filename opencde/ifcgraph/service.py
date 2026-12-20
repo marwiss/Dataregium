@@ -891,25 +891,41 @@ class IfcGraphService:
         author: str,
         base: dict[str, Any] | None = None,
         fields: dict[str, Any] | None = None,
+        file_key: str | None = None,
     ) -> str:
         """Queue the trial of a topic's change set, or of a whole IFC file proposed on ``base`` (F204 a), with
-        ``fields`` such as its provenance kept on the trial; an earlier trial of the topic goes, with its file."""
+        ``fields`` such as its provenance kept on the trial; an earlier trial of the topic goes, with its file.
+
+        ``file_key`` is a whole file the server made from the topic's snippet (a STEP patch, F282 a): it becomes the
+        trial's file at once, which the trial checks in place of the snippet and which goes with the trial."""
         proposal_id = new_id()
         if base is None:
             base = await asyncio.to_thread(self._base_of, snippet_key)
-        made, gone = await self.proposals.create(
-            proposal_id=proposal_id,
-            project_id=project_id,
-            topic_guid=topic_guid,
-            snippet_key=snippet_key,
-            author=author,
-            base_document_id=base.get("document_id"),
-            base_version_index=base.get("version_index"),
-        )
+        stored = None
+        if file_key is not None:
+            stored = make_key("proposals", proposal_id, "ifc")
+            self.storage.replace(file_key, stored)
+        try:
+            made, gone = await self.proposals.create(
+                proposal_id=proposal_id,
+                project_id=project_id,
+                topic_guid=topic_guid,
+                snippet_key=stored or snippet_key,
+                author=author,
+                base_document_id=base.get("document_id"),
+                base_version_index=base.get("version_index"),
+                storage_key=stored,
+            )
+        except BaseException:
+            if stored is not None:
+                self.storage.delete(stored)
+            raise
         for key in gone:
             with contextlib.suppress(ValueError, OSError):
                 self.storage.delete(key)
         if not made:
+            if stored is not None:
+                self.storage.delete(stored)
             raise ValueError("no such topic")
         if fields:
             await self._set_proposal(proposal_id, STATE_QUEUED, **fields)
@@ -1125,7 +1141,8 @@ class IfcGraphService:
         head = await self.documents.head(project_id=project_id, document_id=document_id)
         known = head.max_step_id if head is not None else None
         key = make_key("proposals", proposal_id, "ifc")
-        await asyncio.to_thread(self.storage.copy_in, self.storage.path(str(row["snippet_key"])), key)
+        if str(row["snippet_key"]) != key:  # a STEP patch's file is the trial's already (F282 a)
+            await asyncio.to_thread(self.storage.copy_in, self.storage.path(str(row["snippet_key"])), key)
         await asyncio.to_thread(
             protect_stored, self.storage, key, str(version["storage_key"]), str(version["file_name"]), known
         )

@@ -487,3 +487,97 @@ def test_a_whole_file_proposed_on_its_base_is_tried_and_approved(
         f"{topics}/{topic['guid']}/viewpoints/{viewpoint['guid']}/selection", headers=editor.headers
     ).json()["selection"]
     assert [component["ifc_guid"] for component in selection] == [WALLS[0]], "what differs from the base"
+
+
+PATCH_SNIPPET = {
+    "snippet_type": "DataregiumIfcPatch",
+    "is_external": False,
+    "reference": "proposal.json",
+    "reference_schema": "http://testserver/documents/1.0/ifc-patch/schema",
+}
+
+
+def step_patch(base: bytes, result: bytes, document_id: str, lines: list[list[Any]], **rest: Any) -> bytes:
+    import hashlib
+
+    body = {
+        "form": "dataregium-ifc-patch/1",
+        "base": {"document_id": document_id, "version_index": 1, "sha256": hashlib.sha256(base).hexdigest()},
+        "header": None,
+        "lines": lines,
+        "result_sha256": hashlib.sha256(result).hexdigest(),
+        **rest,
+    }
+    return json.dumps(body).encode("utf-8")
+
+
+def test_a_step_patch_on_its_base_is_applied_tried_and_approved(ifc_client: tuple[TestClient, World]) -> None:
+    """F282 a: a topic's snippet of the type DataregiumIfcPatch names the lines that differ from the base's bytes; the
+    server applies it, byte for byte, and the file it makes is proposed, tried and approved as a whole file is. The
+    sample model has CRLF and `#242= …`, as Archicad writes it."""
+    import re
+
+    client, world = ifc_client
+    editor = login_as(client, world, "editor")
+    web_sign_in(client, world, "editor")
+    manager = login_as(client, world, "manager")
+    viewer = login_as(client, world, "viewer")
+    version = upload(client, world, editor, "three_walls_gtin.ifc", MODEL.read_bytes())
+    assert checked(client, editor, version)["ifc_validation_status"] == ["passed"]
+    document_id = version["document_id"]
+    base = client.get(version["links"]["document_version_download"]["url"], headers=editor.headers).content
+    found = re.search(rb"#242= IFCWALLSTANDARDCASE\('" + WALLS[0].encode() + rb"'[^\r\n]*;", base)
+    assert found is not None
+    line = found.group(0)
+    text = line.replace(b"'YVT-A'", b"'Patched'").decode("ascii")
+    result = base.replace(line, text.encode("ascii"))
+    topics = f"/bcf/3.0/projects/{world.project_id}/topics"
+    topic = make_topic(client, world, editor, bim_snippet=PATCH_SNIPPET)
+    snippet, proposal = f"{topics}/{topic['guid']}/snippet", f"{topics}/{topic['guid']}/ifc-proposal"
+    good = step_patch(base, result, document_id, [[242, text]], provenance={"ai_model": "claude-opus-5-5"})
+
+    assert client.put(snippet, content=good, headers=viewer.headers).status_code == 403
+    changed = client.put(
+        snippet, content=step_patch(base + b" ", result, document_id, [[242, text]]), headers=editor.headers
+    )
+    assert changed.status_code == 409 and changed.json()["code"] == "base_changed", changed.text
+    mismatch = client.put(snippet, content=step_patch(base, base, document_id, [[242, text]]), headers=editor.headers)
+    assert mismatch.status_code == 422 and mismatch.json()["code"] == "patch_mismatch", mismatch.text
+    other = client.put(
+        snippet, content=step_patch(base, result, document_id, [[7, text]]), headers=editor.headers
+    ).json()
+    assert other["code"] == "invalid_patch" and other["field"] == "lines[0]" and "Patched" not in other["message"]
+    elsewhere = step_patch(base, result, "6f5d3b2a-0000-4000-8000-0000000000ff", [[242, text]])
+    assert client.put(snippet, content=elsewhere, headers=editor.headers).status_code == 400
+    assert client.get(snippet, headers=editor.headers).status_code == 404, "nothing refused was kept"
+
+    put = client.put(snippet, content=good, headers=editor.headers)
+    assert put.status_code == 200, put.text
+    assert client.get(snippet, headers=viewer.headers).content == good, "the topic's snippet is the patch as sent"
+    report = tried(client, editor, proposal)
+    assert report["state"] == "clean" and report["kind"] == "file", report
+    assert report["base"] == {"document_id": document_id, "version_index": 1}
+    assert client.get(proposal + "/file", headers=viewer.headers).content == result, "the file the patch made"
+    extension = client.get("/.well-known/dataregium").json()["extensions"]["ifc_changes"]
+    assert (extension["patch_snippet_type"], extension["patch_form"], extension["max_patch_lines"]) == (
+        "DataregiumIfcPatch",
+        "dataregium-ifc-patch/1",
+        1_000_000,
+    )
+    schema = client.get(extension["patch_schema"])
+    assert schema.status_code == 200 and schema.json()["title"] == "DataregiumIfcPatch"
+
+    again = client.put(snippet, content=good, headers=editor.headers)  # a new trial takes the place of the first
+    assert again.status_code == 200, again.text
+    assert tried(client, editor, proposal)["state"] == "clean"
+    approved = client.post(proposal + "/approve", headers=manager.headers)
+    assert approved.status_code == 201, approved.text
+    new = approved.json()
+    entries = {
+        entry["name"]: entry["value"]
+        for entry in client.get(new["links"]["document_version_metadata"]["url"], headers=editor.headers).json()[
+            "metadata"
+        ]
+    }
+    assert entries["proposed_by"] == ["editor"] and entries["ai_model"] == ["claude-opus-5-5"]
+    assert client.get(new["links"]["document_version_download"]["url"], headers=editor.headers).content == result

@@ -73,6 +73,7 @@ BUILDING_PERMIT_EXTENSIONS = {
         ".json",
         "DataregiumIfcChangeSet",
         "DataregiumIfcFile",
+        "DataregiumIfcPatch",
     ],  # as a new project
     "priority": ["Low", "Medium", "High", "Critical"],
     "stage": ["Preliminary planning end", "Construction start", "Construction end"],

@@ -34,6 +34,7 @@ PUBLIC = {
     ("POST", "/bcf/2.1/oauth2/reg"),  # off unless the operator allows it
     ("GET", "/.well-known/dataregium"),
     ("GET", "/documents/1.0/ifc-changes/schema"),  # the schema a topic's reference_schema points at
+    ("GET", "/documents/1.0/ifc-patch/schema"),  # and the STEP patch's (F282 a)
     ("GET", "/.well-known/kontroll"),
     ("GET", "/.well-known/oauth-authorization-server"),  # RFC 8414: where and how to sign in
     ("GET", "/documents/1.0/signing-key"),  # the same keys, for a revision's signature too (ADR 0039)

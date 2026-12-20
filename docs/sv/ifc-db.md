@@ -763,6 +763,43 @@ basen rör, och `GET …/ifc-proposal/file` ger filen tillbaka till varje medlem
 Med repona ger prövningen sin `commit`, så att klienten kan jämföra den med
 basen genom `ifc-diff?a={bas}&b={commit}`. Den godkänns som ett ändringsset.
 
+En stor fil som skiljer sig från sin bas på några rader kan i stället gå som en
+STEP-patch (ett tillägg, F282 a): ärendets `bim_snippet` har typen
+`DataregiumIfcPatch` och `reference_schema`
+`GET /documents/1.0/ifc-patch/schema`, som vem som helst får läsa, och
+`PUT …/snippet` laddar upp patchen som JSON:
+
+```json
+{
+  "form": "dataregium-ifc-patch/1",
+  "base": {"document_id": "…", "version_index": 3, "sha256": "<versionens byte>"},
+  "header": null,
+  "lines": [[242, "#242=IFCWALL('1Xezbq735AdBO_4DerG66G',#32,'Vägg A',$,$,#190,#236,$,$);"], [250, null],
+            [9001, "#9001=IFCLABEL('ny');"]],
+  "result_sha256": "<hela filen den gör>",
+  "provenance": {"ai_model": "…", "tool_call": "…"}
+}
+```
+
+Servern tillämpar den på basversionens byte som servern ger dem, utan att
+normalisera någon: `header`, där den inte är null, ersätter basens
+HEADER-avsnitt, från `HEADER;` till dess `ENDSEC;`; `[id, text]` ersätter
+instansen `#id`, från `#id=` (blanktecken får stå före `=`) till det `;` som
+avslutar den utanför strängar och kommentarer; `[id, null]` tar bort den, med
+radslutet efter där den står ensam på sin rad; och `[id, text]` för ett id som
+basen saknar lägger till instansen före DATA-avsnittets `ENDSEC;`, i listans
+ordning, var och en följd av basens radslut (dess första: CRLF eller LF). En
+text är hela instansen på en rad med 7-bitarstecken (tabb och 0x20 till 0x7E,
+med `\X2\`-escape), högst 1 MiB; listan har varje id en gång och högst
+`max_patch_lines` (1 000 000). Filen den gör måste ha SHA-256 `result_sha256`,
+och den föreslås, prövas och godkänns sedan som en hel fil; ärendets snippet
+förblir patchen. `409 base_changed` när basens byte inte är de som
+`base.sha256` anger, `422 invalid_patch` med `field` (till exempel `lines[17]`)
+när patchen inte har sin form eller inte passar sin bas, och
+`422 patch_mismatch` när filen den gör är en annan: klienten skickar då hela
+filen. Förmågorna ger typen, formen och schemat som
+`ifc_changes.patch_snippet_type`, `patch_form` och `patch_schema`.
+
 En `manager` godkänner en ren prövning med `POST …/ifc-proposal/approve`:
 den tillämpade filen blir basdokumentets nästa version, med
 `base_version_index`, `change_set_id` (ärendets guid), `proposed_by` och

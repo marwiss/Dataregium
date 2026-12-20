@@ -858,6 +858,9 @@ servern inte kan läsa, som servern svarar, där FastAPI själv skulle ange `422
 | `conflict` | 409 | Ett guid som redan finns, eller en dubblerad länk | Hämta igen |
 | `version_conflict` | 412 | Uppladdningen angav `base_version_index`, och dokumentet har redan en nyare version, på en server som inte sammanfogar eller med det båda sidor ändrat i `conflicts` och `conflict_details`; eller ett ändringsset krockar med det som ändrats sedan dess bas, i samma form, eller kan inte sammanfogas på den här servern (`["*"]`) | Hämta den senaste versionen, sammanfoga och ladda upp igen |
 | `ifc_validation_failed` | 422 | Projektet avvisar filer med valideringsfel, och filen har sådana; `report` i kroppen är rapportens adress | Visa rapporten, låt användaren rätta filen och ladda upp igen |
+| `base_changed` | 409 | En STEP-patchs basversion har inte de byte som `base.sha256` anger | Skicka hela filen, eller en patch på den senaste versionen |
+| `invalid_patch` | 422 | En STEP-patch har inte sin form eller passar inte sin bas; `field` anger stället, till exempel `lines[17]` | Skicka hela filen |
+| `patch_mismatch` | 422 | En STEP-patch gör en annan fil än den `result_sha256` anger | Skicka hela filen |
 | `locked` | 423 | Någon annan har containerns lås; `field: "lock"`, `held_by` och `until` | Vänta, eller be innehavaren eller en projektansvarig släppa det |
 | `payload_too_large` | 413 | Begärans kropp överstiger serverns gräns, eller en BCF-binär överstiger `max_image_bytes`/`max_upload_bytes` | Rätta begäran |
 | `upload_too_large` | 413 | En vald fil eller del överstiger uppladdningsgränsen (`max_size_in_bytes` i uppladdningsinstruktionerna) | Berätta gränsen för användaren |

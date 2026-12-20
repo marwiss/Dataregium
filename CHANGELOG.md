@@ -7,6 +7,15 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
+## Unreleased
+
+- A proposed IFC file may go as a STEP patch, the lines that differ from its base version's bytes (F282 a): a topic's
+  `bim_snippet` of the type `DataregiumIfcPatch`, with the schema at `GET /documents/1.0/ifc-patch/schema`. The server
+  applies it byte for byte, checks the SHA-256 of the base and of the file it makes, and proposes that file as a whole
+  file is. `409 base_changed`, `422 invalid_patch` with `field` and `422 patch_mismatch` tell the client to send the
+  whole file. Announced as `ifc_changes.patch_snippet_type`, `patch_form`, `patch_schema` and `max_patch_lines`; a
+  project that takes whole files takes patches too (migration 0034).
+
 ## 0.7.1 — 2026-12-20
 
 - ifc-model-ops 1.40.0 (was 1.21.0), catalogue 1.35.0: the trial, `/model-ops/1.0` and the MCP endpoint take all 64
