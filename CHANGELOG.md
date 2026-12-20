@@ -7,7 +7,7 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
-## Unreleased
+## 0.7.1 — 2026-12-20
 
 - ifc-model-ops 1.40.0 (was 1.21.0), catalogue 1.35.0: the trial, `/model-ops/1.0` and the MCP endpoint take all 64
   operations, among them `create_dormer`, `split_wall`, `merge_walls`, `create_footings`, `create_assembly`,
