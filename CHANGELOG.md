@@ -7,7 +7,7 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
-## Unreleased
+## 0.7.3 — 2026-12-20
 
 - Updating is easier for those who run the server:
   - Each GitHub release carries `release.json`, and its notes end with a paragraph on going back. `release.json`

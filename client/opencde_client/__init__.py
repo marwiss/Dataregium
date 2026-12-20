@@ -22,7 +22,7 @@ from opencde_client.errors import ApiError, AuthError, NotInThisVersion, OpenCde
 from opencde_client.foundation import ApiVersion, AuthInfo, FoundationClient, auth_info, discover
 from opencde_client.http import ApiSession
 
-__version__ = "0.7.2"
+__version__ = "0.7.3"
 
 __all__ = [
     "ApiError",
