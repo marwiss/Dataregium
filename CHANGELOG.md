@@ -7,7 +7,7 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
-## Unreleased
+## 0.7.0 — 2026-12-20
 
 - An organisation's OIR and AIR may check against IDS with a file of their own: `PUT`/`GET
   /documents/1.0/organisations/{organisation_id}/information-requirements/{requirement_id}/ids`, announced as
