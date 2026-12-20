@@ -38,6 +38,7 @@ Against the original only this differs, so that the next copy is a diff away:
 
 from __future__ import annotations
 
+import copy
 import itertools
 import math
 import re
@@ -45,21 +46,13 @@ from decimal import Decimal
 from typing import Any
 
 import ifc_model_ops
+import ifc_model_ops_cli
 
 MAX_OPS = 200
 MAX_IDS = 500
-CREATES = (
-    "create_wall",
-    "create_slab",
-    "create_roof",
-    "create_opening",
-    "create_spaces",
-    "define_type",
-    "create_element",
-    "append_type",
-    "copy_elements",
-    "lift_type",
-)
+#: The tools that hand out refs, as the core lists them; how many each gives is the catalogue's ``ref``
+#: (:func:`give_refs`).
+CREATES: tuple[str, ...] = tuple(ifc_model_ops._ChangeSet.CREATES)
 #: Catalogue 1.6.0's operations on a library of types, which the core takes from the type libraries the server opens
 #: (ADR 0038, F260): their library is an id that list_type_libraries gives, checked when the step is added.
 LIBRARY_OPS = ("append_type", "update_type", "lift_type")
@@ -819,8 +812,56 @@ def _with_catalogue(tools: tuple[dict[str, Any], ...]) -> tuple[dict[str, Any], 
     return tuple(out)
 
 
-TOOLS = _with_catalogue(TOOLS)
+#: The fields the catalogue added to the copy's tools since the copy was made (catalogue 1.17.0, ifc-model-ops
+#: 1.21.0) up to ifc-model-ops 1.40.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
+SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
+    "create_storeys_and_grid": ("building",),
+    "define_type": ("transom_width", "transom_depth"),
+    "create_wall": ("base",),
+    "create_slab": ("slope",),
+    "create_roof": ("direction",),
+    "create_opening": ("depth",),
+    "create_element": ("railing.inset", "railing.sides", "stair.end", "stair.max_riser", "stair.rise"),
+    "set_classification": ("profiles",),
+    "remove_classification": ("profiles",),
+    "set_material": ("description", "rename"),
+    "copy_elements": ("about", "angle"),
+}
+
+
+def _with_later_fields(tools: tuple[dict[str, Any], ...]) -> tuple[dict[str, Any], ...]:
+    """The copy's tools with the fields the catalogue added since (:data:`SINCE_THE_COPY`) that their schemas do not
+    name yet, from the catalogue's schema of the tool, after their own."""
+    out = []
+    for given in tools:
+        fields = dict(given["properties"])
+        for path in SINCE_THE_COPY.get(str(given["name"]), ()):
+            if "." not in path and path not in fields:
+                fields[path] = _catalogue_tool(str(given["name"]))["properties"][path]
+        out.append({**given, "properties": fields})
+    return tuple(out)
+
+
+def _with_the_rest(tools: tuple[dict[str, Any], ...]) -> tuple[dict[str, Any], ...]:
+    """The tools with the catalogue's operations that the copy does not build (catalogue 1.18.0 and later, F280 a),
+    each after the operation the catalogue lists it after, with the catalogue's schema and description; they are
+    built and checked by the catalogue itself (:func:`catalogue_op`)."""
+    out = list(tools)
+    names = [str(op["name"]) for op in CATALOGUE["operations"]]
+    for index, name in enumerate(names):
+        if index and not any(given["name"] == name for given in out):
+            after = next(at for at, given in enumerate(out) if given["name"] == names[index - 1])
+            out.insert(after + 1, _catalogue_tool(name))
+    return tuple(out)
+
+
+_HAND_BUILT = frozenset(str(given["name"]) for given in _with_catalogue(TOOLS))
+TOOLS = _with_the_rest(_with_later_fields(_with_catalogue(TOOLS)))
 _BY_NAME = {tool["name"]: tool for tool in TOOLS}
+#: The tools the catalogue alone builds and checks (:func:`catalogue_op`).
+FROM_CATALOGUE = frozenset(_BY_NAME) - _HAND_BUILT
+CATALOGUE_OPERATIONS: dict[str, dict[str, Any]] = {str(op["name"]): op for op in CATALOGUE["operations"]}
+_OPERATIONS = CATALOGUE_OPERATIONS
 
 
 def has(name: str) -> bool:
@@ -829,6 +870,11 @@ def has(name: str) -> bool:
 
 def tool(name: str) -> dict[str, Any]:
     return _BY_NAME[name]
+
+
+def summary(name: str) -> str:
+    """The catalogue's summary of an operation, without its full stop: the title of a tool the copy has none for."""
+    return str(_OPERATIONS[name]["summary"]).rstrip(".")
 
 
 class WriteToolError(Exception):
@@ -2263,7 +2309,49 @@ def _create_element(cs: dict[str, Any], name: str, a: dict[str, Any]) -> dict[st
 
 
 def build(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[str, Any]:
-    """The operation for one call, checked, in the shape the wheel reads."""
+    """The operation for one call, checked, in the shape the wheel reads: as the copy builds it, with its checks, or
+    as the catalogue takes it (:func:`catalogue_op`, F280 a) where the call gives a field the catalogue added since the
+    copy was made (:data:`SINCE_THE_COPY`): the copy's operation with those fields, or, where the copy refuses such a
+    call, such as a stair given by its end instead of its risers, the call as the catalogue takes it."""
+    given = copy.deepcopy(args or {})
+    later = any(_given_at(given, path.split(".")) for path in SINCE_THE_COPY.get(name, ()))
+    try:
+        op = _build(cs, name, args)
+    except WriteToolError as refused:
+        if not later:
+            raise
+        try:
+            return catalogue_op(cs, name, given)
+        except WriteToolError:
+            raise refused from None
+    if later:
+        return catalogue_op(cs, name, _overlaid(op, given))
+    return op
+
+
+def _given_at(value: Any, path: list[str]) -> bool:
+    """Whether the call gives a value at the path: in an object, or in any item of a list on the way."""
+    if isinstance(value, list):
+        return any(_given_at(item, path) for item in value)
+    if not path:
+        return value is not None
+    return isinstance(value, dict) and _given_at(value.get(path[0]), path[1:])
+
+
+def _overlaid(op: Any, given: Any) -> Any:
+    """The copy's operation with the fields the call gives that it does not carry, at any depth."""
+    if isinstance(op, dict) and isinstance(given, dict):
+        out = dict(op)
+        for key, value in given.items():
+            if value is not None:
+                out[key] = _overlaid(op[key], value) if key in op else value
+        return out
+    if isinstance(op, list) and isinstance(given, list) and len(op) == len(given):
+        return [_overlaid(made, item) for made, item in zip(op, given, strict=True)]
+    return op
+
+
+def _build(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[str, Any]:
     a = args or {}
     if name == "create_storeys_and_grid":
         storeys = []
@@ -2671,18 +2759,169 @@ def build(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[st
         return _group_op(cs, name, a)
     if name == "set_approval":
         return _approval_op(cs, name, a)
+    if name in FROM_CATALOGUE:
+        return catalogue_op(cs, name, a)
     raise WriteToolError(f"unknown tool {name}")
 
 
+def catalogue_op(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[str, Any]:
+    """One operation as the catalogue takes it (ADR 0036, F280 a): the fields the call gives, a null one kept only
+    where the operation requires the field and takes null there, checked against the operation's schema and limits
+    by ifc-model-ops itself, with every ref within those the change set has given. A field the tool takes as null
+    for its default may be left out, and the core then gives it the default the catalogue's description names (the
+    app's build writes it in; the server leaves it to the core). It builds the tools the copy does not have, and
+    takes a client's operation that carries fields the copy does not know yet (``documents/changes.py``); the core
+    checks the rest when it applies them."""
+    if name not in _OPERATIONS:
+        raise WriteToolError(f"unknown tool {name}")
+    schema = _OPERATIONS[name]["operation"]
+    given = {key: value for key, value in (args or {}).items() if key != "tool"}
+    op = {"tool": name, **_nulls_taken(schema, given)}
+    found = ifc_model_ops_cli.schema_problems(_defaults_left(schema, _OPERATIONS[name]["tool"]), op, "")
+    if found:
+        path, keyword, limit, _message = found[0]  # the core's message may quote the value: never repeated
+        raise WriteToolError(_problem(schema, str(path), str(keyword), limit))
+    _refs_within(cs, schema, op)
+    return op
+
+
+#: What a problem of the catalogue's schema check is, in the server's own words, which never repeat the value.
+_PROBLEMS = {
+    "type": "is not of the type it takes",
+    "const": "is not the value it takes",
+    "enum": "is not one of the values it takes",
+    "minimum": "is less than it takes",
+    "exclusiveMinimum": "is not more than it takes",
+    "maximum": "is more than it takes",
+    "maxLength": "is longer than it takes",
+    "pattern": "is not in the form it takes",
+    "minItems": "has fewer items than it takes",
+    "maxItems": "has more items than it takes",
+    "required": "is required",
+    "minProperties": "has fewer fields than it takes",
+    "additionalProperties": "holds a field it does not take",
+    "propertyNames": "holds a name it does not take",
+}
+_PLACE = re.compile(r"\.([^.\[]*)|\[([0-9]+)\]")
+
+
+def _problem(schema: dict[str, Any], path: str, keyword: str, limit: Any) -> str:
+    """The place of a problem by the schema's own names and indexes, and what it is: a name the schema does not
+    have, such as a field the call made up, is never repeated."""
+    place, names, unknown = [], _names(schema), False
+    for named, index in _PLACE.findall(path):
+        if index:
+            place.append(f"[{index}]")
+        elif named in names and not unknown:
+            place.append(("." if place else "") + named)
+        else:
+            unknown = True
+    if keyword == "additionalProperties" and place and not place[-1].startswith("["):
+        place.pop()  # the made-up field itself
+    where = "".join(place) or "the step"
+    said = _PROBLEMS.get(keyword, "is not what it takes")
+    if keyword in ("maximum", "maxLength", "maxItems") and isinstance(limit, (int, float)):
+        said += f" (at most {_js_number(limit)})"
+    return f"{where} {said}"
+
+
+def _names(schema: Any) -> set[str]:
+    """Every field name of a schema, at any depth."""
+    found: set[str] = set()
+    if isinstance(schema, dict):
+        for key, value in (schema.get("properties") or {}).items():
+            found.add(str(key))
+            found |= _names(value)
+        for key in ("items", "anyOf", "oneOf", "additionalProperties"):
+            for value in schema.get(key) if isinstance(schema.get(key), list) else [schema.get(key)]:
+                found |= _names(value)
+    return found
+
+
+def _nulls_taken(schema: Any, value: Any) -> Any:
+    """``value`` without its nulls, at any depth, but where the schema requires the field and takes null there: a
+    field the call left as the tool's default, as the app's build leaves an optional field out."""
+    if isinstance(value, dict) and isinstance(schema, dict):
+        fields, required = schema.get("properties") or {}, set(schema.get("required") or ())
+        return {
+            key: _nulls_taken(fields.get(key), item)
+            for key, item in value.items()
+            if item is not None or (key in required and _takes_null(fields.get(key)))
+        }
+    if isinstance(value, list) and isinstance(schema, dict):
+        return [_nulls_taken(schema.get("items"), item) for item in value]
+    return value
+
+
+def _defaults_left(schema: Any, tool: Any) -> Any:
+    """The operation's schema without requiring the fields the tool takes as null, at any depth: the core gives
+    each its default."""
+    if not isinstance(schema, dict) or not isinstance(tool, dict):
+        return schema
+    out = dict(schema)
+    fields, given = schema.get("properties"), tool.get("properties") or {}
+    if isinstance(fields, dict):
+        out["properties"] = {key: _defaults_left(value, given.get(key)) for key, value in fields.items()}
+        if "required" in schema:
+            out["required"] = [key for key in schema["required"] if key == "tool" or not _takes_null(given.get(key))]
+    if isinstance(schema.get("items"), dict):
+        out["items"] = _defaults_left(schema["items"], tool.get("items"))
+    if isinstance(schema.get("anyOf"), list):
+        options = [option for option in tool.get("anyOf") or [tool] if isinstance(option, dict)]
+        out["anyOf"] = [_defaults_left(option, _matching(option, options)) for option in schema["anyOf"]]
+    return out
+
+
+def _matching(option: dict[str, Any], options: list[dict[str, Any]]) -> Any:
+    """The tool's option of the same kind as the operation's: an object for an object, a list for a list."""
+    wanted = "properties" if "properties" in option else "items" if "items" in option else None
+    return next((given for given in options if wanted and wanted in given), None)
+
+
+def _takes_null(schema: Any) -> bool:
+    if not isinstance(schema, dict):
+        return False
+    types = schema.get("type")
+    return (
+        types == "null"
+        or (isinstance(types, list) and "null" in types)
+        or any(_takes_null(option) for option in schema.get("anyOf") or [])
+    )
+
+
+def _refs_within(cs: dict[str, Any], schema: Any, value: Any) -> None:
+    """Every ref new-n where the schema takes one (its pattern names new-) within those ``cs`` has given."""
+    if not isinstance(schema, dict):
+        return
+    if isinstance(value, str) and "new-" in str(schema.get("pattern", "")) and _REF.fullmatch(value):
+        _id_or_ref(cs, value, "ids")
+    elif isinstance(value, list):
+        for item in value:
+            _refs_within(cs, schema.get("items"), item)
+    elif isinstance(value, dict):
+        properties = schema.get("properties") or {}
+        for key, item in value.items():
+            _refs_within(cs, properties.get(key), item)
+
+
 def give_refs(cs: dict[str, Any], op: dict[str, Any]) -> None:
-    """The refs of an operation, counted on from those ``cs`` has given, as the wheel numbers them: create_spaces gets
-    one per listed room and copy_elements one per element given, in their order; the other creates one each."""
-    if op["tool"] in ("create_spaces", "copy_elements"):
+    """The refs of an operation, counted on from those ``cs`` has given, as the wheel numbers them, by the catalogue's
+    ``ref``: one for an operation that makes one thing, and one per item for the others, in their order:
+    create_spaces one per listed room, array_elements one per copy (the first copies of all the elements given first),
+    and the rest one per element given (copy_elements, create_footings, create_coverings)."""
+    kind = _OPERATIONS[op["tool"]]["ref"] if op["tool"] in _OPERATIONS else "none"
+    if kind == "per_item":
+        if op["tool"] == "create_spaces":
+            items = len(op.get("rooms") or [])
+        elif op["tool"] == "array_elements":
+            items = len(op.get("ids") or []) * (int(op.get("count") or 1) - 1)
+        else:
+            items = len(op.get("ids") or [])
         op["refs"] = []
-        for _item in op["rooms" if op["tool"] == "create_spaces" else "ids"] or []:
+        for _item in range(items):
             cs["refs"] += 1
             op["refs"].append(f"new-{cs['refs']}")
-    elif op["tool"] in CREATES:
+    elif kind == "one":
         cs["refs"] += 1
         op["ref"] = f"new-{cs['refs']}"
 
@@ -3086,6 +3325,10 @@ def _describe_element(op: dict[str, Any]) -> str:
             slope=_fmt(round(ramp["length"] / ramp["rise"] * 10) / 10),
             rotation=_fmt(op["rotation"]),
         ) + (_t("ai.change.stair.landing", landing=_fmt(ramp["landing"])) if ramp.get("landing") else "")
+    elif stair and stair.get("risers") is None:  # a stair from its rise or to its end (catalogue 1.34.0)
+        end = stair.get("end")
+        body = "stair" + (f" to ({_fmt(end[0])}, {_fmt(end[1])})" if isinstance(end, list) and len(end) == 2 else "")
+        body += f", {_fmt(stair['width'])} m wide" if stair.get("width") is not None else ""
     elif stair:
         turn = stair.get("turn")
         body = (
@@ -3132,7 +3375,19 @@ def _describe_element(op: dict[str, Any]) -> str:
 
 
 def describe(op: dict[str, Any]) -> str:
-    """One line about an operation, for the list and the answers."""
+    """One line about an operation, for the list and the answers: the copy's line, or the catalogue's summary for an
+    operation in a form the copy's lines do not read (one the catalogue took, F280 a)."""
+    try:
+        return _describe(op)
+    except (KeyError, IndexError, TypeError, ValueError, AttributeError):
+        tool = str(op.get("tool"))
+        if tool not in _OPERATIONS:
+            raise
+        named = f": {_ids_text(op['ids'])}" if isinstance(op.get("ids"), list) and op["ids"] else ""
+        return f"{tool}{named}. {_OPERATIONS[tool]['summary']}"
+
+
+def _describe(op: dict[str, Any]) -> str:
     tool = op.get("tool")
     if tool == "create_storeys_and_grid":
         storeys = (
@@ -3427,6 +3682,8 @@ def describe(op: dict[str, Any]) -> str:
             else f"#{change['step_id']}"
         )
         return f"{change['op'].capitalize()} {change['attribute']} of {where}"
+    if tool in FROM_CATALOGUE:  # the catalogue alone builds it: its summary (describe)
+        raise KeyError(tool)
     return _string(tool)
 
 

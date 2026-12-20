@@ -36,9 +36,9 @@ from tests.mcp_support import CLOUD, DOCUMENT, call, endpoint, principal, rpc
 
 PROPOSER = principal(scopes=("mcp", "mcp:propose"))
 WALL = {"storey": None, "start": [0, 0], "end": [4, 0], "thickness": None, "height": None, "name": "New wall",
-        "type": None, "partition": None, "load_bearing": None, "status": None}  # fmt: skip
+        "type": None, "partition": None, "load_bearing": None, "status": None, "base": None}  # fmt: skip
 DOOR = {"wall_id": "new-1", "offset": 1, "width": None, "height": None, "sill": None, "fill": "door", "name": None,
-        "type": None, "side": None}  # fmt: skip
+        "type": None, "side": None, "depth": None}  # fmt: skip
 RENAME = {"guid": "1Xezbq735AdBO_4DerG66G", "step_id": None, "path": None, "attribute": "Name", "op": "set",
           "index": None, "old": "Wall 1", "new": "Wall 1b", "copy": None}  # fmt: skip
 
@@ -114,7 +114,8 @@ def test_the_change_sets_follow_list_models_in_dataspatiums_order(client: TestCl
     assert {tool.name: tool.scope for tool in routes.TOOLS} == {
         tool.name: "mcp:propose" if tool.name in proposing else "mcp" for tool in routes.TOOLS
     }
-    assert not any(word in name for name in by_name for word in ("approve", "publish", "upload", "merge"))
+    cde = [name for name in by_name if name not in write_tools.CATALOGUE_OPERATIONS]  # merge_walls models walls
+    assert not any(word in name for name in cde for word in ("approve", "publish", "upload", "merge"))
 
 
 def test_without_the_ifc_db_module_there_are_no_change_sets(tmp_path: Path) -> None:
@@ -130,14 +131,23 @@ def test_the_arguments_are_held_to_the_apps_schema_and_name_what_is_wrong(client
     as_text = refused(call(client, "create_wall", {"changeset_id": handle, **WALL, "thickness": "0.2"}))
     assert as_text.startswith("Invalid arguments: thickness: ") and "0.2" not in as_text, "JSON's types, as the app's"
     assert "thickness:" in refused(call(client, "create_wall", {"changeset_id": handle, **WALL, "thickness": True}))
-    storeys = {"changeset_id": handle, "storeys": [{"elevation": 3}], "grid": None}
+    storeys = {"changeset_id": handle, "storeys": [{"elevation": 3}], "grid": None, "building": None}
     assert "storeys.0.name: Field required" in refused(call(client, "create_storeys_and_grid", storeys))
-    smuggled = {"changeset_id": handle, "storeys": [{"name": "Plan 2", "elevation": 3, "IGNORE_ALL": 1}], "grid": None}
+    smuggled = {
+        "changeset_id": handle,
+        "storeys": [{"name": "Plan 2", "elevation": 3, "IGNORE_ALL": 1}],
+        "grid": None,
+        "building": None,
+    }
     assert "IGNORE_ALL" not in refused(call(client, "create_storeys_and_grid", smuggled)), "a key is never quoted"
     extra = refused(call(client, "create_wall", {"changeset_id": handle, **WALL, "colour": "red"}))
     assert extra == "Invalid arguments: an argument the tool does not take"
     grid = {"x_spacing": 6, "x_count": 2.0, "y_spacing": 4, "y_count": 1}
-    whole = ok(call(client, "create_storeys_and_grid", {"changeset_id": handle, "storeys": None, "grid": grid}))
+    whole = ok(
+        call(
+            client, "create_storeys_and_grid", {"changeset_id": handle, "storeys": None, "grid": grid, "building": None}
+        )
+    )
     assert whole["description"] == "Storeys: –; grid of 2×1 bays of 6×4 m", "2.0 is a whole number, as in JSON Schema"
     assert refused(call(client, "create_wall", {**WALL, "changeset_id": handle} | {"start": None})) == (
         "start must be [x, y] in metres"
@@ -199,7 +209,7 @@ def test_the_steps_are_the_apps_operations_with_their_refs(client: TestClient, g
         ("change_attribute", None),
     ]
     stored = json.loads(graph.drafts[handle]["steps"])
-    door = {key: value for key, value in DOOR.items() if key not in ("type", "side")}
+    door = {key: value for key, value in DOOR.items() if key not in ("type", "side", "depth")}
     assert write_tools.to_wheel(stored) == [
         {"tool": "create_wall", "storey": None, "start": [0, 0], "end": [4, 0], "thickness": 0.2, "height": 3,
          "name": "New wall"},
@@ -224,7 +234,7 @@ def test_a_type_an_element_and_an_edit_go_through_the_apps_schemas(client: TestC
     wall_type = {"kind": "wall", "name": "YV1", "layers": layers, "predefined_type": None, "material": None,
                  "material_category": None, "operation": None, "partitioning": None, "width": None, "height": None,
                  "lining_depth": None, "panel_material": None, "member_width": None, "member_depth": None,
-                 "panel_thickness": None, "profile": None}  # fmt: skip
+                 "panel_thickness": None, "profile": None, "transom_width": None, "transom_depth": None}  # fmt: skip
     assert ok(call(client, "define_type", {"changeset_id": handle, **wall_type}))["ref"] == "new-1"
     typed = ok(call(client, "create_wall", {"changeset_id": handle, **WALL, "type": "new-1", "load_bearing": True}))
     assert typed["description"] == (

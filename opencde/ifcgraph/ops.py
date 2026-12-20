@@ -8,9 +8,11 @@ the owner's decision F70 d), so that one list of operations gives the same model
 operations, their fields and their limits are those of its catalogue (``ifc_model_ops.catalogue()``), which the core
 checks itself. A change set that carries the operations as ``ops`` (``documents/changes.py``) is tried by the apply
 worker (``apply.py``), which runs them with :func:`run` on the base version's file; the topology worker
-(``topology.py``) finds the rooms of a file (the owner's decision F36 a). The server's own part is below: the owner
-histories name the proposer and this server (:class:`ServerChangeSet`), and :func:`run` gives the answer the workers
-report.
+(``topology.py``) finds the rooms of a file (the owner's decision F36 a). The server's own part is below: the
+operations stamp the core's own owner history with this server as the application and the core's neutral user, so
+that no person comes into the file (core 1.34.0 and later; the journal names the proposer), the owner histories of
+IfcMCP's edits name the proposer and this server (:class:`ServerChangeSet`), and :func:`run` gives the answer the
+workers report.
 """
 
 from __future__ import annotations
@@ -53,6 +55,8 @@ __all__ = [
 # ---- the server's own --------------------------------------------------------------------------------------------
 
 SERVER = "Dataregium"  # the organisation and the application that the owner histories name beside the proposer
+#: The application of the owner history the operations stamp (the core's ``history``): this server, never a person.
+HISTORY = {"application": {"identifier": SERVER, "name": SERVER, "version": __version__, "developer": SERVER}}
 MAX_NOTES = 100
 MAX_MESSAGE = 300
 # How apply_all() above words the operation that failed: its step counted from 1, its tool, and why.
@@ -153,10 +157,17 @@ def run(
 
     With ``changeset_id`` the GlobalIds the operations make are derived from it as the core's formula says, so that the
     app's preview, a replay and the server give an element the same GlobalId; one the model holds already fails the
+    give an element the same GlobalId; one the model holds already fails the
     change set, and ``failed`` then names it as ``global_id``. ``libraries`` are the type libraries the server opened
     for ``append_type``, ``update_type`` and ``lift_type`` (ADR 0038), by the id the operations name them by.
+
+    What the operations make and change gets the core's own owner history, with this server as the application and
+    the core's neutral user (:data:`HISTORY`), where the file records owners; ``proposer`` is in the journal, not in
+    the file, since the core keeps every person out of it (core 1.34.0).
     """
-    changeset = ServerChangeSet(model, proposer, changeset_id, libraries)
+    del proposer  # the journal's, not the file's
+    history = HISTORY if model.by_type("IfcOwnerHistory") else None  # a file without owners gets none, as in the app
+    changeset = _ChangeSet(model, changeset_id=changeset_id, history=history, libraries=libraries)
     failed: dict[str, Any] | None = None
     try:
         changeset.apply(ops)

@@ -300,7 +300,7 @@ def _write_tool(spec: dict[str, Any]) -> Tool:
 
     return Tool(
         name=name,
-        title=TITLES[name],
+        title=TITLES.get(name) or write_tools.summary(name),
         description=spec["description"],
         arguments=arguments_of(spec),
         run=run,

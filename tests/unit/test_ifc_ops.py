@@ -115,18 +115,10 @@ def test_every_tool_of_the_schema_is_an_operation_of_the_copy() -> None:
 
 
 def test_the_tools_that_create_hand_out_the_refs() -> None:
-    assert _ChangeSet.CREATES == (
-        "create_wall",
-        "create_slab",
-        "create_roof",
-        "create_opening",
-        "create_spaces",
-        "define_type",
-        "create_element",
-        "append_type",
-        "copy_elements",
-        "lift_type",
-    )
+    assert _ChangeSet.CREATES[:4] == ("create_wall", "create_slab", "create_roof", "create_dormer")
+    assert set(_ChangeSet.CREATES) == {
+        op["name"] for op in write_tools.CATALOGUE["operations"] if op["ref"] in ("one", "per_item")
+    }, "the catalogue's ref says how many each gives"
     assert write_tools.CREATES == _ChangeSet.CREATES
 
 
@@ -604,7 +596,8 @@ def test_create_spaces_makes_a_closed_room_with_a_door_a_space_bounded_by_its_wa
     assert boundaries(space) == {guid: ("EXTERNAL", "PHYSICAL") for guid in [*walls, answer["created"]["new-5"]]}
     assert extrusion(space).Depth == pytest.approx(3.5 * per_metre), "up to the next storey"
     found = quantities(space)
-    assert found["GrossFloorArea"] == pytest.approx(60) and found["GrossPerimeter"] == pytest.approx(32 * per_metre)
+    assert found["GrossFloorArea"] == pytest.approx(9.8 * 5.8), "drawn to the walls' inner faces (core 1.34.0, B-145)"
+    assert found["GrossPerimeter"] == pytest.approx(31.2 * per_metre)
     assert found["NetFloorArea"] == pytest.approx(9.8 * 5.8), "inside the walls' faces"
     assert found["Height"] == pytest.approx(3.5 * per_metre)
     findings, errors = ServerChangeSet(model, "anna").findings()
@@ -669,9 +662,7 @@ def test_a_hip_a_flat_and_a_shed_roof_and_what_a_roof_needs() -> None:
         [{"tool": "create_roof", "shape": "flat", "outline": [[0, 0], [8, 0], [8, 3], [4, 6], [0, 6]], "base": 3}],
         proposer="anna",
     )
-    assert bent["notes"] == [
-        "the roof's outline is not a rectangle along x and y (5 corners), so the roof covers its bounding box"
-    ]
+    assert bent["failed"] is None and not bent["notes"], "a flat roof on its own outline (core 1.38.0)"
     dome = run(model, [{"tool": "create_roof", "shape": "dome"}], proposer="anna")
     assert dome["failed"]["error"] == "shape must be gable, hip, shed, flat, gambrel or mansard"
     bare = run(model, [{"tool": "create_roof", "storey": "Level 2", "shape": "gable"}], proposer="anna")
@@ -729,13 +720,14 @@ def test_an_operation_that_fails_stops_the_rest_and_says_which() -> None:
     assert not_a_wall["failed"]["error"] == "wall_id must name a wall, not IfcBuildingStorey"
 
 
-def test_the_owner_histories_name_the_proposer_and_the_server() -> None:
-    """IFC2X3 needs an owner on every IfcRoot: what the API makes is owned by the proposer with this server as the
-    application, what the copy makes gets the file's first owner history as in the app, the proposer as its last
-    modifier where the API changed it later, and the settings are given back afterwards."""
+def test_the_owner_histories_name_this_server_and_no_person() -> None:
+    """IFC2X3 needs an owner on every IfcRoot: what the operations make gets the core's own owner history, ADDED, with
+    this server as the application and the core's neutral user, so that no person comes into the file (core 1.34.0;
+    the journal names the proposer); the file's own history stays as it was, and the settings are given back."""
     before = (owner_settings.get_user, owner_settings.get_application)
     model = ifcopenshell.open(str(FIXTURE))
     first = model.by_type("IfcOwnerHistory")[0]
+    kept = first.get_info(recursive=False)
     answer = run(model, [WALL | {"storey": None}, DOOR], proposer="anna")
     assert answer["failed"] is None
     assert (owner_settings.get_user, owner_settings.get_application) == before, "given back"
@@ -745,23 +737,18 @@ def test_the_owner_histories_name_the_proposer_and_the_server() -> None:
         SERVER,
         SERVER,
     )
-    made = [history for history in model.by_type("IfcOwnerHistory") if history.OwningApplication == server]
-    assert made and all(history.OwningUser.ThePerson.Id == "anna" for history in made)
-    (opening,) = model.by_type("IfcOpeningElement")
-    assert opening.VoidsElements[0].OwnerHistory in made, "a relationship the API made"
-    container = next(iter(model.by_guid(answer["created"]["new-1"]).ContainedInStructure)).OwnerHistory
-    assert container.OwningUser == first.OwningUser and container.LastModifyingUser.ThePerson.Id == "anna", (
-        "the storey's relationship got the wall: its owner, copied, names the proposer as its last modifier"
-    )
     wall = model.by_guid(answer["created"]["new-1"]).OwnerHistory
-    assert wall.OwningUser == first.OwningUser and wall.CreationDate == first.CreationDate, "the file's, copied"
-    assert wall.LastModifyingUser.ThePerson.Id == "anna" and wall.LastModifyingApplication == server, "the opening"
-    assert first.LastModifyingUser is None, "the shared one is as it was"
+    assert (wall.OwningApplication, wall.ChangeAction) == (server, "ADDED")
+    assert wall.OwningUser.ThePerson.Id == "user" and wall.OwningUser.ThePerson.FamilyName == "User", "the neutral user"
+    (opening,) = model.by_type("IfcOpeningElement")
+    assert opening.VoidsElements[0].OwnerHistory == wall, "a relationship the API made"
+    assert not [person for person in model.by_type("IfcPerson") if person.Id == "anna"], "no person comes in"
+    assert first.get_info(recursive=False) == kept, "the file's own is as it was"
     assert all(entity.OwnerHistory is not None for entity in model.by_type("IfcRoot")), "every IfcRoot has one"
     again = run(model, [WALL | {"storey": None}], proposer="anna")
     assert again["failed"] is None
     assert len([a for a in model.by_type("IfcApplication") if a.ApplicationIdentifier == SERVER]) == 1, "found again"
-    assert len([p for p in model.by_type("IfcPerson") if p.Id == "anna"]) == 1
+    assert len([p for p in model.by_type("IfcPerson") if p.Id == "user"]) == 1
 
     plain = new_model()
     run(plain, [STOREYS, WALL], proposer="anna")
@@ -1204,3 +1191,34 @@ def test_a_type_is_taken_from_an_opened_library_in_the_file_s_schema(schema: str
     assert answer["created"]["new-1"] == "0Lib0Type0000000000001"
     assert model.by_guid("0Lib0Type0000000000001").Name == "YV-LIB"
     assert model.by_type("IfcLibraryReference"), "the origin is written"
+
+
+def test_the_operations_since_the_copy_are_taken_as_the_catalogue_takes_them() -> None:
+    """ifc-model-ops 1.40.0 (F280 a): a client's change set with a field the catalogue added to an old tool (a wall's
+    base) and with tools the catalogue alone builds (a row of copies, a floor finish) is taken as the catalogue's
+    schemas take it, its refs counted as the catalogue's ``ref`` says, and the core applies it."""
+    ops = [
+        STOREYS,
+        *FOUR_WALLS,
+        WALL | {"start": [0, 3], "end": [10, 3], "base": 0.5},
+        {"tool": "array_elements", "ids": ["new-5"], "count": 3, "dx": 0, "dy": 1, "dz": 0},
+        {
+            "tool": "create_spaces",
+            "storey": "Level 1",
+            "rooms": [{"at": [5, 1], "index": None, "name": "Hall", "long_name": None}],
+        },
+    ]
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+    take_ops(cs, ops)
+    assert cs["ops"][5]["base"] == 0.5, "the field the copy does not know is kept"
+    assert cs["ops"][6]["refs"] == ["new-6", "new-7"] and cs["ops"][7]["refs"] == ["new-8"], "a ref per copy, per room"
+    covering = {"tool": "create_coverings", "ids": ["new-8"], "predefined_type": "FLOORING", "thickness": 0.02}
+    take_ops(cs, [covering])
+    assert cs["ops"][8]["refs"] == ["new-9"], "a ref per space covered"
+    with pytest.raises(ValueError, match="step 10 \\(array_elements\\)"):
+        take_ops(cs, [{"tool": "array_elements", "ids": ["new-99"], "count": 2, "dx": 1, "dy": 0, "dz": 0}])
+    model = new_model()
+    answer = run(model, write_tools.to_wheel(cs["ops"]), proposer="anna")
+    assert answer["failed"] is None, answer
+    assert len(model.by_type("IfcWall")) == 7, "four, one more, and two copies of it"
+    assert [covering.PredefinedType for covering in model.by_type("IfcCovering")] == ["FLOORING"]

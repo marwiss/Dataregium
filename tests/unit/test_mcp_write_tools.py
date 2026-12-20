@@ -913,15 +913,20 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
         "copy_elements",
         "lift_type",
         "edit_fill_type",
+        *sorted(write_tools.FROM_CATALOGUE, key=[op["name"] for op in write_tools.CATALOGUE["operations"]].index),
         "manage_changeset",
-    ]
-    assert write_tools.CREATES[-5:] == ("define_type", "create_element", "append_type", "copy_elements", "lift_type")
+    ], "the copy's tools, then those the catalogue alone builds (F280 a), in its order"
+    assert len(write_tools.FROM_CATALOGUE) == 34
+    assert write_tools.CREATES[:3] == ("create_wall", "create_slab", "create_roof") and "array_elements" in (
+        write_tools.CREATES
+    )
     assert list(write_tools.tool("create_wall")["properties"]) == [
-        "storey", "start", "end", "thickness", "height", "name", "type", "partition", "load_bearing", "status"
+        "storey", "start", "end", "thickness", "height", "name", "type", "partition", "load_bearing", "status", "base"
     ]  # fmt: skip
     assert list(write_tools.tool("define_type")["properties"]) == [
         "kind", "name", "layers", "predefined_type", "material", "material_category", "operation", "partitioning",
-        "width", "height", "lining_depth", "panel_material", "member_width", "member_depth", "panel_thickness", "profile"
+        "width", "height", "lining_depth", "panel_material", "member_width", "member_depth", "transom_width",
+        "transom_depth", "panel_thickness", "profile"
     ]  # fmt: skip
     assert list(write_tools.tool("create_element")["properties"]) == [
         "storey", "ifc_class", "predefined_type", "object_type", "type", "name", "at", "z", "rotation", "shape",
@@ -934,11 +939,13 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
     assert list(write_tools.tool("assign")["properties"]) == ["ids", "storey", "material", "category"]
     assert list(write_tools.tool("set_site")["properties"])[-1] == "vertical_datum"
     assert list(write_tools.tool("set_classification")["properties"]) == [
-        "ids", "materials", "system", "name", "code", "uri", "edition", "source", "dictionary_uri", "parents"
+        "ids", "materials", "system", "name", "code", "uri", "edition", "source", "dictionary_uri", "parents",
+        "profiles"
     ]  # fmt: skip
     assert list(write_tools.tool("remove_classification")["properties"]) == [
         "ids",
         "materials",
+        "profiles",
         "system",
         "code",
         "name",
@@ -1037,16 +1044,42 @@ def test_a_change_set_holds_200_steps_and_a_step_500_ids() -> None:
     assert not write_tools.has("publish_version") and not write_tools.has("approve")
 
 
+def _bare(value: Any) -> Any:
+    """A value without its nulls, at any depth."""
+    if isinstance(value, dict):
+        return {key: _bare(item) for key, item in value.items() if item is not None}
+    if isinstance(value, list):
+        return [_bare(item) for item in value]
+    return value
+
+
+def _as_the_app_builds(built: Any, example: Any, call: Any) -> bool:
+    """Whether the server's step is the app's: every field it carries the example carries alike, or the call gave it
+    and the app left it out as its default; a field the example has and the step not is one the call left null, whose
+    default the core gives (F280 a)."""
+    if isinstance(built, dict) and isinstance(example, dict):
+        given = call if isinstance(call, dict) else {}
+        return all(
+            _as_the_app_builds(value, example[key], given.get(key)) if key in example else value == given.get(key)
+            for key, value in built.items()
+        ) and all(key in built or given.get(key) is None for key in example)
+    if isinstance(built, list) and isinstance(example, list) and len(built) == len(example):
+        calls = call if isinstance(call, list) and len(call) == len(built) else [None] * len(built)
+        return all(_as_the_app_builds(*three) for three in zip(built, example, calls, strict=True))
+    return built == example
+
+
 def test_the_catalogue_s_examples_are_what_the_tools_build() -> None:
     """ifc-model-ops's examples, made by running the app's own build(), taken in the catalogue's order as one change
-    set (its conventions): each tool call builds the step the example gives, so that a drift from the app shows here
-    (ADR 0036)."""
+    set (its conventions): each tool call builds the step the example gives, nulls aside, but for the defaults the
+    app writes in where the call left a field null and the server leaves to the core, so that a drift from the app
+    shows here (ADR 0036, F280 a)."""
     cs: dict[str, Any] = {"ops": [], "refs": 0}
     for operation in write_tools.CATALOGUE["operations"]:
         for example in operation["examples"]:
             name = operation["name"]
             built = write_tools.build(cs, name, copy.deepcopy(example["tool"]))
-            assert built == example["operation"], name
+            assert _as_the_app_builds(_bare(built), _bare(example["operation"]), example["tool"]), name
             write_tools.give_refs(cs, built)
             cs["ops"].append(built)
     tools = [op["name"] for op in write_tools.CATALOGUE["operations"]]

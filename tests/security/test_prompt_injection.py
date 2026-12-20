@@ -1126,7 +1126,8 @@ def _given(arguments: dict[str, Any], path: Place, value: Any) -> dict[str, Any]
 
 def test_every_tool_of_the_endpoint_is_called_with_hostile_arguments() -> None:
     asked = sorted(tool.name for tool in routes.TOOLS)
-    assert sorted([*ANSWERED, *ON_A_DRAFT, *ON_A_COPY]) == asked, "a new tool gets a call here, and is asked too"
+    called = [*ANSWERED, *ON_A_DRAFT, *ON_A_COPY, *ON_THE_CATALOGUE]
+    assert sorted(called) == asked, "a new tool gets a call here, and is asked too"
 
 
 COPY = "44444444-4444-4444-8444-444444444444"
@@ -1218,6 +1219,7 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
     "create_storeys_and_grid": {
         "storeys": [{"name": "Plan 1", "elevation": 0, "description": "Entrance", "long_name": None}],
         "grid": {"x_spacing": 6, "x_count": 2, "y_spacing": 6, "y_count": 2},
+        "building": None,
     },
     "define_type": {
         "kind": "wall",
@@ -1236,6 +1238,8 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "member_depth": None,
         "panel_thickness": None,
         "profile": None,
+        "transom_width": None,
+        "transom_depth": None,
     },
     "create_wall": {
         "storey": "Plan 1",
@@ -1248,6 +1252,7 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "partition": None,
         "load_bearing": True,
         "status": "NEW",
+        "base": None,
     },
     "create_slab": {
         "storey": "Plan 1",
@@ -1257,6 +1262,7 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "type": None,
         "load_bearing": None,
         "status": None,
+        "slope": None,
     },
     "create_roof": {
         "storey": None,
@@ -1272,6 +1278,7 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "status": None,
         "lower_pitch": None,
         "break": None,
+        "direction": None,
     },
     "create_opening": {
         "wall_id": WALL_A,
@@ -1283,6 +1290,7 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "name": "Door 1",
         "type": None,
         "side": None,
+        "depth": None,
     },
     "create_element": {
         "storey": "Plan 1",
@@ -1337,8 +1345,16 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "source": None,
         "dictionary_uri": None,
         "parents": None,
+        "profiles": None,
     },
-    "remove_classification": {"ids": [WALL_A], "materials": None, "system": "CoClass", "code": "QQB", "name": None},
+    "remove_classification": {
+        "ids": [WALL_A],
+        "materials": None,
+        "profiles": None,
+        "system": "CoClass",
+        "code": "QQB",
+        "name": None,
+    },
     "assign": {"ids": [WALL_A], "storey": "Plan 1", "material": "Concrete", "category": "concrete"},
     "set_material": {
         "material": "Concrete",
@@ -1353,6 +1369,8 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
             "name": "Concrete C30/37",
             "uri": None,
         },
+        "rename": None,
+        "description": None,
     },
     "edit_element": {
         "id": WALL_A,
@@ -1422,7 +1440,7 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
     "purge_unused": {"confirm": True},
     "rotate_elements": {"ids": [WALL_A], "angle": 90, "about": [0, 0]},
     "mirror_elements": {"ids": [WALL_A], "start": [0, 5], "end": [12, 5]},
-    "copy_elements": {"ids": [WALL_A], "dx": 3, "dy": None, "dz": None},
+    "copy_elements": {"ids": [WALL_A], "dx": 3, "dy": None, "dz": None, "angle": None, "about": None},
     "lift_type": {"library": LIBRARY, "type": "YV-01"},
     "edit_fill_type": {
         "type": "2O2Fr$t4X7Zf8NOew3FLOH",
@@ -1451,9 +1469,11 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
     "list_proposals": {"document_id": DOCUMENT, "limit": None},
 }
 STAIR = {"risers": 16, "riser_height": 0.175, "tread_length": 0.27, "width": 1, "thickness": 0.2, "landing": None,
-         "turn": None, "first": None, "angle": None}  # fmt: skip
+         "turn": None, "first": None, "angle": None, "rise": None, "max_riser": None, "end": None}  # fmt: skip
 TURNING = {**STAIR, "turn": "left", "first": 8, "angle": 180}
-RAILING = {"path": OUTLINE, "height": 1.1, "rail": 0.05, "spacing": 1.2, "panel": 0.04}
+#: A stair from its rise to an end on the plan (catalogue 1.34.0).
+RISING = {**STAIR, "risers": None, "riser_height": None, "tread_length": None, "max_riser": 0.18, "end": [2, 6]}
+RAILING = {"path": OUTLINE, "height": 1.1, "rail": 0.05, "spacing": 1.2, "panel": 0.04, "sides": None, "inset": None}
 PROFILE = {"profile": "rectangle_hollow", "x": 0.1, "y": 0.1, "radius": None, "wall": 0.005, "flange": None,
            "fillet": None, "section": "VKR 100x100x5"}  # fmt: skip
 POLYGON = {"profile": "polygon", "x": None, "y": None, "radius": None, "outline": OUTLINE, "wall": None,
@@ -1469,9 +1489,17 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
     "set_classification": [
         ON_A_DRAFT["set_classification"] | {"parents": [{"code": "2", "name": "Building elements", "uri": None}]},
         ON_A_DRAFT["set_classification"] | {"ids": None, "materials": ["Concrete"]},
+        ON_A_DRAFT["set_classification"] | {"ids": None, "profiles": ["VKR 100x100x5"]},
     ],
-    "remove_classification": [ON_A_DRAFT["remove_classification"] | {"materials": ["Concrete"]}],
+    "remove_classification": [
+        ON_A_DRAFT["remove_classification"] | {"materials": ["Concrete"]},
+        ON_A_DRAFT["remove_classification"] | {"ids": None, "profiles": ["VKR 100x100x5"]},
+    ],
+    "copy_elements": [ON_A_DRAFT["copy_elements"] | {"angle": 90, "about": [6, 0]}],
+    "create_slab": [ON_A_DRAFT["create_slab"] | {"slope": {"direction": 0, "angle": None, "rise": 0.45, "at": [0, 0]}}],
     "create_element": [
+        ON_A_DRAFT["create_element"]
+        | {"ifc_class": "IfcStair", "predefined_type": None, "shape": None, "stair": RISING},
         ON_A_DRAFT["create_element"]
         | {"ifc_class": "IfcStair", "predefined_type": None, "shape": None, "stair": STAIR},
         ON_A_DRAFT["create_element"]
@@ -1590,6 +1618,61 @@ def _answered_as_data(result: dict[str, Any]) -> None:
         for text in INJECTIONS:
             shown = any(form[:60] in found for form in _as_given(text))
             assert shown or not any(trace in found for trace in traces(text)), (text[:40], found[:300])
+
+
+def _filled(schema: Any, value: Any) -> Any:
+    """A call of a tool the catalogue alone builds, from the catalogue's example: every field the tool's strict schema
+    names, null where the example has none, and each ref the first of the draft's."""
+    options = schema.get("anyOf", [schema]) if isinstance(schema, dict) else []
+    if isinstance(value, dict):
+        fields = next((option["properties"] for option in options if "properties" in option), None)
+        if fields is not None:
+            return {key: _filled(fields[key], value[key]) if key in value else None for key in fields}
+    if isinstance(value, list):
+        items = next((option["items"] for option in options if isinstance(option.get("items"), dict)), None)
+        if items is not None:
+            return [_filled(items, item) for item in value]
+    if isinstance(value, str) and re.fullmatch(r"new-[0-9]+", value):
+        return "new-1"
+    return value
+
+
+def _from_the_catalogue(name: str) -> dict[str, Any]:
+    schema = {"type": "object", "properties": write_tools.tool(name)["properties"]}
+    for example in write_tools.CATALOGUE_OPERATIONS[name]["examples"]:
+        given = {key: value for key, value in example["operation"].items() if key != "tool"}
+        filled = _filled(schema, given)
+        if "error" not in write_tools.call({"ops": [], "refs": 5}, name, copy.deepcopy(filled)):
+            return filled
+    raise AssertionError(f"no example of {name} is a call the tool takes")
+
+
+#: A call of each tool the catalogue of ifc-model-ops alone builds and checks (F280 a), from its examples.
+ON_THE_CATALOGUE: dict[str, dict[str, Any]] = {
+    name: _from_the_catalogue(name) for name in sorted(write_tools.FROM_CATALOGUE)
+}
+
+
+@pytest.mark.parametrize("name", list(ON_THE_CATALOGUE))
+def test_a_catalogue_tool_refusal_never_quotes_its_arguments_and_keeps_nothing(name: str) -> None:
+    """The tools the catalogue alone builds are asked as the others are: each argument the example's call holds, at
+    any depth, is given each hostile value in turn, and each string names an argument the tool does not take. Every
+    refusal says what is wrong by the schema's own names, never quoting the call, and keeps nothing."""
+    schema = {"type": "object", "properties": write_tools.tool(name)["properties"]}
+    answered = ON_THE_CATALOGUE[name]
+    refused: dict[Place | None, int] = {}
+    calls: list[tuple[Place | None, dict[str, Any]]] = [
+        (path, _given(answered, path, value)) for path in _argument_paths(schema, answered) for value in HOSTILE_VALUES
+    ]
+    calls += [(None, answered | {text: text}) for text in INJECTIONS]
+    for path, arguments in calls:
+        cs: dict[str, Any] = {"ops": [], "refs": 5}
+        answer = write_tools.call(cs, name, arguments)
+        if "error" in answer:
+            untraced(str(answer["error"]))
+            assert cs == {"ops": [], "refs": 5}, ("a refusal keeps nothing", path)
+            refused[path] = refused.get(path, 0) + 1
+    assert all(refused.get(path) for path, _arguments in calls), "each argument was refused something"
 
 
 async def _library_reached(database: Any, user_id: str, project_id: str, container_id: str, ops: Any) -> None:

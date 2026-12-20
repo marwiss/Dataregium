@@ -340,7 +340,7 @@ def test_keep_theirs_gives_each_key_back_the_value_the_file_held(tmp_path: Path)
     assert deleted["problems"] == [{"keep": 0, "error": f"no instance with GlobalId {WALL}"}], "nothing to give back"
 
 
-def test_the_worker_applies_the_operations_and_names_the_proposer(tmp_path: Path) -> None:
+def test_the_worker_applies_the_operations_and_takes_the_proposer_as_an_argument(tmp_path: Path) -> None:
     import ifcopenshell
 
     changes = tmp_path / "changes.json"
@@ -361,5 +361,6 @@ def test_the_worker_applies_the_operations_and_names_the_proposer(tmp_path: Path
     ], "the new wall stands alone, so the topology tells no outside"
     model = ifcopenshell.open(str(out))
     wall = model.by_guid(answer["ops"]["created"]["new-1"])
-    container = next(iter(wall.ContainedInStructure)).OwnerHistory
-    assert container.LastModifyingUser.ThePerson.Id == "-anna", "the proposer, also with a name like an option"
+    assert wall.OwnerHistory.OwningApplication.ApplicationIdentifier == "Dataregium", "this server's history"
+    named = [person for person in model.by_type("IfcPerson") if person.Id == "-anna"]
+    assert not named, "the proposer, also with a name like an option, is taken and kept out of the file (1.34.0)"

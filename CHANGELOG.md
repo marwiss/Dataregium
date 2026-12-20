@@ -7,6 +7,19 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
+## Unreleased
+
+- ifc-model-ops 1.40.0 (was 1.21.0), catalogue 1.35.0: the trial, `/model-ops/1.0` and the MCP endpoint take all 64
+  operations, among them `create_dormer`, `split_wall`, `merge_walls`, `create_footings`, `create_assembly`,
+  `array_elements`, `create_coverings`, `create_slab_opening`, `create_terrain`, `create_building`, `create_drawing`,
+  `set_status` and `create_phase`, listed in `ifc_changes.ops_tools`. An operation the server has no copy of the tool
+  for, and one with a field the catalogue added to an older tool (a wall's `base`, a slab's `slope`, `copy_elements`'
+  `angle` and `about`, a stair's `end` and others), is checked against the catalogue's own schema and limits; a field
+  left out gets the core's default. The older MCP tools name those fields too.
+- What a trial makes and changes gets the core's own owner history, with Dataregium as the application and the core's
+  neutral user, instead of naming the proposer in the file; the journal names the proposer.
+- A room made by `create_spaces` is drawn to the walls' inner faces, so its gross floor area is its net one.
+
 ## 0.7.0 — 2026-12-20
 
 - An organisation's OIR and AIR may check against IDS with a file of their own: `PUT`/`GET
