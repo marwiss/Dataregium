@@ -33,6 +33,8 @@ are in the commit history.
 - Everyone turns two-step sign-in on before the pages and the OAuth2 page let them in (`OPENCDE_TWO_STEP_FOR_ALL`, on
   by default; ASVS 6.3.3): the sign-in sends them to their account page, which brings them back where they were going
   once it is on. `opencde init --dev` and `--local` write it off for their demo accounts.
+- A form token stays the same for a quarter of its life, so that a page asked for twice carries the same token and
+  the nightly scan compares like with like; a token is good for its whole life and at most a quarter more.
 
 ## 0.7.4 — 2026-12-21
 

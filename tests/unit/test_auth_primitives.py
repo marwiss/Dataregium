@@ -42,6 +42,25 @@ def test_form_tokens_round_trip_and_rejections() -> None:
         expired.load(stale, "login")
 
 
+def test_a_form_token_stays_the_same_for_a_quarter_of_its_life(monkeypatch: pytest.MonkeyPatch) -> None:
+    """F273 b: a page asked for again carries the same token, so that a scanner comparing two answers sees one page;
+    the token is good for its whole life at the least and a quarter more at most."""
+
+    tokens = FormTokens("k" * 40, max_age_seconds=600)
+    monkeypatch.setattr(time, "time", lambda: 1050.0)
+    first = tokens.sign("web-signout", {"session": "s"})
+    monkeypatch.setattr(time, "time", lambda: 1199.0)
+    assert tokens.sign("web-signout", {"session": "s"}) == first
+    assert tokens.sign("web-signout", {"session": "t"}) != first, "another session, another token"
+    monkeypatch.setattr(time, "time", lambda: 1200.0)
+    assert tokens.sign("web-signout", {"session": "s"}) != first, "a new step, a new token"
+    monkeypatch.setattr(time, "time", lambda: 1050.0 + 600 + 149)
+    assert tokens.load(first, "web-signout") == {"session": "s"}, "its whole life at the least"
+    monkeypatch.setattr(time, "time", lambda: 1050.0 + 600 + 150)
+    with pytest.raises(FormTokenError):
+        tokens.load(first, "web-signout")
+
+
 def test_scopes() -> None:
     assert parse_scope(None) == ["profile", "bcf", "documents"]
     assert parse_scope("bcf bcf profile") == ["bcf", "profile"]
