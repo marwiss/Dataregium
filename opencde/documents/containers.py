@@ -36,6 +36,35 @@ class Code(BaseModel):
     title: str = Field("", max_length=TITLE, description="What the value means.")
 
 
+class ElementStatus(BaseModel):
+    """A status an element of the building has on site (F278 a), as the element-status journal records it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    code: str = Field(pattern=r"^[A-Za-z0-9_-]{1,40}$", description="The status as the journal records it.")
+    title: str = Field("", max_length=TITLE)
+
+
+_ELEMENT_STATUS = (
+    ("not_started", "Not started"),
+    ("in_progress", "In progress"),
+    ("installed", "Installed"),
+    ("inspected", "Inspected"),
+    ("deviation", "Deviation"),
+)
+_ELEMENT_STATUS_SV = (
+    ("not_started", "Ej påbörjad"),
+    ("in_progress", "Pågår"),
+    ("installed", "Monterad"),
+    ("inspected", "Kontrollerad"),
+    ("deviation", "Avvikelse"),
+)
+
+
+def _element_statuses() -> list[ElementStatus]:
+    return [ElementStatus(code=code, title=title) for code, title in _ELEMENT_STATUS]
+
+
 class IdentifierField(BaseModel):
     """One field of the identifier: a code list, or a running number of a fixed number of digits."""
 
@@ -94,6 +123,11 @@ class Template(BaseModel):
     revision_rule: RevisionRule = Field(default_factory=RevisionRule)
     classification: Classification = Field(default_factory=Classification)
     container_types: list[str] = Field(min_length=1, max_length=MAX_TYPES)
+    element_status_codes: list[ElementStatus] = Field(
+        default_factory=_element_statuses,
+        max_length=100,
+        description="The statuses the element-status journal of the project's information models takes (F278 a).",
+    )
 
     @model_validator(mode="after")
     def _types(self) -> Template:
@@ -103,6 +137,8 @@ class Template(BaseModel):
             raise ValueError("a container type is listed twice")
         if len({code.code for code in self.status_codes}) != len(self.status_codes):
             raise ValueError("a status code is listed twice")
+        if len({code.code for code in self.element_status_codes}) != len(self.element_status_codes):
+            raise ValueError("an element status is listed twice")
         return self
 
 
@@ -137,6 +173,7 @@ PRESETS: dict[str, dict[str, Any]] = {
         "revision_rule": {"preliminary": "P", "contractual": "C", "digits": 2},
         "classification": {"system": None, "codes": []},
         "container_types": _TYPES,
+        "element_status_codes": _codes(*_ELEMENT_STATUS),
     },
     "sv-exempel": {
         "name": "sv-exempel",
@@ -172,6 +209,7 @@ PRESETS: dict[str, dict[str, Any]] = {
         "revision_rule": {"preliminary": "P", "contractual": "C", "digits": 2},
         "classification": {"system": "CoClass", "codes": []},
         "container_types": _TYPES,
+        "element_status_codes": _codes(*_ELEMENT_STATUS_SV),
     },
 }
 DEFAULT = "neutral"

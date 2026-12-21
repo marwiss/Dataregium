@@ -116,6 +116,8 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                         "type_libraries",
                         "revision_signature",
                         "requirement_ids",
+                        "decision",
+                        "element_status",
                     ],
                     "states": ["wip", "shared", "published"],
                     "team_visibility": True,
@@ -151,6 +153,11 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                     "revision_signature": True,
                     "revision_signature_url": "/documents/1.0/projects/{project_id}/containers/{document_id}"
                     "/revisions/{revision_id}/signature",
+                    # the authority's decision on a revision and the elements' statuses on site (SA-285)
+                    "decision_url": "/documents/1.0/projects/{project_id}/containers/{document_id}"
+                    "/revisions/{revision_id}/decision",
+                    "element_status_url": "/documents/1.0/projects/{project_id}/information-models/{model_id}"
+                    "/element-status",
                     "signing_key_url": "/documents/1.0/signing-key",
                     "jwks_url": "/documents/1.0/jwks",
                     "presets": sorted(CONTAINER_PRESETS),

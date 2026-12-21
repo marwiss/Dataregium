@@ -41,6 +41,9 @@ def test_every_shipped_template_is_valid_and_neutral_names_no_project() -> None:
     swedish = [code.code for code in containers.preset("sv-exempel").status_codes]
     assert swedish[-4:] == ["FU", "BL", "BH", "RH"], "the Swedish stages' documents (F276 a)"
     assert "BL" not in [code.code for code in neutral.status_codes]
+    elements = [(code.code, code.title) for code in containers.preset("sv-exempel").element_status_codes]
+    assert elements[2] == ("installed", "Monterad") and len(elements) == 5, "the elements' statuses (F278 a)"
+    assert [code.code for code in neutral.element_status_codes] == [code for code, _ in elements]
     with pytest.raises(TemplateError, match="no such template"):
         containers.preset("nope")
 
@@ -69,6 +72,8 @@ def test_a_template_given_whole_is_held_to_the_servers_limits() -> None:
         {**body, "container_types": ["Model"]},
         {**body, "container_types": ["model", "model"]},
         {**body, "status_codes": []},
+        {**body, "element_status_codes": [{"code": "done"}, {"code": "done"}]},
+        {**body, "element_status_codes": [{"code": "not done"}]},
         {**body, "identifier": {"delimiter": "/", "fields": body["identifier"]["fields"]}},
         {**body, "identifier": {"fields": [{"name": "a", "codes": [], "digits": 2}]}},
         {**body, "identifier": {"fields": [{"name": "a", "digits": 2}, {"name": "a", "digits": 3}]}},
@@ -124,6 +129,8 @@ def test_the_containers_are_announced_with_postgresql_alone(tmp_path: Path) -> N
                 "type_libraries",
                 "revision_signature",
                 "requirement_ids",
+                "decision",
+                "element_status",
             ],
             "states": ["wip", "shared", "published"],
             "team_visibility": True,
@@ -153,6 +160,9 @@ def test_the_containers_are_announced_with_postgresql_alone(tmp_path: Path) -> N
             "revision_signature": True,
             "revision_signature_url": "/documents/1.0/projects/{project_id}/containers/{document_id}"
             "/revisions/{revision_id}/signature",
+            "decision_url": "/documents/1.0/projects/{project_id}/containers/{document_id}"
+            "/revisions/{revision_id}/decision",
+            "element_status_url": "/documents/1.0/projects/{project_id}/information-models/{model_id}/element-status",
             "signing_key_url": "/documents/1.0/signing-key",
             "jwks_url": "/documents/1.0/jwks",
             "presets": ["neutral", "sv-exempel"],

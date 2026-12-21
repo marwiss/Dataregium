@@ -35,6 +35,16 @@ are in the commit history.
   once it is on. `opencde init --dev` and `--local` write it off for their demo accounts.
 - A form token stays the same for a quarter of its life, so that a page asked for twice carries the same token and
   the nightly scan compares like with like; a token is good for its whole life and at most a quarter more.
+- A manager records the authority's decision on a container revision, such as a building committee's on a permit:
+  `POST …/containers/{document_id}/revisions/{revision_id}/decision` with the case number, the outcome (`granted`,
+  `refused`, `supplement_requested`), the day and the authority, once and under `If-Match`. The server signs it as it
+  signs a revision's status, with `kind` `container_revision_decision`; the journal gets `decided`. Announced as the
+  containers' part `decision` with `decision_url`. Migration 0035.
+- The elements' statuses on site: a performer or any role above records an element of an information model by its
+  GlobalId with a status of the template's new `element_status_codes` (`not_started`, `in_progress`, `installed`,
+  `inspected`, `deviation`, in Swedish in `sv-exempel`), when and why, at
+  `POST …/information-models/{model_id}/element-status`, idempotent by `client_id`; every member reads the journal
+  with `GET` and a `since` cursor. Announced as the part `element_status` with `element_status_url`. Migration 0036.
 
 ## 0.7.4 — 2026-12-21
 

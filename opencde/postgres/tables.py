@@ -247,6 +247,16 @@ SERVER_PROCESSES_OUT = "SELECT to_jsonb(t) AS data FROM server_processes t ORDER
 SERVER_PROCESSES_IN = (
     "INSERT INTO server_processes SELECT * FROM jsonb_populate_recordset(NULL::server_processes, $1::jsonb)"
 )
+REVISION_DECISIONS_OUT = (
+    "SELECT to_jsonb(t) AS data FROM revision_decisions t ORDER BY t.revision_id OFFSET $1 LIMIT $2"
+)
+REVISION_DECISIONS_IN = (
+    "INSERT INTO revision_decisions SELECT * FROM jsonb_populate_recordset(NULL::revision_decisions, $1::jsonb)"
+)
+ELEMENT_STATUSES_OUT = "SELECT to_jsonb(t) AS data FROM element_statuses t ORDER BY t.id OFFSET $1 LIMIT $2"
+ELEMENT_STATUSES_IN = (
+    "INSERT INTO element_statuses SELECT * FROM jsonb_populate_recordset(NULL::element_statuses, $1::jsonb)"
+)
 USER_TWO_STEP_OUT = "SELECT to_jsonb(t) AS data FROM user_two_step t ORDER BY t.user_id OFFSET $1 LIMIT $2"
 USER_TWO_STEP_IN = """
 INSERT INTO user_two_step SELECT * FROM jsonb_populate_recordset(NULL::user_two_step, $1::jsonb)
@@ -342,6 +352,8 @@ TABLES: tuple[Table, ...] = (
     Table("server_processes", 28, SERVER_PROCESSES_OUT, SERVER_PROCESSES_IN),
     Table("version_signatures", 30, VERSION_SIGNATURES_OUT, VERSION_SIGNATURES_IN),
     Table("user_two_step", 32, USER_TWO_STEP_OUT, USER_TWO_STEP_IN),
+    Table("revision_decisions", 35, REVISION_DECISIONS_OUT, REVISION_DECISIONS_IN),
+    Table("element_statuses", 36, ELEMENT_STATUSES_OUT, ELEMENT_STATUSES_IN),
 )
 BY_NAME = {table.name: table for table in TABLES}
 #: Every table at once, for ``restore --force`` and ``seed --reset``, into a database with every migration.
@@ -356,7 +368,7 @@ TRUNCATE users, projects, memberships, teams, team_members, web_sessions, oauth_
          information_model_journal, information_requirements, revision_requirements,
          organisations, organisation_members, organisation_teams, assets, project_handovers, handover_containers,
          container_locks, type_libraries, type_library_versions, type_library_types, revision_signatures,
-         server_processes, version_signatures, user_two_step
+         server_processes, version_signatures, user_two_step, revision_decisions, element_statuses
 CASCADE
 """
 #: The tables of the database's own schema, but those an extension owns (PostGIS's spatial_ref_sys, ADR 0033).

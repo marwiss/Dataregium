@@ -21,6 +21,7 @@ from opencde.documents import routes_changes as documents_changes
 from opencde.documents import routes_clash as documents_clash
 from opencde.documents import routes_containers as documents_containers
 from opencde.documents import routes_diff as documents_diff
+from opencde.documents import routes_element_status as documents_element_status
 from opencde.documents import routes_geometry as documents_geometry
 from opencde.documents import routes_handover as documents_handover
 from opencde.documents import routes_history as documents_history
@@ -34,6 +35,7 @@ from opencde.documents import routes_publication as documents_publication
 from opencde.documents import routes_queries as documents_queries
 from opencde.documents import routes_requirements as documents_requirements
 from opencde.documents import routes_revert as documents_revert
+from opencde.documents import routes_revision_decisions as documents_revision_decisions
 from opencde.documents import routes_revision_signatures as documents_revision_signatures
 from opencde.documents import routes_type_libraries as documents_type_libraries
 from opencde.documents import routes_type_library_admin as documents_type_library_admin
@@ -106,7 +108,9 @@ def routers(settings: Settings) -> list[APIRouter]:
             documents_ai_policy.router,
             documents_containers.router,
             documents_revision_signatures.router,
+            documents_revision_decisions.router,
             documents_models.router,
+            documents_element_status.router,
             documents_type_libraries.router,
             documents_type_library_files.router,
             documents_type_library_files.admin_router,

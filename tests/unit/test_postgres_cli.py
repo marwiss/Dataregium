@@ -168,7 +168,7 @@ def test_backup_and_restore_of_postgresql_without_a_graph(world: World, tmp_path
     world.database.holding({"users": [{"id": "u1", "username": "anna"}]})
     done = CliRunner().invoke(app, ["backup", str(tmp_path / "backups")])
     assert done.exit_code == 0, done.output
-    assert "1 rows of PostgreSQL, migration 0034" in done.output
+    assert "1 rows of PostgreSQL, migration 0036" in done.output
     (folder,) = (tmp_path / "backups").iterdir()
     manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
     assert (manifest["store_dialect"], manifest["rows"], manifest["nodes"], manifest["dialect"]) == (
@@ -203,7 +203,7 @@ def test_the_doctor_reports_postgresql_and_its_migrations(world: World) -> None:
     for line in (
         "OK      Graph database: not used: PostgreSQL holds the server's own data and IFC-DB is off",
         f"OK      The server's own data: PostgreSQL at {URL}",
-        "OK      Schema of the server's own data: 34 of 34 migrations applied, the last 0034_ifc_patch",
+        "OK      Schema of the server's own data: 36 of 36 migrations applied, the last 0036_element_statuses",
     ):
         assert line in done.output, done.output
     assert world.ifc.statements == [] and world.database.closed
@@ -219,8 +219,8 @@ async def test_the_doctor_tells_a_silent_a_behind_and_a_newer_postgresql(tmp_pat
     silent = await doctor.postgres_checks(settings, Silent())  # ty: ignore[invalid-argument-type]
     assert [(c.ok, c.detail_key) for c in silent] == [(False, "postgres_silent"), (False, "schema_no_database")]
     for ledger, ok, detail, words in (
-        (SHIPPED[:4], False, "migrations_short", "4 of 34 migrations applied, the last 0004_bcf; start the server"),
-        ([*SHIPPED, {"version": 35, "name": "0035_later"}], False, "migrations_newer", "know: 0035"),
+        (SHIPPED[:4], False, "migrations_short", "4 of 36 migrations applied, the last 0004_bcf; start the server"),
+        ([*SHIPPED, {"version": 37, "name": "0037_later"}], False, "migrations_newer", "know: 0037"),
     ):
         database = Database()
         database.answer = lambda query, args, ledger=ledger: (
@@ -244,21 +244,21 @@ def test_migrate_applies_the_migrations_and_stops(world: World) -> None:
     """Servern's point 3: `opencde migrate` before the new server starts."""
     done = CliRunner().invoke(app, ["migrate"])
     assert done.exit_code == 0, done.output
-    assert world.migrated == 1 and "OK      PostgreSQL has its 34 migrations" in done.output
+    assert world.migrated == 1 and "OK      PostgreSQL has its 36 migrations" in done.output
 
 
 def test_the_upgrade_check_names_the_migrations_and_the_way_back(world: World) -> None:
     """Servern's points 2 and 4, run in the new release's image before the restart: nothing changes."""
     world.database.answer = lambda query, args: (
-        SHIPPED[:33] if query == schema.APPLIED else {"present": True} if query == schema.LEDGER_PRESENT else None
+        SHIPPED[:35] if query == schema.APPLIED else {"present": True} if query == schema.LEDGER_PRESENT else None
     )
     done = CliRunner().invoke(app, ["upgrade-check"])
     assert done.exit_code == 0, done.output
     for line in (
-        "OK      Schema of the server's own data: 33 of 34 migrations applied, the last 0033_requirement_ids_files; "
+        "OK      Schema of the server's own data: 35 of 36 migrations applied, the last 0035_revision_decisions; "
         "the upgrade applies the rest",
         "OK      Migrations of the upgrade: ",
-        " applies 0034_ifc_patch",
+        " applies 0036_element_statuses",
         "OK      Going back: after the migrations a release before ",
         "OK      This process: serves core, cde and writes the stored files",
     ):
@@ -272,7 +272,7 @@ def test_the_upgrade_check_names_the_migrations_and_the_way_back(world: World) -
     assert done.exit_code == 0 and "applies none: the database has them all" in done.output, done.output
     assert "reads the database as it is" in done.output
 
-    newer = [*SHIPPED, {"version": 35, "name": "0035_later"}]
+    newer = [*SHIPPED, {"version": 37, "name": "0037_later"}]
     world.database.answer = lambda query, args: (
         newer if query == schema.APPLIED else {"present": True} if query == schema.LEDGER_PRESENT else None
     )
@@ -283,8 +283,8 @@ def test_the_upgrade_check_names_the_migrations_and_the_way_back(world: World) -
 async def test_a_server_that_does_not_migrate_refuses_a_database_behind_or_ahead() -> None:
     """OPENCDE_MIGRATE_AT_START=false: the start only compares, and says what to run."""
     for ledger, words in (
-        (SHIPPED[:33], "lacks the migrations ['0034_ifc_patch']: run `opencde migrate` first"),
-        ([*SHIPPED, {"version": 35, "name": "0035_later"}], "does not know: [35]"),
+        (SHIPPED[:35], "lacks the migrations ['0036_element_statuses']: run `opencde migrate` first"),
+        ([*SHIPPED, {"version": 37, "name": "0037_later"}], "does not know: [37]"),
     ):
         database = Database()
         database.answer = lambda query, args, ledger=ledger: (
