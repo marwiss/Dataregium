@@ -407,8 +407,8 @@ without the repositories answers `404`.
 (`extensions.revert`, ADR 0037), with or without the repositories. The body gives
 `version_index`, the earlier version, `base_version_index`, the latest version the
 client knows, and optionally `message` (at most 2000 characters) for the commit.
-The answer is `201` with the new version, whose file is the earlier one as it was
-and whose metadata carries `reverted_from_version_index`. It is a revert, not a
+The answer is `201` with the new version, whose `version_number` is its own, as
+an upload's, whose file is the earlier one as it was and whose metadata carries `reverted_from_version_index`. It is a revert, not a
 reset: the versions after the earlier one stay. Nothing is merged with them. The
 earlier version's STEP ids are kept, and where its highest id is below the
 document's history the server writes the guard, so `ifc_max_step_id` never drops

@@ -416,8 +416,8 @@ Kapabiliteterna ger adresserna som `git.history_url`, `git.commit_url` och
 (`extensions.revert`, ADR 0037), med eller utan repona. Kroppen anger
 `version_index`, den äldre versionen, `base_version_index`, den senaste version
 klienten känner, och valfritt `message` (högst 2000 tecken) för commiten. Svaret
-är `201` med den nya versionen, vars fil är den äldres som den var och vars
-metadata har `reverted_from_version_index`. Det är en återgång, inte en
+är `201` med den nya versionen, vars `version_number` är dess eget, som en
+uppladdnings, vars fil är den äldres som den var och vars metadata har `reverted_from_version_index`. Det är en återgång, inte en
 återställning: versionerna efter den äldre ligger kvar. Ingenting sammanfogas med
 dem. Den äldre versionens STEP-id behålls, och där dess högsta id ligger under
 dokumentets historik skriver servern skyddet, så att `ifc_max_step_id` aldrig sjunker

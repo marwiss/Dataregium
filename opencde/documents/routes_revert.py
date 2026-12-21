@@ -164,7 +164,7 @@ async def reverted(
             project_id=latest.project_id,
             document_id=latest.document_id,
             title=earlier.title,
-            version_number=earlier.version_number,
+            version_number=str(latest.version_index + 1),  # its own, as an upload's: the earlier one is in the metadata
             file_name=earlier.file_name,
             size_in_bytes=size,
             sha256=sha256,

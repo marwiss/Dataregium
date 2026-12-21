@@ -60,6 +60,7 @@ def test_an_earlier_version_becomes_the_latest_with_its_ids_and_the_guard(
     assert response.status_code == 201, response.text
     version = response.json()
     assert version["version_index"] == 3 and version["file_description"]["name"] == "model.ifc"
+    assert version["version_number"] == "3", "its own number, not the earlier version's"
     metadata = _metadata(client, editor, version)
     assert metadata["reverted_from_version_index"] == ["1"] and metadata["base_version_index"] == ["2"]
     assert metadata["ifc_max_step_id"] == ["9"], "the guard's own id: the history never drops"

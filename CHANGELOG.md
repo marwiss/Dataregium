@@ -11,6 +11,8 @@ are in the commit history.
 
 - Each entry of `conflict_details` in a 412 `version_conflict` names the instance's class in `entity`, as the schema
   spells it (`IfcWall`), also for an instance deleted on one side.
+- A revert's new version gets its own `version_number`, as an upload does, instead of the earlier version's; the
+  earlier version is in `reverted_from_version_index`.
 
 ## 0.7.3 — 2026-12-20
 
