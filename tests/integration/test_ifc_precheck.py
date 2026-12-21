@@ -153,3 +153,33 @@ def test_a_member_checks_a_file_first_and_a_project_can_refuse_errors(ifc_client
     assert turned_off.json()["block_on_validation_errors"] is False
     stored = send(client, world, editor, "twice.ifc", bad)
     assert stored.status_code == 200, stored.text
+
+
+def test_a_file_with_a_dangling_reference_is_refused_in_every_project(ifc_client: tuple[TestClient, World]) -> None:
+    """F287 a, SA-281: without `block_on_validation_errors`, a file that refers to an instance it lacks gets 422
+    `dangling_reference` with each reference, and the file stays a day as a precheck that says what to correct."""
+    client, world = ifc_client
+    editor = login_as(client, world, "editor")
+    web_sign_in(client, world, "editor")
+    admin = login_with_scope(client, world, "admin", "profile admin")
+    broken = MODEL.read_bytes().replace(b"(#110),#125);", b"(#110),#99999);")
+    refused = send(client, world, editor, "broken.ifc", broken)
+    assert refused.status_code in (422, 200), refused.text  # 200 once the keep-alive whitespace has started
+    body = refused.json()
+    assert body["code"] == "dangling_reference" and body["origin"] == "upload", body
+    assert body["dangling"] == [
+        {
+            "step_id": 130,
+            "entity": "IfcRelDefinesByProperties",
+            "guid": "0l65N8yZCPuwGi0lRf7Opq",
+            "attribute": "RelatingPropertyDefinition",
+            "missing": 99999,
+            "in_base": False,
+            "in_latest": False,
+        }
+    ]
+    assert "dangling_count" not in body
+    report = wait_for(client, editor, body["report"])
+    assert report["status"] == "issues" and report["file_name"] == "broken.ifc"
+    assert documents_in(client, admin, world.project_id) == 0, "the refused file made no version"
+    assert send(client, world, editor, "three_walls_gtin.ifc", MODEL.read_bytes()).status_code == 200

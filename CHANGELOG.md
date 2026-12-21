@@ -17,6 +17,19 @@ are in the commit history.
   layers, name or predefined type in place, and fits its walls, slabs, roofs and coverings to a new thickness. It is
   in the trial, `/model-ops/1.0` and the MCP endpoint. The wall tools take a wall whose axis is up to 10 µm off, as
   Bonsai leaves some.
+- An IFC file that refers to instances it does not have is refused in every project with 422 `dangling_reference`,
+  listing each reference with whether the base and the latest version have it: an upload or a STEP patch as sent
+  (`origin: "upload"`, the file kept a day as a precheck), or the server's merge of it (`origin: "merge"`).
+- The comparison of two versions compares a version with dangling references, which it refused before with a
+  Python error, and lists them in `dangling`.
+- Each row of a merge's 412 has `reason`, the merge's kind of conflict. A deleted instance the other side still
+  refers to is named as itself, with its class and its own line in each file, where the row gave the referring
+  instance's class and line before.
+- After the server's merge of an upload or a change set, six rules over several instances are checked (one set of a
+  name per object, one container, one type, one parent, one filling and one voided element per opening, one
+  material): what the merged file breaks and neither side did is 412 with `origin: "merge"` and `op: "tie"` rows.
+- A worker's failure no longer passes on the text of a Python exception, which may quote the file: the server's own
+  refusals keep their words, anything else says its class or that the step failed.
 
 ## 0.7.4 — 2026-12-21
 

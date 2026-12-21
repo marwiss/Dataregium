@@ -256,6 +256,7 @@ def test_an_upload_on_an_older_base_is_merged_with_the_versions_since(settings: 
             3,
         )
         assert str(detail["entity"]).startswith("Ifc"), "the class as the schema spells it"
+        assert detail["reason"] == "attribute_conflict", "the merge's kind of conflict"
         assert body["merge"] == {"base_version_index": 1, "latest_version_index": 3}
 
 
@@ -322,3 +323,48 @@ def test_the_merge_gives_two_walls_renamed_apart_both_names(settings: Settings, 
         merged = client.get(third["links"]["document_version_download"]["url"], headers=editor.headers).content
         assert b"'Main'" in merged and b"'Mine'" in merged
         assert _metadata(client, editor, third)["merged_with_version_index"] == ["2"]
+
+
+def test_two_uploads_giving_one_wall_a_set_of_one_name_are_not_merged(
+    settings: Settings, clean_database: None, tmp_path: Path
+) -> None:
+    """F288 a, SA-284 (Dataspatium's H4): main and an upload on version 1 each give a wall a set `Status`; each file
+    has one, the merge would have two, and the upload gets 412 with the tie in the conflicts' form."""
+    pytest.importorskip("ifc3way", reason="the ifc-db extra is not installed")
+    from tests.conftest import FIXTURES_DIR
+    from tests.integration.conftest import bim_settings
+    from tests.unit.test_ties import WALL, _side
+
+    on = bim_settings(settings, ifcgraph_validate_uploads=False).model_copy(update={"git_enabled": True})
+    data = (FIXTURES_DIR / "three_walls_gtin.ifc").read_bytes()
+    folder = tmp_path
+    _side(folder / "main.ifc", "NEW", "Brick")
+    _side(folder / "mine.ifc", "EXISTING", "Concrete")
+    world = build_world(on)
+    with TestClient(create_app(on, startup_wait_seconds=30)) as client:
+        editor = login_as(client, world, "editor")
+        web_sign_in(client, world, "editor")
+        first = _upload(client, world, editor, {"file_name": "model.ifc"}, data, "1")
+        on_first = {"file_name": "model.ifc", "document_id": first["document_id"], "base_version_index": 1}
+        _upload(client, world, editor, on_first, (folder / "main.ifc").read_bytes(), "2")
+        mine = (folder / "mine.ifc").read_bytes()
+        started = start_upload(client, editor, [{"session_file_id": "f", **on_first}])
+        instructions = save_metadata(
+            client, started["upload_ui_url"], world.project_id, {"title_0": "Plan", "version_0": "3"}
+        )
+        plan = client.post(
+            instructions, json={"files": [{"session_file_id": "f", "size_in_bytes": len(mine)}]}, headers=editor.headers
+        ).json()["documents_to_upload"][0]
+        for part in plan["upload_file_parts"]:
+            chunk = mine[part["content_range_start"] : part["content_range_end"] + 1]
+            assert client.put(part["url"], content=chunk, headers=editor.headers).status_code == 200
+        refused = client.post(plan["upload_completion"]["url"], headers=editor.headers)
+        assert completion_status(refused) == 412, refused.text
+        body = refused.json()
+        assert body["code"] == "version_conflict" and body["origin"] == "merge"
+        assert body["conflicts"] == [f"{WALL}/Status"]
+        (detail,) = body["conflict_details"]
+        assert (detail["op"], detail["reason"], detail["guid"], detail["version_index"]) == ("tie", "same-tie", WALL, 2)
+        assert detail["attribute"] is None and detail["base"] is None
+        assert detail["theirs"]["values"] == ["Status = NEW"] and detail["ours"]["values"] == ["Status = EXISTING"]
+        assert body["merge"] == {"base_version_index": 1, "latest_version_index": 2}

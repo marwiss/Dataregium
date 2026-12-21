@@ -87,3 +87,43 @@ def test_the_conflicts_are_named_by_the_schemas_attributes() -> None:
     assert entity_name("IFC2X3", "IFCRELSPACEBOUNDARY") == "IfcRelSpaceBoundary"
     assert entity_name("IFC4", "IFCNOSUCH") is None
     assert _change({"type": "class_changed", "entity_id": 8}, "IFC4")["op"] == "class"
+
+
+async def test_a_deleted_instance_still_referred_to_is_given_as_itself(tmp_path: Path) -> None:
+    """SA-279, Dataspatium's H3: the row of a reference to a deleted instance names the deleted instance's class and
+    its own line in each file, not the referring instance's; ``reason`` tells the two kinds of delete apart."""
+    from types import SimpleNamespace
+
+    from opencde.repos.conflicts import details
+    from opencde.repos.threeway import server_conflict
+
+    pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
+    head, tail = "ISO-10303-21;\nHEADER;\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n", "ENDSEC;\nEND-ISO-10303-21;\n"
+    space = "#8=IFCSPACE('0000000000000000000008',$,'Room',$,$,#5,$,$,$,$,$);\n"
+    placement = "#5=IFCLOCALPLACEMENT($,#4);\n"
+    (tmp_path / "base").write_text(head + placement + space + tail)
+    (tmp_path / "latest").write_text(head + space + tail)
+    (tmp_path / "ours").write_text(head + placement + space.replace("'Room'", "'Hall'") + tail)
+
+    async def values_of(*_: object) -> list[dict[str, object]]:
+        return []
+
+    ifcgraph = SimpleNamespace(storage=SimpleNamespace(path=lambda key: tmp_path / key), values_of=values_of)
+    report = {"section": "data", "kind": "reference-to-deleted", "id": 8, "ref": 5, "entity": "IFCSPACE"}
+    conflict = server_conflict({**report, "base": "#8=IFCSPACE(...)", "ours": "#8=IFCSPACE(...)"})
+    assert conflict is not None
+    files = (("base", "a.ifc"), ("latest", "a.ifc"), ("ours", "a.ifc"))
+    keys, listed = await details(ifcgraph, [conflict], schema="IFC4", files=files, guids={}, latest_index=2)  # ty: ignore[invalid-argument-type]
+    assert keys == ["#5"]
+    row = listed[0]
+    assert (row["step_id"], row["entity"], row["op"], row["reason"]) == (
+        5,
+        "IfcLocalPlacement",
+        "delete",
+        "required_entity_deleted",
+    )
+    assert (row["base"], row["theirs"], row["ours"]) == (
+        "#5=IFCLOCALPLACEMENT($,#4);",
+        None,
+        "#5=IFCLOCALPLACEMENT($,#4);",
+    )

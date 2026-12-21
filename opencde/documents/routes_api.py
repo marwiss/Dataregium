@@ -36,7 +36,7 @@ from opencde.accounts.roles import may_upload
 from opencde.auth.dependencies import DocumentsPrincipal
 from opencde.bcf.binary import file_response, receive_upload
 from opencde.deps import AuditLogDep, ClientsDep, ProjectsDep, SettingsDep, StorageDep, UsersDep, client_ip
-from opencde.documents import patching, three_way
+from opencde.documents import dangling, patching, three_way
 from opencde.documents.assembly import AssemblyError, assemble
 from opencde.documents.links import api_base, part_ranges, precheck_url, publication_url, validation_report_url
 from opencde.documents.schemas import MAX_ID as MAX_SESSION_FILE_ID
@@ -369,6 +369,38 @@ async def _protect(
     )
 
 
+async def _dangling(
+    documents: DocumentsDep,
+    user_id: str,
+    item: dict[str, Any],
+    base_version: Any,
+    storage: StorageDep,
+    target: str,
+    git: Git | None = None,
+) -> tuple[list[dict[str, Any]], int]:
+    """The references of an IFC upload to instances it does not have (F287 a, SA-281), as the client sent it, with
+    whether its base version (the one it names, or else the latest) and the document's latest have them."""
+    if not is_step(str(item["file_name"])):
+        return [], 0
+    based = latest = None
+    if item.get("document_id"):
+        document_id = str(item["document_id"])
+        latest = await documents.latest(user_id=user_id, document_id=document_id)
+        based = latest
+        if base_version is not None:
+            based = await documents.version(user_id=user_id, document_id=document_id, version_index=int(base_version))
+    keys: list[str | None] = []
+    for record in (based, latest):
+        if record is None or not is_step(record.file_name):
+            keys.append(None)
+            continue
+        if git is not None:
+            await restore_record(git, storage, record)
+        keys.append(record.storage_key)
+    paths = [storage.path(key) if key is not None else None for key in keys]
+    return await anyio.to_thread.run_sync(dangling.checked, storage.path(target), paths[0], paths[1])
+
+
 def _renumbered(protection: Protection) -> list[DocumentMetadataEntry]:
     """The ids an upload's safety net moved, as ``old>new``: the client fetches the version again (SA-103)."""
     return three_way.renumbered_metadata(protection.renumbered, protection.renumbered_count)
@@ -507,6 +539,31 @@ async def _complete(
     except AssemblyError as exc:
         raise HTTPException(400, str(exc)) from None
     size = int(item["size_in_bytes"])
+    try:
+        items, count = await _dangling(documents, session.user_id, item, base_version, storage, target, git)
+    except BaseException:
+        storage.delete(target)
+        raise
+    if count:
+        # F287 a: a file that refers to instances it lacks is refused in every project. The parts are gone; the file
+        # stays a day as a precheck where the module is on, so that the client can read what to correct.
+        await sessions.delete_parts(session.id, file_index)
+        item.update(state=FILE_CANCELLED)
+        await sessions.update(session.id, files=files)
+        report: dict[str, str] = {}
+        if ifcgraph is not None and ifcgraph.wants(str(item["file_name"])):
+            precheck_id = new_id()
+            await ifcgraph.schedule_precheck(
+                precheck_id=precheck_id,
+                project_id=project_id,
+                storage_key=target,
+                file_name=str(item["file_name"]),
+                author=session.username,
+            )
+            report["report"] = precheck_url(base, project_id, precheck_id)
+        else:
+            storage.delete(target)
+        raise dangling.refused(items, count, "upload", **report)
     try:
         protection = await _protect(documents, session.user_id, item, base_version, storage, target, git)
     except BaseException:

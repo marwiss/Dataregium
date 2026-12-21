@@ -5,18 +5,45 @@ An attribute is named by the schema's name for its place (counted from 1), and a
 ``#<step>.<attribute>``, or ``#<step>`` when an instance was deleted on one side or changed its class, which
 ``keep_theirs`` reads as it reads the approval's keys, and ``entity`` the instance's class as the schema spells it. ``base``, ``theirs`` and ``ours`` are what the base version,
 the latest version and the upload hold, read by the apply worker in the change set's value form; where that cannot be
-read, the merge's STEP text stands. The words of the merge's report are never passed on: they quote the files.
+read, the merge's STEP text stands. A deleted instance that the other side still refers to is given as itself: its
+class and its own line in each file (SA-279). ``reason`` is the merge's kind of conflict, so that the two kinds of
+delete can be told apart. The words of the merge's report are never passed on: they quote the files.
 """
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
+
+import anyio
 
 if TYPE_CHECKING:
     from opencde.ifcgraph.service import IfcGraphService
 
 MAX_CONFLICTS = 1000
 DELETED = ("entity_deleted_and_modified", "required_entity_deleted")
+REFERRED = "required_entity_deleted"  # a deleted instance the other side still refers to: read from the files
+MAX_LINE = 4000  # the most of an instance's own line a conflict gives
+_LINE = re.compile(rb"^\s*#([0-9]+)\s*=\s*([A-Za-z0-9_]+)\s*\(")
+
+
+def records(path: Path, wanted: set[int]) -> dict[int, tuple[str, str]]:
+    """The class and the own line of each instance of ``wanted`` that the file at ``path`` has, read as text; a line
+    is cut at ``MAX_LINE``. Blocking: run it in a thread."""
+    found: dict[int, tuple[str, str]] = {}
+    if not wanted:
+        return found
+    with path.open("rb") as stream:
+        for line in stream:
+            head = _LINE.match(line)
+            if head is None or len(head.group(1)) > 18 or int(head.group(1)) not in wanted:
+                continue
+            text = line.decode("utf-8", "replace").strip()
+            found[int(head.group(1))] = (head.group(2).decode("ascii"), text[:MAX_LINE])
+            if len(found) == len(wanted):
+                break
+    return found
 
 
 def attribute_name(schema: str, entity_class: str, index: int) -> str | None:
@@ -85,6 +112,20 @@ async def details(
         except RuntimeError:
             values.append(None)
     raw = {"base": "base_value", "theirs": "local_value", "ours": "remote_value"}
+    referred = {
+        change["step_id"]
+        for change, conflict in zip(changes, conflicts, strict=False)
+        if conflict.get("type") == REFERRED
+    }
+    lines: list[dict[int, tuple[str, str]]] = []
+    for index, (storage_key, _) in enumerate(files):
+        if not referred or (index == 2 and not upload_ids):
+            lines.append({})
+            continue
+        try:
+            lines.append(await anyio.to_thread.run_sync(records, ifcgraph.storage.path(storage_key), referred))
+        except OSError:
+            lines.append({})
     keys: list[str] = []
     listed: list[dict[str, Any]] = []
     for conflict, change in zip(conflicts, changes, strict=False):
@@ -97,11 +138,17 @@ async def details(
             "entity": change["entity"],
             "attribute": change["attribute"],
             "op": change["op"],
+            "reason": conflict.get("type"),
             "version_index": latest_index,
         }
         for side, read in zip(("base", "theirs", "ours"), values, strict=True):
             got = read[place] if read is not None and place is not None and place < len(read) else None
             detail[side] = got["value"] if got and "value" in got else conflict.get(raw[side])
+        if conflict.get("type") == REFERRED:  # the deleted instance's own class and line in each file
+            own = [found.get(change["step_id"]) for found in lines]
+            detail.update(zip(("base", "theirs", "ours"), (line[1] if line else None for line in own), strict=True))
+            named = next((line[0] for line in own if line), None)
+            detail["entity"] = entity_name(schema, named.upper()) if named else None
         if change["op"] == "delete" and conflict.get("duplicate_if_kept"):  # IFC Three-Way Merge's F415 a
             detail["duplicate_if_kept"] = conflict["duplicate_if_kept"]
         if change["key"] not in keys:

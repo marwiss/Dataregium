@@ -45,7 +45,9 @@ sequenceDiagram
   document already has a newer one, and the version's metadata records the base.
 * A project may refuse files with validation errors: the completion then
   answers `422 ifc_validation_failed` with the report's address, and
-  `POST …/projects/{id}/ifc-precheck` checks a file without storing it.
+  `POST …/projects/{id}/ifc-precheck` checks a file without storing it. In
+  every project, a file that refers to instances it lacks gets
+  `422 dangling_reference` with each reference.
 * A confidential client an administrator has approved for it (*May upload
   documents without the browser page* on the client's page) uploads headless:
   `project_id` in the request, with `title` and `version_number` per file,

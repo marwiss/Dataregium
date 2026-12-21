@@ -49,6 +49,7 @@ CODE_NOT_FOUND = "not_found"  # 404: absent, outside the user's projects, or a f
 CODE_CONFLICT = "conflict"  # 409: a guid that already exists
 CODE_VERSION_CONFLICT = "version_conflict"  # 412: the upload builds on a version that is no longer the latest
 CODE_IFC_VALIDATION_FAILED = "ifc_validation_failed"  # 422: the project refuses a file with validation errors
+CODE_DANGLING_REFERENCE = "dangling_reference"  # 422: an IFC file refers to instances it does not have
 CODE_BASE_CHANGED = "base_changed"  # 409: a STEP patch's base is not the bytes it names
 CODE_INVALID_PATCH = "invalid_patch"  # 422: a STEP patch not in its form, or not one its base takes
 CODE_PATCH_MISMATCH = "patch_mismatch"  # 422: a STEP patch makes another file than the one it names

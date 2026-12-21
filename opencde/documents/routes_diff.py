@@ -101,6 +101,17 @@ class IfcDiffLoose(BaseModel):
     objects: int | None = Field(None, description="In `shared`: how many objects reach the instance.")
 
 
+class IfcDiffDangling(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    side: Literal["a", "b"] = Field(description="The file the reference is in.")
+    step_id: int = Field(description="The instance that refers to what the file lacks.")
+    entity: str = Field(description="Its class, such as `IfcRelDefinesByProperties`.")
+    guid: str | None = Field(None, description="Its GlobalId, where it has one.")
+    attribute: str | None = Field(None, description="The schema's name of the attribute the reference is in.")
+    missing: int = Field(description="The STEP id the file lacks.")
+
+
 class IfcDiff(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -130,6 +141,12 @@ class IfcDiff(BaseModel):
         "brought to none of them.",
     )
     shared_count: int | None = Field(None, description="How many there were, when `shared` was cut at 10,000.")
+    dangling: list[IfcDiffDangling] = Field(
+        default_factory=list,
+        description="References of either file to instances it lacks (F287 a: a version from before the server "
+        "refused them); what they lack is compared as nothing. At most 1000.",
+    )
+    dangling_count: int | None = Field(None, description="How many there were, when `dangling` was cut.")
 
 
 async def _version(documents: Any, user_id: str, document_id: str, version_index: int) -> VersionRecord:

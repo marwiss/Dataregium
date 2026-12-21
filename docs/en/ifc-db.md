@@ -329,6 +329,15 @@ could not be checked at all goes through, as `unknown`, so that a broken
 validator never stops the work. A file that passes is checked once: the result
 is the version's, as if the check had run afterwards.
 
+A file that refers to an instance it does not have is refused in every
+project, ticked or not, with `422 dangling_reference` (F287 a): IfcOpenShell
+reads such a reference as nothing, so a placement, a shape or a property set
+would be lost without a word. The body lists each reference in `dangling`, by
+the referring instance, the attribute and the missing id, with whether the base
+version and the latest have it; `origin` says whether the file sent (`upload`)
+or the server's merge of it with the latest version (`merge`) has them. A
+refused upload stays for a day as a precheck at `report`.
+
 Any editor or manager can also check a file without making it a version, with
 the same bearer token and whatever the project's setting:
 
@@ -883,7 +892,26 @@ ifcmerge in 0.4.0). A file of another schema and a file it cannot read are
 `conflict_details` also gives `duplicate_if_kept`: the instances of the deleting
 side that would share its GlobalId if it were kept. Two records that would
 share a GlobalId in the merged file are a conflict of their own, with `op`
-`duplicate`. The merged version's metadata gives `ifc_merge_encodings`, one JSON
+`duplicate`. Each row has `reason`, the merge's kind of conflict
+(`attribute_conflict`, `class_changed`, `entity_deleted_and_modified`,
+`required_entity_deleted` or `duplicate_global_id`), so that a deleted instance
+the other side changed and one the other side still refers to can be told
+apart; the latter's row names the deleted instance, its class and its own line
+in each file.
+
+Each side may keep a rule that the merged file breaks: two users each give a
+wall a `Pset_WallCommon`, and the merge would hold two. After the merge the
+server checks six such ties per object (a property or quantity set of one
+name, the spatial container, the type, the parent that aggregates or nests it,
+an opening's filling and the element it voids, and the material), and one that
+the merged file breaks and neither side did is `412 version_conflict` with
+`origin: "merge"`. Its key is `<GlobalId>/<set name or relationship class>`;
+the row names the object (`step_id`, `entity`, `guid`), with `op` `tie`,
+`reason` `same-tie`, `attribute` and `base` null, and `theirs` and `ours` the
+instances the latest version and the upload brought (`{step_id, entity,
+name}`, for a set also `values`, its first five properties as
+`"<name> = <value>"`, with `values_count`). A merged file that refers to
+instances it lacks is `422 dangling_reference` with `origin: "merge"`. The merged version's metadata gives `ifc_merge_encodings`, one JSON
 object per input (`{"side", "encoding", "certain", "mixed", "replaced"}`):
 `certain` false is a guessed encoding, and `replaced` the bytes that were no
 character and are kept as U+FFFD. `ifc_merge_reencoded` counts the strings
@@ -989,7 +1017,10 @@ reaches, such as an owner history, is in `unplaced`, and one that more than
 them; each with its STEP id, its class, `side` (`a` or `b`) and `change`, at
 most 10,000, with `unplaced_count` or `shared_count` when cut. When one file is
 a re-export (a GlobalId with another STEP id), or for two documents, the answer
-says `by: "guid"` and has no STEP ids.
+says `by: "guid"` and has no STEP ids. A version from before the server refused
+dangling references is compared all the same: what it lacks is compared as
+nothing, and each such reference is in `dangling` with its `side`, as in the
+refusal of an upload (at most 1000, `dangling_count` when cut).
 
 ```http
 GET /documents/1.0/documents/{document_id}/versions/{version_index}/ifc-diff/{other_index}

@@ -1499,6 +1499,23 @@ class IfcGraphService:
                 answer = await self._in_a_process(command, "reading the values")
         return list(json.loads(answer.strip().splitlines()[-1])["values"])
 
+    async def ties(self, merged: Path, latest: Path, ours: Path) -> list[dict[str, Any]]:
+        """The rules over several instances that a merged file breaks and neither side did (F288 a, SA-284), by the
+        ties worker, as the 412's conflicts."""
+        command = [
+            sys.executable,
+            "-m",
+            "opencde.ifcgraph.ties",
+            File(merged),
+            File(latest),
+            File(ours),
+            "--memory-mb",
+            str(self.settings.ifcgraph_memory_mb),
+        ]
+        async with self._lock:
+            answer = await self._in_a_process(command, "checking the merge's ties")
+        return list(json.loads(answer.strip().splitlines()[-1])["ties"])
+
     async def ifcmcp(
         self,
         tool: str,

@@ -47,7 +47,9 @@ sequenceDiagram
   redan har en nyare, och versionens metadata anger basen.
 * Ett projekt kan avvisa filer med valideringsfel: avslutet svarar då
   `422 ifc_validation_failed` med rapportens adress, och
-  `POST …/projects/{id}/ifc-precheck` kontrollerar en fil utan att spara den.
+  `POST …/projects/{id}/ifc-precheck` kontrollerar en fil utan att spara den. I
+  alla projekt får en fil som refererar till poster den saknar
+  `422 dangling_reference` med varje referens.
 * En konfidentiell klient som en administratör godkänt för det (*Får ladda upp
   dokument utan webbsidan* på klientens sida) laddar upp huvudlöst: `project_id`
   i begäran, med `title` och `version_number` per fil, hoppar över sidan, och

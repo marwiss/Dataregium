@@ -145,3 +145,21 @@ def test_a_re_export_or_two_documents_are_compared_by_globalid(tmp_path: Path) -
     assert report["by"] == "guid" and report["changed"] == [] and report["unplaced"] == []
     assert compare(MODEL, MODEL, by_guid=True)["by"] == "guid"
     assert compare(MODEL, MODEL)["by"] == "step" and compare(MODEL, MODEL)["unplaced"] == []
+
+
+def test_a_version_with_a_dangling_reference_is_compared_and_named(tmp_path: Path) -> None:
+    """Dataspatium's H3 (SA-282): a property set that is gone read as nothing, not an AttributeError."""
+    broken = tmp_path / "broken.ifc"
+    broken.write_bytes(MODEL.read_bytes().replace(b"(#110),#125);", b"(#110),#99999);"))
+    report = compare(MODEL, broken)
+    assert report["dangling"] == [
+        {
+            "side": "b",
+            "step_id": 130,
+            "entity": "IfcRelDefinesByProperties",
+            "guid": "0l65N8yZCPuwGi0lRf7Opq",
+            "attribute": "RelatingPropertyDefinition",
+            "missing": 99999,
+        }
+    ]
+    assert compare(MODEL, MODEL)["dangling"] == []

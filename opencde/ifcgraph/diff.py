@@ -17,6 +17,10 @@ their entries name it, in ``step_ids`` for b's file and ``step_ids_removed`` for
 are the same but an instance under it changed is in ``changed`` with no attributes. An instance no object reaches is
 in ``unplaced``, and one that reaches more than ``MAX_OWNERS`` objects (an owner history, a style, a unit) in
 ``shared``, brought to none. Otherwise one file is a re-export (``by: "guid"``), and the answer has no STEP ids.
+
+A file that refers to an instance it lacks (``dangling``, F287 a: a version from before the server refused them) is
+compared all the same: each such reference is in ``dangling`` with its ``side`` (``a`` or ``b``), at most
+``MAX_DANGLING`` of both, and what IfcOpenShell reads as nothing is compared as nothing.
 """
 
 from __future__ import annotations
@@ -30,6 +34,9 @@ from pathlib import Path
 from typing import Any
 
 from ifc_db.worker import keep_stdout_for_the_answer, limit_memory
+
+from opencde.documents.dangling import MAX_DANGLING
+from opencde.documents.dangling import find as find_dangling
 
 MAX_ENTRIES = 10_000
 MAX_STEP_IDS = 1000  # the STEP ids an entry names; ``step_ids_count`` tells how many there were
@@ -95,7 +102,7 @@ def _paths(element: Any) -> dict[str, Any]:
             continue
         paths[name] = _plain(value)
     if element.is_a("IfcObject"):
-        for pset, properties in ifcopenshell.util.element.get_psets(element).items():
+        for pset, properties in _psets(element).items():
             for prop, value in properties.items():
                 if prop != "id":
                     paths[f"{pset}.{prop}"] = _plain(value)
@@ -111,6 +118,41 @@ def _paths(element: Any) -> dict[str, Any]:
         container = ifcopenshell.util.element.get_container(element)
         paths["Container"] = container.GlobalId if container is not None else None
     return paths
+
+
+def _psets(element: Any) -> dict[str, dict[str, Any]]:
+    """An object's property sets; where one is missing (a dangling reference, which IfcOpenShell reads as nothing),
+    those of its own definitions that are there."""
+    import ifcopenshell.util.element
+
+    try:
+        return ifcopenshell.util.element.get_psets(element)
+    except (AttributeError, TypeError):
+        found: dict[str, dict[str, Any]] = {}
+        for relationship in getattr(element, "IsDefinedBy", None) or ():
+            definition = getattr(relationship, "RelatingPropertyDefinition", None)
+            if definition is None or not definition.is_a("IfcPropertySetDefinition"):
+                continue
+            try:
+                found[str(definition.Name)] = ifcopenshell.util.element.get_property_definition(definition)
+            except (AttributeError, TypeError):
+                continue
+        return found
+
+
+def _described(element: Any) -> tuple[dict[str, Any], dict[str, Any]]:
+    """An element's name and what is compared of it; where a dangling reference leaves IfcOpenShell's helpers
+    nothing to read, its direct attributes alone."""
+    try:
+        return _who(element), _paths(element)
+    except (AttributeError, TypeError):
+        info = element.get_info(recursive=False, include_identifier=False)
+        who = {"guid": element.GlobalId, "type": element.is_a(), "name": info.get("Name"), "storey": None}
+        return who, {name: _plain(value) for name, value in info.items() if name not in SKIPPED}
+
+
+def _who_safe(element: Any) -> dict[str, Any]:
+    return _described(element)[0]
 
 
 def _elements(model: Any) -> dict[str, Any]:
@@ -252,30 +294,34 @@ def compare(a: Path, b: Path, *, max_entries: int = MAX_ENTRIES, by_guid: bool =
     old, new = _elements(before), _elements(after)
     step = None if by_guid or _moved(before, after) else _by_step(before, after, a, b, max_entries)
     given: dict[str, dict[str, Any]] = step.pop("entries") if step is not None else {}
-    added = [_who(new[guid]) for guid in sorted(set(new) - set(old))]
-    removed = [_who(old[guid]) for guid in sorted(set(old) - set(new))]
+    added = [_who_safe(new[guid]) for guid in sorted(set(new) - set(old))]
+    removed = [_who_safe(old[guid]) for guid in sorted(set(old) - set(new))]
     changed: list[dict[str, Any]] = []
     same = 0
     for guid in sorted(set(old) & set(new)):
         if old[guid].is_a() != new[guid].is_a():
             changed.append(
-                {**_who(new[guid]), "attributes": [{"path": "type", "old": old[guid].is_a(), "new": new[guid].is_a()}]}
+                {
+                    **_who_safe(new[guid]),
+                    "attributes": [{"path": "type", "old": old[guid].is_a(), "new": new[guid].is_a()}],
+                }
             )
             continue
-        left, right = _paths(old[guid]), _paths(new[guid])
+        (_, left), (who, right) = _described(old[guid]), _described(new[guid])
         differences = [
             {"path": path, "old": left.get(path), "new": right.get(path)}
             for path in sorted(set(left) | set(right))
             if left.get(path) != right.get(path)
         ]
         if differences or guid in given:
-            changed.append({**_who(new[guid]), "attributes": differences, **given.get(guid, {})})
+            changed.append({**who, "attributes": differences, **given.get(guid, {})})
         else:
             same += 1
     for entry in (*added, *removed):
         entry.update(given.get(entry["guid"], {}))
     truncated = any(len(entries) > max_entries for entries in (added, removed, changed))
     loose = step or {"unplaced": [], "shared": []}
+    broken = [{"side": side, **item} for side, path in (("a", a), ("b", b)) for item in find_dangling(path)[0]]
     return {
         "by": "step" if step is not None else "guid",
         "added": added[:max_entries],
@@ -284,6 +330,7 @@ def compare(a: Path, b: Path, *, max_entries: int = MAX_ENTRIES, by_guid: bool =
         "same": same,
         "truncated": truncated or "unplaced_count" in loose or "shared_count" in loose,
         **loose,
+        **_capped(broken, MAX_DANGLING, "dangling"),
     }
 
 

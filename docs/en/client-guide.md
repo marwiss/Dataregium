@@ -385,7 +385,8 @@ A completion (`POST …/upload-sessions/{id}/files/{n}/complete`, or a new versi
 merge may, answers `200` at once and keeps the connection open with spaces, one a second, before the JSON; a JSON
 parser skips them. A refusal then comes after the spaces as the error body, with the status already sent: the body's
 `code` decides (`version_conflict` is the 412 above, `ifc_validation_failed` the 422 of a project that refuses uploads
-with errors), and a body without `version_index` is never a version.
+with errors, `dangling_reference` the 422 of a file that refers to instances it lacks), and a body without
+`version_index` is never a version.
 
 With the repositories, `GET /documents/1.0/documents/{id}/history` lists the
 commits that change the document's file, newest first, for a member of its
@@ -849,6 +850,7 @@ server cannot read, as the server answers, where FastAPI itself would say `422`.
 | `conflict` | 409 | A guid that already exists, or a duplicate link | Fetch again |
 | `version_conflict` | 412 | The upload gave `base_version_index`, and the document already has a newer version, on a server that does not merge or with what both sides changed in `conflicts` and `conflict_details`; or a change set collides with what was changed since its base, in the same form, or cannot be merged on this server (`["*"]`) | Fetch the latest version, merge, and upload again |
 | `ifc_validation_failed` | 422 | The project refuses files with validation errors, and the file has some; `report` in the body is the report's address | Show the report, let the user fix the file, and upload again |
+| `dangling_reference` | 422 | An IFC file refers to instances it does not have, in every project (F287 a). `dangling` lists each reference (at most 1000, `dangling_count` when cut): `step_id`, `entity` and `guid` of the referring instance, `attribute` (the schema's name, such as `ObjectPlacement`), `missing` (the id it lacks), and `in_base` and `in_latest` (whether the base version and the latest have it). `origin` is `upload` for the file sent, which stays a day as a precheck at `report` where the IFC functions are on, or `merge` for the server's merge of it with the latest version | `upload`: show the list, let the user correct the file, and upload again; `merge`: fetch the latest version, merge locally and upload again |
 | `base_changed` | 409 | A STEP patch's base version does not have the bytes `base.sha256` names | Send the whole file, or a patch on the latest version |
 | `invalid_patch` | 422 | A STEP patch is not in its form or does not fit its base; `field` names the place, such as `lines[17]` | Send the whole file |
 | `patch_mismatch` | 422 | A STEP patch makes another file than the one `result_sha256` names | Send the whole file |

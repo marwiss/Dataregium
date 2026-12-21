@@ -4,7 +4,9 @@ older base (fas 5.3) and a change set approved on one (fas 5.4) go the same way.
 
 ``merged`` gives the merged file, or 412 ``version_conflict`` with the merge's conflicts in the approval's form, or
 with ``["*"]`` when the files cannot be merged as they are; the body has ``conflicts``, ``conflict_details`` and
-``merge`` at its top level. An upload written anew with new ids is aligned to base first (B-102). The upload's new
+``merge`` at its top level; or 422 ``dangling_reference`` with ``origin: "merge"`` when the merged file refers to
+instances it does not have (F287 a, SA-281), or 412 with ``origin: "merge"`` and ``op: "tie"`` rows when it gives an
+object twice what it may have once though neither side did (F288 a, SA-284, ``opencde.ifcgraph.ties``). An upload written anew with new ids is aligned to base first (B-102). The upload's new
 instances are renumbered past main's highest id, the actors both sides made alike stand once
 (``collapse_identities``), and ``renumbering`` says where each id went, with what the safety net moved after it, so
 that a client can follow its elements (SA-99).
@@ -18,6 +20,7 @@ from typing import TYPE_CHECKING, Any
 import anyio
 from fastapi import HTTPException
 
+from opencde.documents import dangling
 from opencde.documents.schemas import DocumentMetadataEntry
 from opencde.documents.step import ALL, MAX_LISTED, IdSet, Protection, scan
 from opencde.errors import CODE_VERSION_CONFLICT, ApiError
@@ -125,6 +128,29 @@ async def merged(
         log.warning("ifc3way_emptied_an_instance", project_id=project_id)
         raise not_as_text("the merge left a complex instance empty")
     collapsed = await anyio.to_thread.run_sync(collapse_identities, done.path, paths[1])
+    items, count = await anyio.to_thread.run_sync(dangling.checked, done.path, paths[0], paths[1])
+    if count:  # F287 a: the merge refers to what it lacks; the client merges with the latest itself
+        log.warning("ifc3way_dangling", project_id=project_id, count=count)
+        raise dangling.refused(items, count, "merge", merge=where)
+    try:
+        tied = await ifcgraph.ties(done.path, paths[1], paths[2])
+    except RuntimeError as exc:  # the merge stands unchecked, as a check that cannot run refuses nothing
+        log.warning("ifc3way_ties_failed", project_id=project_id, error=str(exc)[:200])
+        tied = []
+    if tied:  # F288 a: each side kept a rule the merged file breaks, such as one property set given twice
+        listed = [{**row, "path": None, "version_index": latest.version_index} for row in tied]
+        raise ApiError(
+            412,
+            f"{what} builds on version {based.version_index}, and with what version {latest.version_index} "
+            "changed it would give an object twice what it may have once",
+            code=CODE_VERSION_CONFLICT,
+            details={
+                "conflicts": list(dict.fromkeys(row["key"] for row in listed)),
+                "conflict_details": listed,
+                "merge": where,
+                "origin": "merge",
+            },
+        )
     return ThreeWay(
         path=done.path,
         moved=dict(done.renumbered),

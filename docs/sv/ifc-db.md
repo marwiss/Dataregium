@@ -331,6 +331,16 @@ att en trasig validerare aldrig stoppar arbetet. En fil som godkänns
 kontrolleras en gång: resultatet blir versionens, som om kontrollen hade körts
 efteråt.
 
+En fil som refererar till en post den inte har avvisas i alla projekt, ikryssat
+eller inte, med `422 dangling_reference` (F287 a): IfcOpenShell läser en sådan
+referens som ingenting, så att en placering, en form eller en
+egenskapsuppsättning skulle gå förlorad utan ett ord. Kroppen listar varje
+referens i `dangling`, med den refererande posten, attributet och det saknade
+id:t, och om basversionen och den senaste har posten; `origin` säger om det är
+den skickade filen (`upload`) eller serverns sammanfogning av den med den
+senaste versionen (`merge`) som har dem. En avvisad uppladdning finns kvar ett
+dygn som förhandskontroll på `report`.
+
 Varje redaktör eller förvaltare kan också kontrollera en fil utan att göra den
 till en version, med samma bearer-token och oavsett projektets inställning:
 
@@ -887,7 +897,27 @@ ifcmerge i 0.4.0). En fil av ett annat schema och en fil den inte kan läsa ger
 den andra ändrat ger `conflict_details` också `duplicate_if_kept`: de instanser hos
 den sida som tog bort den som skulle få samma GlobalId om den fick stå kvar. Två
 poster som skulle få samma GlobalId i den sammanfogade filen är en egen krock,
-med `op` `duplicate`. Den sammanfogade versionens metadata ger
+med `op` `duplicate`. Varje rad har `reason`, sammanfogningens slag av krock
+(`attribute_conflict`, `class_changed`, `entity_deleted_and_modified`,
+`required_entity_deleted` eller `duplicate_global_id`), så att en borttagen
+instans som den andra sidan ändrat och en som den andra sidan fortfarande
+refererar till kan skiljas åt; den senares rad anger den borttagna instansen,
+dess klass och dess egen rad i varje fil.
+
+Varje sida kan hålla en regel som den sammanfogade filen bryter: två användare
+ger var sin vägg en `Pset_WallCommon`, och sammanfogningen skulle ha två. Efter
+sammanfogningen prövar servern sex sådana band per objekt (en egenskaps- eller
+mängduppsättning med ett namn, den rumsliga behållaren, typen, föräldern som
+aggregerar eller nästlar det, en öppnings fyllnad och det element den gör hål
+i, och materialet), och ett som den sammanfogade filen bryter och ingen av
+sidorna bröt ger `412 version_conflict` med `origin: "merge"`. Nyckeln är
+`<GlobalId>/<uppsättningens namn eller relationsklassen>`; raden anger objektet
+(`step_id`, `entity`, `guid`), med `op` `tie`, `reason` `same-tie`,
+`attribute` och `base` null, och `theirs` och `ours` de instanser som den
+senaste versionen och uppladdningen förde med sig (`{step_id, entity, name}`,
+för en uppsättning också `values`, dess fem första egenskaper som
+`"<namn> = <värde>"`, med `values_count`). En sammanfogad fil som refererar
+till poster den saknar ger `422 dangling_reference` med `origin: "merge"`. Den sammanfogade versionens metadata ger
 `ifc_merge_encodings`, ett JSON-objekt per indata (`{"side", "encoding",
 "certain", "mixed", "replaced"}`): `certain` false är en gissad kodning, och
 `replaced` de byte som inte var tecken och står kvar som U+FFFD.
@@ -994,7 +1024,10 @@ eller en enhet, i `shared`, förd till inget av dem; var och en med sitt STEP-id
 sin klass, `side` (`a` eller `b`) och `change`, högst 10 000, med
 `unplaced_count` eller `shared_count` när de kapats. När den ena filen är en
 omexport (ett GlobalId med ett annat STEP-id), eller för två dokument, säger
-svaret `by: "guid"` och har inga STEP-id.
+svaret `by: "guid"` och har inga STEP-id. En version från innan servern avvisade
+trasiga referenser jämförs ändå: det den saknar jämförs som ingenting, och varje
+sådan referens står i `dangling` med sin `side`, som i avvisningen av en
+uppladdning (högst 1000, `dangling_count` när listan kapats).
 
 ```http
 GET /documents/1.0/documents/{document_id}/versions/{version_index}/ifc-diff/{other_index}

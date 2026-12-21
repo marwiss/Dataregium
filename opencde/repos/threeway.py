@@ -70,10 +70,13 @@ def server_conflict(conflict: dict[str, Any]) -> dict[str, Any] | None:
     kind = str(conflict.get("kind") or "")
     if conflict.get("section") != "data" or kind not in KINDS:
         return None
-    step_id = conflict.get("ref") if kind == "reference-to-deleted" else conflict.get("id")
+    if kind == "reference-to-deleted":
+        # The row is the deleted instance's (SA-279): its class and its own lines are read from the files
+        # (``conflicts.details``), not the referring instance's that the report gives.
+        return {"type": KINDS[kind], "entity_id": int(conflict.get("ref") or 0), "attribute_index": 0}
     found: dict[str, Any] = {
         "type": KINDS[kind],
-        "entity_id": int(step_id or 0),
+        "entity_id": int(conflict.get("id") or 0),
         "attribute_index": int(conflict.get("attribute") or 0),
         "entity_class": str(conflict.get("entity") or ""),
         "base_value": conflict.get("base"),

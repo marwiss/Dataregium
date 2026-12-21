@@ -394,7 +394,8 @@ till `POST …/upload-sessions/{id}/patches/{session_file_id}`, ett tillägg som
 eller en sammanfogning kan, svarar `200` direkt och håller förbindelsen öppen med mellanslag, ett i sekunden, före
 JSON-svaret; en JSON-läsare hoppar över dem. En vägran kommer då efter mellanslagen som felkroppen, med statusen redan
 skickad: kroppens `code` avgör (`version_conflict` är 412 ovan, `ifc_validation_failed` 422 i ett projekt som vägrar
-uppladdningar med fel), och en kropp utan `version_index` är aldrig en version.
+uppladdningar med fel, `dangling_reference` 422 för en fil som refererar till poster den saknar), och en kropp utan
+`version_index` är aldrig en version.
 
 Med repona listar `GET /documents/1.0/documents/{id}/history` de commits som
 ändrar dokumentets fil, nyast först, för en medlem i projektet: per commit
@@ -861,6 +862,7 @@ servern inte kan läsa, som servern svarar, där FastAPI själv skulle ange `422
 | `conflict` | 409 | Ett guid som redan finns, eller en dubblerad länk | Hämta igen |
 | `version_conflict` | 412 | Uppladdningen angav `base_version_index`, och dokumentet har redan en nyare version, på en server som inte sammanfogar eller med det båda sidor ändrat i `conflicts` och `conflict_details`; eller ett ändringsset krockar med det som ändrats sedan dess bas, i samma form, eller kan inte sammanfogas på den här servern (`["*"]`) | Hämta den senaste versionen, sammanfoga och ladda upp igen |
 | `ifc_validation_failed` | 422 | Projektet avvisar filer med valideringsfel, och filen har sådana; `report` i kroppen är rapportens adress | Visa rapporten, låt användaren rätta filen och ladda upp igen |
+| `dangling_reference` | 422 | En IFC-fil refererar till poster den inte har, i alla projekt (F287 a). `dangling` listar varje referens (högst 1000, `dangling_count` när listan kapats): den refererande postens `step_id`, `entity` och `guid`, `attribute` (schemats namn, som `ObjectPlacement`), `missing` (id:t den saknar) samt `in_base` och `in_latest` (om basversionen och den senaste har posten). `origin` är `upload` för den skickade filen, som finns kvar ett dygn som förhandskontroll på `report` där IFC-funktionerna är på, eller `merge` för serverns sammanfogning av den med den senaste versionen | `upload`: visa listan, låt användaren rätta filen och ladda upp igen; `merge`: hämta den senaste versionen, sammanfoga lokalt och ladda upp igen |
 | `base_changed` | 409 | En STEP-patchs basversion har inte de byte som `base.sha256` anger | Skicka hela filen, eller en patch på den senaste versionen |
 | `invalid_patch` | 422 | En STEP-patch har inte sin form eller passar inte sin bas; `field` anger stället, till exempel `lines[17]` | Skicka hela filen |
 | `patch_mismatch` | 422 | En STEP-patch gör en annan fil än den `result_sha256` anger | Skicka hela filen |
