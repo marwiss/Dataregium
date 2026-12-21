@@ -13,10 +13,11 @@ are in the commit history.
   stages. Projects that already have the template keep theirs.
 - A change set's commits in the project's repository have the topic's title as their subject, with the file and
   version and the topic's description below it, so that the history reads as the work.
-- ifc-model-ops 1.43.0 (was 1.42.0), catalogue 1.36.0: the new operation `edit_type` changes a layered type's
+- ifc-model-ops 1.43.1 (was 1.42.0), catalogue 1.36.0: the new operation `edit_type` changes a layered type's
   layers, name or predefined type in place, and fits its walls, slabs, roofs and coverings to a new thickness. It is
   in the trial, `/model-ops/1.0` and the MCP endpoint. The wall tools take a wall whose axis is up to 10 µm off, as
-  Bonsai leaves some.
+  Bonsai leaves some, and a closed outline drops corners closer than 0.1 mm and spikes, so that a room between
+  Bonsai's walls is bounded without the faults GEM111 and SWE001 found.
 - An IFC file that refers to instances it does not have is refused in every project with 422 `dangling_reference`,
   listing each reference with whether the base and the latest version have it: an upload or a STEP patch as sent
   (`origin: "upload"`, the file kept a day as a precheck), or the server's merge of it (`origin: "merge"`).

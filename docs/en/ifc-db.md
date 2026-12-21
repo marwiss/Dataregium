@@ -646,7 +646,7 @@ class), `purge_unused` (types, materials and profiles that nothing uses removed,
 given) and `edit_fill_type` (a door or window type's lining and panels changed in place), and the catalogue's later
 operations, such as `create_dormer`, `split_wall`, `create_footings`, `create_assembly`, `array_elements`,
 `create_coverings`, `create_terrain`, `create_drawing`, `set_status`, `create_phase` and `edit_type` (a layered type's layers, name or predefined type changed in place, and its elements fitted to a new thickness): the operations of the catalogue of [ifc-model-ops](https://github.com/marwiss/ifc-model-ops)
-(1.36.0, ifc-model-ops 1.43.0), which the capabilities list as `ifc_changes.ops_tools`. The catalogue's operations on a library of types
+(1.36.0, ifc-model-ops 1.43.1), which the capabilities list as `ifc_changes.ops_tools`. The catalogue's operations on a library of types
 (`append_type`, `update_type` and `lift_type`) name the library by its `id` from `GET …/type-libraries`; the server opens only those the proposer reaches from the change set's container, and refuses any other with 400 on `library`, said alike for every cause (ADR 0038). They are MCP write tools too, beside `list_type_libraries`. The server first checks each operation as the write tools check a call, in order:
 the tool must make it, within its limits (ids, rooms, lengths, corners, texts), and each field must hold the value
 the tool gives it, or null for its default; otherwise the change set is refused with 400, naming the step. An
