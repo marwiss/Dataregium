@@ -2,8 +2,8 @@
 -- The status of each element of the building on site (F278 a, SA-285): a journal per information model of what a
 -- performer or a role above records, an element by its GlobalId, a status of the template's element_status_codes,
 -- when and why. Entries are only added; client_id makes a retry add nothing. seq numbers them per model, from 1, and
--- is the cursor.
-CREATE TABLE element_statuses (
+-- is the cursor. It may run again over itself, as the last migration does in the upgrade check's test.
+CREATE TABLE IF NOT EXISTS element_statuses (
     id text PRIMARY KEY,
     project_id text NOT NULL REFERENCES projects (project_id) ON DELETE CASCADE,
     model_id text NOT NULL REFERENCES information_models (id) ON DELETE CASCADE,
@@ -20,4 +20,4 @@ CREATE TABLE element_statuses (
     UNIQUE (model_id, seq),
     UNIQUE (model_id, username, client_id)
 );
-CREATE INDEX element_statuses_project ON element_statuses (project_id);
+CREATE INDEX IF NOT EXISTS element_statuses_project ON element_statuses (project_id);

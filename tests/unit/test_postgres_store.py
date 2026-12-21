@@ -349,7 +349,9 @@ def test_every_expiring_table_is_in_the_cleaners_round() -> None:
     takes out, keeping the record."""
     text = "\n".join(m.path.read_text(encoding="utf-8") for m in schema.migrations())
     expiring = {
-        table for table, body in re.findall(r"CREATE TABLE (\w+) \((.*?)\n\);", text, re.DOTALL) if "expires_at" in body
+        table
+        for table, body in re.findall(r"CREATE TABLE (?:IF NOT EXISTS )?(\w+) \((.*?)\n\);", text, re.DOTALL)
+        if "expires_at" in body
     } - {"merges"}
     assert {
         "web_sessions",

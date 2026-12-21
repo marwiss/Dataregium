@@ -60,7 +60,7 @@ from opencde.ifcgraph.confined import File, Tree, wrap
 from opencde.ifcgraph.gltf import LODS, build_glb
 from opencde.ifcgraph.maintenance import delete_geometry, drop_partial
 from opencde.ifcgraph.residents import Residents, replace_with
-from opencde.ifcgraph.worker_errors import error_class, from_stderr, said
+from opencde.ifcgraph.worker_errors import Refused, error_class, from_stderr, said
 from opencde.logging import get_logger
 from opencde.postgres.database import Postgres
 from opencde.repos.git import Git, GitError
@@ -2094,9 +2094,9 @@ class IfcGraphService:
             project_id=project_id, document_id=str(side["document_id"]), version_index=int(side["version_index"])
         )
         if version is None:
-            raise ValueError(f"document version {side['document_id']}/{side['version_index']} not found")
+            raise Refused(f"document version {side['document_id']}/{side['version_index']} not found")
         if not self.wants(str(version["file_name"])):
-            raise ValueError(f"document version {side['document_id']}/{side['version_index']} is not an IFC file")
+            raise Refused(f"document version {side['document_id']}/{side['version_index']} is not an IFC file")
         await self._restore(project_id, str(side["document_id"]), version)
         return await asyncio.to_thread(
             self._prepare_clash_input, str(version["storage_key"]), str(version["file_name"]), workdir

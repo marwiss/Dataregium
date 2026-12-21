@@ -28,7 +28,10 @@ def migration_tables() -> list[tuple[int, str, str]]:
     found = []
     for migration in schema.migrations():
         text = migration.path.read_text(encoding="utf-8")
-        found += [(migration.version, *match) for match in re.findall(r"CREATE TABLE (\w+) \((.*?)\n\);", text, re.S)]
+        found += [
+            (migration.version, *match)
+            for match in re.findall(r"CREATE TABLE (?:IF NOT EXISTS )?(\w+) \((.*?)\n\);", text, re.S)
+        ]
     return found
 
 

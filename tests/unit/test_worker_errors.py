@@ -3,7 +3,7 @@
 
 import json
 
-from opencde.ifcgraph.worker_errors import error_class, from_stderr, kept, said
+from opencde.ifcgraph.worker_errors import Refused, error_class, from_stderr, kept, said
 
 
 def test_python_s_own_message_is_reduced_to_its_class() -> None:
@@ -17,6 +17,9 @@ def test_a_refusal_of_our_own_keeps_its_words() -> None:
         kept("ifc_model_ops.errors.ModelOpsError: no such type") == "ifc_model_ops.errors.ModelOpsError: no such type"
     )
     assert kept("the comparison is too large") == "the comparison is too large"
+    assert (
+        said(Refused("document version d/2 is not an IFC file")) == "Refused: document version d/2 is not an IFC file"
+    )
 
 
 def test_a_worker_s_json_error_is_kept_and_a_traceback_is_not() -> None:

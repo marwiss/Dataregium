@@ -49,6 +49,10 @@ _CLASS = re.compile(r"([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)(?::\
 MAX_SAID = 300
 
 
+class Refused(ValueError):
+    """A refusal of the server's own, raised in its process, whose words are written for the person."""
+
+
 def kept(text: str) -> str:
     """``text`` as an answer may give it: whole when it names one of :data:`OWN` or no class at all, else the class."""
     found = _CLASS.match(text)
