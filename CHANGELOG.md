@@ -13,6 +13,11 @@ are in the commit history.
   spells it (`IfcWall`), also for an instance deleted on one side.
 - A revert's new version gets its own `version_number`, as an upload does, instead of the earlier version's; the
   earlier version is in `reverted_from_version_index`.
+- ifc-model-ops 1.42.0 (was 1.40.0), catalogue 1.35.0 unchanged. When the operations bound a space anew, a boundary
+  whose face is as it was keeps its geometry, so two versions that change the same room merge without a conflict on
+  each of its faces. The wall tools (`edit_element`, `split_wall`, `merge_walls`, `align_walls`, `extend_walls`,
+  `mirror_elements`) take a wall as Bonsai draws one, four corners with square or mitred ends, and make its ends
+  square first, as a note says; its openings of Bonsai's form follow it, their bodies as drawn.
 
 ## 0.7.3 — 2026-12-20
 
