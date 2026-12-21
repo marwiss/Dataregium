@@ -65,7 +65,7 @@ def test_the_actors_both_sides_made_stand_once_after_the_merge(tmp_path: Path) -
 
 def test_the_conflicts_are_named_by_the_schemas_attributes() -> None:
     pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
-    from opencde.repos.conflicts import _change, attribute_name
+    from opencde.repos.conflicts import _change, attribute_name, entity_name
 
     assert (
         attribute_name("IFC4", "IFCWALL", 3) == "Name"
@@ -75,7 +75,15 @@ def test_the_conflicts_are_named_by_the_schemas_attributes() -> None:
     named = _change(
         {"type": "attribute_conflict", "entity_id": 5, "attribute_index": 6, "entity_class": "IFCWALL"}, "IFC4"
     )
-    assert named == {"key": "#5.ObjectPlacement", "step_id": 5, "attribute": "ObjectPlacement", "op": "set"}
-    gone = _change({"type": "entity_deleted_and_modified", "entity_id": 7}, "IFC4")
-    assert (gone["key"], gone["op"]) == ("#7", "delete")
+    assert named == {
+        "key": "#5.ObjectPlacement",
+        "step_id": 5,
+        "entity": "IfcWall",
+        "attribute": "ObjectPlacement",
+        "op": "set",
+    }
+    gone = _change({"type": "entity_deleted_and_modified", "entity_id": 7, "entity_class": "IFCDOOR"}, "IFC4")
+    assert (gone["key"], gone["op"], gone["entity"]) == ("#7", "delete", "IfcDoor")
+    assert entity_name("IFC2X3", "IFCRELSPACEBOUNDARY") == "IfcRelSpaceBoundary"
+    assert entity_name("IFC4", "IFCNOSUCH") is None
     assert _change({"type": "class_changed", "entity_id": 8}, "IFC4")["op"] == "class"

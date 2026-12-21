@@ -175,7 +175,13 @@ def test_two_records_with_one_globalid_are_a_conflict_of_their_own(tmp_path: Pat
 
     duplicate = _conflict(kind="duplicate-globalid", id=242, ref=242, entity=None, attribute=None, attributeName=None)
     (found,) = threeway.read_report({"ok": False, "conflicts": [duplicate]}, tmp_path / "merged.ifc", 1).conflicts
-    assert _change(found, "IFC4") == {"key": "#242", "step_id": 242, "attribute": None, "op": "duplicate"}
+    assert _change(found, "IFC4") == {
+        "key": "#242",
+        "step_id": 242,
+        "entity": None,
+        "attribute": None,
+        "op": "duplicate",
+    }
 
 
 @pytest.mark.skipif(not threeway.available(), reason="IFC Three-Way Merge comes with the ifc-db extra")

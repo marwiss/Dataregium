@@ -379,7 +379,7 @@ gång.
 Det båda sidor ändrat olika, och en placering båda flyttat, ger `412
 version_conflict` i ett godkännandes form: `conflicts` som `#<step>.<attribut>`
 (eller `#<step>` för en instans som tagits bort på ena sidan eller fått en annan
-klass), `conflict_details` med `base`, `theirs` och `ours`, och `merge` med basen
+klass), `conflict_details` med instansens klass i `entity`, `base`, `theirs` och `ours`, och `merge` med basen
 och den senaste versionen; en fil vars rader inte är en instans var, av ett annat
 schema eller omexporterad med andra STEP-id får `conflicts: ["*"]`, liksom en
 komplex instans (till exempel en rationell B-spline) som båda sidor ändrat,

@@ -255,6 +255,7 @@ def test_an_upload_on_an_older_base_is_merged_with_the_versions_since(settings: 
             "Name",
             3,
         )
+        assert str(detail["entity"]).startswith("Ifc"), "the class as the schema spells it"
         assert body["merge"] == {"base_version_index": 1, "latest_version_index": 3}
 
 

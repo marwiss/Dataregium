@@ -3,7 +3,7 @@
 
 An attribute is named by the schema's name for its place (counted from 1), and a conflict gets the key
 ``#<step>.<attribute>``, or ``#<step>`` when an instance was deleted on one side or changed its class, which
-``keep_theirs`` reads as it reads the approval's keys. ``base``, ``theirs`` and ``ours`` are what the base version,
+``keep_theirs`` reads as it reads the approval's keys, and ``entity`` the instance's class as the schema spells it. ``base``, ``theirs`` and ``ours`` are what the base version,
 the latest version and the upload hold, read by the apply worker in the change set's value form; where that cannot be
 read, the merge's STEP text stands. The words of the merge's report are never passed on: they quote the files.
 """
@@ -31,20 +31,32 @@ def attribute_name(schema: str, entity_class: str, index: int) -> str | None:
     return attributes[index - 1].name() if 0 < index <= len(attributes) else None
 
 
+def entity_name(schema: str, entity_class: str) -> str | None:
+    """The schema's spelling of an entity's class (``IFCWALL`` is ``IfcWall``), or None when it has no such entity."""
+    import ifcopenshell.ifcopenshell_wrapper as wrapper
+
+    try:
+        return str(wrapper.schema_by_name(schema).declaration_by_name(entity_class).name())
+    except (RuntimeError, AttributeError, IndexError):
+        return None
+
+
 def _change(conflict: dict[str, Any], schema: str) -> dict[str, Any]:
     step_id = int(conflict.get("entity_id") or 0)
     kind = str(conflict.get("type") or "")
+    entity_class = str(conflict.get("entity_class") or "")
+    entity = entity_name(schema, entity_class) if entity_class else None
     if kind in DELETED:
-        return {"key": f"#{step_id}", "step_id": step_id, "attribute": None, "op": "delete"}
+        return {"key": f"#{step_id}", "step_id": step_id, "entity": entity, "attribute": None, "op": "delete"}
     if kind == "class_changed":
-        return {"key": f"#{step_id}", "step_id": step_id, "attribute": None, "op": "class"}
+        return {"key": f"#{step_id}", "step_id": step_id, "entity": entity, "attribute": None, "op": "class"}
     if kind == "duplicate_global_id":  # IFC Three-Way Merge's rule 9.6: two records would share a GlobalId
-        return {"key": f"#{step_id}", "step_id": step_id, "attribute": None, "op": "duplicate"}
+        return {"key": f"#{step_id}", "step_id": step_id, "entity": entity, "attribute": None, "op": "duplicate"}
     index = int(conflict.get("attribute_index") or 0)
     named = conflict.get("attribute_name")  # IFC Three-Way Merge names it from the schema itself
-    name = named if isinstance(named, str) else attribute_name(schema, str(conflict.get("entity_class") or ""), index)
+    name = named if isinstance(named, str) else attribute_name(schema, entity_class, index)
     name = name or str(index)
-    return {"key": f"#{step_id}.{name}", "step_id": step_id, "attribute": name, "op": "set"}
+    return {"key": f"#{step_id}.{name}", "step_id": step_id, "entity": entity, "attribute": name, "op": "set"}
 
 
 async def details(
@@ -82,6 +94,7 @@ async def details(
             "guid": guids.get(change["step_id"]),
             "path": None,
             "step_id": change["step_id"],
+            "entity": change["entity"],
             "attribute": change["attribute"],
             "op": change["op"],
             "version_index": latest_index,

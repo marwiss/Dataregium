@@ -863,7 +863,8 @@ version_conflict` med `conflicts`, `conflict_details` och `merge` överst i
 kroppen, som för en uppladdning: nyckeln namnger instansen med dess STEP-id,
 `#123.Name`, eller `#123` när ena sidan tagit bort den eller bytt dess klass, och
 `conflict_details` ger per krock `key`, `guid` (instansens egen, där den har
-en), `step_id`, `attribute` och `op`, vad basen höll (`base`), vad den senaste
+en), `step_id`, `entity` (dess klass som schemat stavar den, `IfcWall`),
+`attribute` och `op`, vad basen höll (`base`), vad den senaste
 versionen håller (`theirs`) och vad prövningens fil håller (`ours`), i
 ändringssetets värdeform, den senaste versionen (`version_index`), och
 `change_index`, platsen i `changes` för den ändring som når samma instans och

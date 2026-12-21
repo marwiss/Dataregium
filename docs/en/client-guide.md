@@ -370,7 +370,7 @@ histories, stand once.
 What both sides changed differently, and a placement both moved, is `412
 version_conflict` in the form of an approval's: `conflicts` as `#<step>.<attribute>`
 (or `#<step>` for an instance deleted on one side or of another class),
-`conflict_details` with `base`, `theirs` and `ours`, and `merge` with the base and
+`conflict_details` with the instance's class in `entity`, `base`, `theirs` and `ours`, and `merge` with the base and
 the latest version; a file whose lines are not one instance each, of another
 schema or re-exported with other STEP ids gets `conflicts: ["*"]`, as does a
 complex instance (a rational B-spline, say) that both sides changed, since the

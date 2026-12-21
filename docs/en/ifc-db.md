@@ -859,7 +859,8 @@ version_conflict` with `conflicts`, `conflict_details` and `merge` at the top
 of the body, as for an upload: the key names the instance by its STEP id,
 `#123.Name`, or `#123` when one side deleted it or changed its class, and
 `conflict_details` gives per conflict `key`, `guid` (the instance's own, where
-it has one), `step_id`, `attribute` and `op`, what the base held (`base`),
+it has one), `step_id`, `entity` (its class as the schema spells it, `IfcWall`),
+`attribute` and `op`, what the base held (`base`),
 what the latest version holds (`theirs`) and what the trial's file holds
 (`ours`), in the change set's value form, the latest version
 (`version_index`), and `change_index`, the place in `changes` of the change

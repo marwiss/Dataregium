@@ -122,15 +122,18 @@ def test_the_approval_merges_a_change_set_on_an_older_base(merging: tuple[TestCl
     refused = client.post(c + "/approve", headers=manager.headers)
     assert refused.status_code == 412, refused.text
     body = refused.json()
-    step = ifcopenshell.open(str(MODEL)).by_guid(WALLS[0]).id()
+    wall = ifcopenshell.open(str(MODEL)).by_guid(WALLS[0])
+    step = wall.id()
     assert (
         body["code"] == "version_conflict" and body["conflicts"] == [f"#{step}.Name"] and "collide" in body["message"]
     )
     (detail,) = body["conflict_details"]
-    assert {key: detail[key] for key in ("key", "guid", "step_id", "attribute", "op", "base", "theirs", "ours")} == {
+    fields = ("key", "guid", "step_id", "entity", "attribute", "op", "base", "theirs", "ours")
+    assert {key: detail[key] for key in fields} == {
         "key": f"#{step}.Name",
         "guid": WALLS[0],
         "step_id": step,
+        "entity": wall.is_a(),
         "attribute": "Name",
         "op": "set",
         "base": "YVT-A",
