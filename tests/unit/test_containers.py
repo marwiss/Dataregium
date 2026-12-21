@@ -38,6 +38,9 @@ def test_every_shipped_template_is_valid_and_neutral_names_no_project() -> None:
     assert neutral.identifier.fields[0].codes == [], "no project is named until the project agrees on it"
     assert neutral.classification.system is None
     assert containers.preset("sv-exempel").classification.system == "CoClass"
+    swedish = [code.code for code in containers.preset("sv-exempel").status_codes]
+    assert swedish[-4:] == ["FU", "BL", "BH", "RH"], "the Swedish stages' documents (F276 a)"
+    assert "BL" not in [code.code for code in neutral.status_codes]
     with pytest.raises(TemplateError, match="no such template"):
         containers.preset("nope")
 

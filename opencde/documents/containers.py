@@ -159,7 +159,16 @@ PRESETS: dict[str, dict[str, Any]] = {
                 {"name": "nummer", "title": "Nummer", "digits": 4},
             ],
         },
-        "status_codes": _codes(*_STATUS_SV, ("S3", "För granskning"), ("A", "Godkänd")),
+        "status_codes": _codes(
+            *_STATUS_SV,
+            ("S3", "För granskning"),
+            ("A", "Godkänd"),
+            # the documents a Swedish project hands over at its stages (F276 a), signed as any status (ADR 0039)
+            ("FU", "Förfrågningsunderlag"),
+            ("BL", "Bygglovshandling"),
+            ("BH", "Bygghandling"),
+            ("RH", "Relationshandling"),
+        ),
         "revision_rule": {"preliminary": "P", "contractual": "C", "digits": 2},
         "classification": {"system": "CoClass", "codes": []},
         "container_types": _TYPES,

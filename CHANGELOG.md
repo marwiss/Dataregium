@@ -7,6 +7,11 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
+## Unreleased
+
+- The template `sv-exempel` has the status codes FU, BL, BH and RH for the documents of a Swedish project's
+  stages. Projects that already have the template keep theirs.
+
 ## 0.7.4 — 2026-12-21
 
 - Each entry of `conflict_details` in a 412 `version_conflict` names the instance's class in `entity`, as the schema
