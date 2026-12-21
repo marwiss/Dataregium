@@ -30,6 +30,9 @@ are in the commit history.
   material): what the merged file breaks and neither side did is 412 with `origin: "merge"` and `op: "tie"` rows.
 - A worker's failure no longer passes on the text of a Python exception, which may quote the file: the server's own
   refusals keep their words, anything else says its class or that the step failed.
+- Everyone turns two-step sign-in on before the pages and the OAuth2 page let them in (`OPENCDE_TWO_STEP_FOR_ALL`, on
+  by default; ASVS 6.3.3): the sign-in sends them to their account page, which brings them back where they were going
+  once it is on. `opencde init --dev` and `--local` write it off for their demo accounts.
 
 ## 0.7.4 — 2026-12-21
 

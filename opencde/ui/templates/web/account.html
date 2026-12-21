@@ -40,6 +40,7 @@
   {{ alert("success", t("account.two_step.enabled")) }}
   <p>{{ t("account.two_step.recovery_lead") }}</p>
   <ul class="stack">{% for code in two_step_codes %}<li><code>{{ code }}</code></li>{% endfor %}</ul>
+  {% if going_on and going_on != "/" %}<p><a href="{{ going_on }}">{{ t("account.two_step.go_on") }}</a></p>{% endif %}
   {% elif two_step.enabled %}
   <p>{{ t("account.two_step.on", left=two_step.recovery_left) }}</p>
   <form method="post" action="/account" class="stack">
@@ -55,7 +56,7 @@
     <dt>{{ t("account.two_step.key") }}</dt><dd><code>{{ two_step_setup.grouped }}</code></dd>
     <dt>{{ t("account.two_step.address") }}</dt><dd><code>{{ two_step_setup.address }}</code></dd>
   </dl>
-  <form method="post" action="/account" class="stack">
+  <form method="post" action="{{ change_password_action }}" class="stack">
     <input type="hidden" name="form_token" value="{{ form_token }}">
     <input type="hidden" name="action" value="two_step_confirm">
     {{ field("setup_code", t("signin.code"), autocomplete="one-time-code", required=true, maxlength=32, hint=t("account.two_step.confirm_hint")) }}
@@ -63,7 +64,7 @@
   </form>
   {% else %}
   <p>{{ t("account.two_step.off") }}</p>
-  <form method="post" action="/account" class="cluster">
+  <form method="post" action="{{ change_password_action }}" class="cluster">
     <input type="hidden" name="form_token" value="{{ form_token }}">
     <input type="hidden" name="action" value="two_step_begin">
     {{ button(t("account.two_step.begin"), "secondary") }}

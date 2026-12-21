@@ -53,9 +53,9 @@ from opencde.ui.templating import origin_of, render
 from opencde.web.dependencies import (
     NO_STORE,
     WebUserDep,
+    first_on_account,
     form_tokens,
     page_context,
-    password_change_redirect,
     require_same_origin,
     signin_redirect,
 )
@@ -200,8 +200,8 @@ async def upload_ui(
 ) -> Response:
     if web_user is None:
         return signin_redirect(request)
-    if web_user.user.must_change_password:
-        return password_change_redirect(request)
+    if (first := await first_on_account(request, web_user)) is not None:
+        return first
     session = await sessions.by_token(token)
     if session is None or session.state not in (STATE_NEW, STATE_METADATA):
         return _expired(request, web_user)
@@ -224,8 +224,8 @@ async def upload_ui_submit(
     require_same_origin(request)
     if web_user is None:
         return signin_redirect(request)
-    if web_user.user.must_change_password:
-        return password_change_redirect(request)
+    if (first := await first_on_account(request, web_user)) is not None:
+        return first
     session = await sessions.by_token(token)
     if session is None or session.state not in (STATE_NEW, STATE_METADATA):
         return _expired(request, web_user)
@@ -340,8 +340,8 @@ async def select_ui(
 ) -> Response:
     if web_user is None:
         return signin_redirect(request)
-    if web_user.user.must_change_password:
-        return password_change_redirect(request)
+    if (first := await first_on_account(request, web_user)) is not None:
+        return first
     session = await sessions.by_token(token)
     if session is None or session.state != STATE_NEW:
         return _expired(request, web_user)
@@ -365,8 +365,8 @@ async def select_ui_submit(
     require_same_origin(request)
     if web_user is None:
         return signin_redirect(request)
-    if web_user.user.must_change_password:
-        return password_change_redirect(request)
+    if (first := await first_on_account(request, web_user)) is not None:
+        return first
     session = await sessions.by_token(token)
     if session is None or session.state != STATE_NEW:
         return _expired(request, web_user)
@@ -431,8 +431,8 @@ async def select_ui_upload(
     require_same_origin(request)
     if web_user is None:
         return signin_redirect(request)
-    if web_user.user.must_change_password:
-        return password_change_redirect(request)
+    if (first := await first_on_account(request, web_user)) is not None:
+        return first
     session = await sessions.by_token(token)
     if session is None or session.state != STATE_NEW:
         return _expired(request, web_user)
@@ -547,8 +547,8 @@ async def document_details(
 ) -> Response:
     if web_user is None:
         return signin_redirect(request)
-    if web_user.user.must_change_password:
-        return password_change_redirect(request)
+    if (first := await first_on_account(request, web_user)) is not None:
+        return first
     record = (
         await documents.version(
             user_id=web_user.user.id, document_id=normalize_guid(document_id), version_index=version_index
@@ -684,8 +684,8 @@ async def document_details_diff(
     """The difference between this version and another of the same document, as lists (ADR 0021)."""
     if web_user is None:
         return signin_redirect(request)
-    if web_user.user.must_change_password:
-        return password_change_redirect(request)
+    if (first := await first_on_account(request, web_user)) is not None:
+        return first
     if not is_uuid(document_id) or ifcgraph is None:
         raise HTTPException(404, "Document version not found")
     a = await documents.version(
@@ -730,8 +730,8 @@ async def document_details_download(
 ) -> Response:
     if web_user is None:
         return signin_redirect(request)
-    if web_user.user.must_change_password:
-        return password_change_redirect(request)
+    if (first := await first_on_account(request, web_user)) is not None:
+        return first
     record = (
         await documents.version(
             user_id=web_user.user.id, document_id=normalize_guid(document_id), version_index=version_index
@@ -756,8 +756,8 @@ async def document_details_validation(
     """The whole report of the check against the IFC schema, as the API gives it, for the signed-in member."""
     if web_user is None:
         return signin_redirect(request)
-    if web_user.user.must_change_password:
-        return password_change_redirect(request)
+    if (first := await first_on_account(request, web_user)) is not None:
+        return first
     found = (
         await documents.validation(
             user_id=web_user.user.id,

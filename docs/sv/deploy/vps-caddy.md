@@ -127,8 +127,10 @@ flyttar till PostgreSQL med en säkerhetskopia och en återställning, se
   hemliga nyckeln utan att bryta formulär som redan är öppna och speglade projekts token till forgen flyttar du den gamla
   nyckeln till `OPENCDE_SECRET_KEY_PREVIOUS` och sätter en ny `OPENCDE_SECRET_KEY`; varje token till en forge förseglas
   med den nya nyckeln vid sin nästa push. Ta bort `OPENCDE_SECRET_KEY_PREVIOUS` när speglarna har pushat.
-- Administratörerna slår på tvåstegsinloggning under `/account` innan administrationen släpper in dem
-  (`OPENCDE_TWO_STEP_FOR_ADMINS`, på som standard); förvara deras reservkoder säkert.
+- Alla slår på tvåstegsinloggning under `/account` innan sidorna och OAuth2-sidan släpper in dem
+  (`OPENCDE_TWO_STEP_FOR_ALL`, på som standard), och administratörerna innan administrationen gör det
+  (`OPENCDE_TWO_STEP_FOR_ADMINS`, på som standard); förvara reservkoderna säkert. Ett testkonto som ett program loggar
+  in med enbart lösenord kräver `OPENCDE_TWO_STEP_FOR_ALL=false` så länge det används.
 - Kör `testssl.sh https://cde.example.org` och kontrollera
   <https://observatory.mozilla.org> efter första starten.
 - Brandvägg: tillåt bara 22 (från dina adresser), 80 och 443.

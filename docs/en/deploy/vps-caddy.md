@@ -125,8 +125,10 @@ graph. It moves to PostgreSQL with a backup and a restore, see
   without breaking the forms already open and the forges' tokens of mirrored projects, move the old key to
   `OPENCDE_SECRET_KEY_PREVIOUS` and set a new `OPENCDE_SECRET_KEY`; each forge token is sealed again with the new key
   at its next push. Remove `OPENCDE_SECRET_KEY_PREVIOUS` once the mirrors have pushed.
-- Administrators turn on two-step sign-in under `/account` before the administration lets them in
-  (`OPENCDE_TWO_STEP_FOR_ADMINS`, on by default); keep their recovery codes somewhere safe.
+- Everyone turns on two-step sign-in under `/account` before the pages and the OAuth2 page let them in
+  (`OPENCDE_TWO_STEP_FOR_ALL`, on by default), and administrators before the administration does
+  (`OPENCDE_TWO_STEP_FOR_ADMINS`, on by default); keep the recovery codes somewhere safe. A test account that a
+  program signs in with a password alone needs `OPENCDE_TWO_STEP_FOR_ALL=false` for as long as it is used.
 - Run `testssl.sh https://cde.example.org` and check
   <https://observatory.mozilla.org> after the first start.
 - Firewall: allow 22 (from your addresses), 80 and 443 only.

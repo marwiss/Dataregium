@@ -435,6 +435,11 @@ class Settings(BaseSettings):
         description="An administrator reaches the administration pages and API only once the second step of the "
         "sign-in is on for their account (PostgreSQL); until then the pages send them to their account page.",
     )
+    two_step_for_all: bool = Field(
+        True,
+        description="Every user signs in on the web and on the OAuth2 page only once the second step of the sign-in "
+        "is on for their account (PostgreSQL, F274 a); until then the pages send them to their account page.",
+    )
     sign_in_throttle_enabled: bool = Field(True, description="Make a user name wait after repeated failed sign-ins.")
     sign_in_free_attempts: int = Field(5, ge=1, description="Failures in a row before the wait begins.")
     sign_in_delay_seconds: int = Field(30, ge=1, description="The first wait; each further failure doubles it.")

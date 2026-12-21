@@ -200,3 +200,47 @@ def test_the_administration_asks_an_administrator_for_the_second_step(settings: 
         assert _sign_in(client, world, "admin", _fresh_code(secret, used)) == 302
         assert client.get("/admin", follow_redirects=False).status_code == 200
         assert _sign_in(client, world, "editor") == 302, "a user who is no administrator signs in as before"
+
+
+def test_with_two_step_for_all_everyone_turns_it_on_first(settings: Settings, clean_database: None) -> None:
+    """With ``two_step_for_all`` (F274 a, ASVS 6.3.3), a user without the second step gets no code from the OAuth2
+    page and is sent from the sign-in and the pages to the account page, which brings them back where they were going
+    once it is on; then the sign-ins go on with the code as for anyone who turned it on."""
+    required = settings.model_copy(update={"two_step_for_all": True})
+    world = build_world(required)
+    with TestClient(create_app(required, startup_wait_seconds=30)) as client:
+        code, _query, _verifier = authorize(
+            client,
+            client_id=world.public_client_id,
+            redirect_uri=world.redirect,
+            username="editor",
+            password=world.password,
+        )
+        assert code is None, "no code before the second step is on"
+        client.cookies.clear()
+        page = client.get("/signin", params={"next": "/documents/1.0/upload-ui/x"})
+        signed = client.post(
+            "/signin",
+            data={"form_token": form_token(page.text), "username": "editor", "password": world.password},
+            follow_redirects=False,
+        )
+        assert signed.status_code == 302
+        assert signed.headers["location"].startswith("/account?notice=two_step_required&next=%2Fdocuments")
+        sent = client.get("/documents/1.0/upload-ui/x", follow_redirects=False)
+        assert sent.status_code == 302 and sent.headers["location"].startswith("/account?notice=two_step_required")
+        account = client.get(sent.headers["location"])
+        assert "two_step_begin" in account.text and "next=%2Fdocuments" in account.text, "the forms keep the way on"
+
+        secret, _codes = _turn_on(client, world, "editor")
+        used = [totp.step_now()]
+        again = client.get("/documents/1.0/upload-ui/x", follow_redirects=False)
+        assert "two_step_required" not in again.headers.get("location", ""), "on: the page lets them in"
+        code, _query, _verifier = authorize(
+            client,
+            client_id=world.public_client_id,
+            redirect_uri=world.redirect,
+            username="editor",
+            password=world.password,
+            code=_fresh_code(secret, used),
+        )
+        assert code is not None, "on: the OAuth2 page gives the code"

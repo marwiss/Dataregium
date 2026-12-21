@@ -34,9 +34,10 @@ async def passes(store: PostgresTwoStep | None, settings: Settings, user_id: str
 
 
 async def missing(store: PostgresTwoStep | None, settings: Settings, user_id: str, is_admin: bool) -> bool:
-    """Whether an administrator still has to turn the second step on before the administration lets them in (F271 a):
-    only where the server keeps second steps (PostgreSQL) and ``two_step_for_admins`` is on."""
-    if store is None or not is_admin or not settings.two_step_for_admins:
+    """Whether a user still has to turn the second step on before the server lets them in: an administrator to the
+    administration with ``two_step_for_admins`` (F271 a), anyone to the pages and the OAuth2 page with
+    ``two_step_for_all`` (F274 a); only where the server keeps second steps (PostgreSQL)."""
+    if store is None or not (settings.two_step_for_all or (is_admin and settings.two_step_for_admins)):
         return False
     held = await store.get(user_id)
     return held is None or not held.enabled

@@ -34,6 +34,8 @@ def test_the_direct_ways_ask_nothing(tmp_path: Path) -> None:
     done = CliRunner().invoke(app, ["init", "--public-url", "https://cde.example.org", "--path", str(production)])
     assert done.exit_code == 0
     assert _env(production)["OPENCDE_DOMAIN"] == "cde.example.org"
+    assert "OPENCDE_TWO_STEP_FOR_ALL" not in _env(production), "production asks everyone for the second step"
+    assert _env(development)["OPENCDE_TWO_STEP_FOR_ALL"] == "false", "the demo accounts sign in with a password"
 
 
 def test_postgresql_holds_the_servers_own_data_and_the_graph_comes_with_tier_3(tmp_path: Path) -> None:

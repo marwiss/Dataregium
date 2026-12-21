@@ -9,8 +9,11 @@ from urllib.parse import urlencode, urlsplit
 from fastapi import Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
+from opencde.auth import two_step
 from opencde.auth.forms import FormTokens
+from opencde.deps import get_postgres
 from opencde.store.accounts.sessions import WebSessionsDep, WebUser, cookie_name
+from opencde.store.accounts.two_step import two_step_store
 
 NO_STORE = {"Cache-Control": "no-store", "Pragma": "no-cache"}
 SIGNOUT_PURPOSE = "web-signout"
@@ -71,6 +74,27 @@ def password_change_redirect(request: Request) -> RedirectResponse:
     """A password someone else knows has to be changed first; the browser then comes back to the current page."""
     target = request.url.path + (f"?{request.url.query}" if request.url.query else "")
     return RedirectResponse(change_password_url(safe_next(target)), status_code=302, headers=NO_STORE)
+
+
+def two_step_url(target: str) -> str:
+    """The account page, asking for the second step of the sign-in; ``target`` is where to go on to afterwards."""
+    query = {"notice": "two_step_required"}
+    if target != "/":
+        query["next"] = target
+    return "/account?" + urlencode(query)
+
+
+async def first_on_account(request: Request, web_user: WebUser) -> RedirectResponse | None:
+    """Where a signed-in user goes first: a password someone else knows is changed, and the second step of the
+    sign-in turned on where the server asks it of everyone (F274 a); the browser then comes back to the current
+    page. None when neither is due."""
+    if web_user.user.must_change_password:
+        return password_change_redirect(request)
+    settings = request.app.state.settings
+    if await two_step.missing(two_step_store(get_postgres(request)), settings, web_user.user.id, False):
+        target = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+        return RedirectResponse(two_step_url(safe_next(target)), status_code=302, headers=NO_STORE)
+    return None
 
 
 def _origins(request: Request) -> set[str]:

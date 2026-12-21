@@ -40,6 +40,7 @@ def test_settings(tmp_path: Path | None = None, **overrides: object) -> Settings
         "rate_limits_enabled": False,
         "sign_in_throttle_enabled": False,
         "two_step_for_admins": False,  # the tests that need it turn it on (F271 a)
+        "two_step_for_all": False,  # and F274 a
         "ntp_server": "",  # tests never touch the network
     }
     if tmp_path is not None:

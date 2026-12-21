@@ -16,7 +16,7 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse, Response
 
 from opencde import audit
-from opencde.auth import throttle
+from opencde.auth import throttle, two_step
 from opencde.auth.forms import FormTokenError
 from opencde.deps import AuditLogDep, SettingsDep, SignInThrottleDep, UsersDep, client_ip
 from opencde.ratelimit import limiter, sign_in_limit
@@ -33,6 +33,7 @@ from opencde.web.dependencies import (
     page_context,
     require_same_origin,
     safe_next,
+    two_step_url,
 )
 
 router = APIRouter(tags=["Web UI"], include_in_schema=False)
@@ -91,6 +92,8 @@ async def signin_submit(
     await audit.record(audit_log, "web.sign_in", actor=user.id, ip=ip)
     if user.must_change_password:
         target = change_password_url(target)
+    elif await two_step.missing(second, settings, user.id, False):  # the administration asks its own
+        target = two_step_url(target)  # F274 a: everyone turns the second step on first
     response = RedirectResponse(target, status_code=302, headers=NO_STORE)
     set_session_cookie(response, token, settings)
     return response

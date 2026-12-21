@@ -334,6 +334,9 @@ def init(
         'OPENCDE_TRUSTED_PROXIES=["127.0.0.1"]' if dev else 'OPENCDE_TRUSTED_PROXIES=["127.0.0.1", "172.16.0.0/12"]',
         "OPENCDE_ALLOW_LOCALHOST_REDIRECTS=true" if dev else "OPENCDE_ALLOW_LOCALHOST_REDIRECTS=false",
         "OPENCDE_DYNAMIC_CLIENT_REGISTRATION=true" if dev else "OPENCDE_DYNAMIC_CLIENT_REGISTRATION=false",
+        # The demo accounts of a development server sign in with a password alone (F274 a asks the second step of
+        # everyone elsewhere).
+        *(("OPENCDE_TWO_STEP_FOR_ALL=false",) if dev else ()),
         *(("OPENCDE_DEV_PORT=8000", "OPENCDE_DEV_POSTGRES_PORT=5442") if dev else ()),
         # Which Compose files `docker compose` combines; the files live in docker/.
         "COMPOSE_PATH_SEPARATOR=:",
@@ -391,6 +394,7 @@ def _write_local_env(path: Path, *, container: bool = True) -> None:
         "OPENCDE_ALLOW_LOCALHOST_REDIRECTS=true",
         "OPENCDE_DYNAMIC_CLIENT_REGISTRATION=true",
         "OPENCDE_IFC_DB_ENABLED=true",
+        "OPENCDE_TWO_STEP_FOR_ALL=false",  # a server on this computer alone; its accounts sign in with a password
         # AI programs on this computer reach the projects' models through MCP (ADR 0028); every project is served here.
         "OPENCDE_MCP_ENABLED=true",
         "NEO4J_HEAP=1g",

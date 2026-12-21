@@ -36,7 +36,7 @@ from fastapi.responses import JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from opencde import audit
-from opencde.auth import pkce, resources, throttle
+from opencde.auth import pkce, resources, throttle, two_step
 from opencde.auth.dependencies import BEARER_CHALLENGE, TokensDep, bearer_token
 from opencde.auth.forms import FormTokenError, FormTokens
 from opencde.auth.scopes import SCOPES, ScopeError, parse_scope, scope_string
@@ -60,7 +60,7 @@ from opencde.store.oauth2.tokens import GrantError
 from opencde.timeutil import later_iso
 from opencde.ui.i18n import tr
 from opencde.ui.templating import origin_of, render
-from opencde.web.dependencies import change_password_url, safe_next
+from opencde.web.dependencies import change_password_url, safe_next, two_step_url
 
 log = get_logger(__name__)
 
@@ -274,7 +274,12 @@ async def authorize_submit(
         )
         return ask_again(tr(request, "signin.error.credentials"))
 
+    first = None
     if user.must_change_password:
+        first = change_password_url, "auth.sign_in.must_change_password"
+    elif await two_step.missing(second, settings, user.id, False):  # the administration asks its own
+        first = two_step_url, "auth.sign_in.two_step_required"  # F274 a: the second step is turned on first
+    if first is not None:
         # The password has just been proved, so changing it needs no second sign-in. The flow then starts over at
         # the authorization page, with what the client asked for, and the client notices nothing.
         session = await sessions.create(user.id, ip)
@@ -286,11 +291,9 @@ async def authorize_submit(
         if data.get("resource"):
             again["resource"] = data["resource"]
         target = safe_next(f"{request.url.path}?{urlencode(again)}")
-        response = RedirectResponse(change_password_url(target), status_code=303, headers=NO_STORE)
+        response = RedirectResponse(first[0](target), status_code=303, headers=NO_STORE)
         set_session_cookie(response, session, settings)
-        await audit.record(
-            audit_log, "auth.sign_in.must_change_password", actor=user.id, client_id=client.client_id, ip=ip
-        )
+        await audit.record(audit_log, first[1], actor=user.id, client_id=client.client_id, ip=ip)
         return response
 
     code = await tokens.issue_code(
