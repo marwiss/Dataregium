@@ -84,7 +84,8 @@ def test_a_job_is_claimed_by_one_conditional_update() -> None:
         jobs.CLASH_CLAIM,
         jobs.MERGE_CLAIM,
     ):
-        assert statement.strip().startswith("UPDATE") and "WHERE id = $1 AND state = $2" in statement
+        update = statement.strip().removeprefix("WITH claimed AS (").lstrip()  # a proposal's claim also reads its topic
+        assert update.startswith("UPDATE") and "WHERE id = $1 AND state = $2" in statement
         assert "SET state = $3, running_at = $4" in statement and "RETURNING" in statement
 
 

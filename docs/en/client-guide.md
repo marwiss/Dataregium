@@ -393,7 +393,9 @@ project: per commit `commit`, `parents`, `kind` (`version`, `upload` for an uplo
 as it came beside the merge it became, `proposal` for the trial of a change set
 with its `proposal_url`, `conflict` for an upload that did not merge, with
 `expires_at`), `version_index`, `base_version_index`, `merged_with_version_index`,
-`author`, `date` and `subject`; `$top` (at most 500) and `$skip` page through it.
+`author`, `date` and `subject`; `$top` (at most 500) and `$skip` page through it. A change set's trial and the
+version it became have the topic's title as `subject` (at most 72 characters), with the file and version and the
+topic's description in the commit's message below it.
 `GET …/versions/{index}/commit` gives a version's commit with its parents, author,
 committer, whole message, and the upload as it came (`side_commit`) or the trial
 it was approved from (`proposal_commit`). `GET /documents/1.0/documents/{id}/ifc-diff?a=&b=`

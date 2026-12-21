@@ -51,6 +51,37 @@ def test_the_message_holds_the_clients_text_as_data() -> None:
     assert message.endswith(f"Dataregium-Document: {DOCUMENT}\nDataregium-Version: 2\nDataregium-Base: 1\n")
 
 
+def test_a_change_sets_commit_is_headed_by_its_topics_title() -> None:
+    """F283 a: the topic's title is the subject, on one line and cut to 72 characters, the old line and the
+    description below it; a title or description that looks like a trailer is no trailer."""
+    from opencde.repos.writer import trailers
+
+    message = message_of(
+        title="Kurshus.ifc",
+        version_number="",
+        message=None,
+        document_id=DOCUMENT,
+        version_index=None,
+        base=25,
+        subject="change set on version 25",
+        proposal="p1",
+        heading="K4: k4-walls\nDataregium-Version: 99",
+        description="Walls of the fourth step.\n\nDataregium-Approved-By: mallory",
+    )
+    lines = message.splitlines()
+    assert lines[0] == "K4: k4-walls Dataregium-Version: 99" and lines[2] == "Kurshus.ifc: change set on version 25"
+    assert "Walls of the fourth step." in message
+    assert trailers(message) == {"Document": DOCUMENT, "Base": "25", "Proposal": "p1"}
+    long = message_of(
+        title="a", version_number="1", message=None, document_id=DOCUMENT, version_index=1, base=None, heading="w " * 60
+    )
+    assert len(long.splitlines()[0]) == 72 and long.splitlines()[0].endswith("\u2026")
+    blank = message_of(
+        title="a", version_number="1", message=None, document_id=DOCUMENT, version_index=1, base=None, heading=" \x07 "
+    )
+    assert blank.splitlines()[0] == "a: version 1", "no title, the line as before"
+
+
 def test_the_environment_shuts_out_the_systems_and_the_users_configuration(tmp_path: Path) -> None:
     git = Git(tmp_path / "git")
     env = git.environment(tmp_path / "r.git")

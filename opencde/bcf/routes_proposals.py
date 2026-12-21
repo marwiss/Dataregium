@@ -46,7 +46,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from opencde.accounts.roles import Role, at_least
 from opencde.bcf.binary import file_response
 from opencde.bcf.schemas import CommentPOST, Component, Components, TopicPUT, ViewpointPOST, Visibility
-from opencde.bcf.topic_access import TopicCtx, TopicsDep
+from opencde.bcf.topic_access import TopicContext, TopicCtx, TopicsDep
 from opencde.deps import ProjectsDep, SettingsDep, StorageDep, UsersDep
 from opencde.documents import three_way
 from opencde.documents.links import api_base
@@ -332,7 +332,7 @@ async def proposal_approve(
     provenance = dict(change_set.get("provenance") or {})
     proposer = str(node["author"])
     proposing = await users.get_by_username(proposer)
-    branch = node.get("commit") or await _branch_now(git, storage, topic.project_id, node, based, proposing)
+    branch = node.get("commit") or await _branch_now(git, storage, topic, node, based, proposing)
     key = make_key("documents", new_id())
     renumbered: list[tuple[int, int]] = []
     renumbered_count = 0
@@ -387,6 +387,7 @@ async def proposal_approve(
         if commit is not None:
             commit.proposal_commit, commit.proposal_id = branch, str(node["id"])
             commit.approver, commit.approver_id = topic.username, topic.user_id
+            commit.heading, commit.description = topic.topic.title, topic.topic.description
             commit.merged_with = merged_with
         record = await documents.create_version(
             project_id=topic.project_id,
@@ -536,7 +537,7 @@ async def _pair(ifcgraph: IfcGraphService, based: VersionRecord, change_set: dic
 async def _branch_now(
     git: Git | None,
     storage: LocalStorage,
-    project_id: str,
+    topic: TopicContext,
     node: dict[str, Any],
     based: VersionRecord,
     proposing: Any,
@@ -546,7 +547,7 @@ async def _branch_now(
     try:
         return await propose(
             git,
-            project_id=project_id,
+            project_id=topic.project_id,
             proposal_id=str(node["id"]),
             path=storage.path(str(node["storage_key"])),
             document_id=based.document_id,
@@ -558,6 +559,8 @@ async def _branch_now(
             author_id=proposing.id if proposing else None,
             created=now_iso(),
             topic=str(node.get("topic_guid") or "") or None,
+            heading=topic.topic.title,
+            description=topic.topic.description,
         )
     except (GitError, OSError, ValueError) as exc:
         log.warning("ifc_proposal_branch_failed", proposal_id=str(node["id"]), error=str(exc)[:200])

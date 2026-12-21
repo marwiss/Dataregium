@@ -967,6 +967,7 @@ class IfcGraphService:
                         str(row["snippet_key"]),
                         author=str(row["author"] or ""),
                         topic=row.get("topic_guid"),
+                        words=(row.get("topic_title"), row.get("topic_description")),
                     )
             except Exception as exc:
                 log.warning("ifc_proposal_failed", proposal_id=proposal_id, error=type(exc).__name__)
@@ -977,7 +978,14 @@ class IfcGraphService:
             log.info("ifc_proposal_done", proposal_id=proposal_id, state=state, issues=fields["issue_count"])
 
     async def _try_proposal(
-        self, proposal_id: str, project_id: str, snippet_key: str, *, author: str = "", topic: str | None = None
+        self,
+        proposal_id: str,
+        project_id: str,
+        snippet_key: str,
+        *,
+        author: str = "",
+        topic: str | None = None,
+        words: tuple[str | None, str | None] = (None, None),
     ) -> dict[str, Any]:
         """Apply the operations and the changes to the base version's file, check the result, and keep what the base
         lacks.
@@ -1038,6 +1046,7 @@ class IfcGraphService:
                 key,
                 author,
                 topic,
+                words,
             )
             made = summary.get("ops")
             touching = changes
@@ -1166,6 +1175,7 @@ class IfcGraphService:
                 key,
                 author,
                 row.get("topic_guid"),
+                (row.get("topic_title"), row.get("topic_description")),
             )
         return {
             **_judged(checked, new, teams, teams_error),
@@ -1207,6 +1217,7 @@ class IfcGraphService:
         key: str,
         author: str,
         topic: str | None = None,
+        words: tuple[str | None, str | None] = (None, None),
     ) -> str | None:
         """The trial's file as a commit on the proposal's branch, on the base version's commit (ADR 0030, fas 5.4);
         None without one. A failure is logged and stops nothing: the approval makes the commit then."""
@@ -1228,6 +1239,8 @@ class IfcGraphService:
                 author_id=user.id if user else None,
                 created=now_iso(),
                 topic=str(topic) if topic else None,
+                heading=words[0],
+                description=words[1],
             )
         except (GitError, OSError, ValueError) as exc:
             log.warning("ifc_proposal_branch_failed", proposal_id=proposal_id, error=str(exc)[:200])

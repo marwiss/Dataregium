@@ -38,6 +38,7 @@ TEXT_NAMES = {
 SNIFF = 8192  # the start of a file that must hold no NUL for it to be text
 MAX_MESSAGE = 2000
 MAX_TITLE = 120
+MAX_HEADING = 72  # a topic's title as a commit's subject (F283 a)
 SERVER = ("Dataregium", "server@users.invalid")
 _CONTROL = re.compile(r"[\x00-\x09\x0b-\x1f\x7f-\x9f\u2028\u2029]")
 
@@ -81,12 +82,21 @@ def message_of(
     topic: str | None = None,
     conflict_with: int | None = None,
     expires_at: str | None = None,
+    heading: str | None = None,
+    description: str | None = None,
 ) -> str:
     """The commit's message: the title and the version, the client's message, and trailers a clone can be read by;
-    a proposal's commit has no version yet."""
+    a proposal's commit has no version yet. A change set's commits are headed by its topic's title and carry its
+    description (F283 a): text a user wrote, which stands in the message alone and is never a trailer, since the
+    trailers are the last paragraph, which the server writes."""
     first = clean(title, MAX_TITLE).replace("\n", " ") or "Document"
     number = clean(version_number, 40).replace(chr(10), " ") or version_index
     lines = [f"{first}: {subject or f'version {number}'}", ""]
+    if heading and (named := " ".join(clean(heading, MAX_MESSAGE).split())):
+        cut = named if len(named) <= MAX_HEADING else named[: MAX_HEADING - 1].rstrip() + "\u2026"
+        lines = [cut, "", *lines]
+    if description and (told := clean(description, MAX_MESSAGE)):
+        lines += [told, ""]
     if message and (body := clean(message, MAX_MESSAGE)):
         lines += [body, ""]
     lines.append(f"Dataregium-Document: {document_id}")
@@ -147,6 +157,8 @@ class VersionCommit:
     proposal_id: str | None = None
     approver: str | None = None
     approver_id: str | None = None
+    heading: str | None = None  # the topic's title and description (F283 a)
+    description: str | None = None
 
     async def make(
         self, *, head: str | None, document_id: str, version_index: int, version_number: str, created: str
@@ -203,6 +215,8 @@ class VersionCommit:
                 merged_with=self.merged_with,
                 approved_by=self.approver,
                 proposal=self.proposal_id,
+                heading=self.heading,
+                description=self.description,
             ),
         )
         return self.commit
@@ -280,6 +294,8 @@ async def propose(
     author_id: str | None,
     created: str,
     topic: str | None = None,
+    heading: str | None = None,
+    description: str | None = None,
 ) -> str | None:
     """A change set's trial as a commit on its proposal's branch (``proposal_ref``, fas 5.4): the tree of the base
     version's commit with the trial's file, the proposer its author, and the topic's guid for the history to link
@@ -308,6 +324,8 @@ async def propose(
             subject=f"change set on version {base}",
             proposal=proposal_id,
             topic=topic,
+            heading=heading,
+            description=description,
         ),
     )
     branch = proposal_ref(proposal_id)

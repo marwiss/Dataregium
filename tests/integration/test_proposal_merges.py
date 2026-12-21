@@ -70,7 +70,10 @@ def test_a_trial_is_a_branch_and_its_approval_merges_it(merging: tuple[TestClien
     ((ref, branch),) = _branches(settings, world.project_id).items()
     assert _parents(settings, world.project_id, branch) == [on_first], "the trial's file on the base's commit"
     message = _git(settings, world.project_id, "log", "-1", "--format=%an|%cn|%B", branch)
-    assert message.startswith("editor|Dataregium|") and f"Dataregium-Proposal: {ref.rsplit('/', 1)[1]}" in message
+    assert (
+        message.startswith("editor|Dataregium|Topic\n\n") and f"Dataregium-Proposal: {ref.rsplit('/', 1)[1]}" in message
+    )
+    assert ": change set on version 1\n" in message, "the topic's title heads it, the old line below (F283 a)"
     path = f"documents/{first['document_id']}/model.ifc"
     assert "'Renamed'" in _git(settings, world.project_id, "cat-file", "blob", f"{branch}:{path}")
 
@@ -79,7 +82,7 @@ def test_a_trial_is_a_branch_and_its_approval_merges_it(merging: tuple[TestClien
     commit = _metadata(client, editor, approved.json())["git_commit"][0]
     assert _parents(settings, world.project_id, commit) == [on_first, branch], "main, and the proposal's branch"
     message = _git(settings, world.project_id, "log", "-1", "--format=%an|%cn|%B", commit)
-    assert message.startswith("editor|manager|") and "Dataregium-Approved-By: manager" in message
+    assert message.startswith("editor|manager|Topic\n\n") and "Dataregium-Approved-By: manager" in message
     assert _branches(settings, world.project_id) == {}, "the branch goes once it is merged"
 
 

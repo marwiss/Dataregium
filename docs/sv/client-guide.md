@@ -402,7 +402,9 @@ Med repona listar `GET /documents/1.0/documents/{id}/history` de commits som
 bredvid sammanfogningen den blev, `proposal` för prövningen av ett ändringsset med
 dess `proposal_url`, `conflict` för en uppladdning som inte gick ihop, med
 `expires_at`), `version_index`, `base_version_index`, `merged_with_version_index`,
-`author`, `date` och `subject`; `$top` (högst 500) och `$skip` bläddrar.
+`author`, `date` och `subject`; `$top` (högst 500) och `$skip` bläddrar. Ett ändringssets prov och versionen
+det blev har ärendets titel som `subject` (högst 72 tecken), med filen och versionen och ärendets beskrivning i
+commitens meddelande under den.
 `GET …/versions/{index}/commit` ger en versions commit med föräldrar, författare,
 committer, hela meddelandet, och uppladdningen som den kom (`side_commit`) eller
 prövningen den godkändes från (`proposal_commit`).

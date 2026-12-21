@@ -11,6 +11,8 @@ are in the commit history.
 
 - The template `sv-exempel` has the status codes FU, BL, BH and RH for the documents of a Swedish project's
   stages. Projects that already have the template keep theirs.
+- A change set's commits in the project's repository have the topic's title as their subject, with the file and
+  version and the topic's description below it, so that the history reads as the work.
 
 ## 0.7.4 — 2026-12-21
 

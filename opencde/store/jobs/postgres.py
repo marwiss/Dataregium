@@ -489,8 +489,12 @@ SELECT $3, t.project_id, t.guid, $4, $5, $6, $7, $8, $9, $10 FROM topics t WHERE
 RETURNING id
 """
 PROPOSAL_CLAIM = """
-UPDATE proposals SET state = $3, running_at = $4 WHERE id = $1 AND state = $2
-RETURNING project_id, topic_guid, snippet_key, author, base_document_id, base_version_index
+WITH claimed AS (
+    UPDATE proposals SET state = $3, running_at = $4 WHERE id = $1 AND state = $2
+    RETURNING project_id, topic_guid, snippet_key, author, base_document_id, base_version_index
+)
+SELECT c.*, t.title AS topic_title, t.description AS topic_description
+FROM claimed c LEFT JOIN topics t ON t.guid = c.topic_guid AND t.project_id = c.project_id
 """
 PROPOSAL_STATE = """
 UPDATE proposals
