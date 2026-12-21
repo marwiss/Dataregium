@@ -60,6 +60,7 @@ from opencde.ifcgraph.confined import File, Tree, wrap
 from opencde.ifcgraph.gltf import LODS, build_glb
 from opencde.ifcgraph.maintenance import delete_geometry, drop_partial
 from opencde.ifcgraph.residents import Residents, replace_with
+from opencde.ifcgraph.worker_errors import error_class, from_stderr, said
 from opencde.logging import get_logger
 from opencde.postgres.database import Postgres
 from opencde.repos.git import Git, GitError
@@ -107,8 +108,8 @@ MAX_IDS_READ = 1_000  # IDS versions whose bSDD URIs a server process keeps, eac
 
 
 def _failure(exc: Exception) -> dict[str, Any]:
-    """The fields of a check that could not run; the message is cut, as it may quote the file."""
-    return {"checked_at": now_iso(), "error": f"{type(exc).__name__}: {exc}"[:300]}
+    """The fields of a check that could not run, in the words an answer may give (``worker_errors``)."""
+    return {"checked_at": now_iso(), "error": said(exc)}
 
 
 def _issue_key(issue: dict[str, Any]) -> tuple[Any, ...]:
@@ -488,9 +489,9 @@ class IfcGraphService:
                     if self.workcopy is not None:
                         await self._copy_to_workcopy(model_id, header, records)
                 except Exception as exc:
-                    log.warning("ifcgraph_failed", model_id=model_id, error=f"{type(exc).__name__}: {exc}"[:500])
+                    log.warning("ifcgraph_failed", model_id=model_id, error=said(exc)[:500])
                     await drop_partial(self.models, model_id, keep_model=True)
-                    await self._set_state(model_id, STATE_FAILED, error=f"{type(exc).__name__}: {exc}"[:500])
+                    await self._set_state(model_id, STATE_FAILED, error=said(exc)[:500])
                     return
                 facts = {name: counts.get(name, header.get(name)) for name in FACTS}
                 await self._set_state(
@@ -510,7 +511,7 @@ class IfcGraphService:
             try:
                 linked = await self._link_model(model_id)
             except Exception as exc:  # the import itself succeeded; linking can be repeated by a new viewpoint
-                log.warning("ifcgraph_link_failed", model_id=model_id, error=f"{type(exc).__name__}: {exc}"[:200])
+                log.warning("ifcgraph_link_failed", model_id=model_id, error=said(exc)[:200])
                 linked = 0
             log.info("ifcgraph_imported", model_id=model_id, linked=linked, **counts)
 
@@ -569,9 +570,9 @@ class IfcGraphService:
                     log.warning("ifcgraph_workcopy_spatial_failed", model_id=model_id, error=type(exc).__name__)
             log.info("ifcgraph_spatial", model_id=model_id, **counts)
         except Exception as exc:
-            log.warning("ifcgraph_spatial_failed", model_id=model_id, error=f"{type(exc).__name__}: {exc}"[:300])
+            log.warning("ifcgraph_spatial_failed", model_id=model_id, error=said(exc)[:300])
             with contextlib.suppress(Exception):
-                await self.conversions.set_fields(model_id, spatial_error=f"{type(exc).__name__}: {exc}"[:300])
+                await self.conversions.set_fields(model_id, spatial_error=said(exc)[:300])
         finally:
             with contextlib.suppress(Exception):
                 await self.conversions.remove_field(model_id, "spatial_pending")
@@ -690,7 +691,7 @@ class IfcGraphService:
                 relationships=counts["relationships"],
             )
         except Exception as exc:
-            log.warning("ifcgraph_workcopy_failed", model_id=model_id, error=f"{type(exc).__name__}: {exc}"[:300])
+            log.warning("ifcgraph_workcopy_failed", model_id=model_id, error=said(exc)[:300])
             await drop_partial(workcopy, model_id)  # the archive is untouched; the copy can be made again
 
     async def in_workcopy(self, model_id: str) -> bool:
@@ -1848,7 +1849,7 @@ class IfcGraphService:
             if isinstance(exc, TimeoutError):
                 error = f"the lookups at bSDD exceeded {timeout} s"
             else:
-                error = str(exc) if isinstance(exc, BsddUnavailable) else f"{type(exc).__name__}: {exc}"
+                error = str(exc) if isinstance(exc, BsddUnavailable) else said(exc)
             log.warning("ifc_bsdd_failed", error=type(exc).__name__)
         check = {"name": "bsdd", "state": STATE_FAILED, "ruleset": bsdd_ruleset(client.host), "issue_count": 0}
         return {"check": {**check, "error": error[:300]}, "issues": [], "error_count": 0, "truncated": False}
@@ -1945,10 +1946,8 @@ class IfcGraphService:
             raise RuntimeError(f"{what} exceeded {limit} s") from None
         if process.returncode not in answers or (process.returncode and not stdout.strip()):
             message = stderr.decode("utf-8", "replace").strip().splitlines()
-            detail = message[-1] if message else f"exit code {process.returncode}"
-            with contextlib.suppress(ValueError):
-                detail = json.loads(detail).get("error", detail)
-            raise RuntimeError(detail)
+            log.warning("ifc_worker_failed", what=what, code=process.returncode, error_class=error_class(message))
+            raise RuntimeError(from_stderr(message, what, process.returncode))  # its own words alone (SA-282)
         return stdout.decode("utf-8")
 
     # -- writing a model back ------------------------------------------------------------------------
@@ -2125,7 +2124,7 @@ class IfcGraphService:
                     report = json.loads(answer.strip().splitlines()[-1])
             except Exception as exc:
                 log.warning("ifc_clash_failed", clash_id=clash_id, error=type(exc).__name__)
-                await self.clashes.fail(clash_id, error=f"{type(exc).__name__}: {exc}"[:300])
+                await self.clashes.fail(clash_id, error=said(exc)[:300])
                 return
             for clash in report["clashes"]:
                 for key in ("a", "b"):

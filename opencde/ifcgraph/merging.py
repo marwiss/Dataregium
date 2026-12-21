@@ -42,6 +42,7 @@ from opencde.documents.schemas import DocumentMetadataEntry
 from opencde.documents.step import stored_history
 from opencde.ids import new_id
 from opencde.ifcgraph.maintenance import drop_partial
+from opencde.ifcgraph.worker_errors import said
 from opencde.logging import get_logger
 from opencde.repos.writer import prepare
 from opencde.storage import make_key
@@ -141,14 +142,14 @@ async def run(service: IfcGraphService, merge_id: str) -> None:
             await _drop(service, model_id)
             return
         except Exception as exc:
-            await _set(service, merge_id, STATE_FAILED, error=f"{type(exc).__name__}: {exc}"[:500])
+            await _set(service, merge_id, STATE_FAILED, error=said(exc)[:500])
             log.warning("ifc_merge_failed", merge_id=merge_id, error=type(exc).__name__)
             await _drop(service, model_id)
             return
         try:
             version_index = await _as_version(service, project_id, author, request, model_id, merged)
         except Exception as exc:
-            await _set(service, merge_id, STATE_FAILED, error=f"{type(exc).__name__}: {exc}"[:500])
+            await _set(service, merge_id, STATE_FAILED, error=said(exc)[:500])
             log.warning("ifc_merge_version_failed", merge_id=merge_id, error=type(exc).__name__)
             return
         finally:
@@ -182,7 +183,7 @@ async def _prepare(service: IfcGraphService, merge_id: str, request: dict[str, A
         await _drop(service, model_id)
         return
     except Exception as exc:
-        await _set(service, merge_id, STATE_FAILED, error=f"{type(exc).__name__}: {exc}"[:500])
+        await _set(service, merge_id, STATE_FAILED, error=said(exc)[:500])
         log.warning("ifc_merge_prepare_failed", merge_id=merge_id, error=type(exc).__name__)
         await _drop(service, model_id)
         return
