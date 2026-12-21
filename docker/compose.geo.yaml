@@ -22,7 +22,7 @@ services:
       OPENCDE_ROLES: '["core", "cde"]'  # also for `opencde doctor` and `upgrade-check` run in the container
 
   geo:
-    image: ghcr.io/marwiss/opencdeserver:${OPENCDE_IMAGE_TAG:-0.7.3}
+    image: ghcr.io/marwiss/opencdeserver:${OPENCDE_IMAGE_TAG:-0.7.4}
     pull_policy: always
     restart: unless-stopped
     command: ["serve", "--host", "0.0.0.0", "--port", "8000", "--role", "geo"]
