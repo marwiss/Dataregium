@@ -916,7 +916,7 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
         *sorted(write_tools.FROM_CATALOGUE, key=[op["name"] for op in write_tools.CATALOGUE["operations"]].index),
         "manage_changeset",
     ], "the copy's tools, then those the catalogue alone builds (F280 a), in its order"
-    assert len(write_tools.FROM_CATALOGUE) == 34
+    assert len(write_tools.FROM_CATALOGUE) == 35, "edit_type since catalogue 1.36.0"
     assert write_tools.CREATES[:3] == ("create_wall", "create_slab", "create_roof") and "array_elements" in (
         write_tools.CREATES
     )

@@ -13,6 +13,10 @@ are in the commit history.
   stages. Projects that already have the template keep theirs.
 - A change set's commits in the project's repository have the topic's title as their subject, with the file and
   version and the topic's description below it, so that the history reads as the work.
+- ifc-model-ops 1.43.0 (was 1.42.0), catalogue 1.36.0: the new operation `edit_type` changes a layered type's
+  layers, name or predefined type in place, and fits its walls, slabs, roofs and coverings to a new thickness. It is
+  in the trial, `/model-ops/1.0` and the MCP endpoint. The wall tools take a wall whose axis is up to 10 µm off, as
+  Bonsai leaves some.
 
 ## 0.7.4 — 2026-12-21
 
