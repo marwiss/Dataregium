@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
+import importlib.util
 from pathlib import Path
+from typing import Any
 
 from opencde.documents.dangling import checked, find, refused
 from opencde.errors import CODE_DANGLING_REFERENCE
@@ -12,6 +14,12 @@ from tests.conftest import FIXTURES_DIR
 MODEL = FIXTURES_DIR / "three_walls_gtin.ifc"
 HEAD = b"ISO-10303-21;\nHEADER;FILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n"
 TAIL = b"ENDSEC;\nEND-ISO-10303-21;\n"
+#: Without IfcOpenShell (CI's jobs without the ifc-db extra) the class is the file's word and the attribute unnamed.
+NAMED = importlib.util.find_spec("ifcopenshell") is not None
+
+
+def _named(item: dict[str, Any]) -> dict[str, Any]:
+    return item if NAMED else {**item, "entity": item["entity"].upper(), "attribute": None}
 
 
 def _file(tmp_path: Path, name: str, data: bytes) -> Path:
@@ -30,13 +38,15 @@ def test_a_dangling_reference_is_named_by_its_instance_and_attribute(tmp_path: P
     items, count = find(broken)
     assert count == 1
     assert items == [
-        {
-            "step_id": 130,
-            "entity": "IfcRelDefinesByProperties",
-            "guid": "0l65N8yZCPuwGi0lRf7Opq",
-            "attribute": "RelatingPropertyDefinition",
-            "missing": 99999,
-        }
+        _named(
+            {
+                "step_id": 130,
+                "entity": "IfcRelDefinesByProperties",
+                "guid": "0l65N8yZCPuwGi0lRf7Opq",
+                "attribute": "RelatingPropertyDefinition",
+                "missing": 99999,
+            }
+        )
     ]
 
 
@@ -50,14 +60,16 @@ def test_strings_comments_and_lines_are_no_references(tmp_path: Path) -> None:
     )
     items, count = find(path)
     assert count == 1
-    assert items[0] | {"in_base": None} == {
-        "step_id": 2,
-        "entity": "IfcPropertySet",
-        "guid": "2SkiM1$jT09fgkZAoPnw_K",
-        "attribute": "HasProperties",
-        "missing": 3,
-        "in_base": None,
-    }
+    assert items[0] | {"in_base": None} == _named(
+        {
+            "step_id": 2,
+            "entity": "IfcPropertySet",
+            "guid": "2SkiM1$jT09fgkZAoPnw_K",
+            "attribute": "HasProperties",
+            "missing": 3,
+            "in_base": None,
+        }
+    )
 
 
 def test_whether_the_base_and_the_latest_have_what_is_missing(tmp_path: Path) -> None:
