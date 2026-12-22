@@ -4,20 +4,25 @@
 ``GET /documents/1.0/documents/{id}/history`` lists the commits that change the document's file, on any of the
 server's branches, newest first: the versions on ``main``, an upload as it came beside the merge it became
 (``upload``), the trials of change sets (``proposal``) and the uploads that did not merge, kept a day (``conflict``,
-F96 b). ``GET …/versions/{index}/commit`` gives a version's commit with its parents and whole message. Both are for a
-member of the document's project, with the same bearer token as the Documents API, and 404 on a server without the
+F96 b). ``GET …/versions/{index}/commit`` gives a version's commit with its parents and whole message, and
+``GET …/commits/{commit}/file`` the document's file as it was at a commit of the history. All are for a member of the document's project, with the same bearer token as the Documents API, and 404 on a server without the
 repositories. A commit's author and message are data: names and texts the clients wrote, cleaned of control
 characters when they were committed.
 """
 
 from __future__ import annotations
 
+import tempfile
+from collections.abc import Iterator
+from pathlib import Path as FilePath
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Path, Query, Request, Response
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from opencde.auth.dependencies import DocumentsPrincipal
+from opencde.bcf.binary import CHUNK, attachment_header
 from opencde.deps import SettingsDep
 from opencde.ids import is_uuid, normalize_guid
 from opencde.repos.deps import GitDep
@@ -31,6 +36,7 @@ router = APIRouter(prefix="/documents/1.0", tags=[TAG])
 
 DocumentId = Annotated[str, Path(alias="document_id", max_length=64)]
 VersionIndex = Annotated[int, Path(alias="version_index", ge=1, le=1_000_000_000)]
+Commit = Annotated[str, Path(min_length=40, max_length=40, pattern=r"^[0-9a-f]{40}$")]
 MAX_PAGE = 500
 Kind = Literal["version", "upload", "proposal", "conflict"]
 
@@ -88,6 +94,27 @@ async def _document(
     if where is None or not git.repository(latest.project_id).is_dir():
         raise HTTPException(404, "The document has no history in a repository")
     return git, latest, where
+
+
+async def held_commit(
+    documents: DocumentsDep, git: Git | None, user_id: str, latest: VersionRecord, commit: str
+) -> tuple[Git, FilePath, str, int | None]:
+    """The git, the repository, the path of the document's file in the tree of ``commit``, and the version the commit
+    is, if it is one; 404 for a commit no branch of the project reaches, or that does not hold the document, or that
+    the caller may not see."""
+    missing = HTTPException(404, "No such commit of the document")
+    where = tree_path(latest.document_id, latest.file_name)
+    repository = git.repository(latest.project_id) if git is not None else None
+    if git is None or repository is None or where is None or not repository.is_dir():
+        raise missing
+    if not await git.holds(repository, commit, where):
+        raise missing
+    seen = await documents.versions(user_id=user_id, document_id=latest.document_id)
+    versions = {record.commit: record.version_index for record in seen if record.commit}
+    # Outside the container's team a commit is one of a version seen (K9), as in the history.
+    if commit not in versions and not await documents.may_change(user_id=user_id, document_id=latest.document_id):
+        raise missing
+    return git, repository, where, versions.get(commit)
 
 
 def _number(value: str | None) -> int | None:
@@ -211,3 +238,43 @@ async def version_commit(
         side_commit=side,
         proposal_commit=proposal,
     )
+
+
+@router.get(
+    "/documents/{document_id}/commits/{commit}/file",
+    summary="Download a document's file as it was at a commit of its history",
+    response_class=StreamingResponse,
+    responses={200: {"content": {"application/octet-stream": {}}}},
+)
+async def commit_file(
+    principal: DocumentsPrincipal, document_id: DocumentId, commit: Commit, documents: DocumentsDep, git: GitDep
+) -> StreamingResponse:
+    """The file's bytes at a commit of `GET …/history`: a version, an upload as it came, a change set's trial or an
+    upload that did not merge. 404 for a document that is not yours, a commit that does not hold it or that you may
+    not see, and on a server without the repositories."""
+    found_git, latest, _ = await _document(documents, git, principal.user_id, document_id)
+    _, repository, where, _ = await held_commit(documents, found_git, principal.user_id, latest, commit)
+    folder = tempfile.TemporaryDirectory(prefix="commit-file-")
+    try:
+        target = FilePath(folder.name) / "file"
+        await found_git.blob_to(repository, commit, where, target)
+        size = target.stat().st_size
+    except BaseException:
+        folder.cleanup()
+        raise
+    return StreamingResponse(
+        _sent(folder, target),
+        media_type="application/octet-stream",
+        headers={
+            "Content-Disposition": attachment_header(latest.file_name),
+            "Content-Length": str(size),
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+def _sent(folder: tempfile.TemporaryDirectory[str], path: FilePath) -> Iterator[bytes]:
+    """The file in chunks; its folder goes with the last one, or with the answer when the client leaves."""
+    with folder, path.open("rb") as handle:
+        while chunk := handle.read(CHUNK):
+            yield chunk

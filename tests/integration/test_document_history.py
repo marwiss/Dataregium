@@ -120,6 +120,13 @@ def test_a_documents_history_lists_its_versions_uploads_trials_and_conflicts(
     assert client.get(f"{diff}?a=1&b=--output=x", headers=editor.headers).status_code == 400
     assert client.get(f"{diff}?a=1&b={conflict}", headers=outsider.headers).status_code == 404
 
+    # The file at a commit of the history, as it was sent; one outside the project gets 404.
+    files = f"/documents/1.0/documents/{document_id}/commits"
+    sent = client.get(f"{files}/{conflict}/file", headers=editor.headers)
+    assert sent.status_code == 200 and sent.content == DATA.replace(b"'YVT-B'", b"'CONFLICT'")
+    assert client.get(f"{files}/{first_commit(commits)}/file", headers=editor.headers).content == DATA
+    assert client.get(f"{files}/{conflict}/file", headers=outsider.headers).status_code == 404
+
     # The conflict's branch goes once it has expired.
     state = client.app.state  # type: ignore[attr-defined]
     monkeypatch.setattr(upkeep_module, "now_iso", lambda: "2999-01-01T00:00:00Z")
@@ -128,6 +135,7 @@ def test_a_documents_history_lists_its_versions_uploads_trials_and_conflicts(
     kinds = sorted(entry["kind"] for entry in client.get(history, headers=editor.headers).json())
     assert kinds == ["proposal", "upload", "version", "version", "version"]
     gone = client.get(f"{diff}?a={conflict}&b=3", headers=editor.headers)
+    assert client.get(f"{files}/{conflict}/file", headers=editor.headers).status_code == 404
     assert gone.status_code == 404, "an expired conflict is no commit of the document any more"
 
 

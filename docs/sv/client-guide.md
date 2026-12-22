@@ -409,10 +409,12 @@ commitens meddelande under den.
 `GET …/versions/{index}/commit` ger en versions commit med föräldrar, författare,
 committer, hela meddelandet, och uppladdningen som den kom (`side_commit`) eller
 prövningen den godkändes från (`proposal_commit`).
+`GET /documents/1.0/documents/{id}/commits/{commit}/file` ger dokumentets fil som
+den var vid en commit som historiken listar.
 `GET /documents/1.0/documents/{id}/ifc-diff?a=&b=` jämför två sidor av ett
 IFC-dokument, var och en ett versionsindex eller en commit ur historiken, som
 jämförelsen av två versioner gör ([ifc-db.md](ifc-db.md#jämföra-två-versioner)).
-Kapabiliteterna ger adresserna som `git.history_url`, `git.commit_url` och
+Kapabiliteterna ger adresserna som `git.history_url`, `git.commit_url`, `git.file_url` och
 `ifc_diff.sides_url`; en server utan repona svarar `404`.
 
 `POST /documents/1.0/documents/{id}/revert` går tillbaka till en äldre version

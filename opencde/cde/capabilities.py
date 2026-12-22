@@ -214,6 +214,7 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                     "max_message": 2000,
                     "history_url": "/documents/1.0/documents/{document_id}/history",
                     "commit_url": "/documents/1.0/documents/{document_id}/versions/{version_index}/commit",
+                    "file_url": "/documents/1.0/documents/{document_id}/commits/{commit}/file",
                     "remote": (  # a project's mirror at a forge, set by its managers (ADR 0032)
                         {
                             "enabled": True,

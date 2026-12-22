@@ -399,11 +399,13 @@ version it became have the topic's title as `subject` (at most 72 characters), w
 topic's description in the commit's message below it.
 `GET …/versions/{index}/commit` gives a version's commit with its parents, author,
 committer, whole message, and the upload as it came (`side_commit`) or the trial
-it was approved from (`proposal_commit`). `GET /documents/1.0/documents/{id}/ifc-diff?a=&b=`
+it was approved from (`proposal_commit`).
+`GET /documents/1.0/documents/{id}/commits/{commit}/file` gives the document's file
+as it was at any commit the history lists. `GET /documents/1.0/documents/{id}/ifc-diff?a=&b=`
 compares two sides of an IFC document, each a version's index or a commit of the
 history, as the comparison of two versions does
 ([ifc-db.md](ifc-db.md#comparing-two-versions)). The capabilities give the
-addresses as `git.history_url`, `git.commit_url` and `ifc_diff.sides_url`; a server
+addresses as `git.history_url`, `git.commit_url`, `git.file_url` and `ifc_diff.sides_url`; a server
 without the repositories answers `404`.
 
 `POST /documents/1.0/documents/{id}/revert` goes back to an earlier version

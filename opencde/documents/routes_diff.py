@@ -23,12 +23,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from opencde.auth.dependencies import DocumentsPrincipal
 from opencde.deps import SettingsDep
+from opencde.documents.routes_history import held_commit
 from opencde.ids import is_uuid, normalize_guid
 from opencde.ifcgraph.service import IfcGraphDep, IfcGraphService
 from opencde.repos.deps import GitDep
 from opencde.repos.git import Git
 from opencde.repos.reading import restore_record
-from opencde.repos.writer import tree_path
 from opencde.storage import LocalStorage
 from opencde.store.documents.versions import DocumentsDep, VersionRecord
 
@@ -219,23 +219,10 @@ async def _side(
         await restore_record(git, storage, record)  # an old version's file, read back out of git (F94 c)
         side = IfcDiffSide(document_id=record.document_id, version_index=record.version_index, commit=record.commit)
         return side, (record.storage_key, record.file_name)
-    where = tree_path(latest.document_id, latest.file_name)
-    repository = git.repository(latest.project_id) if git is not None else None
-    if git is None or repository is None or where is None or not repository.is_dir():
-        raise HTTPException(404, "No such commit of the document")
-    if not await git.holds(repository, value, where):
-        raise HTTPException(404, "No such commit of the document")
-    versions = {
-        record.commit: record.version_index
-        for record in await documents.versions(user_id=user_id, document_id=latest.document_id)
-        if record.commit
-    }
-    # Outside the container's team a commit is one of a version seen (K9), as in the history.
-    if value not in versions and not await documents.may_change(user_id=user_id, document_id=latest.document_id):
-        raise HTTPException(404, "No such commit of the document")
+    found_git, repository, where, version_index = await held_commit(documents, git, user_id, latest, value)
     target = folder / f"{value}.ifc"
-    await git.blob_to(repository, value, where, target)
-    return IfcDiffSide(document_id=latest.document_id, version_index=versions.get(value), commit=value), target
+    await found_git.blob_to(repository, value, where, target)
+    return IfcDiffSide(document_id=latest.document_id, version_index=version_index, commit=value), target
 
 
 @router.get(

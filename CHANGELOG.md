@@ -9,6 +9,8 @@ are in the commit history.
 
 ## Unreleased
 
+- `GET /documents/1.0/documents/{id}/commits/{commit}/file` gives a document's file as it was at a commit its history
+  lists, announced as `git.file_url`.
 - A browser client on another origin reaches `/model-ops/1.0` as it reaches the rest of the API, and `/mcp` when
   `OPENCDE_CORS_ORIGINS` names its origin; `*` and `null` still do not open `/mcp`. The `GET`s of `/model-ops/1.0`
   answer with an `ETag`.
