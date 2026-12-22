@@ -7,16 +7,16 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
-## Unreleased
+## 0.7.6 — 2026-12-22
 
-- `GET …/ifc-proposal` gives `steps`, the server's own line about each operation and edit of the change set that was
-  tried, with the values it gives, so that the one who approves need not go by the topic's text.
-- **Security:** the audit log's `auth.replay_detected` is written only for a code or token used a second time. A client
-  could cause it by sending the words as its `grant_type`.
 - **Security:** a proposed snippet is tried and approved only as it was when it was checked. One who could change the
   topic could change its snippet type and replace the snippet with bytes that were checked as no proposal, under a
   trial that waited. The trial now fails and the approval is 409 `conflict` when the snippet has been replaced. A
   proposal that was tried before this version is proposed again before it is approved.
+- **Security:** the audit log's `auth.replay_detected` is written only for a code or token used a second time. A client
+  could cause it by sending the words as its `grant_type`.
+- `GET …/ifc-proposal` gives `steps`, the server's own line about each operation and edit of the change set that was
+  tried, with the values it gives, so that the one who approves need not go by the topic's text.
 - An approval names the trial that was read, `…/ifc-proposal/approve?proposal_id=…`, with the report's new
   `proposal_id`, and is 409 when the change has been proposed again since. Without it, it is as before.
 - A manager publishes an information model's containers in one call, `POST
