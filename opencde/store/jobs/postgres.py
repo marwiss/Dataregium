@@ -484,8 +484,8 @@ PROPOSALS_OF_TOPIC_DELETE = "DELETE FROM proposals WHERE project_id = $1 AND top
 # The topic must be the project's: the trial takes both from the topic's row.
 PROPOSAL_INSERT = """
 INSERT INTO proposals (id, project_id, topic_guid, snippet_key, author, state, created_at, base_document_id,
-                       base_version_index, storage_key)
-SELECT $3, t.project_id, t.guid, $4, $5, $6, $7, $8, $9, $10 FROM topics t WHERE t.guid = $2 AND t.project_id = $1
+                       base_version_index, storage_key, fields)
+SELECT $3, t.project_id, t.guid, $4, $5, $6, $7, $8, $9, $10, $11::jsonb FROM topics t WHERE t.guid = $2 AND t.project_id = $1
 RETURNING id
 """
 PROPOSAL_CLAIM = """
@@ -538,6 +538,7 @@ class PostgresProposalRepository:
         base_document_id: str | None,
         base_version_index: int | None,
         storage_key: str | None = None,
+        snippet_sha256: str | None = None,
     ) -> tuple[bool, list[str]]:
         async def work(tx: Tx) -> tuple[bool, list[str]]:
             gone = await tx.run(PROPOSALS_OF_TOPIC_DELETE, project_id, topic_guid)
@@ -553,6 +554,7 @@ class PostgresProposalRepository:
                 base_document_id,
                 base_version_index,
                 storage_key,
+                {"snippet_sha256": snippet_sha256} if snippet_sha256 else {},
             )
             return made is not None, [str(row["storage_key"]) for row in gone if row["storage_key"]]
 

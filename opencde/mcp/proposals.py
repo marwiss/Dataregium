@@ -61,6 +61,8 @@ def _fitted(report: dict[str, Any]) -> dict[str, Any]:
     if "rooms" in report and len(json.dumps(report, ensure_ascii=False).encode("utf-8")) > MAX_ANSWER_BYTES - 1024:
         del report["rooms"]
         report["rooms_left_out"] = True
+    if "steps" in report and len(json.dumps(report, ensure_ascii=False).encode("utf-8")) > MAX_ANSWER_BYTES - 1024:
+        report["steps"] = [*report["steps"][:20], f"NOT LISTED HERE: {len(report['steps']) - 20} more lines"]
     return report
 
 

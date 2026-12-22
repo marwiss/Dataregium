@@ -93,7 +93,8 @@ from opencde.timeutil import later_iso, now_iso
 log = get_logger(__name__)
 
 #: Why a trial is not run on a snippet that another upload took the place of (see ``schedule_proposal``).
-REPLACED = "the topic's snippet was replaced after it was proposed"
+REPLACED = "the topic's snippet was replaced after it was proposed; propose the change again"
+UNPINNED = "the proposal is from before the server kept what it had checked; propose the change again"
 
 STATE_CLEAN = "clean"  # a proposal whose every change applied, with no finding the base lacks
 STATE_ISSUES = "issues"
@@ -906,7 +907,9 @@ class IfcGraphService:
 
         ``sha256`` is of the snippet as it was checked, before it took its place: a topic's snippet can be replaced
         in that place while its trial waits, by an upload that is no proposal and is checked as none, so the trial and
-        the approval read only the bytes with that sum. Without it the sum is of what is there now."""
+        the approval read only the bytes with that sum. It is required unless ``file_key`` gives the trial's own file."""
+        if file_key is None and not sha256:
+            raise ValueError("a proposed snippet is queued with the SHA-256 of what was checked")
         proposal_id = new_id()
         if base is None:
             base = await asyncio.to_thread(self._base_of, snippet_key)
@@ -924,6 +927,7 @@ class IfcGraphService:
                 base_document_id=base.get("document_id"),
                 base_version_index=base.get("version_index"),
                 storage_key=stored,
+                snippet_sha256=sha256 if file_key is None else None,
             )
         except BaseException:
             if stored is not None:
@@ -936,9 +940,6 @@ class IfcGraphService:
             if stored is not None:
                 self.storage.delete(stored)
             raise ValueError("no such topic")
-        if file_key is None:
-            pinned = sha256 or await asyncio.to_thread(self.storage.sha256, snippet_key)
-            fields = {**(fields or {}), "snippet_sha256": pinned}
         if fields:
             await self._set_proposal(proposal_id, STATE_QUEUED, **fields)
         self._start_proposal(proposal_id)
@@ -970,6 +971,9 @@ class IfcGraphService:
             if row is None:
                 return
             try:
+                own = str(row["snippet_key"]) == make_key("proposals", proposal_id, "ifc")  # a STEP patch's file
+                if not own and not row.get("snippet_sha256"):
+                    raise Refused(UNPINNED)
                 if await asyncio.to_thread(self._is_file, str(row["snippet_key"])):
                     fields = await self._try_file_proposal(proposal_id, row)
                 else:
@@ -1011,7 +1015,7 @@ class IfcGraphService:
         with self.storage.open_read(snippet_key) as handle:
             data = handle.read()
         if sha256 and hashlib.sha256(data).hexdigest() != sha256:
-            raise RuntimeError(REPLACED)
+            raise Refused(REPLACED)
         change_set = json.loads(data.decode("utf-8"))
         # What the one who approves reads is of the very bytes that are applied, whatever the topic's text says.
         told = {"steps": await asyncio.to_thread(step_lines.told, change_set), "made_by": change_set.get("made_by")}
@@ -1175,7 +1179,7 @@ class IfcGraphService:
             pinned = row.get("snippet_sha256")
             if pinned and await asyncio.to_thread(self.storage.sha256, key) != pinned:
                 await asyncio.to_thread(self.storage.delete, key)
-                raise RuntimeError(REPLACED)
+                raise Refused(REPLACED)
         await asyncio.to_thread(
             protect_stored, self.storage, key, str(version["storage_key"]), str(version["file_name"]), known
         )

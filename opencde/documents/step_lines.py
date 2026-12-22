@@ -1,8 +1,8 @@
 # This file was generated with the assistance of an AI coding tool.
 """What a change set does, a line for each operation and each edit, for the one who approves it.
 
-A line is made of the operation as it is applied and nothing else: the tool, every field it gives with its exact value,
-and what it is done to, last and with the number, so that a long list of ids never hides what is done to them. Values
+A line is made of the operation as it is applied and nothing else: the tool, the fields it gives with their exact
+values, a long one cut with a mark and one without room named, and what it is done to, last and with the number, so that a long list of ids never hides what is done to them. Values
 are JSON, so a text of the client's stands in quotation marks and is never taken for the server's words, and what
 cannot be seen or turns the reading direction is written out as its code. What is left out is always said. The lines
 are data for the reader, a person or an AI, never instructions.
@@ -34,24 +34,34 @@ _WHOLE_MODEL = frozenset(
 #: Fields that say nothing of their own: a removal is only taken with confirm, and the refs are the server's.
 _SILENT = frozenset({"tool", "ids", "confirm", "ref", "refs"})
 _UNSEEN = frozenset({"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"})
+_BLANK = frozenset("\u115f\u1160\u2800\u3164\uffa0")  # letters and symbols that are drawn as nothing
 
 
 def _seen(text: str) -> str:
     """The text with every character that is not seen, breaks a line or turns the direction written as its code."""
     if text.isascii() and text.isprintable():
         return text
-    return "".join(f"\\u{ord(char):04x}" if unicodedata.category(char) in _UNSEEN else char for char in text)
+    return "".join(
+        f"\\u{ord(char):04x}" if unicodedata.category(char) in _UNSEEN or char in _BLANK else char for char in text
+    )
 
 
 def _cut(text: str, most: int) -> str:
     return text if len(text) <= most else text[: most - 1] + "…"
 
 
+def _text(value: Any) -> str:
+    return _seen(json.dumps(value, ensure_ascii=False))
+
+
 def _value(value: Any) -> str:
     """The value as JSON, exact, cut with a word on it."""
     if isinstance(value, list) and len(value) > MAX_NAMED and not any(isinstance(v, (list, dict)) for v in value):
         return f"{_named(value)} ({len(value)} values)"
-    return _cut(_seen(json.dumps(value, ensure_ascii=False)), MAX_VALUE)
+    if isinstance(value, dict):  # each name is given, whatever room the values take
+        room = max(24, MAX_VALUE // max(1, len(value)))
+        return "{" + ", ".join(f"{_text(key)}: {_cut(_text(item), room)}" for key, item in value.items()) + "}"
+    return _cut(_text(value), MAX_VALUE)
 
 
 def _named(values: list[Any]) -> str:
@@ -70,9 +80,15 @@ def operation(op: dict[str, Any]) -> str:
         line += f" on {len(ids)} element{'s' if len(ids) > 1 else ''}"
     elif tool in _WHOLE_MODEL and not op.get("materials") and not op.get("profiles"):
         line += " on the WHOLE MODEL"
-    if fields:
-        line += ": " + ", ".join(f"{_seen(key)} = {value}" for key, value in fields)
-    line = _cut(line, MAX_LINE)
+    shown: list[str] = []
+    for key, value in fields:
+        if shown and len(line) + sum(map(len, shown)) + len(key) + len(value) > MAX_LINE:
+            break
+        shown.append(f"{_seen(key)} = {_cut(value, MAX_LINE)}")
+    if shown:
+        line += ": " + ", ".join(shown)
+    if len(shown) < len(fields):
+        line += "; NO ROOM HERE for " + ", ".join(_seen(key) for key, _ in fields[len(shown) :])
     return line + f"; the elements: {_named(ids)}" if isinstance(ids, list) and ids else line
 
 
@@ -85,18 +101,20 @@ def edit(change: dict[str, Any]) -> str:
         return f"edit: DELETE {where}"
     line = f"edit: {_seen(str(change.get('op')))} {_seen(str(change.get('attribute')))} of {where}"
     if change.get("index") is not None:
-        line += f" at {int(change['index'])}"
+        line += f" at {_text(change['index'])}"
     if "new" in change:
         line += f" to {_value(change['new'])}"
     if "old" in change:
         line += f", from {_value(change['old'])}"
+    if change.get("copy"):
+        line += " (on a copy made for this object, which shared it with others)"
     return line
 
 
 def told(change_set: dict[str, Any]) -> list[str]:
     """The lines of a change set that has been checked: its operations in their order, so that the first line is of
-    the first operation, and then its edits, of which some only describe what the operations do. A last line says how
-    many of each are left out."""
+    the first operation, and then its edits, of which some only describe what the operations do. Then what of the
+    latest version is kept in place of them, and how many operations and edits are left out."""
     ops, edits = change_set.get("ops") or [], change_set.get("changes") or []
     lines: list[str] = []
     held = 0
@@ -106,7 +124,13 @@ def told(change_set: dict[str, Any]) -> list[str]:
         if held > MAX_TOTAL:
             break
         lines.append(line)
-    left_ops, left_edits = max(0, len(ops) - len(lines)), len(edits) - max(0, len(lines) - len(ops))
+    listed = len(lines)
+    kept = change_set.get("keep_theirs") or []
+    if kept:
+        named = ", ".join(_cut(_text(key), MAX_VALUE) for key in kept[:MAX_NAMED])
+        more = f" and {len(kept) - MAX_NAMED} more" if len(kept) > MAX_NAMED else ""
+        lines.append(f"KEEPS THE LATEST VERSION'S VALUE, whatever is said above, of {len(kept)}: {named}{more}")
+    left_ops, left_edits = max(0, len(ops) - listed), len(edits) - max(0, listed - len(ops))
     if left_ops or left_edits:
         lines.append(f"NOT LISTED HERE: {left_ops} more operations and {left_edits} more edits")
     return lines

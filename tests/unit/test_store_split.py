@@ -6,6 +6,7 @@ one shows by the labels it names."""
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -245,6 +246,8 @@ async def test_a_precheck_and_its_report_live_on_the_store(tmp_path: Path, monke
 
 async def test_a_trial_and_its_approval_run_on_the_store_alone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     snippet = make_key("snippets", new_id(), "json")
+    change_set = json.dumps({"base": {"document_id": "doc-1", "version_index": 1}, "changes": []}).encode("utf-8")
+    checked = hashlib.sha256(change_set).hexdigest()
     service, ifc, store = service_with(
         tmp_path,
         monkeypatch,
@@ -252,7 +255,7 @@ async def test_a_trial_and_its_approval_run_on_the_store_alone(tmp_path: Path, m
             ("CREATE (t)-[:HAS_PROPOSAL]", [{"id": "proposal-1"}]),
             (
                 "p.topic_guid AS topic_guid, p.snippet_key",
-                [{"project_id": "p1", "snippet_key": snippet, "author": "a"}],
+                [{"project_id": "p1", "snippet_key": snippet, "author": "a", "snippet_sha256": checked}],
             ),
             (
                 "r.report AS report",
@@ -262,10 +265,17 @@ async def test_a_trial_and_its_approval_run_on_the_store_alone(tmp_path: Path, m
             ("RETURN properties(c) AS c", [{"c": {"id": "model-1"}}]),
         ],
     )
-    change_set = {"base": {"document_id": "doc-1", "version_index": 1}, "changes": []}
-    service.storage.write_bytes(snippet, json.dumps(change_set).encode("utf-8"))
+    service.storage.write_bytes(snippet, change_set)
 
-    await service.schedule_proposal(project_id="p1", topic_guid="topic-1", snippet_key=snippet, author="anna")
+    with pytest.raises(ValueError, match="SHA-256"):
+        await service.schedule_proposal(project_id="p1", topic_guid="topic-1", snippet_key=snippet, author="anna")
+    await service.schedule_proposal(
+        project_id="p1",
+        topic_guid="topic-1",
+        snippet_key=snippet,
+        author="anna",
+        sha256=checked,
+    )
     await service.wait_idle()
     proposal_id = new_id()
     await service.approve(proposal_id=proposal_id, approved_by="manager", version_index=2, renumbered={"9": 12})

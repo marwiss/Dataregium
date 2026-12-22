@@ -35,10 +35,10 @@ import hashlib
 import json
 import tempfile
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import anyio
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from ifc_db.validation import pack_report
 from pydantic import BaseModel, ConfigDict, Field
@@ -103,6 +103,11 @@ class IfcProposalReport(BaseModel):
         description="`queued` or `running` until the trial is over; then `clean` when every change applied and no "
         "finding is new compared with the base version, `issues` otherwise, or `failed` when the trial could not run."
     )
+    proposal_id: str | None = Field(
+        None,
+        description="The trial's id. Send it as `proposal_id` with the approval, so that what is approved is the "
+        "trial that was read: proposed again, the topic has another.",
+    )
     kind: Literal["change_set", "file"] = Field(
         "change_set",
         description="`change_set` for a `DataregiumIfcChangeSet`, applied to the base; `file` for a whole IFC file "
@@ -140,8 +145,8 @@ class IfcProposalReport(BaseModel):
     steps: list[str] | None = Field(
         None,
         description="For a change set, once it is tried: the server's own line about each operation, in their order "
-        "and with every value it gives, and then about each edit in `changes`, some of which only describe what the "
-        "operations do; the first 200, and then how many of each are not listed. Of the bytes that were applied, "
+        "and with the values it gives, and then about each edit in `changes`, some of which only describe what the "
+        "operations do. A long value is cut with a mark, fields and lines that have no room are counted. Of the bytes that were applied, "
         "whatever the topic's text says. Texts of the client stand in quotation marks: show them as text.",
     )
     made_by: list[Maker] | None = Field(
@@ -195,6 +200,7 @@ def proposal_report(node: dict[str, Any]) -> IfcProposalReport:
         base = IfcProposalBase(document_id=str(node["base_document_id"]), version_index=int(node["base_version_index"]))
     return IfcProposalReport(
         state=str(node["state"]),
+        proposal_id=node.get("id"),
         kind="file" if node.get("kind") == KIND_FILE else "change_set",
         commit=node.get("commit"),
         created_at=str(node["created_at"]),
@@ -291,15 +297,23 @@ def _copy_hashed(storage: LocalStorage, source: Path, key: str) -> tuple[int, st
     return storage.copy_in(source, key), digest.hexdigest()
 
 
+def _another_trial() -> ApiError:
+    return ApiError(
+        409,
+        "The change has been proposed again since it was read; read the new trial",
+        code=CODE_CONFLICT,
+        details={"field": "proposal_id"},
+    )
+
+
 def _change_set(storage: LocalStorage, node: dict[str, Any]) -> dict[str, Any]:
     """The change set that was tried; 409 when the topic's snippet has been replaced since, by an upload that was no
     proposal: what is approved is what was checked, tried and read."""
     with storage.open_read(str(node["snippet_key"])) as handle:
         data = handle.read()
-    pinned = node.get("snippet_sha256")
-    if pinned and hashlib.sha256(data).hexdigest() != pinned:
+    if hashlib.sha256(data).hexdigest() != node.get("snippet_sha256"):
         raise ApiError(
-            409, "The topic's snippet was replaced after it was tried; propose the change set again", code=CODE_CONFLICT
+            409, "The topic's snippet is not the one that was tried; propose the change set again", code=CODE_CONFLICT
         )
     return dict(json.loads(data.decode("utf-8")))
 
@@ -324,6 +338,12 @@ async def proposal_approve(
     teams: TeamsDep,
     users: UsersDep,
     git: GitDep,
+    proposal_id: Annotated[
+        str | None,
+        Query(
+            max_length=64, description="The `proposal_id` that was read: 409 when another trial has taken its place."
+        ),
+    ] = None,
 ) -> DocumentVersion:
     """A `manager`, or the responsible of the one team whose part the change set touches, approves a `clean` trial:
     the answer is the new version as the Documents API gives it, with
@@ -339,6 +359,8 @@ async def proposal_approve(
     node = await ifcgraph.proposal(user_id=topic.user_id, project_id=topic.project_id, topic_guid=topic.guid)
     if node is None:
         raise HTTPException(404, "This topic has no change set that was tried")
+    if proposal_id is not None and proposal_id != node["id"]:
+        raise _another_trial()
     await _may_approve(topic, teams, node)
     if node["state"] != STATE_CLEAN:
         raise HTTPException(409, f"The trial is {node['state']}; only a clean one is approved")
@@ -373,9 +395,12 @@ async def proposal_approve(
                 ifcgraph, storage, topic.project_id, node, change_set, (based, latest), key
             )
             merged_with = latest.version_index
+            read = node["id"]
             node = await ifcgraph.proposal(user_id=topic.user_id, project_id=topic.project_id, topic_guid=topic.guid)
             if node is None:
                 raise HTTPException(404, "This topic has no change set that was tried")
+            if node["id"] != read:  # proposed again while the files were merged
+                raise _another_trial()
             await _may_approve(topic, teams, node)  # merged with the latest, it may touch other parts
         else:
             size, sha256 = await anyio.to_thread.run_sync(

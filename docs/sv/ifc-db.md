@@ -697,10 +697,12 @@ som tillämpad. Kapabilitetsdokumentet annonserar formen som `ifc_changes.ops_fo
 i deras ordning och lika många: `hand` (en person), `code` (kod som en person kört) eller `ai`. Annars vägras
 ändringssetet med 400 och `field` `made_by`. `GET …/ifc-proposal` ger listan tillbaka, så att den som granskar ser vilka
 steg en AI gjort, bredvid `steps`: när
-prövningen är klar, serverns egen rad om varje operation, med varje värde den ger och antalet element, och sedan om
+prövningen är klar, serverns egen rad om varje operation, med värdena den ger (ett långt avkortat med ett
+märke) och antalet element, och sedan om
 varje ändring i `changes`, ur just de byte som tillämpades; de första 200, och sedan hur många som inte listas. Visa
 dem som text: de citerar klienten. En snippet som bytts ut efter att den föreslogs varken prövas eller godkänns (409
-`conflict`). Det är klientens uppgift, som servern inte kan kontrollera: den når aldrig operationerna och
+`conflict`). Skicka det `proposal_id` som lästes med godkännandet (`…/approve?proposal_id=…`): har ändringen
+föreslagits på nytt sedan dess blir svaret 409 med `field` `proposal_id`. Det är klientens uppgift, som servern inte kan kontrollera: den når aldrig operationerna och
 påverkar varken prövningen eller godkännandet.
 
 ```json

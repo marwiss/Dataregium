@@ -676,10 +676,11 @@ counts as applied. The capabilities document announces the form as `ifc_changes.
 in their order and as many: `hand` (a person), `code` (code a person ran) or `ai`. Otherwise the change set is refused
 with 400 and `field` `made_by`. `GET …/ifc-proposal` gives the list back, so that the one who reviews sees which steps
 an AI made, beside `steps`:
-once the trial is over, the server's own line about each operation, with every value it gives and the number of
-elements, and then about each edit in `changes`, of the very bytes that were applied; the first 200, and then how many
+once the trial is over, the server's own line about each operation, with the values it gives (a long one cut
+with a mark) and the number of elements, and then about each edit in `changes`, of the very bytes that were applied; the first 200, and then how many
 are not listed. Show them as text: they quote the client. A snippet replaced after it was proposed is neither tried
-nor approved (409 `conflict`). It is the client's word, which the server cannot check: it never reaches the operations, and bears on
+nor approved (409 `conflict`). Send the `proposal_id` that was read with the approval (`…/approve?proposal_id=…`):
+when the change has been proposed again since, the answer is 409 with `field` `proposal_id`. It is the client's word, which the server cannot check: it never reaches the operations, and bears on
 neither the trial nor the approval.
 
 ```json

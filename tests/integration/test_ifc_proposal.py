@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import time
 from collections.abc import Iterator
+from functools import partial
 from typing import Any
 
 import pytest
@@ -427,6 +428,51 @@ def test_a_change_set_with_operations_builds_a_wall_that_the_approval_keeps(
     assert client.post(f"{topics}/{failing['guid']}/ifc-proposal/approve", headers=manager.headers).status_code == 409
 
 
+def test_an_approval_is_of_the_trial_that_was_read(ifc_client: tuple[TestClient, World]) -> None:
+    """The report names its trial, and an approval that sends the name is refused when the change has been proposed
+    again since it was read; a trial of a snippet that was replaced while it waited fails and says why."""
+    client, world = ifc_client
+    editor = login_as(client, world, "editor")
+    web_sign_in(client, world, "editor")
+    manager = login_as(client, world, "manager")
+    version = upload(client, world, editor, "three_walls_gtin.ifc", MODEL.read_bytes())
+    checked(client, editor, version)
+    topic = make_topic(client, world, editor, title="A wall", bim_snippet=SNIPPET_FIELDS)
+    url = f"/bcf/3.0/projects/{world.project_id}/topics/{topic['guid']}"
+    first = with_ops(version["document_id"], 1, [NEW_WALL])
+    assert client.put(f"{url}/snippet", content=first, headers=editor.headers).status_code == 200
+    read = tried(client, editor, f"{url}/ifc-proposal")["proposal_id"]
+    second = with_ops(version["document_id"], 1, [{**NEW_WALL, "height": 9}])
+    assert client.put(f"{url}/snippet", content=second, headers=editor.headers).status_code == 200
+    now = tried(client, editor, f"{url}/ifc-proposal")
+    assert now["state"] == "clean" and now["proposal_id"] != read
+    approve = f"{url}/ifc-proposal/approve"
+    refused = client.post(approve, params={"proposal_id": read}, headers=manager.headers)
+    assert (refused.status_code, refused.json()["field"]) == (409, "proposal_id"), refused.text
+
+    service = client.app.state.ifcgraph  # type: ignore[attr-defined]
+    client.portal.call(service._lock.acquire)  # type: ignore[union-attr]  # the next trial waits for its turn
+    try:
+        assert client.put(f"{url}/snippet", content=first, headers=editor.headers).status_code == 200
+        key = client.portal.call(  # type: ignore[union-attr]
+            partial(service.proposal, user_id=world.users["editor"], project_id=world.project_id,
+                    topic_guid=topic["guid"])
+        )["snippet_key"]  # fmt: skip
+        service.storage.write_bytes(key, second)
+    finally:
+        client.portal.call(_released, service._lock)  # type: ignore[union-attr]
+    failed = tried(client, editor, f"{url}/ifc-proposal")
+    assert failed["state"] == "failed" and "was replaced after it was proposed" in failed["error"], failed
+    assert client.put(f"{url}/snippet", content=first, headers=editor.headers).status_code == 200
+    latest = tried(client, editor, f"{url}/ifc-proposal")["proposal_id"]
+    done = client.post(approve, params={"proposal_id": latest}, headers=manager.headers)
+    assert done.status_code == 201, done.text
+
+
+async def _released(lock: Any) -> None:
+    lock.release()
+
+
 def test_what_is_approved_is_what_was_checked_and_tried(ifc_client: tuple[TestClient, World]) -> None:
     """A topic's snippet can be replaced in its place by an upload that is no proposal and is checked as none, once
     the topic says another type. The trial and the approval read only the bytes that were checked when it was
@@ -444,7 +490,7 @@ def test_what_is_approved_is_what_was_checked_and_tried(ifc_client: tuple[TestCl
     assert tried(client, editor, f"{url}/ifc-proposal")["state"] == "clean"
 
     plain = {**SNIPPET_FIELDS, "snippet_type": ".json"}
-    body = {"title": "A wall", "topic_type": topic["topic_type"], "topic_status": topic["topic_status"]}
+    body = {key: topic[key] for key in ("title", "topic_type", "topic_status") if topic.get(key)}
     renamed = client.put(url, json={**body, "bim_snippet": plain}, headers=editor.headers)
     assert renamed.status_code == 200, renamed.text
     other = with_ops(version["document_id"], 1, [{**NEW_WALL, "height": 9}])

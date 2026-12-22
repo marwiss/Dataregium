@@ -82,10 +82,12 @@ class ProposalRepository:
         base_document_id: str | None,
         base_version_index: int | None,
         storage_key: str | None = None,
+        snippet_sha256: str | None = None,
     ) -> tuple[bool, list[str]]:
         """A queued trial of the topic's change set, in place of the topic's earlier one, in one transaction: whether
         it was made (False when the project has no such topic), and the storage keys of the files the earlier trials
-        leave behind. ``storage_key`` is the trial's file where the server made it before the trial (F282 a)."""
+        leave behind. ``storage_key`` is the trial's file where the server made it before the trial (F282 a), and
+        ``snippet_sha256`` the sum of the snippet as it was checked, which the trial and the approval hold it to."""
 
         async def work(tx: Tx) -> tuple[bool, list[str]]:
             gone = await tx.run(
@@ -105,7 +107,7 @@ class ProposalRepository:
                     id: $id, project_id: $project_id, topic_guid: $guid, snippet_key: $snippet_key, author: $author,
                     state: $state, created_at: $now,
                     base_document_id: $base_document_id, base_version_index: $base_version_index,
-                    storage_key: $storage_key
+                    storage_key: $storage_key, snippet_sha256: $snippet_sha256
                 })
                 RETURN p.id AS id
                 """,
@@ -119,6 +121,7 @@ class ProposalRepository:
                 base_document_id=base_document_id,
                 base_version_index=base_version_index,
                 storage_key=storage_key,
+                snippet_sha256=snippet_sha256,
             )
             return bool(rows), [str(row["key"]) for row in gone if row["key"]]
 

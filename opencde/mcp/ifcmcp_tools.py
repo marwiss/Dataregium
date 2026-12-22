@@ -12,6 +12,7 @@ What an answer quotes from a model is data. The pictures are Dataspatium's (F205
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import json
 from dataclasses import dataclass
@@ -368,6 +369,8 @@ async def _propose(
         await topics.create(project_id=project_id, author=author, body=body)
         await here.copies.set_topic(user_id=context.principal.user_id, copy_id=copy_id, topic_guid=guid)
     key = snippet_key(project_id, guid)
+    # Of the working copy, which is still, and not of the topic's snippet, which another upload can take the place of.
+    checked = await asyncio.to_thread(here.storage.sha256, str(found["storage_key"]))
     size = here.storage.copy_in(here.storage.path(str(found["storage_key"])), key)
     before = await links.set_snippet(
         project_id=project_id, topic_guid=guid, author=author, storage_key=key, filename="proposal.ifc", size=size
@@ -383,6 +386,7 @@ async def _propose(
         author=author,
         base={"document_id": str(found["document_id"]), "version_index": int(found["version_index"])},
         fields={"provenance": json.dumps({k: v for k, v in provenance.items() if v}, separators=(",", ":"))},
+        sha256=checked,
     )
     await context.record("mcp.ifcmcp.proposed", copy_id=copy_id, project_id=project_id, topic_guid=guid)
     return {

@@ -71,6 +71,25 @@ def test_the_edits_beside_the_operations_are_told_too() -> None:
     assert step_lines.told({"changes": change_set["changes"]}) == step_lines.told(change_set)[1:]
 
 
+def test_no_field_and_no_property_goes_unnamed() -> None:
+    long = {"Reference": "x" * 300, "LoadBearing": False, "FireRating": "none"}
+    line = step_lines.operation({"tool": "set_properties", "ids": [1], "pset": "Pset_WallCommon", "properties": long})
+    assert '"LoadBearing": false' in line and '"FireRating": "none"' in line and "…" in line
+    texts = {key: key[0] * 150 for key in ("name", "identification", "location", "description")}
+    line = step_lines.operation({"tool": "set_document", "ids": [1], **texts})
+    assert all(key in line for key in texts) and "; NO ROOM HERE for " in line
+
+
+def test_what_changes_the_outcome_beside_the_steps_is_said() -> None:
+    """keep_theirs undoes a change that is listed, and copy keeps it from the objects that shared the instance."""
+    given = {"step_id": 7, "attribute": "Name", "op": "set", "new": "A", "copy": True, "index": "1.0"}
+    lines = step_lines.told({"changes": [given], "keep_theirs": [f"{GUID}/.Name"]})
+    assert lines == [
+        'edit: set Name of #7 at "1.0" to "A" (on a copy made for this object, which shared it with others)',
+        f'KEEPS THE LATEST VERSION\'S VALUE, whatever is said above, of 1: "{GUID}/.Name"',
+    ]
+
+
 def test_what_is_left_out_is_said_and_the_whole_is_bounded() -> None:
     long = {"tool": "set_attributes", "items": [{"id": GUID, "name": "漢" * 200}] * 500}
     lines = step_lines.told({"ops": [long] * 10_000, "changes": [{"step_id": 1, "op": "delete"}] * 10_000})
