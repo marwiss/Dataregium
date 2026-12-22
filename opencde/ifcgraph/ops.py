@@ -20,7 +20,6 @@ from __future__ import annotations
 import re
 from typing import Any
 
-import ifcopenshell.util.element
 from ifc_model_ops import (
     ModelOpsError as DataspatiumError,
 )
@@ -155,6 +154,8 @@ _SHAPING = frozenset({"rebuild_as_extrusion", "repair_geometry", "remove_represe
 def _reached(model: Any, ops: list[dict[str, Any]], named: set[str]) -> set[str]:
     """The objects that the operations change without the core naming them, whose teams are asked as well: all of them
     where the origin moves, and every object of a type whose shape was changed through one of its objects."""
+    import ifcopenshell.util.element  # here, since a server without the ifc-db extra imports this module too
+
     tools = {op.get("tool") for op in ops}
     if "rebase_coordinates" in tools:
         return {str(product.GlobalId) for product in model.by_type("IfcProduct") if product.GlobalId}
