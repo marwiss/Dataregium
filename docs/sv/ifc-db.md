@@ -657,9 +657,11 @@ mängduppsättning), `compute_quantities` (basmängderna mätta på geometrin me
 (explicita attribut på valfri instans efter filens schema, vägrat när steget bryter en regel i schemat som gällde före
 det, och aldrig GlobalId, en klass eller STEP-id-vakten), `add_to_assembly` (befintliga element görs till delar av en
 sammansättning eller en annan helhet), `create_group` (en grupp, ett system, en zon, ett distributionssystem eller en
-krets, som modellens schema har dem), `create_port` (en anslutning på ett distributionselement) och `connect_ports`
-(två anslutningar kopplas ihop, flödet från källan): operationerna i
-katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.45.0, ifc-model-ops 1.53.1), som kapabiliteterna listar som
+krets, som modellens schema har dem), `create_port` (en anslutning på ett distributionselement), `connect_ports`
+(två anslutningar kopplas ihop, flödet från källan) och `normalize_georeference` (platsens vridning och förskjutning
+flyttas in i kartomvandlingen, som buildingSMART råder, eller en omvandling görs ur origos kartkoordinater):
+operationerna i
+katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.46.0, ifc-model-ops 1.55.0), som kapabiliteterna listar som
 `ifc_changes.ops_tools`. Katalogens operationer på ett typbibliotek (`append_type`, `update_type` och `lift_type`)
 namnger biblioteket med dess `id` ur `GET …/type-libraries`; servern öppnar bara de som den som föreslår når
 från ändringssetets container, och vägrar alla andra med 400 på `library`, sagt likadant för varje orsak (ADR

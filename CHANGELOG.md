@@ -36,6 +36,9 @@ are in the commit history.
   outer-shell system an `IfcBuiltSystem` and links it to the buildings it serves with
   `IfcRelReferencedInSpatialStructure`, as IFC 4.3 deprecates the classes of IFC4, and `delete_elements` takes the
   ports of a deleted element with it.
+- ifc-model-ops 1.55.0, catalogue 1.46.0: the new operation `normalize_georeference` moves the site's turn and offset
+  into the map conversion, as buildingSMART advises, so that every element keeps its place on the map, or gives a
+  model without a conversion one from the map coordinates of its origin.
 
 ## 0.7.5 â€” 2026-12-21
 

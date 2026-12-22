@@ -388,6 +388,26 @@ def test_the_core_s_parts_groups_and_ports_of_catalogue_1_45_0_apply_on_the_serv
     assert (connection.RelatingPort, connection.RelatedPort) == (out, into), "the flow runs from the source"
 
 
+def test_the_core_s_georeference_of_catalogue_1_46_0_applies_on_the_server() -> None:
+    """Catalogue 1.46.0 (ifc-model-ops 1.54.0): normalize_georeference gives a model without a map conversion one
+    from the map coordinates of its origin, and a later call on the model takes no fields; a model without one and
+    without crs is refused."""
+    model = new_model()
+    assert run(model, [STOREYS, WALL], proposer="anna")["failed"] is None
+    bare = [{"tool": "normalize_georeference"}]
+    assert ops_problem(bare) is None
+    assert run(model, bare, proposer="anna")["failed"] is not None, "no conversion and no crs"
+    given = [{"tool": "normalize_georeference", "crs": "EPSG:3006", "eastings": 674000, "northings": 6580000,
+              "height": 12, "rotation": 0}]  # fmt: skip
+    assert ops_problem(given) is None, "the server takes it as a client sends it"
+    answer = run(model, given, proposer="anna")
+    assert answer["failed"] is None, answer
+    (conversion,) = model.by_type("IfcMapConversion")
+    assert (conversion.Eastings, conversion.Northings, conversion.OrthogonalHeight) == (674000, 6580000, 12)
+    assert conversion.TargetCRS.Name == "EPSG:3006"
+    assert run(model, bare, proposer="anna")["failed"] is None, "a model with a conversion takes no fields"
+
+
 def test_a_material_takes_a_class_and_loses_it_on_the_server() -> None:
     """Catalogue 1.4.0: set_classification and remove_classification name the model's materials beside or instead of
     ids; the class goes on the material through an IfcExternalReferenceRelationship and comes off again, and a

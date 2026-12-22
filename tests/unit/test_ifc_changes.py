@@ -131,7 +131,7 @@ def test_a_change_set_carries_the_write_tools_operations_beside_its_changes() ->
     may then be none, since the operations carry the change."""
     assert problems(change_set(ops_form=OPS_FORM, ops=OPS, changes=[])) == []
     assert problems(change_set(ops_form=OPS_FORM, ops=OPS)) == [], "and changes beside them"
-    assert len(OPS_TOOLS) == 78, "ifc-model-ops's catalogue 1.45.0"
+    assert len(OPS_TOOLS) == 79, "ifc-model-ops's catalogue 1.46.0"
     assert problems(change_set(ops_form=OPS_FORM, changes=[])) == [
         "change set: Value error, a change set holds at least one change, unless ops carries operations"
     ]
