@@ -129,20 +129,41 @@ def error_response(
     return JSONResponse(error_body(status_code, message, code, details), status_code=status_code, headers=headers)
 
 
+def _location(error: Any) -> str:
+    return ".".join(str(piece) for piece in error.get("loc", ()) if piece not in ("body", "query", "path"))
+
+
 def _summarize_validation(exc: RequestValidationError) -> str:
     """Name the offending fields without reflecting the submitted values."""
     parts = []
     for error in exc.errors()[:5]:
-        location = ".".join(str(piece) for piece in error.get("loc", ()) if piece not in ("body", "query", "path"))
-        parts.append(f"{location or 'request'}: {error.get('msg', 'invalid')}")
+        parts.append(f"{_location(error) or 'request'}: {error.get('msg', 'invalid')}")
     return "Invalid request. " + "; ".join(parts)
+
+
+def _first_field(exc: RequestValidationError) -> dict[str, Any] | None:
+    """The field of the body or the query that the first error is in, as ``field`` beside the message (F290 a), such
+    as ``team_id`` or ``ops``: its name, never its value, and none for a key the client made up."""
+    errors = exc.errors()
+    if not errors or errors[0].get("type") == "extra_forbidden":
+        return None
+    location = _location(errors[0]).split(".")[0]
+    return {"field": location} if location else None
 
 
 ERROR_SCHEMA = {
     "title": "Error",
     "type": "object",
     "description": "The OpenCDE error body (Foundation API), with the server's stable `code` beside the message.",
-    "properties": {"message": {"type": "string"}, "code": {"type": "string"}},
+    "properties": {
+        "message": {"type": "string"},
+        "code": {"type": "string"},
+        "field": {
+            "type": "string",
+            "description": "The field that is wrong, where the server can tell, such as `team_id` or `ops`; read it "
+            "rather than the message, whose words may change.",
+        },
+    },
     "required": ["message"],
 }
 
@@ -186,7 +207,7 @@ def install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def _validation_error(_request: Request, exc: RequestValidationError) -> JSONResponse:
-        return error_response(status.HTTP_400_BAD_REQUEST, _summarize_validation(exc))
+        return error_response(status.HTTP_400_BAD_REQUEST, _summarize_validation(exc), details=_first_field(exc))
 
     @app.exception_handler(ServiceUnavailable)
     async def _database_unavailable(request: Request, exc: ServiceUnavailable) -> JSONResponse:

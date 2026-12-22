@@ -18,6 +18,7 @@ from opencde.documents.changes import (
     SNIPPET_TYPE,
     change_set_schema,
     problems,
+    problems_at,
 )
 
 GUID = "1Xezbq735AdBO_4DerG66G"
@@ -154,6 +155,23 @@ def test_an_unknown_tool_or_another_form_is_refused_without_the_data() -> None:
     assert problems(change_set(ops=OPS)) == ["change set: Value error, ops needs ops_form dataspatium-tools/1"]
     too_many = change_set(ops_form=OPS_FORM, ops=[OPS[0]] * (MAX_OPS + 1))
     assert problems(too_many) == [f"ops: List should have at most {MAX_OPS} items after validation, not {MAX_OPS + 1}"]
+
+
+def test_each_problem_names_its_field_beside_the_words() -> None:
+    """F290 a: the field of the change set a problem is about, for the 400's ``field``; the words stay as they were."""
+    unknown = change_set(ops_form=OPS_FORM, ops=[*OPS, {"tool": "drop_database", "ids": [1]}], changes=[])
+    assert [field for field, _problem in problems_at(unknown)] == ["ops"]
+    assert problems_at(change_set(ops=OPS)) == [
+        ("ops_form", "change set: Value error, ops needs ops_form dataspatium-tools/1")
+    ]
+    assert problems_at(change_set(ops_form=OPS_FORM, changes=[])) == [
+        ("changes", "change set: Value error, a change set holds at least one change, unless ops carries operations")
+    ]
+    refused = change_set(ops_form=OPS_FORM, ops=[{"tool": "create_wall", "storey": None, "start": [0, 0],
+                                                  "end": [0, 0], "thickness": 0.2, "height": 3}], changes=[])  # fmt: skip
+    ((field, problem),) = problems_at(refused)
+    assert field == "ops" and problem.startswith("change set: Value error, ops: step 1 (create_wall)"), problem
+    assert problems_at({"schema": "x"})[0] == ("base", "base: Field required")
 
 
 def test_each_operation_is_one_its_write_tool_makes_within_its_limits() -> None:

@@ -24,6 +24,7 @@ import copy
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic_core import PydanticCustomError
 
 from opencde.mcp import write_tools
 
@@ -241,13 +242,13 @@ class IfcChangeSet(_Strict):
     @model_validator(mode="after")
     def _ops_or_changes(self) -> IfcChangeSet:
         if self.ops is None and not self.changes:
-            raise ValueError("a change set holds at least one change, unless ops carries operations")
+            raise _at("changes", "a change set holds at least one change, unless ops carries operations")
         if self.ops is not None and self.ops_form != OPS_FORM:
-            raise ValueError(f"ops needs ops_form {OPS_FORM}")
+            raise _at("ops_form", f"ops needs ops_form {OPS_FORM}")
         if self.ops is not None:
             problem = ops_problem([op.model_dump() for op in self.ops])
             if problem:
-                raise ValueError(problem)
+                raise _at("ops", problem)
         return self
 
 
@@ -307,14 +308,26 @@ def change_set_schema(public_url: str) -> dict[str, Any]:
     return {"$schema": SCHEMA_DIALECT, "$id": f"{public_url}{SCHEMA_PATH}", **schema, "title": SNIPPET_TYPE}
 
 
+def _at(field: str, problem: str) -> PydanticCustomError:
+    """A check of the whole change set that one field fails: the words of a ValueError's, with the field beside them
+    for :func:`problems_at` (F290 a)."""
+    return PydanticCustomError("value_error", "Value error, {problem}", {"problem": problem, "field": field})
+
+
 def problems(data: Any) -> list[str]:
     """What keeps `data` from being a change set, in words that never repeat the data; empty when it is one."""
+    return [problem for _field, problem in problems_at(data)]
+
+
+def problems_at(data: Any) -> list[tuple[str | None, str]]:
+    """:func:`problems`, each with the field of the change set it is about where one is known (F290 a): the first
+    name of its location, such as ``ops`` for an unknown step, or the field a check of the whole change set names."""
     from pydantic import ValidationError
 
     try:
         IfcChangeSet.model_validate(data)
     except ValidationError as exc:
-        found: list[str] = []
+        found: list[tuple[str | None, str]] = []
         for error in exc.errors(include_input=False, include_url=False):
             # The location up to the field: the names of the union's members that follow say nothing to a client.
             pieces: list[str] = []
@@ -322,8 +335,9 @@ def problems(data: Any) -> list[str]:
                 if isinstance(piece, str) and not piece.replace("_", "").isalpha():
                     break
                 pieces.append(str(piece))
+            field = pieces[0] if pieces else (error.get("ctx") or {}).get("field")
             problem = f"{'.'.join(pieces) or 'change set'}: {error.get('msg', 'invalid')}"
-            if problem not in found:
-                found.append(problem)
+            if problem not in [text for _field, text in found]:
+                found.append((field, problem))
         return found[:5]
     return []

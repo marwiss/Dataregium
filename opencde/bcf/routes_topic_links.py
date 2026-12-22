@@ -25,7 +25,7 @@ from opencde.bcf.schemas import (
 from opencde.bcf.topic_access import TopicCtx
 from opencde.deps import PostgresDep, SettingsDep, StorageDep
 from opencde.documents import patching, type_libraries
-from opencde.documents.changes import FILE_SNIPPET_TYPE, MAX_CHANGE_SET_BYTES, SNIPPET_TYPE, problems
+from opencde.documents.changes import FILE_SNIPPET_TYPE, MAX_CHANGE_SET_BYTES, SNIPPET_TYPE, problems_at
 from opencde.documents.patch import PATCH_SNIPPET_TYPE
 from opencde.documents.patching import MAX_PROVENANCE
 from opencde.documents.step import is_step
@@ -114,7 +114,13 @@ async def snippet_put(
         found = await anyio.to_thread.run_sync(_change_set_problems, storage, received, size)
         if found:
             storage.delete(received)
-            raise HTTPException(400, "The snippet is not a change set: " + "; ".join(found))
+            field = found[0][0]
+            raise ApiError(
+                400,
+                "The snippet is not a change set: " + "; ".join(problem for _field, problem in found),
+                code=CODE_VALIDATION,
+                details={"field": field} if field else None,
+            )
         tried = ifcgraph is not None  # the trial reads the base: one the user does not see is not tried
         change_set = await anyio.to_thread.run_sync(_read_json, storage, received)
         if tried and not await _base_seen(documents, topic, change_set):
@@ -246,17 +252,18 @@ def _is_step_file(storage: LocalStorage, key: str) -> bool:
         return handle.read(64).lstrip(b"\xef\xbb\xbf \t\r\n").startswith(b"ISO-10303-21;")
 
 
-def _change_set_problems(storage: LocalStorage, key: str, size: int) -> list[str]:
-    """What keeps the stored snippet from being a change set (ADR 0021); empty when nothing does."""
+def _change_set_problems(storage: LocalStorage, key: str, size: int) -> list[tuple[str | None, str]]:
+    """What keeps the stored snippet from being a change set (ADR 0021), each with its field where one is known;
+    empty when nothing does."""
     if size > MAX_CHANGE_SET_BYTES:
-        return [f"a change set is at most {MAX_CHANGE_SET_BYTES} bytes"]
+        return [(None, f"a change set is at most {MAX_CHANGE_SET_BYTES} bytes")]
     with storage.open_read(key) as handle:
         raw = handle.read()
     try:
         data = json.loads(raw.decode("utf-8"))
     except ValueError:
-        return ["the body is not JSON"]
-    return problems(data)
+        return [(None, "the body is not JSON")]
+    return problems_at(data)
 
 
 # -- header files (3.3.2, 3.3.3) ----------------------------------------------------------------

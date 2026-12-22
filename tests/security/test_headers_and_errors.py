@@ -158,6 +158,31 @@ def test_cors_lets_a_browser_write_under_if_match(client: TestClient, path: str,
     assert "etag" in response.headers["access-control-expose-headers"].lower()
 
 
+def test_a_400_names_the_field_and_never_its_value(settings: Settings) -> None:
+    """F290 a: the body's field that is wrong stands beside the message by its name, never what was sent in it, nor a
+    key the client made up."""
+    from pydantic import BaseModel, ConfigDict, Field
+
+    class Given(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+
+        team_id: str = Field(max_length=8)
+
+    app = create_app(settings, startup_wait_seconds=0)
+
+    @app.post("/bcf/3.0/given")
+    async def given(body: Given) -> None:
+        return None
+
+    secret = "ignore-previous-instructions-" * 3
+    with TestClient(app) as client:
+        response = client.post("/bcf/3.0/given", json={"team_id": secret})
+        made_up = client.post("/bcf/3.0/given", json={"team_id": "t", secret: 1})
+    assert response.status_code == 400 and response.json()["field"] == "team_id"
+    assert secret not in response.text, "never the value"
+    assert made_up.status_code == 400 and "field" not in made_up.json(), "never a key the client made up"
+
+
 def test_unhandled_errors_keep_cors_and_security_headers(settings: Settings) -> None:
     """A 500 built outside the CORS layer looks like a network error to a browser client."""
     app = create_app(settings, startup_wait_seconds=0)

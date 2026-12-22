@@ -72,6 +72,10 @@ def test_the_schema_is_public_and_the_snippet_is_held_to_it(client: TestClient, 
     assert not_json.status_code == 400 and "not JSON" in not_json.json()["message"]
     wrong = client.put(url, content=json.dumps({"schema": "x"}).encode(), headers=editor.headers)
     assert wrong.status_code == 400 and "base: Field required" in wrong.json()["message"]
+    assert wrong.json()["field"] == "base" and "field" not in not_json.json(), "the field beside the words (F290 a)"
+    unknown = {**change_set(), "ops_form": "dataspatium-tools/1", "ops": [{"tool": "drop_database"}], "changes": []}
+    refused = client.put(url, content=json.dumps(unknown).encode(), headers=editor.headers)
+    assert (refused.status_code, refused.json()["field"]) == (400, "ops") and "drop_database" not in refused.text
     assert client.get(url, headers=editor.headers).status_code == 404, "nothing was kept"
     good = change_set()
     stored = client.put(url, content=json.dumps(good).encode(), headers=editor.headers)

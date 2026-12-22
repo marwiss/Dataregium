@@ -9,6 +9,12 @@ are in the commit history.
 
 ## Unreleased
 
+- Every member of a project reads its teams at `GET /documents/1.0/projects/{project_id}/teams`, by `team_id`, `name`
+  and `mine` (whether one is in the team), but not who is in them, so that the one who makes a container or an
+  information model names its team. The containers' capabilities list it as the part `teams` with `teams_url`.
+- A 400 names the field that is wrong in `field` where the server can tell: the first error's field of the body or
+  query, `team_id` for a team the project lacks or a team that cannot be told, and `ops` for a change set's step that
+  is unknown or not one the write tools make. The words of `message` are unchanged.
 - A geodata collection links its vector tilesets with the relation `tilesets-vector` of OGC API - Tiles, so that a
   client finds them from the collection.
 - ifc-model-ops 1.47.0 (was 1.43.1), catalogue 1.40.0, with seven new operations in the trial, `/model-ops/1.0`

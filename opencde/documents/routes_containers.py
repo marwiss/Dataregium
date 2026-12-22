@@ -6,6 +6,8 @@ A document is a container; ``document_id`` stays its identity, and the Documents
 
 * ``GET``/``PUT …/container-template``: the project's template, for every member; a manager sets it from a shipped
   one or whole, guarded by If-Match.
+* ``GET …/teams``: the project's teams for every member, by id and name and whether the caller is in each (F289 a),
+  so that the one who makes a container or an information model names its team; not their members.
 * ``GET …/containers``: the containers a member sees, filtered by path, type, classification and team, a page at a
   time, with an ETag; ``GET …/containers/{document_id}``: one.
 * ``PATCH …/containers/{document_id}``: its fields (the information identifier is built from them and the template's
@@ -175,8 +177,9 @@ def _etag(value: Any) -> str:
     return '"' + hashlib.sha256(text.encode("utf-8")).hexdigest()[:32] + '"'
 
 
-def _invalid(message: str) -> ApiError:
-    return ApiError(400, message, code=CODE_VALIDATION)
+def _invalid(message: str, field: str | None = None) -> ApiError:
+    """400 with the field that is wrong where it is known (F290 a), so that a client need not read the words."""
+    return ApiError(400, message, code=CODE_VALIDATION, details={"field": field} if field else None)
 
 
 async def _role(users: UserStore, principal: Principal, project_id: str) -> tuple[str, Role]:
@@ -342,6 +345,35 @@ async def template_get(
     template, etag = await _template(database, pid)
     response.headers["ETag"] = etag
     return {**template.model_dump(), "presets": sorted(containers.PRESETS)}
+
+
+#: The project's teams as a member sees them (F289 a), from the caller's membership: whether the caller is in each, as
+#: a member or as the responsible, and never who else is.
+TEAMS_SEEN = """
+SELECT t.id AS team_id, t.name,
+       (t.responsible_user_id = m.user_id
+        OR EXISTS (SELECT 1 FROM team_members tm WHERE tm.team_id = t.id AND tm.user_id = m.user_id)) AS mine
+FROM memberships m
+JOIN teams t ON t.project_id = m.project_id
+WHERE m.user_id = $1 AND m.project_id = $2
+ORDER BY lower(t.name), t.id COLLATE "C"
+"""
+
+
+@router.get("/projects/{project_id}/teams", summary="Information containers (extension): the project's teams")
+async def teams_get(
+    principal: DocumentsPrincipal, project_id: ProjectId, users: UsersDep, postgres: PostgresDep
+) -> dict[str, Any]:
+    """The project's teams for every member (F289 a): ``team_id``, ``name`` and ``mine``, whether the caller is in
+    the team, so that the one who makes a container or an information model names its team. Not the members: a
+    manager reads those under ``/manage/1.0``."""
+    database = _database(postgres)
+    pid, _ = await _role(users, principal, project_id)
+    found = [
+        {"team_id": row["team_id"], "name": row["name"], "mine": bool(row["mine"])}
+        for row in await database.run(TEAMS_SEEN, principal.user_id, pid)
+    ]
+    return {"items": found, "total": len(found)}
 
 
 @router.put("/projects/{project_id}/container-template", summary="Information containers (extension): set it")
@@ -570,7 +602,7 @@ async def container_patch(
         if not unchanged(row):
             raise HTTPException(412, "The container has changed since it was read")
         if wanted["team_id"] is not None and await tx.one(TEAM_OF_PROJECT, wanted["team_id"], pid) is None:
-            raise _invalid("the project has no such team")
+            raise _invalid("the project has no such team", "team_id")
         if wanted["information_id"] is not None and await tx.one(IDENTIFIER_TAKEN, pid, wanted["information_id"], did):
             raise ApiError(409, "Another container has this information identifier", code=CODE_CONFLICT)
         await tx.execute(
@@ -689,7 +721,7 @@ async def _team(database: Postgres, pid: str, user_id: str, given: str | None, r
     team; a project without teams has none. 400 when it cannot be told."""
     if given is not None:
         if await database.one(TEAM_OF_PROJECT, given, pid) is None:
-            raise _invalid("the project has no such team")
+            raise _invalid("the project has no such team", "team_id")
         mine = [row["id"] for row in await database.run(TEAMS_OF_MEMBER, pid, user_id)]
         if role is not Role.MANAGER and given not in mine:
             raise HTTPException(403, "Only a manager gives a container to a team the uploader is not in")
@@ -698,7 +730,9 @@ async def _team(database: Postgres, pid: str, user_id: str, given: str | None, r
         return None
     mine = [row["id"] for row in await database.run(TEAMS_OF_MEMBER, pid, user_id)]
     if len(mine) != 1:
-        raise _invalid("name the container's team with team_id: you are in " + ("no team" if not mine else "several"))
+        raise _invalid(
+            "name the container's team with team_id: you are in " + ("no team" if not mine else "several"), "team_id"
+        )
     return mine[0]
 
 

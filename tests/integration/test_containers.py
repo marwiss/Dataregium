@@ -322,12 +322,29 @@ def test_a_new_containers_team_is_the_uploaders_one(made: tuple[TestClient, Worl
     assert mine.status_code == 201 and mine.json()["container"]["team"]["team_id"] == first, mine.text
     nobody = client.post(base, json={"title": "B"}, headers=manager.headers)
     assert nobody.status_code == 400 and "team_id" in nobody.json()["message"], "a manager in no team names one"
+    assert nobody.json()["field"] == "team_id", "the field beside the words (F290 a)"
+    unknown = client.post(base, json={"title": "B", "team_id": "0" * 32}, headers=manager.headers)
+    assert (unknown.status_code, unknown.json()["field"]) == (400, "team_id")
+    too_long = client.post(base, json={"title": "B" * 1000}, headers=manager.headers)
+    assert (too_long.status_code, too_long.json()["field"]) == (400, "title"), "a body the model refuses too"
     named = client.post(base, json={"title": "B", "team_id": first}, headers=manager.headers)
     assert named.status_code == 201
     roofs = {**walls, "name": "Roofs"}
     second = client.post(teams, json=roofs, headers=administrator.headers).json()["team_id"]
     assert client.post(base, json={"title": "C"}, headers=editor.headers).status_code == 400, "in two teams"
     assert client.post(base, json={"title": "C", "team_id": second}, headers=editor.headers).status_code == 201
+    # Every member reads the teams by id and name, and whether it is in each, but not who is (F289 a).
+    listed = f"/documents/1.0/projects/{world.project_id}/teams"
+    walls_and_roofs = [{"team_id": second, "name": "Roofs"}, {"team_id": first, "name": "Walls"}]
+    seen = client.get(listed, headers=editor.headers)
+    assert seen.status_code == 200, seen.text
+    assert seen.json() == {"items": [{**team, "mine": True} for team in walls_and_roofs], "total": 2}
+    viewer = login_as(client, world, "viewer")
+    assert client.get(listed, headers=viewer.headers).json()["items"] == [
+        {**team, "mine": False} for team in walls_and_roofs
+    ]
+    outsider = login_as(client, world, "outsider")
+    assert client.get(listed, headers=outsider.headers).status_code == 404, "no member, no project"
 
 
 @pytest.mark.parametrize("store_kind", ["postgres"], indirect=True)
