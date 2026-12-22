@@ -76,7 +76,7 @@ def least(schema: dict[str, Any]) -> Any:
     if "enum" in found:
         return found["enum"][0]
     if kinds[0] == "object":
-        return {name: least(part) for name, part in found["properties"].items()}
+        return {name: least(part) for name, part in found.get("properties", {}).items()}  # a map by name: empty
     smallest = {"array": [], "boolean": False, "integer": found.get("minimum", 1), "number": found.get("minimum", 1.0)}
     return smallest.get(kinds[0], "Name")
 
@@ -95,8 +95,15 @@ def test_a_tools_schema_takes_what_its_model_takes(tool: Any) -> None:
     assert schema.is_valid(accepted)
     refusals: list[dict[str, Any]] = [{**accepted, "more": 1}, *([{}] if definition["properties"] else [])]
     refusals += [
-        {**accepted, name: {**value, "more": 1}} for name, value in accepted.items() if isinstance(value, dict)
+        {**accepted, name: {**value, "more": 1}}
+        for name, value in accepted.items()
+        if isinstance(value, dict) and "properties" in definition["properties"][name]
     ]
+    for name, part in definition["properties"].items():  # a map by name takes any name, and only finite numbers
+        if part.get("type") == "object" and "properties" not in part:
+            tool.arguments.model_validate({**accepted, name: {"Any": {"kind": "area", "value": 1}}})
+            with pytest.raises(ValueError):
+                tool.arguments.model_validate({**accepted, name: {"Any": {"value": float("nan")}}})
     for refused in refusals:
         assert not schema.is_valid(refused), refused
         with pytest.raises(ValueError):

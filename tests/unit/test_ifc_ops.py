@@ -276,6 +276,40 @@ def test_the_core_s_operations_since_catalogue_1_1_0_apply_on_the_server() -> No
     assert not [r for r in model.by_type("IfcClassificationReference") if r.Identification in ("2", "21")]
 
 
+def test_the_core_s_operations_since_catalogue_1_37_0_apply_on_the_server() -> None:
+    """Catalogue 1.37.0 to 1.40.0 (ifc-model-ops 1.44.0 to 1.47.0): a site with a building on it and a grid, a dimension
+    in the building, quantities of a method of one's own, the base quantities measured on the geometry by ifc5d (which
+    the ``ifc-db`` extra brings through IfcEdit, ADR 0031), and a property taken out of its set."""
+    model = new_model()
+    ops = [
+        {"tool": "create_site", "name": "North plot", "at": [0, 80], "elevation": 1.5},
+        {"tool": "create_building", "name": "House B", "site": "new-1"},
+        {"tool": "create_grid", "name": "Plot grid", "container": "new-1",
+         "rectangular": {"x_spacing": 10, "x_count": 3, "y_spacing": 10, "y_count": 2}},
+        STOREYS,
+        WALL,
+        {"tool": "create_dimension", "container": "Building", "points": [[0, 0, 0], [10, 0, 0]], "name": "Wall"},
+        {"tool": "set_quantities", "ids": ["new-4"], "qto": "SE-ACME-42_Areas", "method": "SS 21054:2020",
+         "quantities": {"BTA": {"kind": "area", "value": 12.5}}},
+        {"tool": "compute_quantities", "ids": ["new-4"]},
+        {"tool": "set_properties", "ids": ["new-4"], "pset": "Pset_WallCommon",
+         "properties": {"FireRating": "EI 60", "AcousticRating": "R'w 52"}},
+        {"tool": "remove_properties", "ids": ["new-4"], "pset": "Pset_WallCommon", "properties": ["FireRating"],
+         "confirm": True},
+    ]  # fmt: skip
+    answer = run(model, ops, proposer="anna")
+    assert answer["failed"] is None, answer
+    site, building, grid, wall, dimension = (model.by_guid(answer["created"][f"new-{n}"]) for n in (1, 2, 3, 4, 5))
+    assert (site.is_a(), building.is_a(), grid.is_a()) == ("IfcSite", "IfcBuilding", "IfcGrid")
+    assert ifcopenshell.util.element.get_aggregate(building) == site
+    assert (dimension.is_a(), dimension.ObjectType) == ("IfcAnnotation", "DIMENSION")
+    assert ifcopenshell.util.element.get_container(dimension).Name == "Building"
+    psets = ifcopenshell.util.element.get_psets(wall)
+    assert psets["SE-ACME-42_Areas"]["BTA"] == pytest.approx(12.5)
+    assert psets["Qto_WallBaseQuantities"]["Length"] == pytest.approx(10), "measured on the geometry"
+    assert psets["Pset_WallCommon"].keys() >= {"AcousticRating"} and "FireRating" not in psets["Pset_WallCommon"]
+
+
 def test_a_material_takes_a_class_and_loses_it_on_the_server() -> None:
     """Catalogue 1.4.0: set_classification and remove_classification name the model's materials beside or instead of
     ids; the class goes on the material through an IfcExternalReferenceRelationship and comes off again, and a

@@ -7,6 +7,14 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
+## Unreleased
+
+- ifc-model-ops 1.47.0 (was 1.43.1), catalogue 1.40.0, with seven new operations in the trial, `/model-ops/1.0`
+  and the MCP endpoint: `remove_properties`, `set_quantities` (quantities of a method of measurement of one's own),
+  `compute_quantities` (the base quantities measured on the geometry with IfcOpenShell's ifc5d), `create_site`,
+  `create_grid`, `edit_grid` and `create_dimension` (an IfcAnnotation DIMENSION); `create_building` takes a `site`.
+  The MCP tool `set_quantities` takes its quantities as an object by name.
+
 ## 0.7.5 â€” 2026-12-21
 
 - The template `sv-exempel` has the status codes FU, BL, BH and RH for the documents of a Swedish project's

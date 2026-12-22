@@ -125,7 +125,10 @@ def test_capabilities_document_has_the_agreed_shape_and_no_secrets(client: TestC
         "create_existing_building",
         "create_property_line",
         "copy_building",
+        "remove_properties",
+        "set_quantities",
         "remove_psets",
+        "compute_quantities",
         "tidy_owner_history",
         "tidy_relations",
         "create_drawing",
@@ -137,6 +140,10 @@ def test_capabilities_document_has_the_agreed_shape_and_no_secrets(client: TestC
         "assign_phase",
         "remove_phase",
         "edit_type",
+        "create_site",
+        "create_grid",
+        "edit_grid",
+        "create_dimension",
     ]
     assert extensions["project_administration"] == {
         "enabled": True,

@@ -20,12 +20,22 @@ from __future__ import annotations
 
 import copy
 import functools
+import math
 import operator
 from collections.abc import Callable
 from dataclasses import replace
 from typing import Annotated, Any, Literal
 
-from pydantic import AfterValidator, AllowInfNan, ConfigDict, Field, Strict, WithJsonSchema, create_model
+from pydantic import (
+    AfterValidator,
+    AllowInfNan,
+    ConfigDict,
+    Field,
+    JsonValue,
+    Strict,
+    WithJsonSchema,
+    create_model,
+)
 
 from opencde.accounts.roles import PROPOSER, Role, at_least
 from opencde.auth.scopes import MCP_PROPOSE
@@ -226,6 +236,18 @@ def _whole(value: float) -> int:
 
 
 _Whole = Annotated[_Int | _Float, AfterValidator(_whole)]
+
+
+def _finite(value: JsonValue) -> JsonValue:
+    """Any JSON value, as the core's schema checks it afterwards, without NaN or an infinity anywhere in it."""
+    if isinstance(value, float) and not math.isfinite(value):
+        raise ValueError("must be a finite number")
+    for item in value.values() if isinstance(value, dict) else value if isinstance(value, list) else ():
+        _finite(item)
+    return value
+
+
+_AnyJson = Annotated[JsonValue, AfterValidator(_finite)]
 _KINDS: dict[str, Any] = {
     "string": Annotated[str, Strict()],
     "boolean": Annotated[bool, Strict()],
@@ -234,6 +256,7 @@ _KINDS: dict[str, Any] = {
 }
 # The forms that make the types at run time, from the app's schemas.
 _LIST: Any = list
+_DICT: Any = dict
 _ANNOTATED: Any = Annotated
 
 
@@ -245,6 +268,10 @@ def _python(schema: dict[str, Any], name: str) -> Any:
             options += [_Int, _Float]
         elif kind == "array":
             options.append(_LIST[_python(schema["items"], name)])
+        elif kind == "object" and "properties" not in schema:  # a map by name (set_quantities, catalogue 1.38.0)
+            values = schema.get("additionalProperties")
+            value = _python(values, f"{name}_value") if isinstance(values, dict) and "type" in values else _AnyJson
+            options.append(_DICT[_KINDS["string"], value])
         elif kind == "object":
             fields: dict[str, Any] = {
                 key: (_python(sub, f"{name}_{key}"), ...) for key, sub in schema["properties"].items()

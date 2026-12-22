@@ -649,9 +649,11 @@ profiler som inget använder tas bort, med `confirm`), `rotate_elements`, `mirro
 kopia får en ref, i den ordning elementen anges) och `edit_fill_type` (en dörr- eller fönstertyps karm och bågar
 ändras på plats), och katalogens senare operationer, som `create_dormer`, `split_wall`, `create_footings`,
 `create_assembly`, `array_elements`, `create_coverings`, `create_terrain`, `create_drawing`, `set_status`,
-`create_phase` och `edit_type` (en skiktad typs skikt, namn eller fördefinierade typ ändras på plats, och dess element
-anpassas till en ny tjocklek): operationerna i
-katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.36.0, ifc-model-ops 1.43.1), som kapabiliteterna listar som
+`create_phase`, `edit_type` (en skiktad typs skikt, namn eller fördefinierade typ ändras på plats, och dess element
+anpassas till en ny tjocklek), `remove_properties`, `set_quantities` (mängder efter en egen mätmetod, i en egen
+mängduppsättning), `compute_quantities` (basmängderna mätta på geometrin med IfcOpenShells ifc5d), `create_site`,
+`create_grid`, `edit_grid` och `create_dimension` (ett mått skrivet som en IfcAnnotation DIMENSION): operationerna i
+katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.40.0, ifc-model-ops 1.47.0), som kapabiliteterna listar som
 `ifc_changes.ops_tools`. Katalogens operationer på ett typbibliotek (`append_type`, `update_type` och `lift_type`)
 namnger biblioteket med dess `id` ur `GET …/type-libraries`; servern öppnar bara de som den som föreslår når
 från ändringssetets container, och vägrar alla andra med 400 på `library`, sagt likadant för varje orsak (ADR
