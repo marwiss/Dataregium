@@ -145,6 +145,7 @@ def test_capabilities_document_has_the_agreed_shape_and_no_secrets(client: TestC
         "edit_grid",
         "create_dimension",
         "create_spatial",
+        "set_entity_attributes",
     ]
     assert extensions["project_administration"] == {
         "enabled": True,

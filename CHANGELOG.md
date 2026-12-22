@@ -14,11 +14,12 @@ are in the commit history.
   `compute_quantities` (the base quantities measured on the geometry with IfcOpenShell's ifc5d), `create_site`,
   `create_grid`, `edit_grid` and `create_dimension` (an IfcAnnotation DIMENSION); `create_building` takes a `site`.
   The MCP tool `set_quantities` takes its quantities as an object by name.
-- ifc-model-ops 1.50.0, catalogue 1.43.0: `create_spatial` makes any spatial element IFC allows under the parents
+- ifc-model-ops 1.51.0, catalogue 1.44.0: `create_spatial` makes any spatial element IFC allows under the parents
   the standards allow, and `set_properties` takes every kind of value the templates name (lists, bounds, tables,
   references and complex properties) and writes sets on materials and profiles (`materials`, `profiles`), in a
   client's change set and as an MCP tool. `create_grid` and `edit_grid` take radial grids and arc axes, and
-  `remove_psets` and `remove_properties` take materials and profiles too.
+  `remove_psets` and `remove_properties` take materials and profiles too. `set_entity_attributes` sets explicit
+  attributes of any instance after the file's schema and is refused when the step breaks one of its rules.
 
 ## 0.7.5 â€” 2026-12-21
 

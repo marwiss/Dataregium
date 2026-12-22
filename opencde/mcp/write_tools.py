@@ -2878,7 +2878,10 @@ def _names(schema: Any) -> set[str]:
 
 def _nulls_taken(schema: Any, value: Any) -> Any:
     """``value`` without its nulls, at any depth, but where the schema requires the field and takes null there: a
-    field the call left as the tool's default, as the app's build leaves an optional field out."""
+    field the call left as the tool's default, as the app's build leaves an optional field out. A map by name (an
+    object without ``properties``, such as set_entity_attributes' ``attributes``) is data, where null says $."""
+    if isinstance(value, dict) and isinstance(schema, dict) and "properties" not in schema:
+        return value
     if isinstance(value, dict) and isinstance(schema, dict):
         fields, required = schema.get("properties") or {}, set(schema.get("required") or ())
         return {
