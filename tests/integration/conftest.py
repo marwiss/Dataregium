@@ -76,14 +76,6 @@ $$
 pytestmark = pytest.mark.integration
 
 
-@dataclass(frozen=True)
-class GraphTarget:
-    dialect: GraphDialect
-    uri: str
-    user: str
-    password: str
-
-
 def _targets() -> list[str]:
     targets = ["neo4j"]
     if os.environ.get("OPENCDE_TEST_MEMGRAPH") == "1":
@@ -98,9 +90,9 @@ def _host(container: DockerContainer) -> str:
     return "127.0.0.1" if host == "localhost" else host
 
 
-@pytest.fixture(scope="session", params=_targets())
-def graph_target(request: pytest.FixtureRequest) -> Iterator[GraphTarget]:
-    if request.param == "neo4j":
+def _graph_container(dialect: GraphDialect) -> tuple[DockerContainer, str, str]:
+    """The graph database's container, not started, with its user and password."""
+    if dialect is GraphDialect.NEO4J:
         container = (
             DockerContainer(NEO4J_IMAGE)
             .with_env("NEO4J_AUTH", f"neo4j/{NEO4J_PASSWORD}")
@@ -109,19 +101,49 @@ def graph_target(request: pytest.FixtureRequest) -> Iterator[GraphTarget]:
             .with_exposed_ports(7687)
             .waiting_for(LogMessageWaitStrategy(re.compile(r"Started\.")).with_startup_timeout(120))
         )
-        with container:
-            port = container.get_exposed_port(7687)
-            yield GraphTarget(GraphDialect.NEO4J, f"bolt://{_host(container)}:{port}", "neo4j", NEO4J_PASSWORD)
-    else:
-        container = (
-            DockerContainer(MEMGRAPH_IMAGE)
-            .with_command("--telemetry-enabled=false")
-            .with_exposed_ports(7687)
-            .waiting_for(LogMessageWaitStrategy(re.compile(r"You are running Memgraph")).with_startup_timeout(120))
-        )
-        with container:
-            port = container.get_exposed_port(7687)
-            yield GraphTarget(GraphDialect.MEMGRAPH, f"bolt://{_host(container)}:{port}", "", "")
+        return container, "neo4j", NEO4J_PASSWORD
+    container = (
+        DockerContainer(MEMGRAPH_IMAGE)
+        .with_command("--telemetry-enabled=false")
+        .with_exposed_ports(7687)
+        .waiting_for(LogMessageWaitStrategy(re.compile(r"You are running Memgraph")).with_startup_timeout(120))
+    )
+    return container, "", ""
+
+
+class GraphTarget:
+    """The session's graph database, started when a test first asks for its address: a test whose server keeps its
+    data in PostgreSQL never does, so that ``-k postgres`` runs without a graph (F69 b)."""
+
+    def __init__(self, dialect: GraphDialect) -> None:
+        self.dialect = dialect
+        self._container, self.user, self.password = _graph_container(dialect)
+        self._uri: str | None = None
+        self._tried = False
+
+    @property
+    def uri(self) -> str:
+        if self._uri is None:
+            if self._tried:  # one wait for a database that does not start, not one for each test
+                raise RuntimeError(
+                    f"the {self.dialect.value} container did not start, as the first test that asked says"
+                )
+            self._tried = True
+            self._container.start()
+            self._uri = f"bolt://{_host(self._container)}:{self._container.get_exposed_port(7687)}"
+        return self._uri
+
+    def stop(self) -> None:
+        self._container.stop()
+
+
+@pytest.fixture(scope="session", params=_targets())
+def graph_target(request: pytest.FixtureRequest) -> Iterator[GraphTarget]:
+    target = GraphTarget(GraphDialect.NEO4J if request.param == "neo4j" else GraphDialect.MEMGRAPH)
+    try:
+        yield target
+    finally:
+        target.stop()
 
 
 #: Where the graph would be for a test whose server keeps nothing in one: a port nothing listens on, so that any
