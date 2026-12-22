@@ -777,7 +777,8 @@ som inte är en queryable, något utöver Basic CQL2, eller ett filter över 409
 tecken, 200 termer eller 16 nivåer ger 400; servern gör om filtret till bara
 parametrar, aldrig till SQL-text.
 
-Varje samling har också vektorplattor, OGC API - Tiles i WebMercatorQuad:
+Varje samling har också vektorplattor, OGC API - Tiles i WebMercatorQuad, som
+dess länk `http://www.opengis.net/def/rel/ogc/1.0/tilesets-vector` leder till:
 `…/collections/{collection}/tiles/WebMercatorQuad` är plattsetets metadata, med
 TileJSON:s `minzoom`, `maxzoom`, `bounds` och `vector_layers`, och
 `…/WebMercatorQuad/{tileMatrix}/{tileRow}/{tileCol}` en platta som MVT (nivå

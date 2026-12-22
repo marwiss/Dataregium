@@ -34,6 +34,9 @@ def test_a_layer_has_a_tileset_with_its_metadata(geodata: tuple[TestClient, Worl
     headers = login_as(client, world, "viewer").headers
     base = f"/geo/1.0/projects/{world.project_id}"
     cid = f"{document_id}.{LAYER}"
+    collection = client.get(f"{base}/collections/{cid}", headers=headers).json()
+    (found,) = [link for link in collection["links"] if link["rel"].endswith("/tilesets-vector")]
+    assert found["href"].endswith(f"/collections/{cid}/tiles"), "the collection leads to its tilesets (SA-295)"
     (listed,) = client.get(f"{base}/collections/{cid}/tiles", headers=headers).json()["tilesets"]
     assert listed["tileMatrixSetURI"] == tiles.WEB_MERCATOR_QUAD and listed["dataType"] == "vector"
     answer = client.get(f"{base}/collections/{cid}/tiles/WebMercatorQuad", headers=headers)

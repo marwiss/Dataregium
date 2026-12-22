@@ -9,6 +9,8 @@ are in the commit history.
 
 ## Unreleased
 
+- A geodata collection links its vector tilesets with the relation `tilesets-vector` of OGC API - Tiles, so that a
+  client finds them from the collection.
 - ifc-model-ops 1.47.0 (was 1.43.1), catalogue 1.40.0, with seven new operations in the trial, `/model-ops/1.0`
   and the MCP endpoint: `remove_properties`, `set_quantities` (quantities of a method of measurement of one's own),
   `compute_quantities` (the base quantities measured on the geometry with IfcOpenShell's ifc5d), `create_site`,

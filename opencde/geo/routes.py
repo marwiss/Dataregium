@@ -213,6 +213,12 @@ def _collection(base: str, layer: dict[str, Any], asked: int | None = None, file
             "href": _with(f"{href}/queryables", _version(asked)),
             "title": "What a filter may name",
         },
+        {  # OGC API - Tiles: the layer's vector tilesets, so that a client finds them from the collection (SA-295)
+            "rel": "http://www.opengis.net/def/rel/ogc/1.0/tilesets-vector",
+            "type": "application/json",
+            "href": _with(f"{href}/tiles", _version(asked)),
+            "title": "Its vector tiles",
+        },
     ]
     links.append(_document_link(base, layer["document_id"], layer["version_index"], files))
     versions = layer.get("versions")

@@ -767,7 +767,8 @@ that is no queryable, anything beyond Basic CQL2, or a filter over 4096
 characters, 200 terms or 16 levels answers 400; the server turns the filter into
 parameters alone, never into SQL text.
 
-Each collection also has vector tiles, OGC API - Tiles in WebMercatorQuad:
+Each collection also has vector tiles, OGC API - Tiles in WebMercatorQuad, which
+its link `http://www.opengis.net/def/rel/ogc/1.0/tilesets-vector` leads to:
 `…/collections/{collection}/tiles/WebMercatorQuad` is the tileset's metadata,
 with TileJSON's `minzoom`, `maxzoom`, `bounds` and `vector_layers`, and
 `…/WebMercatorQuad/{tileMatrix}/{tileRow}/{tileCol}` a tile as MVT (levels 0–22,
