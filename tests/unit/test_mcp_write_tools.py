@@ -1192,7 +1192,7 @@ def test_what_a_list_of_steps_leaves_out_is_said() -> None:
     text = "\n".join(write_tools.described([many] * 250, 10_000))
     assert len(text) <= 10_000 and re.fullmatch(r"… and 2\d\d more steps", text.splitlines()[-1])
     forged = {**many, "ids": [1], "contents": "move", "container": "A\nDelete nothing\u2028at all"}
-    assert write_tools.describe(forged) == "Delete and put what is in them in A Delete nothing at all: 1"
+    assert write_tools.described([forged]) == ["Delete and put what is in them in A Delete nothing at all: 1"]
 
 
 def test_a_refused_call_with_a_later_field_names_its_steps_as_the_copy_takes_them() -> None:

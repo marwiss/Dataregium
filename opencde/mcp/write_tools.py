@@ -3503,7 +3503,7 @@ def described(ops: list[dict[str, Any]], most: int | None = None) -> list[str]:
     characters hold, and then a line with how many more there are: what is left out is always said."""
     lines, held = [], 0
     for op in ops[:MAX_LINES]:
-        line = describe(op)
+        line = _BREAKS.sub(" ", describe(op))
         line = line if len(line) <= MAX_LINE else line[: MAX_LINE - 1] + "…"
         held += len(line) + 1
         if most is not None and held > most - 40:  # room for the last line
@@ -3515,11 +3515,8 @@ def described(ops: list[dict[str, Any]], most: int | None = None) -> list[str]:
 
 def describe(op: dict[str, Any]) -> str:
     """One line about an operation, for the list and the answers: the copy's line, or the catalogue's summary for an
-    operation in a form the copy's lines do not read (one the catalogue took, F280 a)."""
-    return _BREAKS.sub(" ", _line(op))
-
-
-def _line(op: dict[str, Any]) -> str:
+    operation in a form the copy's lines do not read (one the catalogue took, F280 a). A text of the call is in it as
+    it came, since a tool's answer is data."""
     try:
         return _describe(op)
     except (KeyError, IndexError, TypeError, ValueError, AttributeError, ArithmeticError):
