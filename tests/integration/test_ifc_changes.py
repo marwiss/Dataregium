@@ -46,6 +46,7 @@ def test_the_schema_is_public_and_the_snippet_is_held_to_it(client: TestClient, 
         "ops": ["set", "add", "remove", "delete"],
         "ops_form": OPS_FORM,
         "ops_tools": list(OPS_TOOLS),
+        "made_by": ["hand", "code", "ai"],
         "unreachable_url": None,
     }, "the server proposes no removal without the IFC-DB module"
 

@@ -7,11 +7,19 @@ the module was apart, as agreed with Dataspatium.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, get_args
 
 from opencde.accounts.templates import TEMPLATES
 from opencde.documents import requirements
-from opencde.documents.changes import FILE_SNIPPET_TYPE, MAX_CHANGES, OPS_FORM, OPS_TOOLS, SCHEMA_PATH, SNIPPET_TYPE
+from opencde.documents.changes import (
+    FILE_SNIPPET_TYPE,
+    MAX_CHANGES,
+    OPS_FORM,
+    OPS_TOOLS,
+    SCHEMA_PATH,
+    SNIPPET_TYPE,
+    Maker,
+)
 from opencde.documents.containers import PRESETS as CONTAINER_PRESETS
 from opencde.documents.patch import MAX_PATCH_LINES, PATCH_FORM, PATCH_SCHEMA_PATH, PATCH_SNIPPET_TYPE
 from opencde.foundation.routes import BCF_OLDER_VERSION, BCF_VERSION, DOCUMENTS_VERSION, FOUNDATION_VERSION
@@ -273,6 +281,7 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                     "ops": ["set", "add", "remove", "delete"],
                     "ops_form": OPS_FORM,
                     "ops_tools": list(OPS_TOOLS),
+                    "made_by": list(get_args(Maker)),
                     "unreachable_url": "/documents/1.0/projects/{project_id}/ifc-unreachable"
                     if settings.ifcgraph_enabled
                     else None,

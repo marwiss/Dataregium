@@ -164,8 +164,13 @@ async def snippet_put(
         with contextlib.suppress(ValueError, OSError):  # held open (Windows): it stays, as the cleanup does
             storage.delete(before)
     if ifcgraph is not None and kind == SNIPPET_TYPE:
+        makers = change_set.get("made_by")
         await ifcgraph.schedule_proposal(
-            project_id=topic.project_id, topic_guid=topic.guid, snippet_key=key, author=topic.username
+            project_id=topic.project_id,
+            topic_guid=topic.guid,
+            snippet_key=key,
+            author=topic.username,
+            fields={"provenance": json.dumps({"made_by": makers}, separators=(",", ":"))} if makers else None,
         )
     if ifcgraph is not None and kind == FILE_SNIPPET_TYPE:
         provenance = {

@@ -188,6 +188,9 @@ class Op(BaseModel):
 
 Key = Annotated[str, StringConstraints(max_length=1_200, pattern=KEY)]
 
+#: Who made a step, as the client says it: a person's hand, code a person ran, or an AI.
+Maker = Literal["hand", "code", "ai"]
+
 
 class IfcChangeSet(_Strict):
     """A proposed change to an IFC model: its base, its provenance and its changes (ADR 0021), and where an app's
@@ -221,6 +224,14 @@ class IfcChangeSet(_Strict):
         description="The write tools' operations, applied in order to the base with Dataspatium's own code before "
         "the changes.",
     )
+    made_by: list[Maker] | None = Field(
+        None,
+        min_length=1,
+        max_length=MAX_OPS,
+        description="Who made each of `ops`, in their order and as many: a person's `hand`, `code` a person ran, or an "
+        "`ai`. The proposal's answer gives it to the one who reviews. It is the client's word, which the server "
+        "cannot check: it neither reaches the operations nor bears on the trial or the approval.",
+    )
     changeset_id: str | None = Field(
         None,
         min_length=1,
@@ -249,6 +260,8 @@ class IfcChangeSet(_Strict):
             problem = ops_problem([op.model_dump() for op in self.ops])
             if problem:
                 raise _at("ops", problem)
+        if self.made_by is not None and len(self.made_by) != len(self.ops or []):
+            raise _at("made_by", "made_by names one maker for each of ops, in their order")
         return self
 
 

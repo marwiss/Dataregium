@@ -157,6 +157,19 @@ def test_an_unknown_tool_or_another_form_is_refused_without_the_data() -> None:
     assert problems(too_many) == [f"ops: List should have at most {MAX_OPS} items after validation, not {MAX_OPS + 1}"]
 
 
+def test_a_change_set_says_who_made_each_operation() -> None:
+    """``made_by`` beside the operations, one for each: the client's word on whether a hand, code or an AI made it."""
+    makers = ["hand", "code", *["ai"] * (len(OPS) - 2)]
+    assert problems(change_set(ops_form=OPS_FORM, ops=OPS, changes=[], made_by=makers)) == []
+    for wrong in (makers[:-1], [*makers, "ai"]):
+        assert problems_at(change_set(ops_form=OPS_FORM, ops=OPS, changes=[], made_by=wrong)) == [
+            ("made_by", "change set: Value error, made_by names one maker for each of ops, in their order")
+        ]
+    assert [field for field, _problem in problems_at(change_set(made_by=["ai"]))] == ["made_by"], "no operations"
+    ((field, problem),) = problems_at(change_set(ops_form=OPS_FORM, ops=OPS, made_by=["robot", *makers[1:]]))
+    assert field == "made_by" and "robot" not in problem
+
+
 def test_each_problem_names_its_field_beside_the_words() -> None:
     """F290 a: the field of the change set a problem is about, for the 400's ``field``; the words stay as they were."""
     unknown = change_set(ops_form=OPS_FORM, ops=[*OPS, {"tool": "drop_database", "ids": [1]}], changes=[])

@@ -374,9 +374,15 @@ def test_a_change_set_with_operations_builds_a_wall_that_the_approval_keeps(
 
     door = {"tool": "create_opening", "wall_id": "new-1", "offset": 1, "width": 0.9, "height": 2.1, "fill": "door"}
     fire = {"tool": "set_properties", "ids": ["new-1"], "pset": "Pset_WallCommon", "properties": {"FireRating": "EI60"}}
-    put = client.put(snippet, content=with_ops(document_id, 1, [NEW_WALL, door, fire]), headers=editor.headers)
+    makers = ["hand", "ai", "code"]
+    short = with_ops(document_id, 1, [NEW_WALL, door, fire], made_by=makers[:2])
+    unequal = client.put(snippet, content=short, headers=editor.headers)
+    assert (unequal.status_code, unequal.json()["field"]) == (400, "made_by"), "one maker for each operation"
+    whole = with_ops(document_id, 1, [NEW_WALL, door, fire], made_by=makers)
+    put = client.put(snippet, content=whole, headers=editor.headers)
     assert put.status_code == 200, put.text
     report = tried(client, editor, proposal)
+    assert report["made_by"] == makers, "the one who reviews sees who made each operation"
     assert report["state"] == "clean", report
     assert report["change_count"] == 3 and report["applied"] == 3
     assert report["notes"] == [
@@ -395,7 +401,7 @@ def test_a_change_set_with_operations_builds_a_wall_that_the_approval_keeps(
     assert model.by_guid(report["created"]["new-2"]).is_a("IfcDoor")
     assert len(model.by_type("IfcWall")) == 4
     after = client.get(proposal, headers=editor.headers).json()
-    assert after["state"] == "approved" and after["created"] == report["created"]
+    assert after["state"] == "approved" and after["created"] == report["created"] and after["made_by"] == makers
     (viewpoint,) = client.get(f"{topics}/{topic['guid']}/viewpoints", headers=editor.headers).json()
     selection = client.get(
         f"{topics}/{topic['guid']}/viewpoints/{viewpoint['guid']}/selection", headers=editor.headers

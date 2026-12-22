@@ -230,6 +230,8 @@ def test_an_earlier_version_is_read_by_its_number_and_the_versions_link_both_way
     body = first.json()
     rels = {link["rel"]: link["href"] for link in body["links"]}
     assert body["version_index"] == 1 and "predecessor-version" not in rels
+    tiles = rels["http://www.opengis.net/def/rel/ogc/1.0/tilesets-vector"]
+    assert tiles.endswith(f"{cid}/tiles?version=1"), "an earlier version leads to its own tiles"
     assert rels["successor-version"].endswith(cid) and rels["latest-version"].endswith(cid)
     assert body["extent"]["spatial"]["bbox"][0][3] < latest["extent"]["spatial"]["bbox"][0][3], "its own extent"
     assert body["versions"][1]["links"][0]["href"].endswith("/versions/1")

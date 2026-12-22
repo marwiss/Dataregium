@@ -49,6 +49,7 @@ from opencde.bcf.schemas import CommentPOST, Component, Components, TopicPUT, Vi
 from opencde.bcf.topic_access import TopicContext, TopicCtx, TopicsDep
 from opencde.deps import ProjectsDep, SettingsDep, StorageDep, UsersDep
 from opencde.documents import three_way
+from opencde.documents.changes import Maker
 from opencde.documents.links import api_base
 from opencde.documents.routes_clash import camera_looking_at
 from opencde.documents.schemas import DocumentMetadataEntry, DocumentVersion
@@ -136,6 +137,11 @@ class IfcProposalReport(BaseModel):
         description="For a change set with `ops`: the GlobalId of each element the operations created, by its ref "
         "(`new-1`, `new-2` …).",
     )
+    made_by: list[Maker] | None = Field(
+        None,
+        description="For a change set with `ops` whose client said it: who made each operation, in their order, a "
+        "person's `hand`, `code` or an `ai`. The client's word, which the server has not checked.",
+    )
     notes: list[str] | None = Field(
         None,
         description="For a change set with `ops`: what an operation could not do in the file's schema, such as the "
@@ -169,6 +175,13 @@ class IfcProposalReport(BaseModel):
     )
 
 
+def _makers(node: dict[str, Any]) -> list[Maker] | None:
+    """Who made each operation, as the change set said and the trial keeps beside it; None where it did not say."""
+    if node.get("kind") == KIND_FILE or not node.get("provenance"):
+        return None
+    return json.loads(node["provenance"]).get("made_by")
+
+
 def proposal_report(node: dict[str, Any]) -> IfcProposalReport:
     """The trial as ``GET …/ifc-proposal`` gives it, from the service's node; the MCP endpoint's too."""
     base = None
@@ -190,6 +203,7 @@ def proposal_report(node: dict[str, Any]) -> IfcProposalReport:
         checks=[IfcValidationCheck.model_validate(check) for check in node["checks"]],
         issues=[IfcProposalIssue.model_validate(issue) for issue in node["issues"]],
         created=node.get("created"),
+        made_by=_makers(node),
         notes=node.get("notes"),
         error=node.get("error"),
         approved_by=node.get("approved_by"),

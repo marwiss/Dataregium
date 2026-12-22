@@ -672,6 +672,12 @@ operations do to existing instances, as the app found it, for the merge, and a c
 counts as applied. The capabilities document announces the form as `ifc_changes.ops_form` and the tools as
 `ifc_changes.ops_tools`.
 
+`made_by` (optional, with `ifc_changes.made_by` in the capabilities) says beside the operations who made each of them,
+in their order and as many: `hand` (a person), `code` (code a person ran) or `ai`. Otherwise the change set is refused
+with 400 and `field` `made_by`. `GET …/ifc-proposal` gives the list back, so that the one who reviews sees which steps
+an AI made. It is the client's word, which the server cannot check: it never reaches the operations, and bears on
+neither the trial nor the approval.
+
 ```json
 {
   "schema": "https://cde.example/documents/1.0/ifc-changes/schema",
@@ -682,6 +688,7 @@ counts as applied. The capabilities document announces the form as `ifc_changes.
     {"tool": "create_wall", "storey": "Level 1", "start": [0, 0], "end": [6, 0], "thickness": 0.2, "height": 3},
     {"tool": "create_opening", "wall_id": "new-1", "offset": 1, "width": 0.9, "height": 2.1, "fill": "door"}
   ],
+  "made_by": ["hand", "ai"],
   "changes": []
 }
 ```

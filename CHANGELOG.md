@@ -9,6 +9,9 @@ are in the commit history.
 
 ## Unreleased
 
+- A change set says who made each of its operations with `made_by`, a list of `hand`, `code` or `ai` as long as `ops`,
+  and `GET …/ifc-proposal` gives it to the one who reviews. It is the client's word: neither the trial nor the
+  approval depends on it. The capabilities list the values as `ifc_changes.made_by`.
 - Every member of a project reads its teams at `GET /documents/1.0/projects/{project_id}/teams`, by `team_id`, `name`
   and `mine` (whether one is in the team), but not who is in them, so that the one who makes a container or an
   information model names its team. The containers' capabilities list it as the part `teams` with `teams_url`.

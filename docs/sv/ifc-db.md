@@ -693,6 +693,12 @@ befintliga instanser, så som appen fann det, för sammanfogningen, och en ändr
 som tillämpad. Kapabilitetsdokumentet annonserar formen som `ifc_changes.ops_form` och verktygen som
 `ifc_changes.ops_tools`.
 
+`made_by` (valfritt, med `ifc_changes.made_by` i kapabiliteterna) anger bredvid operationerna vem som gjort var och en,
+i deras ordning och lika många: `hand` (en person), `code` (kod som en person kört) eller `ai`. Annars vägras
+ändringssetet med 400 och `field` `made_by`. `GET …/ifc-proposal` ger listan tillbaka, så att den som granskar ser vilka
+steg en AI gjort. Det är klientens uppgift, som servern inte kan kontrollera: den når aldrig operationerna och
+påverkar varken prövningen eller godkännandet.
+
 ```json
 {
   "schema": "https://cde.example/documents/1.0/ifc-changes/schema",
@@ -703,6 +709,7 @@ som tillämpad. Kapabilitetsdokumentet annonserar formen som `ifc_changes.ops_fo
     {"tool": "create_wall", "storey": "Level 1", "start": [0, 0], "end": [6, 0], "thickness": 0.2, "height": 3},
     {"tool": "create_opening", "wall_id": "new-1", "offset": 1, "width": 0.9, "height": 2.1, "fill": "door"}
   ],
+  "made_by": ["hand", "ai"],
   "changes": []
 }
 ```
