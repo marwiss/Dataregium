@@ -9,6 +9,9 @@ are in the commit history.
 
 ## Unreleased
 
+- **Changed:** while someone else holds a container's lock, a revert, the approval of a change proposal and a new
+  version as a STEP patch are 423 `locked`, as the other writes to the container are. An upload through the Documents
+  API 1.0 is not held by the lock.
 - `GET /documents/1.0/documents/{id}/commits/{commit}/file` gives a document's file as it was at a commit its history
   lists, announced as `git.file_url`.
 - A browser client on another origin reaches `/model-ops/1.0` as it reaches the rest of the API, and `/mcp` when

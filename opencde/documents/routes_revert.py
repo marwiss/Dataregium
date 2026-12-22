@@ -21,6 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from opencde.auth.dependencies import DocumentsPrincipal
 from opencde.deps import ProjectsDep, SettingsDep, StorageDep, UsersDep
 from opencde.documents.links import api_base
+from opencde.documents.locks import not_locked
 from opencde.documents.routes_api import _may_upload, _project
 from opencde.documents.schemas import DocumentMetadataEntry, DocumentVersion
 from opencde.documents.step import protect_stored, stored_history
@@ -83,7 +84,7 @@ async def revert(
     """The new version carries `reverted_from_version_index` in its metadata, and for IFC in STEP the document's
     `ifc_max_step_id`, which never drops. For whoever may add the document's versions (its container's team or a
     manager, 403 otherwise); 404 for a document or version the caller cannot see; 412 when `base_version_index` is no
-    longer the latest; 422 `validation_error` on `version_index` for the latest version itself."""
+    longer the latest; 423 while someone else holds the container's lock; 422 `validation_error` on `version_index` for the latest version itself."""
     record = await reverted(
         user_id=principal.user_id,
         username=principal.username,
@@ -124,6 +125,7 @@ async def reverted(
     await _may_upload(users, user_id, latest.project_id)
     if not await documents.may_change(user_id=user_id, document_id=latest.document_id):
         raise HTTPException(403, "Only the container's team or a manager adds its versions")
+    await not_locked(documents, user_id, latest.document_id)
     if latest.version_index != base_version_index:
         raise ApiError(
             412,

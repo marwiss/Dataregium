@@ -188,6 +188,7 @@
   "docs.revert.title": "Gå tillbaka till en version",
   "docs.revert.conflict": "En nyare version har kommit sedan sidan öppnades. Öppna sidan igen och försök på nytt.",
   "docs.revert.failed": "Det gick inte att gå tillbaka till versionen.",
+  "docs.revert.locked": "Någon annan har låst dokumentet. Vänta tills låset släpps eller be en projektansvarig släppa det.",
   "docs.details.all_versions": "Alla versioner",
   "docs.details.not_found": "Det finns ingen sådan dokumentversion.",
   "docs.details.validation": "IFC-validering",

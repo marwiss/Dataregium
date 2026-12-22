@@ -32,11 +32,11 @@ from opencde import audit
 from opencde.accounts.roles import Role, may_upload
 from opencde.auth.dependencies import DocumentsPrincipal
 from opencde.deps import AuditLogDep, PostgresDep, SettingsDep, StorageDep, UsersDep, client_ip
-from opencde.documents import containers, requirements, revisions
+from opencde.documents import containers, locks, requirements, revisions
 from opencde.documents.containers import Template, TemplateError
 from opencde.documents.routes_api import plan_upload
 from opencde.documents.schemas import MAX_MESSAGE, MAX_NAME, UploadFileDetail, UploadFileDetails
-from opencde.errors import CODE_CONFLICT, CODE_LOCKED, CODE_UPLOAD_TOO_LARGE, CODE_VALIDATION, ApiError
+from opencde.errors import CODE_CONFLICT, CODE_UPLOAD_TOO_LARGE, CODE_VALIDATION, ApiError
 from opencde.ids import is_uuid, new_id, normalize_guid
 from opencde.postgres.database import Postgres, Tx
 from opencde.repos.deps import GitDep
@@ -809,12 +809,7 @@ def _unlocked(current: dict[str, Any]) -> dict[str, Any]:
     """The container, unless someone else holds its lock: 423 with ``field: "lock"``, who holds it and until when."""
     lock = current["lock"]
     if lock is not None and not lock["mine"]:
-        raise ApiError(
-            423,
-            "Someone else holds the container's lock",
-            code=CODE_LOCKED,
-            details={"field": "lock", "held_by": lock["held_by"], "until": lock["until"]},
-        )
+        raise locks.refused(lock["held_by"], lock["until"])
     return current
 
 

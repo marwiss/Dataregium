@@ -594,10 +594,12 @@ project with teams, a new document is its uploader's team's work in progress unt
 With `lock` in `parts`, a container carries `lock`: `null`, or `{held_by, since, until, note, mine}` while someone
 holds it, and `actions` has `lock` for whoever may write and `unlock` for the holder and the managers. While someone
 else holds it, every write to the container through this extension (`PATCH`, `…/versions`, `…/transitions`,
-`…/requirements` and taking the lock) is 423 `locked` with `field: "lock"`, `held_by` and `until`, before `If-Match`
+`…/requirements` and taking the lock), and a revert, an approval of a change proposal or a new version as a STEP
+patch of the same document, is 423 `locked` with `field: "lock"`, `held_by` and `until`, before `If-Match`
 is looked at, and the caller's `actions` holds no write; this holds for the managers too, who release the lock first.
 The journal has `locked` (the note in `reason`) and `unlocked` (`outcome` `released` or `overridden`); renewing it is
 not journalled. A lock binds nobody once `until` has passed. The Documents API 1.0 does not look at the lock.
+Every document of a project is a container, also one without a team or a revision, so this is how any document is locked.
 
 With `information_models` in `parts`, the containers make up information models (K16): a model is the project's,
 with a name, a description and a responsible team, and any container can be in several models, whatever its files

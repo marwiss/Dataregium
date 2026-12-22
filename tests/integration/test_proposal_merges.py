@@ -77,6 +77,11 @@ def test_a_trial_is_a_branch_and_its_approval_merges_it(merging: tuple[TestClien
     path = f"documents/{first['document_id']}/model.ifc"
     assert "'Renamed'" in _git(settings, world.project_id, "cat-file", "blob", f"{branch}:{path}")
 
+    lock = f"/documents/1.0/projects/{world.project_id}/containers/{first['document_id']}/lock"
+    assert client.put(lock, json={}, headers=editor.headers).status_code == 200
+    held = client.post(proposal + "/approve", headers=manager.headers)
+    assert held.status_code == 423 and held.json()["held_by"] == "editor", held.text
+    assert client.delete(lock, headers=manager.headers).status_code == 200, "a manager releases anyone's"
     approved = client.post(proposal + "/approve", headers=manager.headers)
     assert approved.status_code == 201, approved.text
     commit = _metadata(client, editor, approved.json())["git_commit"][0]

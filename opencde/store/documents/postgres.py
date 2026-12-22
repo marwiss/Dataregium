@@ -188,6 +188,11 @@ SELECT container_insider(d.team_id, m.role, m.user_id) AS inside
 FROM documents d JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
 WHERE d.document_id = $2
 """
+LOCK_OF_ANOTHER = """
+SELECT k.username, k.expires_at
+FROM container_locks k JOIN memberships m ON m.project_id = k.project_id AND m.user_id = $1
+WHERE k.document_id = $2 AND k.user_id <> $1 AND k.expires_at > $3
+"""
 DOCUMENT_PROJECT = "SELECT project_id FROM documents WHERE document_id = $1"
 DOCUMENT_LATEST = "SELECT latest_index AS index FROM documents WHERE project_id = $1 AND document_id = $2"
 #: The project's lock while its main moves (ADR 0030): a transaction-scoped advisory lock on a number from its id.
@@ -466,6 +471,10 @@ class PostgresDocumentRepository:
         """Whether the user adds versions to the document: inside its container's team, or a manager (K14)."""
         row = await self.postgres.one(MAY_CHANGE, user_id, document_id)
         return bool(row and row["inside"])
+
+    async def lock_of_another(self, *, user_id: str, document_id: str) -> dict[str, Any] | None:
+        """The lock someone else holds on the document's container now (F257 a), or None."""
+        return await self.postgres.one(LOCK_OF_ANOTHER, user_id, document_id, now_iso())
 
     async def change_set(self, *, user_id: str, document_id: str, version_index: int) -> dict[str, Any] | None:
         """The change set a version was approved from (ADR 0021), unpacked; None when it has none."""

@@ -450,6 +450,10 @@ class DocumentRepository:
         """Whether the user is inside the document's container; the graph keeps no containers (F232 a)."""
         return True
 
+    async def lock_of_another(self, *, user_id: str, document_id: str) -> dict[str, Any] | None:
+        """The lock someone else holds on the document's container; the graph keeps no containers (F232 a)."""
+        return None
+
     async def change_set(self, *, user_id: str, document_id: str, version_index: int) -> dict[str, Any] | None:
         """The change set a version was approved from (ADR 0021), unpacked; None when it has none."""
         row = await self.graph.one(

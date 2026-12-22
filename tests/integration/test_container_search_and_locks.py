@@ -16,6 +16,10 @@ from opencde.postgres.cleanup import delete_expired
 from opencde.settings import Settings
 from tests.integration.conftest_accounts import World, build_world, login_as
 from tests.integration.test_containers import _template, _uploaded
+from tests.integration.test_documents_api import completion_status
+from tests.integration.test_version_patch import BASE as PATCHED
+from tests.integration.test_version_patch import RESULT, first_version, new_version_session, patch_body, send
+from tests.integration.test_web_signin import web_sign_in
 
 pytestmark = pytest.mark.integration
 
@@ -133,6 +137,11 @@ def test_a_lock_keeps_the_others_out_until_released_overridden_or_expired(made: 
             "lock",
             "editor",
         )
+    back = f"{BASE}/documents/{did}/revert"
+    earlier = {"version_index": 1, "base_version_index": 1}
+    refused = client.post(back, json=earlier, headers=manager.headers)
+    assert refused.status_code == 423 and refused.json()["held_by"] == "editor", refused.text
+    assert client.post(back, json=earlier, headers=editor.headers).status_code == 422, "the holder is not kept out"
     assert client.delete(lock, headers=viewer).status_code == 403
 
     # The holder writes, renews it and releases it.
@@ -169,3 +178,20 @@ def test_a_lock_keeps_the_others_out_until_released_overridden_or_expired(made: 
     assert client.patch(url, json={"title": "Plan B"}, headers={**manager.headers, "If-Match": etag}).status_code == 200
     assert client.portal.call(delete_expired, postgres) >= 1  # type: ignore[union-attr]
     assert client.portal.call(postgres.run, "SELECT 1 FROM container_locks") == []  # type: ignore[union-attr]
+
+
+@pytest.mark.parametrize("store_kind", ["postgres"], indirect=True)
+def test_a_lock_keeps_a_step_patch_out(made: tuple[TestClient, World]) -> None:
+    client, world = made
+    manager, editor = login_as(client, world, "manager"), login_as(client, world, "editor")
+    web_sign_in(client, world, "editor")
+    did = first_version(client, editor, world)["document_id"]
+    lock = f"{BASE}/projects/{world.project_id}/containers/{did}/lock"
+    file = {"file_name": "a.ifc", "session_file_id": "f", "document_id": did}
+    url = new_version_session(client, editor, world, file)
+    assert client.put(lock, json={}, headers=manager.headers).status_code == 200, "a document uploaded as usual"
+    refused = send(client, editor, url, patch_body(did, PATCHED, RESULT))
+    assert refused.status_code == 423 and refused.json()["held_by"] == "manager", refused.text
+    assert client.delete(lock, headers=manager.headers).status_code == 200
+    taken = send(client, editor, url, patch_body(did, PATCHED, RESULT))
+    assert completion_status(taken) == 200, taken.text

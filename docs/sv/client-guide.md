@@ -605,10 +605,12 @@ pågående arbete tills det delas.
 Med `lock` i `parts` bär en container `lock`: `null`, eller `{held_by, since, until, note, mine}` medan någon har det,
 och `actions` har `lock` för den som får skriva och `unlock` för innehavaren och de projektansvariga. Medan någon annan
 har låset är varje skrivning till containern genom det här tillägget (`PATCH`, `…/versions`, `…/transitions`,
-`…/requirements` och att ta låset) 423 `locked` med `field: "lock"`, `held_by` och `until`, innan `If-Match` prövas,
+`…/requirements` och att ta låset), och en återställning, ett godkännande av ett ändringsförslag eller en ny version
+som STEP-patch av samma dokument, 423 `locked` med `field: "lock"`, `held_by` och `until`, innan `If-Match` prövas,
 och anroparens `actions` har ingen skrivning; det gäller också de projektansvariga, som släpper låset först. Journalen
 har `locked` (anteckningen i `reason`) och `unlocked` (`outcome` `released` eller `overridden`); en förnyelse
 journalförs inte. Ett lås binder ingen när `until` har passerats. Documents API 1.0 tittar inte på låset.
+Varje dokument i ett projekt är en container, också ett utan team eller revision, så ett vanligt dokument låses på samma sätt.
 
 Med `information_models` i `parts` bygger containrarna informationsmodeller (K16): en modell är projektets, med namn,
 beskrivning och ansvarigt team, och en container kan ingå i flera modeller, vilka filer den än har (IFC-modeller,

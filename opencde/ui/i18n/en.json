@@ -188,6 +188,7 @@
   "docs.revert.title": "Go back to a version",
   "docs.revert.conflict": "A newer version has come since the page was opened. Open the page again and try once more.",
   "docs.revert.failed": "The version could not be made the latest.",
+  "docs.revert.locked": "Someone else has locked the document. Wait until the lock is released, or ask a project manager to release it.",
   "docs.details.all_versions": "All versions",
   "docs.details.not_found": "There is no such document version.",
   "docs.details.validation": "IFC validation",

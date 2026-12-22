@@ -661,7 +661,8 @@ async def document_revert(
             git=git,
         )
     except HTTPException as exc:
-        key = "docs.revert.conflict" if exc.status_code == 412 else "docs.revert.failed"
+        said = {412: "docs.revert.conflict", 423: "docs.revert.locked"}
+        key = said.get(exc.status_code, "docs.revert.failed")
         return _message(
             request, web_user, tr(request, "docs.revert.title"), tr(request, key), status_code=exc.status_code
         )

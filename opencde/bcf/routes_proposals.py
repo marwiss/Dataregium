@@ -51,6 +51,7 @@ from opencde.deps import ProjectsDep, SettingsDep, StorageDep, UsersDep
 from opencde.documents import three_way
 from opencde.documents.changes import Maker
 from opencde.documents.links import api_base
+from opencde.documents.locks import not_locked
 from opencde.documents.routes_clash import camera_looking_at
 from opencde.documents.schemas import DocumentMetadataEntry, DocumentVersion
 from opencde.documents.step import MAX_LISTED, is_step, protect_stored, stored_history
@@ -361,7 +362,7 @@ async def proposal_approve(
     merged file is tried against the latest's findings and becomes the version, with `merged_with_version_index` and
     the ids the merge moved in `ifc_renumbered`. 412 `version_conflict` with `conflicts`, `conflict_details` and `merge`
     when the two collide, or with `["*"]` when the files cannot be merged or the server does not merge; 409 when the
-    trial is not clean, was approved already, or has a new finding once merged. 403 for other roles."""
+    trial is not clean, was approved already, or has a new finding once merged. 403 for other roles; 423 while someone else holds the container's lock."""
     if ifcgraph is None:
         raise HTTPException(404, "Change sets are not tried on this server: the BIM functions are off")
     node = await ifcgraph.proposal(user_id=topic.user_id, project_id=topic.project_id, topic_guid=topic.guid)
@@ -378,6 +379,7 @@ async def proposal_approve(
         raise HTTPException(404, "The base document is gone")
     if not await documents.may_change(user_id=topic.user_id, document_id=document_id):
         raise HTTPException(403, "Only the container's team and the project's managers add its versions")
+    await not_locked(documents, topic.user_id, document_id)
     based = latest
     if latest.version_index != base_index:
         found = await documents.version(user_id=topic.user_id, document_id=document_id, version_index=base_index)

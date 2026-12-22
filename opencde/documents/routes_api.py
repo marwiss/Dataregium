@@ -39,6 +39,7 @@ from opencde.deps import AuditLogDep, ClientsDep, ProjectsDep, SettingsDep, Stor
 from opencde.documents import dangling, patching, three_way
 from opencde.documents.assembly import AssemblyError, assemble
 from opencde.documents.links import api_base, part_ranges, precheck_url, publication_url, validation_report_url
+from opencde.documents.locks import not_locked
 from opencde.documents.schemas import MAX_ID as MAX_SESSION_FILE_ID
 from opencde.documents.schemas import (
     DocumentDiscoverySessionInitialization,
@@ -841,7 +842,8 @@ async def upload_patch(
     to that version's bytes and completes the file as an upload built on that version: the answer is the completion's.
 
     409 `base_changed`, 422 `invalid_patch` with `field`, 422 `patch_mismatch` and 413 leave the file as it was: the
-    client then asks for the instructions and uploads the whole file in the same session.
+    client then asks for the instructions and uploads the whole file in the same session. 423 `locked` while someone
+    else holds the container's lock.
     """
     session = await _own_upload_session(sessions, session_id, principal)
     if session.state == STATE_NEW:
@@ -866,6 +868,7 @@ async def upload_patch(
         raise HTTPException(400, "Only a new version of an IFC document in STEP goes as a patch")
     project_id = session.project_id or item.get("project_id")
     await _may_upload(users, principal.user_id, project_id)
+    await not_locked(documents, principal.user_id, str(item["document_id"]))
     received = make_key("parts", new_id())
     result = make_key("parts", new_id())
     try:
