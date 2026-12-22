@@ -181,6 +181,11 @@ def test_a_400_names_the_field_and_never_its_value(settings: Settings) -> None:
     assert response.status_code == 400 and response.json()["field"] == "team_id"
     assert secret not in response.text, "never the value"
     assert made_up.status_code == 400 and "field" not in made_up.json(), "never a key the client made up"
+    with TestClient(app) as client:
+        broken = client.post(
+            "/bcf/3.0/given", content=b'{"team_id": "t",', headers={"Content-Type": "application/json"}
+        )
+    assert broken.status_code == 400 and "field" not in broken.json(), "JSON that does not parse names no field"
 
 
 def test_unhandled_errors_keep_cors_and_security_headers(settings: Settings) -> None:

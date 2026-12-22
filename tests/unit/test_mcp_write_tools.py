@@ -1145,6 +1145,42 @@ def test_a_part_names_its_whole_as_the_app_takes_it() -> None:
         write_tools.build(cs, "create_element", {**railing, "part_of": "new-2"})
 
 
+def test_a_refused_call_with_a_later_field_names_its_steps_as_the_copy_takes_them() -> None:
+    """Where the copy refuses a call for another reason first and the catalogue would take it, because it gives a field
+    added since the copy, the steps it names are checked as the copy checks them: the core sees no change set's
+    steps. Each is refused with the copy's first words."""
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+
+    def step(name: str, arguments: dict[str, Any]) -> None:
+        built = write_tools.build(cs, name, arguments)
+        write_tools.give_refs(cs, built)
+        cs["ops"].append(built)
+
+    step("create_wall", {"storey": "Plan 1", "start": [0, 0], "end": [10, 0], "thickness": 0.2, "height": 3})
+    step("define_type", {"kind": "wall", "name": "YV1", "layers": [{"material": "Concrete", "thickness": 0.2}]})
+    shape = {"profile": "rectangle", "x": 0.3, "y": 0.3, "radius": None, "outline": None, "depth": 3, "along": None}
+    column = {"storey": "Plan 1", "ifc_class": "IfcColumn", "at": [1, 1], "shape": shape}
+    step("create_element", column)
+    railing = {"storey": None, "ifc_class": "IfcRailing", "shape": None, "railing": {"path": None, "inset": 0.1}}
+    stair = {"storey": None, "ifc_class": "IfcStair", "shape": None, "at": [1, 1],
+             "stair": {"width": 1, "end": [3, 0], "rise": 3}}  # fmt: skip
+    slab = {"storey": None, "outline": [[0, 0], [4, 0], [4, 1]], "thickness": 0.2}
+    refused = [
+        ("create_element", {**column, "ifc_class": "IfcPlate", "part_of": "new-2", "railing": {"inset": 0.1}}),
+        ("create_element", {**stair, "part_of": "new-1"}),
+        ("create_element", {**railing, "part_of": "new-3", "host": "new-1"}),
+        ("create_element", {**railing, "part_of": "new-3", "type": "new-2"}),
+        ("create_element", {**railing, "part_of": "new-3", "predefined_type": "USERDEFINED"}),
+        ("create_slab", {**slab, "part_of": "new-1", "type": "new-2"}),
+    ]
+    for name, arguments in refused:
+        with pytest.raises(write_tools.WriteToolError):
+            write_tools.build(cs, name, arguments)
+    assert write_tools.build(cs, "create_element", {**stair, "part_of": None})["stair"]["end"] == [3, 0], (
+        "a stair by its end, as the catalogue takes it"
+    )
+
+
 def test_properties_of_every_kind_go_on_elements_materials_and_profiles() -> None:
     """Catalogue 1.41.0: a value may be a list, bounds, a table, a reference or a complex property, which the core
     checks against the template, and the set may go on materials and profiles by name or STEP id, beside or instead

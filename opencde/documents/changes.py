@@ -336,6 +336,8 @@ def problems_at(data: Any) -> list[tuple[str | None, str]]:
                     break
                 pieces.append(str(piece))
             field = pieces[0] if pieces else (error.get("ctx") or {}).get("field")
+            if error.get("type") == "extra_forbidden":
+                field = None  # a key the client made up is never answered as a field
             problem = f"{'.'.join(pieces) or 'change set'}: {error.get('msg', 'invalid')}"
             if problem not in [text for _field, text in found]:
                 found.append((field, problem))

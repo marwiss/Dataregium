@@ -147,8 +147,10 @@ def _first_field(exc: RequestValidationError) -> dict[str, Any] | None:
     errors = exc.errors()
     if not errors or errors[0].get("type") == "extra_forbidden":
         return None
-    location = _location(errors[0]).split(".")[0]
-    return {"field": location} if location else None
+    location = tuple(errors[0].get("loc", ()))
+    if len(location) < 2 or location[0] not in ("body", "query", "path") or not isinstance(location[1], str):
+        return None  # the body as a whole, JSON that does not parse (its offset), a header or a cookie
+    return {"field": location[1]}
 
 
 ERROR_SCHEMA = {

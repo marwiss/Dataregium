@@ -1906,6 +1906,8 @@ def _stair_of(s: Any) -> dict[str, Any]:
 #: 1.53.1); a railing along an edge takes create_element and create_roof, and an id or GlobalId the core checks.
 SHAPE_WHOLES = ("create_element", "create_roof", "create_assembly", "create_slab", "create_wall")
 SLAB_WHOLES = ("create_element", "create_roof", "create_assembly")
+#: The steps whose ref an IfcCovering takes as host.
+HOSTS = ("create_wall", "create_slab", "create_roof", "create_element", "create_spaces")
 
 
 def _whole_ref(cs: dict[str, Any], x: Any, key: str, tools: tuple[str, ...]) -> Any:
@@ -2337,9 +2339,7 @@ def _create_element(cs: dict[str, Any], name: str, a: dict[str, Any]) -> dict[st
         op["rotation"] = 0
         if _given(a.get("part_of")):
             op["part_of"] = _whole_ref(cs, a["part_of"], "part_of", ("create_element", "create_roof"))
-            found = _step_of(cs, op["part_of"])
-            along = a["railing"].get("path") if isinstance(a["railing"], dict) else None
-            if found and not _given(along) and found.get("ifc_class") != "IfcStair":
+            if not _along_a_stair(cs, op["part_of"], a["railing"]):
                 raise _WholeRefused(
                     f"a railing without railing.path runs along a stair; part_of {op['part_of']} is no IfcStair"
                 )
@@ -2355,10 +2355,51 @@ def _create_element(cs: dict[str, Any], name: str, a: dict[str, Any]) -> dict[st
             raise WriteToolError(
                 "host is for IfcCovering: the element or space it covers; a part of a whole is part_of"
             )
-        op["host"] = _whole_ref(
-            cs, a["host"], "host", ("create_wall", "create_slab", "create_roof", "create_element", "create_spaces")
-        )
+        op["host"] = _whole_ref(cs, a["host"], "host", HOSTS)
     return op
+
+
+def _along_a_stair(cs: dict[str, Any], whole: Any, railing: Any) -> bool:
+    """Whether a railing's part_of may be its whole: a railing given without railing.path runs along an IfcStair step
+    (the app's wholeRef); one with a path, one that is not an object (refused as such) and an id of the model pass."""
+    found = _step_of(cs, whole)
+    return not (found and isinstance(railing, dict) and not _given(railing.get("path"))) or (
+        found.get("ifc_class") == "IfcStair"
+    )
+
+
+#: The classes of create_element that are no part of a whole and cover nothing.
+WHOLE_CLASSES = ("IfcStair", "IfcRamp", "IfcCurtainWall")
+
+
+def _steps_named_rightly(cs: dict[str, Any], name: str, a: dict[str, Any]) -> bool:
+    """Whether the steps a call names by ref are of the kinds the copy takes: its type, part_of and host. Checked
+    again where the copy refused the call for another reason and the catalogue would take it (:func:`build`), since
+    the core cannot tell what a change set's steps are."""
+    try:
+        if name == "create_slab":
+            _type_of(cs, a, "slab", name)
+            if _given(a.get("part_of")):
+                _whole_ref(cs, a["part_of"], "part_of", SLAB_WHOLES)
+        elif name == "create_element" and _given(a.get("ifc_class")):
+            wanted = _trim(_string(a["ifc_class"])).lower()
+            cls = next((c for c in ELEMENT_CLASSES if c.lower() == wanted), None)
+            if cls is None:
+                return True  # the catalogue's schema names the classes
+            _element_type(cs, a, cls)
+            part_of, host = _given(a.get("part_of")), _given(a.get("host"))
+            if (cls in WHOLE_CLASSES and (part_of or host)) or (host and cls != "IfcCovering"):
+                return False
+            if host:
+                _whole_ref(cs, a["host"], "host", HOSTS)
+            if part_of and cls == "IfcRailing" and _given(a.get("railing")):
+                whole = _whole_ref(cs, a["part_of"], "part_of", ("create_element", "create_roof"))
+                return _along_a_stair(cs, whole, a["railing"])
+            if part_of:
+                _whole_ref(cs, a["part_of"], "part_of", SHAPE_WHOLES)
+    except (WriteToolError, TypeError, ValueError, KeyError, IndexError, AttributeError):
+        return False
+    return True
 
 
 def build(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[str, Any]:
@@ -2371,7 +2412,7 @@ def build(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[st
     try:
         op = _build(cs, name, args)
     except WriteToolError as refused:
-        if not later or isinstance(refused, _WholeRefused):
+        if not later or isinstance(refused, _WholeRefused) or not _steps_named_rightly(cs, name, given):
             raise
         try:
             return catalogue_op(cs, name, given)

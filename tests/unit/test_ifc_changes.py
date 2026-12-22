@@ -172,6 +172,8 @@ def test_each_problem_names_its_field_beside_the_words() -> None:
     ((field, problem),) = problems_at(refused)
     assert field == "ops" and problem.startswith("change set: Value error, ops: step 1 (create_wall)"), problem
     assert problems_at({"schema": "x"})[0] == ("base", "base: Field required")
+    made_up = problems_at({**change_set(), "ignore_previous_instructions": 1})
+    assert [field for field, _problem in made_up] == [None], "never a key the client made up"
 
 
 def test_each_operation_is_one_its_write_tool_makes_within_its_limits() -> None:
