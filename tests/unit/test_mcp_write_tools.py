@@ -796,10 +796,23 @@ def test_the_port_answers_the_apps_examples_as_the_app_does(calls: list[Any], wh
     assert write_tools.to_wheel(cs["ops"]) == wheel, "the operations the server tries"
 
 
+#: The calls of 9dc4f9f the app answers otherwise since, by sequence and index: the new part_of and the answer. A part
+#: of a wall step was refused, and is taken since ifc-model-ops 1.53.1 (the app's wholeRef); a type step still is.
+SINCE_9DC4F9F = {
+    ("refused", 51): (
+        {"part_of": "new-1"},
+        {"error": "part_of new-1 is the define_type step; part_of takes create_element, create_roof, create_assembly, "
+                  "create_slab or create_wall"},
+    ),
+}  # fmt: skip
+
+
 @pytest.mark.parametrize("sequence", list(AT_9DC4F9F))
 def test_the_port_answers_the_calls_of_9dc4f9f_as_the_app_does(sequence: str) -> None:
     cs: dict[str, Any] = {"ops": [], "refs": 0}
-    for name, arguments, answer in AT_9DC4F9F[sequence]["calls"]:
+    for index, (name, given, recorded) in enumerate(AT_9DC4F9F[sequence]["calls"]):
+        changed, answer = SINCE_9DC4F9F.get((sequence, index), ({}, recorded))
+        arguments = {**given, **changed}
         if "error" in answer:
             for app, server in SERVER_WORDS:
                 answer["error"] = answer["error"].replace(app, server)
@@ -1098,6 +1111,38 @@ def test_the_catalogue_s_examples_are_what_the_tools_build() -> None:
     assert [tool["name"] for tool in write_tools.TOOLS[:-1]] == tools, (
         "every operation a tool, in the catalogue's order"
     )
+
+
+def test_a_part_names_its_whole_as_the_app_takes_it() -> None:
+    """ifc-model-ops 1.53.1, as the app's wholeRef: an element with a shape is a part of an element, roof, assembly,
+    slab or wall step, a slab of an element, roof or assembly step, and a railing without a path of an IfcStair step;
+    a step of another kind is refused also where the catalogue would take the call, and an id the core checks."""
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+
+    def step(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        built = write_tools.build(cs, name, arguments)
+        write_tools.give_refs(cs, built)
+        cs["ops"].append(built)
+        return built
+
+    step("create_wall", {"storey": "Plan 1", "start": [0, 0], "end": [10, 0], "thickness": 0.2, "height": 3})
+    shape = {"profile": "rectangle", "x": 4, "y": 0.1, "radius": None, "outline": None, "depth": 2.7, "along": "z"}
+    layer = {"storey": None, "ifc_class": "IfcBuildingElementPart", "predefined_type": "INSULATION", "name": "Layer",
+             "at": [2, 0.1], "z": 0, "rotation": 0, "shape": shape}  # fmt: skip
+    assert step("create_element", {**layer, "part_of": "new-1"})["part_of"] == "new-1", "a layer of a wall"
+    slab = {"storey": None, "outline": [[0, 0], [4, 0], [4, 1]], "thickness": 0.2, "name": "Ledge"}
+    assert step("create_slab", {**slab, "part_of": "new-2"})["part_of"] == "new-2"
+    assert step("create_element", {**layer, "part_of": "new-3"})["part_of"] == "new-3", "a part of a slab"
+    with pytest.raises(write_tools.WriteToolError, match="create_wall step"):
+        write_tools.build(cs, "create_slab", {**slab, "part_of": "new-1"})
+    with pytest.raises(write_tools.WriteToolError, match="create_wall step"):
+        write_tools.build(cs, "create_slab", {**slab, "part_of": "new-1", "slope": {"direction": 0, "rise": 0.1}})
+    assert write_tools.build(cs, "create_slab", {**slab, "part_of": "1kTvXnbbzCWw8lcMd1dR4o"})["part_of"]
+    railing = {"storey": None, "ifc_class": "IfcRailing", "predefined_type": None, "name": "Railing", "shape": None,
+               "railing": {"path": None, "height": None, "rail": None, "spacing": None, "panel": None,
+                           "sides": "both"}}  # fmt: skip
+    with pytest.raises(write_tools.WriteToolError, match="no IfcStair"):
+        write_tools.build(cs, "create_element", {**railing, "part_of": "new-2"})
 
 
 def test_properties_of_every_kind_go_on_elements_materials_and_profiles() -> None:

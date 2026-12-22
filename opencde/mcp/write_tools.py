@@ -888,6 +888,11 @@ class WriteToolError(Exception):
     """A call that build() refuses, in the app's words: the AI mends the call."""
 
 
+class _WholeRefused(WriteToolError):
+    """A part_of or host that names a step of a kind the app refuses: refused also where the catalogue would take the
+    call (:func:`build`), as the core does not know the change set's steps."""
+
+
 # -- JavaScript's semantics, where Python's differ ----------------------------------------------------------------
 
 _REF = re.compile(r"new-[0-9]+", re.ASCII)
@@ -1897,13 +1902,19 @@ def _stair_of(s: Any) -> dict[str, Any]:
     return out
 
 
+#: The steps whose ref an element with a shape and a slab take as part_of, as the app's wholeRef (ifc-model-ops
+#: 1.53.1); a railing along an edge takes create_element and create_roof, and an id or GlobalId the core checks.
+SHAPE_WHOLES = ("create_element", "create_roof", "create_assembly", "create_slab", "create_wall")
+SLAB_WHOLES = ("create_element", "create_roof", "create_assembly")
+
+
 def _whole_ref(cs: dict[str, Any], x: Any, key: str, tools: tuple[str, ...]) -> Any:
     """part_of or host of create_element: a ref of a step that makes such a whole or host, or an id or GlobalId the
     wheel checks."""
     ref = _id_or_ref(cs, x, key)
     found = _step_of(cs, ref)
     if found and found["tool"] not in tools:
-        raise WriteToolError(f"{key} {ref} is the {found['tool']} step; {key} takes {_either(tools)}")
+        raise _WholeRefused(f"{key} {ref} is the {found['tool']} step; {key} takes {_either(tools)}")
     return ref
 
 
@@ -2324,15 +2335,21 @@ def _create_element(cs: dict[str, Any], name: str, a: dict[str, Any]) -> dict[st
         # Only a railing along an edge carries railing (additive, catalogue 1.12.0); its path is in the storey's
         # plane, so it has no at.
         op["rotation"] = 0
-        op["railing"] = _railing_of(a.get("railing"))
         if _given(a.get("part_of")):
             op["part_of"] = _whole_ref(cs, a["part_of"], "part_of", ("create_element", "create_roof"))
+            found = _step_of(cs, op["part_of"])
+            along = a["railing"].get("path") if isinstance(a["railing"], dict) else None
+            if found and not _given(along) and found.get("ifc_class") != "IfcStair":
+                raise _WholeRefused(
+                    f"a railing without railing.path runs along a stair; part_of {op['part_of']} is no IfcStair"
+                )
+        op["railing"] = _railing_of(a.get("railing"))
         return op
     op["shape"] = _shape_of(a.get("shape"), typed)
     if op["shape"]["profile"] != "polygon":
         op["at"] = _point(a.get("at"), "at")
-    if _given(a.get("part_of")):
-        op["part_of"] = _whole_ref(cs, a["part_of"], "part_of", ("create_element", "create_roof"))
+    if _given(a.get("part_of")):  # a layer of a wall, a bolt of a frame (the app's wholeRef, ifc-model-ops 1.53.1)
+        op["part_of"] = _whole_ref(cs, a["part_of"], "part_of", SHAPE_WHOLES)
     if _given(a.get("host")):
         if cls != "IfcCovering":
             raise WriteToolError(
@@ -2354,7 +2371,7 @@ def build(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[st
     try:
         op = _build(cs, name, args)
     except WriteToolError as refused:
-        if not later:
+        if not later or isinstance(refused, _WholeRefused):
             raise
         try:
             return catalogue_op(cs, name, given)
@@ -2461,6 +2478,8 @@ def _build(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[s
         }
         if typed:
             slab["type"] = typed["ref"]
+        if _given(a.get("part_of")):
+            slab["part_of"] = _whole_ref(cs, a["part_of"], "part_of", SLAB_WHOLES)
         return _common(a, slab, True)
     if name == "create_roof":
         shape = _string(a["shape"]).lower() if _given(a.get("shape")) else ""
