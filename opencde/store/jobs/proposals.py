@@ -135,7 +135,8 @@ class ProposalRepository:
             OPTIONAL MATCH (t:Topic)-[:HAS_PROPOSAL]->(p)
             RETURN p.project_id AS project_id, p.topic_guid AS topic_guid, p.snippet_key AS snippet_key,
                    p.author AS author, p.base_document_id AS base_document_id,
-                   p.base_version_index AS base_version_index, t.title AS topic_title,
+                   p.base_version_index AS base_version_index, p.snippet_sha256 AS snippet_sha256,
+                   t.title AS topic_title,
                    t.description AS topic_description
             """,
             id=proposal_id,

@@ -142,6 +142,7 @@ async def snippet_put(
         storage.delete(received)
         raise HTTPException(400, "The snippet is not an IFC file in STEP")
     key = snippet_key(topic.project_id, topic.guid)
+    checked = await anyio.to_thread.run_sync(storage.sha256, received) if kind in PROPOSED else None
     try:
         try:
             storage.replace(received, key)
@@ -165,7 +166,11 @@ async def snippet_put(
             storage.delete(before)
     if ifcgraph is not None and kind == SNIPPET_TYPE:
         await ifcgraph.schedule_proposal(
-            project_id=topic.project_id, topic_guid=topic.guid, snippet_key=key, author=topic.username
+            project_id=topic.project_id,
+            topic_guid=topic.guid,
+            snippet_key=key,
+            author=topic.username,
+            sha256=checked,
         )
     if ifcgraph is not None and kind == FILE_SNIPPET_TYPE:
         provenance = {
@@ -180,6 +185,7 @@ async def snippet_put(
             author=topic.username,
             base=base,
             fields={"provenance": json.dumps(provenance, separators=(",", ":"))} if provenance else None,
+            sha256=checked,
         )
     if ifcgraph is not None and patched is not None:
         base, result, given = patched
@@ -250,6 +256,10 @@ def _read_json(storage: LocalStorage, key: str) -> dict[str, Any]:
 def _is_step_file(storage: LocalStorage, key: str) -> bool:
     with storage.open_read(key) as handle:
         return handle.read(64).lstrip(b"\xef\xbb\xbf \t\r\n").startswith(b"ISO-10303-21;")
+
+
+#: The snippets that are proposals and are tried as they were checked.
+PROPOSED = (SNIPPET_TYPE, FILE_SNIPPET_TYPE)
 
 
 def _change_set_problems(storage: LocalStorage, key: str, size: int) -> list[tuple[str | None, str]]:

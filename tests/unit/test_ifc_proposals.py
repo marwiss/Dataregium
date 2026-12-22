@@ -73,11 +73,10 @@ def test_the_trial_of_operations_names_their_refs_their_notes_and_the_one_that_f
     assert shown["notes"] == ["the map conversion to EPSG:3006 was skipped"]
     plain = proposal_report({**node, "created": None, "notes": None, "issues": []}).model_dump(exclude_none=True)
     assert "created" not in plain and "notes" not in plain and "made_by" not in plain
-    said = {**node, "provenance": '{"steps":["Delete 1","Delete 2"],"made_by":["hand","ai"]}'}
+    said = {**node, "told": '{"steps":["Delete 1","Delete 2"],"made_by":["hand","ai"]}'}
     assert proposal_report(said).made_by == ["hand", "ai"], "who made each operation, as the client said"
     assert proposal_report(said).steps == ["Delete 1", "Delete 2"], "and the server's own words about each"
     assert proposal_report({**node, "provenance": '{"ai_model":"x"}'}).made_by is None
-    assert proposal_report({**said, "kind": "file"}).made_by is None, "a whole file has no operations"
     assert all(field.description for name, field in IfcProposalIssue.model_fields.items() if name in ("op", "tool"))
     assert IfcProposalReport.model_fields["created"].description and IfcProposalReport.model_fields["notes"].description
 

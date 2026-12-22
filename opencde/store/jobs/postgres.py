@@ -491,7 +491,8 @@ RETURNING id
 PROPOSAL_CLAIM = """
 WITH claimed AS (
     UPDATE proposals SET state = $3, running_at = $4 WHERE id = $1 AND state = $2
-    RETURNING project_id, topic_guid, snippet_key, author, base_document_id, base_version_index
+    RETURNING project_id, topic_guid, snippet_key, author, base_document_id, base_version_index,
+              fields ->> 'snippet_sha256' AS snippet_sha256
 )
 SELECT c.*, t.title AS topic_title, t.description AS topic_description
 FROM claimed c LEFT JOIN topics t ON t.guid = c.topic_guid AND t.project_id = c.project_id

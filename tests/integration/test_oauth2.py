@@ -218,6 +218,38 @@ def test_a_refresh_token_left_unused_stops_working(client: TestClient, world: Wo
     assert client.get("/foundation/1.0/current-user", headers=session.headers).status_code == 401, "the family is gone"
 
 
+@pytest.mark.both_stores
+def test_a_replay_is_told_by_what_happened_and_not_by_words_the_client_sends(
+    client: TestClient, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The audit log's auth.replay_detected is of a token used twice; a client that sends the refusal's words as its
+    grant_type is refused and writes none."""
+    from opencde.auth import routes
+
+    events: list[str] = []
+
+    async def record(_log: object, event: str, **_fields: object) -> None:
+        events.append(event)
+
+    monkeypatch.setattr(routes.audit, "record", record)
+    session = sign_in(
+        client,
+        client_id=world.public_client_id,
+        redirect_uri=world.redirect,
+        username="viewer",
+        password=world.password,
+    )
+    for words in ("already used", "reuse detected"):
+        data = {"grant_type": words, "client_id": world.public_client_id}
+        refused = client.post("/foundation/oauth2/token", data=data)
+        assert refused.status_code == 400 and refused.json()["error"] == "unsupported_grant_type"
+    assert "auth.replay_detected" not in events
+    data = {"grant_type": "refresh_token", "refresh_token": session.refresh_token, "client_id": world.public_client_id}
+    assert client.post("/foundation/oauth2/token", data=data).is_success
+    assert client.post("/foundation/oauth2/token", data=data).json()["error"] == "invalid_grant"
+    assert events.count("auth.replay_detected") == 1
+
+
 def test_dynamic_registration_when_enabled(graph_target, tmp_path, clean_database: None) -> None:
     from opencde.main import create_app
     from tests.conftest import test_settings

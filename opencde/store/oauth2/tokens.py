@@ -33,13 +33,15 @@ from opencde.timeutil import later_iso, now_iso
 
 
 class GrantError(Exception):
-    """An OAuth2 token request that must be refused. ``error`` follows RFC 6749 §5.2."""
+    """An OAuth2 token request that must be refused. ``error`` follows RFC 6749 §5.2. ``replayed`` is set where a code
+    or a token came a second time, which the audit log keeps: never told from the words, which may quote the client."""
 
-    def __init__(self, error: str, description: str, status: int = 400) -> None:
+    def __init__(self, error: str, description: str, status: int = 400, *, replayed: bool = False) -> None:
         super().__init__(description)
         self.error = error
         self.description = description
         self.status = status
+        self.replayed = replayed
 
 
 @dataclass(frozen=True)
@@ -94,7 +96,7 @@ def code_refusal(
     if stored.get("spent"):
         # A replayed code: everything the first redemption produced must go.
         return _Refusal(
-            GrantError("invalid_grant", "authorization code already used"),
+            GrantError("invalid_grant", "authorization code already used", replayed=True),
             revoke_code_hash=code_hash,
             delete_code_hash=code_hash,
         )
@@ -128,7 +130,9 @@ def refresh_refusal(
     which every store keeps. ``stored`` is the token; ``row`` names its user and client as for :func:`code_refusal`."""
     if stored.get("spent"):
         return _Refusal(
-            GrantError("invalid_grant", "refresh token reuse detected; all tokens of this session are revoked"),
+            GrantError(
+                "invalid_grant", "refresh token reuse detected; all tokens of this session are revoked", replayed=True
+            ),
             revoke_family_id=stored["family_id"],
         )
     if row["client_id"] != client_id:

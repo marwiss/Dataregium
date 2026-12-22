@@ -46,7 +46,7 @@ from ifc_db.spatial import geometry_issues, import_spatial
 from ifc_db.validation import MAX_REPORTED, pack_report, unpack_report
 
 from opencde.admin.graph_query import ReadingGraph
-from opencde.documents import requirements, type_libraries
+from opencde.documents import requirements, step_lines, type_libraries
 from opencde.documents.step import protect_stored
 from opencde.documents.validation import IfcRooms
 from opencde.graph.graph import Graph
@@ -62,7 +62,6 @@ from opencde.ifcgraph.maintenance import delete_geometry, drop_partial
 from opencde.ifcgraph.residents import Residents, replace_with
 from opencde.ifcgraph.worker_errors import Refused, error_class, from_stderr, said
 from opencde.logging import get_logger
-from opencde.mcp import write_tools
 from opencde.postgres.database import Postgres
 from opencde.repos.git import Git, GitError
 from opencde.repos.reading import restore, restore_record
@@ -92,6 +91,9 @@ from opencde.store.jobs.postgres import (
 from opencde.timeutil import later_iso, now_iso
 
 log = get_logger(__name__)
+
+#: Why a trial is not run on a snippet that another upload took the place of (see ``schedule_proposal``).
+REPLACED = "the topic's snippet was replaced after it was proposed"
 
 STATE_CLEAN = "clean"  # a proposal whose every change applied, with no finding the base lacks
 STATE_ISSUES = "issues"
@@ -894,17 +896,20 @@ class IfcGraphService:
         base: dict[str, Any] | None = None,
         fields: dict[str, Any] | None = None,
         file_key: str | None = None,
+        sha256: str | None = None,
     ) -> str:
         """Queue the trial of a topic's change set, or of a whole IFC file proposed on ``base`` (F204 a), with
         ``fields`` such as its provenance kept on the trial; an earlier trial of the topic goes, with its file.
 
         ``file_key`` is a whole file the server made from the topic's snippet (a STEP patch, F282 a): it becomes the
-        trial's file at once, which the trial checks in place of the snippet and which goes with the trial."""
+        trial's file at once, which the trial checks in place of the snippet and which goes with the trial.
+
+        ``sha256`` is of the snippet as it was checked, before it took its place: a topic's snippet can be replaced
+        in that place while its trial waits, by an upload that is no proposal and is checked as none, so the trial and
+        the approval read only the bytes with that sum. Without it the sum is of what is there now."""
         proposal_id = new_id()
         if base is None:
-            base, said_of_steps = await asyncio.to_thread(self._read_set, snippet_key)
-            if said_of_steps:
-                fields = {"provenance": json.dumps(said_of_steps, separators=(",", ":")), **(fields or {})}
+            base = await asyncio.to_thread(self._base_of, snippet_key)
         stored = None
         if file_key is not None:
             stored = make_key("proposals", proposal_id, "ifc")
@@ -931,32 +936,24 @@ class IfcGraphService:
             if stored is not None:
                 self.storage.delete(stored)
             raise ValueError("no such topic")
+        if file_key is None:
+            pinned = sha256 or await asyncio.to_thread(self.storage.sha256, snippet_key)
+            fields = {**(fields or {}), "snippet_sha256": pinned}
         if fields:
             await self._set_proposal(proposal_id, STATE_QUEUED, **fields)
         self._start_proposal(proposal_id)
         return proposal_id
 
-    def _read_set(self, snippet_key: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    def _base_of(self, snippet_key: str) -> dict[str, Any]:
         """The base version a stored change set names, put on the proposal when it is queued, so that the Documents
-        API lists the proposal against its document before the trial and when the trial failed; and, for the one who
-        reviews, the server's own lines about its operations and who the client says made each. Both are of the very
-        change set that is tried, whatever the topic's text says. Empty when the snippet cannot be read, which the
-        trial then says."""
+        API lists the proposal against its document before the trial and when the trial failed; empty when the
+        snippet cannot be read, which the trial then says."""
         try:
             with self.storage.open_read(snippet_key) as handle:
-                change_set = json.loads(handle.read().decode("utf-8"))
-            base = change_set["base"]
-            found = {"document_id": str(base["document_id"]), "version_index": int(base["version_index"])}
+                base = json.loads(handle.read().decode("utf-8"))["base"]
+            return {"document_id": str(base["document_id"]), "version_index": int(base["version_index"])}
         except (OSError, ValueError, KeyError, TypeError):
-            return {}, {}
-        ops = change_set.get("ops")
-        if not ops:
-            return found, {}
-        try:
-            told: dict[str, Any] = {"steps": write_tools.described(ops)}
-        except (KeyError, IndexError, TypeError, ValueError, AttributeError):  # the trial says what is wrong with it
-            told = {}
-        return found, told | ({"made_by": change_set["made_by"]} if change_set.get("made_by") else {})
+            return {}
 
     def _start_proposal(self, proposal_id: str) -> None:
         task = asyncio.create_task(self._run_proposal(proposal_id), name=f"ifcproposal-{proposal_id}")
@@ -981,6 +978,7 @@ class IfcGraphService:
                         str(row["project_id"]),
                         str(row["snippet_key"]),
                         author=str(row["author"] or ""),
+                        sha256=row.get("snippet_sha256"),
                         topic=row.get("topic_guid"),
                         words=(row.get("topic_title"), row.get("topic_description")),
                     )
@@ -999,6 +997,7 @@ class IfcGraphService:
         snippet_key: str,
         *,
         author: str = "",
+        sha256: str | None = None,
         topic: str | None = None,
         words: tuple[str | None, str | None] = (None, None),
     ) -> dict[str, Any]:
@@ -1010,7 +1009,12 @@ class IfcGraphService:
         has a repository, the applied file is a commit on the proposal's branch (``propose``, ADR 0030).
         """
         with self.storage.open_read(snippet_key) as handle:
-            change_set = json.loads(handle.read().decode("utf-8"))
+            data = handle.read()
+        if sha256 and hashlib.sha256(data).hexdigest() != sha256:
+            raise RuntimeError(REPLACED)
+        change_set = json.loads(data.decode("utf-8"))
+        # What the one who approves reads is of the very bytes that are applied, whatever the topic's text says.
+        told = {"steps": await asyncio.to_thread(step_lines.told, change_set), "made_by": change_set.get("made_by")}
         base = dict(change_set["base"])
         if change_set.get("keep_theirs"):
             latest = await self.documents.head(project_id=project_id, document_id=str(base["document_id"]))
@@ -1083,6 +1087,7 @@ class IfcGraphService:
             "change_count": int(summary["count"]) + (int(made["count"]) if made is not None else 0),
             "applied": int(summary["applied"]) + (int(made["applied"]) if made is not None else 0),
             "commit": commit,
+            "told": json.dumps(told, separators=(",", ":"), ensure_ascii=False),
         }
         if made is not None:  # what the client maps its refs and its preview by, and what the approval shows
             fields["created"] = json.dumps(made["created"], separators=(",", ":"))
@@ -1167,6 +1172,10 @@ class IfcGraphService:
         key = make_key("proposals", proposal_id, "ifc")
         if str(row["snippet_key"]) != key:  # a STEP patch's file is the trial's already (F282 a)
             await asyncio.to_thread(self.storage.copy_in, self.storage.path(str(row["snippet_key"])), key)
+            pinned = row.get("snippet_sha256")
+            if pinned and await asyncio.to_thread(self.storage.sha256, key) != pinned:
+                await asyncio.to_thread(self.storage.delete, key)
+                raise RuntimeError(REPLACED)
         await asyncio.to_thread(
             protect_stored, self.storage, key, str(version["storage_key"]), str(version["file_name"]), known
         )

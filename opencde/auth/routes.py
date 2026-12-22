@@ -413,7 +413,7 @@ async def token(request: Request, clients: ClientsDep, tokens: TokensDep, audit_
         else:
             raise GrantError("unsupported_grant_type", f"grant_type '{grant_type[:40]}' is not supported")
     except GrantError as exc:
-        if "reuse detected" in exc.description or "already used" in exc.description:
+        if exc.replayed:
             await audit.record(
                 audit_log, "auth.replay_detected", client_id=client.client_id, ip=ip, details={"grant": grant_type}
             )

@@ -9,8 +9,13 @@ are in the commit history.
 
 ## Unreleased
 
-- `GET …/ifc-proposal` gives `steps`, the server's own line about each operation of the change set that is tried, so
-  that the one who approves need not go by the topic's text, which stays as it was when a change set is proposed again.
+- `GET …/ifc-proposal` gives `steps`, the server's own line about each operation and edit of the change set that was
+  tried, with every value it gives, so that the one who approves need not go by the topic's text.
+- **Security:** the audit log's `auth.replay_detected` is written only for a code or token used a second time. A client
+  could cause it by sending the words as its `grant_type`.
+- **Security:** a proposed snippet is tried and approved only as it was when it was checked. One who could change the
+  topic could change its snippet type and replace the snippet with bytes that were checked as no proposal, under a
+  trial that waited. The trial now fails and the approval is 409 `conflict` when the snippet has been replaced.
 - A manager publishes an information model's containers in one call, `POST
   …/information-models/{model_id}/publication`: every container named with the ETag that was read, or none of them.
   409 names each one that cannot be published and why, `dry_run` answers without publishing, and `left_out` lists the

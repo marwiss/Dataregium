@@ -12,6 +12,7 @@ The callers check the change set with ``changes.problems`` first, and the role o
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 from dataclasses import dataclass
 from typing import Any
@@ -90,5 +91,9 @@ class Proposing:
             with contextlib.suppress(ValueError, OSError):  # held open (Windows): it stays, as the cleanup does
                 self.storage.delete(before)
         await self.ifcgraph.schedule_proposal(
-            project_id=project_id, topic_guid=topic_guid, snippet_key=key, author=author
+            project_id=project_id,
+            topic_guid=topic_guid,
+            snippet_key=key,
+            author=author,
+            sha256=hashlib.sha256(data).hexdigest(),
         )

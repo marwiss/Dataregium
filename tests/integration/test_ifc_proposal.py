@@ -383,7 +383,9 @@ def test_a_change_set_with_operations_builds_a_wall_that_the_approval_keeps(
     assert put.status_code == 200, put.text
     report = tried(client, editor, proposal)
     assert report["made_by"] == makers, "the one who reviews sees who made each operation"
-    assert len(report["steps"]) == 3 and "FireRating" in report["steps"][2], "and the server's own line about each"
+    assert report["steps"][2] == (
+        'set_properties on 1 element: pset = "Pset_WallCommon", properties = {"FireRating": "EI60"}; the elements: "new-1"'
+    ), "and the server's own line about each"
     assert report["state"] == "clean", report
     assert report["change_count"] == 3 and report["applied"] == 3
     assert report["notes"] == [
@@ -423,6 +425,34 @@ def test_a_change_set_with_operations_builds_a_wall_that_the_approval_keeps(
     (issue,) = [issue for issue in report["issues"] if issue["kind"] == "op"]
     assert (issue["op"], issue["tool"]) == (1, "create_wall") and issue["message"].startswith("op 1 (create_wall): ")
     assert client.post(f"{topics}/{failing['guid']}/ifc-proposal/approve", headers=manager.headers).status_code == 409
+
+
+def test_what_is_approved_is_what_was_checked_and_tried(ifc_client: tuple[TestClient, World]) -> None:
+    """A topic's snippet can be replaced in its place by an upload that is no proposal and is checked as none, once
+    the topic says another type. The trial and the approval read only the bytes that were checked when it was
+    proposed."""
+    client, world = ifc_client
+    editor = login_as(client, world, "editor")
+    web_sign_in(client, world, "editor")
+    manager = login_as(client, world, "manager")
+    version = upload(client, world, editor, "three_walls_gtin.ifc", MODEL.read_bytes())
+    checked(client, editor, version)
+    topic = make_topic(client, world, editor, title="A wall", bim_snippet=SNIPPET_FIELDS)
+    url = f"/bcf/3.0/projects/{world.project_id}/topics/{topic['guid']}"
+    first = with_ops(version["document_id"], 1, [NEW_WALL])
+    assert client.put(f"{url}/snippet", content=first, headers=editor.headers).status_code == 200
+    assert tried(client, editor, f"{url}/ifc-proposal")["state"] == "clean"
+
+    plain = {**SNIPPET_FIELDS, "snippet_type": ".json"}
+    body = {"title": "A wall", "topic_type": topic["topic_type"], "topic_status": topic["topic_status"]}
+    renamed = client.put(url, json={**body, "bim_snippet": plain}, headers=editor.headers)
+    assert renamed.status_code == 200, renamed.text
+    other = with_ops(version["document_id"], 1, [{**NEW_WALL, "height": 9}])
+    assert client.put(f"{url}/snippet", content=other, headers=editor.headers).status_code == 200
+    refused = client.post(f"{url}/ifc-proposal/approve", headers=manager.headers)
+    assert (refused.status_code, refused.json()["code"]) == (409, "conflict"), refused.text
+    latest = client.get(f"/documents/1.0/documents/{version['document_id']}/versions", headers=editor.headers).json()
+    assert [v["version_index"] for v in latest["documents"]] == [1], "nothing became a version"
 
 
 FILE_SNIPPET = {

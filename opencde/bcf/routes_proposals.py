@@ -55,7 +55,7 @@ from opencde.documents.routes_clash import camera_looking_at
 from opencde.documents.schemas import DocumentMetadataEntry, DocumentVersion
 from opencde.documents.step import MAX_LISTED, is_step, protect_stored, stored_history
 from opencde.documents.validation import IfcRooms, IfcValidationCheck, IfcValidationIssue, rooms_of
-from opencde.errors import CODE_VERSION_CONFLICT, ApiError
+from opencde.errors import CODE_CONFLICT, CODE_VERSION_CONFLICT, ApiError
 from opencde.ids import new_id
 from opencde.ifcgraph.parts import owning_objects
 from opencde.ifcgraph.service import KIND_FILE, STATE_CLEAN, IfcGraphDep, IfcGraphService
@@ -139,8 +139,10 @@ class IfcProposalReport(BaseModel):
     )
     steps: list[str] | None = Field(
         None,
-        description="For a change set with `ops`: the server's own line about each operation, in English and in their "
-        "order, the first 200 and then how many more; of the change set that is tried, whatever the topic's text says.",
+        description="For a change set, once it is tried: the server's own line about each operation, in their order "
+        "and with every value it gives, and then about each edit in `changes`, some of which only describe what the "
+        "operations do; the first 200, and then how many of each are not listed. Of the bytes that were applied, "
+        "whatever the topic's text says. Texts of the client stand in quotation marks: show them as text.",
     )
     made_by: list[Maker] | None = Field(
         None,
@@ -181,11 +183,9 @@ class IfcProposalReport(BaseModel):
 
 
 def _told(node: dict[str, Any]) -> dict[str, Any]:
-    """The lines about a change set's operations and who made each, as the trial keeps them; empty for a whole file
-    and for a trial from before they were kept."""
-    if node.get("kind") == KIND_FILE or not node.get("provenance"):
-        return {}
-    return json.loads(node["provenance"])
+    """What the trial read in the change set it applied: a line for each operation and edit, and who made each
+    operation; empty until the trial is over, for a whole file, and for a trial from before they were kept."""
+    return json.loads(node["told"]) if node.get("told") else {}
 
 
 def proposal_report(node: dict[str, Any]) -> IfcProposalReport:
@@ -291,9 +291,17 @@ def _copy_hashed(storage: LocalStorage, source: Path, key: str) -> tuple[int, st
     return storage.copy_in(source, key), digest.hexdigest()
 
 
-def _change_set(storage: LocalStorage, snippet_key: str) -> dict[str, Any]:
-    with storage.open_read(snippet_key) as handle:
-        return dict(json.loads(handle.read().decode("utf-8")))
+def _change_set(storage: LocalStorage, node: dict[str, Any]) -> dict[str, Any]:
+    """The change set that was tried; 409 when the topic's snippet has been replaced since, by an upload that was no
+    proposal: what is approved is what was checked, tried and read."""
+    with storage.open_read(str(node["snippet_key"])) as handle:
+        data = handle.read()
+    pinned = node.get("snippet_sha256")
+    if pinned and hashlib.sha256(data).hexdigest() != pinned:
+        raise ApiError(
+            409, "The topic's snippet was replaced after it was tried; propose the change set again", code=CODE_CONFLICT
+        )
+    return dict(json.loads(data.decode("utf-8")))
 
 
 @router.post(
@@ -349,7 +357,7 @@ async def proposal_approve(
     if node.get("kind") == KIND_FILE:  # a whole file (F204 a): no change set, its provenance on the trial
         change_set: dict[str, Any] = {"provenance": json.loads(node["provenance"]) if node.get("provenance") else {}}
     else:
-        change_set = await anyio.to_thread.run_sync(_change_set, storage, str(node["snippet_key"]))
+        change_set = await anyio.to_thread.run_sync(_change_set, storage, node)
     provenance = dict(change_set.get("provenance") or {})
     proposer = str(node["author"])
     proposing = await users.get_by_username(proposer)

@@ -113,7 +113,8 @@ def _graph_container(dialect: GraphDialect) -> tuple[DockerContainer, str, str]:
 
 class GraphTarget:
     """The session's graph database, started when a test first asks for its address: a test whose server keeps its
-    data in PostgreSQL never does, so that ``-k postgres`` runs without a graph (F69 b)."""
+    data in PostgreSQL never does. With ``OPENCDE_TEST_GRAPH=0`` a test that does is skipped, so that a round for
+    tiers 1 and 2 starts no graph at all (F69 b)."""
 
     def __init__(self, dialect: GraphDialect) -> None:
         self.dialect = dialect
@@ -123,6 +124,8 @@ class GraphTarget:
 
     @property
     def uri(self) -> str:
+        if os.environ.get("OPENCDE_TEST_GRAPH") == "0":  # a round without tier 3 (F69 b); CI runs it at each push
+            pytest.skip("OPENCDE_TEST_GRAPH=0: no graph in this round")
         if self._uri is None:
             if self._tried:  # one wait for a database that does not start, not one for each test
                 raise RuntimeError(

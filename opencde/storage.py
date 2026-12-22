@@ -9,6 +9,7 @@ same small interface later.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import shutil
@@ -104,6 +105,11 @@ class LocalStorage:
 
     def open_read(self, key: str) -> BinaryIO:
         return self.path(key).open("rb")
+
+    def sha256(self, key: str) -> str:
+        """The SHA-256 of a stored file, read a piece at a time."""
+        with self.path(key).open("rb") as handle:
+            return hashlib.file_digest(handle, "sha256").hexdigest()
 
     def write_bytes(self, key: str, data: bytes) -> None:
         target = self.path(key)

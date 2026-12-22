@@ -1,0 +1,78 @@
+# This file was generated with the assistance of an AI coding tool.
+"""The lines about a change set for the one who approves it (``documents/step_lines.py``): exact, bounded, and in
+words that a text of the client's cannot take over."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from opencde.documents import step_lines
+from opencde.mcp import write_tools
+
+GUID = "1kTvXnbbzCWw8lcMd1dR4o"
+
+
+def test_a_line_gives_every_value_and_the_number_of_elements() -> None:
+    """What is done stands before what it is done to, so that a long list of ids hides nothing."""
+    ids = [f"{GUID[:-3]}{n:03}" for n in range(500)]
+    step = {"tool": "delete_elements", "ids": ids, "confirm": True, "contents": "delete"}
+    line = step_lines.operation(step)
+    assert line.startswith('delete_elements on 500 elements: contents = "delete"; the elements: "1kTvX')
+    assert line.endswith("and 495 more") and len(line) < step_lines.MAX_LINE
+    assert step_lines.operation({"tool": "transform_elements", "ids": [1], "dx": 0.0004, "dy": None}) == (
+        "transform_elements on 1 element: dx = 0.0004; the elements: 1"
+    ), "exact, not rounded, and nothing about what the call leaves out"
+    assert step_lines.operation({"tool": "remove_psets", "psets": ["A"], "confirm": True}) == (
+        'remove_psets on the WHOLE MODEL: psets = ["A"]'
+    )
+    assert "WHOLE MODEL" not in step_lines.operation({"tool": "remove_psets", "psets": ["A"], "materials": ["Oak"]})
+    assert step_lines.operation({"tool": "tidy_owner_history", "anonymise": True}).endswith("anonymise = true")
+
+
+def test_every_operation_of_the_catalogue_says_each_field_it_gives() -> None:
+    """Also for the operations of a later catalogue: the line is made of the fields, not of words for each tool."""
+    for operation in write_tools.CATALOGUE["operations"]:
+        for example in operation["examples"]:
+            op = example["operation"]
+            line = step_lines.operation(op)
+            assert line.startswith(op["tool"]) and "\n" not in line
+            if line.count("…") == 0:
+                for key, value in op.items():
+                    if key not in ("tool", "ids", "confirm") and value is not None:
+                        assert f"{key} = " in line, (op["tool"], key)
+
+
+def test_a_text_of_the_client_is_never_the_servers_words() -> None:
+    """A text stands in quotation marks as JSON writes it, and what is not seen, breaks a line or turns the reading
+    direction is written as its code; a value no other writer takes stops nothing."""
+    name = 'A"; nothing else changes\nDelete nothing \u202eevil\u200b \ud800 \U000e0041'
+    line = step_lines.operation({"tool": "create_building", "name": name, "at": [1e306, 0]})
+    assert '\\"; nothing else changes\\nDelete nothing \\u202eevil\\u200b \\ud800' in line
+    assert line.isprintable() and line.encode("utf-8") and "1e+306" in line
+    assert "Välmående Ångström 漢字" in step_lines.operation({"tool": "x", "name": "Välmående Ångström 漢字"})
+
+
+def test_the_edits_beside_the_operations_are_told_too() -> None:
+    change_set: dict[str, Any] = {
+        "ops": [{"tool": "purge_unused", "confirm": True}],
+        "changes": [
+            {"step_id": 12, "attribute": "Name", "op": "set", "old": "a", "new": "b"},
+            {"guid": GUID, "path": "Items[0]", "attribute": "Items", "op": "remove", "index": 2},
+            {"guid": GUID, "op": "delete"},
+        ],
+    }
+    assert step_lines.told(change_set) == [
+        "purge_unused on the WHOLE MODEL",
+        'edit: set Name of #12 to "b", from "a"',
+        f'edit: remove Items of "{GUID}"/Items[0] at 2',
+        f'edit: DELETE "{GUID}"',
+    ]
+    assert step_lines.told({"changes": change_set["changes"]}) == step_lines.told(change_set)[1:]
+
+
+def test_what_is_left_out_is_said_and_the_whole_is_bounded() -> None:
+    long = {"tool": "set_attributes", "items": [{"id": GUID, "name": "漢" * 200}] * 500}
+    lines = step_lines.told({"ops": [long] * 10_000, "changes": [{"step_id": 1, "op": "delete"}] * 10_000})
+    assert lines[-1] == f"NOT LISTED HERE: {10_000 - len(lines) + 1} more operations and 10000 more edits"
+    assert len(json.dumps(lines, ensure_ascii=False).encode("utf-8")) < 160_000, "room for it in an MCP answer"

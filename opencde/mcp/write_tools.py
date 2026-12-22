@@ -3493,7 +3493,7 @@ def _describe_element(op: dict[str, Any]) -> str:
 
 
 #: What breaks a line or hides in one: a text of a call never makes a second line that reads as a step of its own.
-_BREAKS = re.compile(r"[\x00-\x1f\x7f\u2028\u2029]+")
+_BREAKS = re.compile("[\\x00-\\x1f\\x7f\u2028\u2029\ud800-\udfff]+")
 MAX_LINE = 500  # characters of a step's line where several are listed
 MAX_LINES = 200
 
@@ -3522,7 +3522,7 @@ def describe(op: dict[str, Any]) -> str:
 def _line(op: dict[str, Any]) -> str:
     try:
         return _describe(op)
-    except (KeyError, IndexError, TypeError, ValueError, AttributeError):
+    except (KeyError, IndexError, TypeError, ValueError, AttributeError, ArithmeticError):
         tool = str(op.get("tool"))
         if tool not in _OPERATIONS:
             raise
