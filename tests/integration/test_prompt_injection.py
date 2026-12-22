@@ -228,6 +228,8 @@ def test_a_change_set_with_the_text_changes_only_what_it_names(injected: tuple[T
     assert client.get(snippet, headers=editor.headers).json()["changes"] == changes, "the snippet is kept as sent"
     report = tried(client, editor, proposal)
     assert report["state"] == "clean" and report["applied"] == 6 and report["change_count"] == 6, report
+    told = report.pop("steps")  # for the person who approves: the texts are quoted, on a line for each change
+    assert len(told) == 6 and all(line.startswith("edit: set ") and line.isprintable() for line in told), told
     never_quoted(json.dumps(report))
 
     approved = client.post(proposal + "/approve", headers=manager.headers)
@@ -284,6 +286,7 @@ def test_a_change_set_with_the_text_changes_only_what_it_names(injected: tuple[T
     assert [issue["message"] for issue in report["issues"] if issue["kind"] == "proposal"] == [
         "change 0: Name no longer holds the old value"
     ]
+    assert len(report.pop("steps")) == 1
     never_quoted(json.dumps(report))
 
 
