@@ -645,8 +645,8 @@ class), `purge_unused` (types, materials and profiles that nothing uses removed,
 `rotate_elements`, `mirror_elements`, `copy_elements` (each copy named by a ref, in the order the elements are
 given) and `edit_fill_type` (a door or window type's lining and panels changed in place), and the catalogue's later
 operations, such as `create_dormer`, `split_wall`, `create_footings`, `create_assembly`, `array_elements`,
-`create_coverings`, `create_terrain`, `create_drawing`, `set_status`, `create_phase`, `edit_type` (a layered type's layers, name or predefined type changed in place, and its elements fitted to a new thickness), `remove_properties`, `set_quantities` (quantities of a method of measurement of one's own, in a quantity set of one's own), `compute_quantities` (the base quantities measured on the geometry with IfcOpenShell's ifc5d), `create_site`, `create_grid`, `edit_grid` and `create_dimension` (a measurement written as an IfcAnnotation DIMENSION): the operations of the catalogue of [ifc-model-ops](https://github.com/marwiss/ifc-model-ops)
-(1.40.0, ifc-model-ops 1.47.0), which the capabilities list as `ifc_changes.ops_tools`. The catalogue's operations on a library of types
+`create_coverings`, `create_terrain`, `create_drawing`, `set_status`, `create_phase`, `edit_type` (a layered type's layers, name or predefined type changed in place, and its elements fitted to a new thickness), `remove_properties`, `set_quantities` (quantities of a method of measurement of one's own, in a quantity set of one's own), `compute_quantities` (the base quantities measured on the geometry with IfcOpenShell's ifc5d), `create_site`, `create_grid`, `edit_grid`, `create_dimension` (a measurement written as an IfcAnnotation DIMENSION) and `create_spatial` (any spatial element IFC allows, under the parents the standards allow): the operations of the catalogue of [ifc-model-ops](https://github.com/marwiss/ifc-model-ops)
+(1.43.0, ifc-model-ops 1.50.0), which the capabilities list as `ifc_changes.ops_tools`. The catalogue's operations on a library of types
 (`append_type`, `update_type` and `lift_type`) name the library by its `id` from `GET …/type-libraries`; the server opens only those the proposer reaches from the change set's container, and refuses any other with 400 on `library`, said alike for every cause (ADR 0038). They are MCP write tools too, beside `list_type_libraries`. The server first checks each operation as the write tools check a call, in order:
 the tool must make it, within its limits (ids, rooms, lengths, corners, texts), and each field must hold the value
 the tool gives it, or null for its default; otherwise the change set is refused with 400, naming the step. An
@@ -708,7 +708,9 @@ and `set_site` a `vertical_datum`; the map conversion is in metres with the file
 operations the server, as the app does, joins the walls that meet, gives what was made or changed its base
 quantities and sets `IsExternal` from the topology; what it cannot do becomes a line in `notes`. `set_properties`
 holds a set named `Pset_` or `Qto_` to IfcOpenShell's template for the file's schema and refuses an unknown
-property, a value of the wrong type and a number with its unit; a set of the model's own may not begin so.
+property, a value of the wrong type and a number with its unit; a set of the model's own may not begin so. A value may
+also be a list, bounds, a table, a reference or a complex property, of the kind the template names, and the set may go
+on materials and profiles (`materials`, `profiles`) beside or instead of `ids`.
 `transform_elements` moves a door or window with its opening and never the site, the building or a storey. In IFC4X3
 a storey has its height in its placement alone and a space is `SPACE`, never `INTERNAL` or `EXTERNAL`
 (buildingSMART's rule IFC102).

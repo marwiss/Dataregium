@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import copy
 import itertools
+import json
 import math
 import re
 from decimal import Decimal
@@ -799,6 +800,9 @@ def _with_catalogue(tools: tuple[dict[str, Any], ...]) -> tuple[dict[str, Any], 
         if tool["name"] in ("define_type", "create_roof", "create_element"):  # without the app's read tool
             tool = _catalogue_tool(tool["name"])
             tool["description"] = str(tool["description"]).replace(" (search_ifc_class gives them)", "")
+        if tool["name"] == "set_properties":  # every kind of value, on materials and profiles too (catalogue 1.41.0)
+            tool = _catalogue_tool("set_properties")
+            tool["properties"]["ids"] = {**_ids(), "type": ["array", "null"]}
         if tool["name"] == "set_classification":
             parents = _catalogue_tool("set_classification")["properties"]["parents"]
             tool = {**tool, "properties": {**tool["properties"], "parents": parents}}
@@ -1111,6 +1115,35 @@ def _targets_of(cs: dict[str, Any], a: dict[str, Any]) -> dict[str, Any]:
             "give ids (elements, types or the spatial structure), materials (the names of the model's materials) or "
             "both"
         )
+    return out
+
+
+#: The kinds of a property's value set_properties takes: one value, or a list, bounds, a table, a reference or a
+#: complex property (catalogue 1.41.0), whose form the core checks against the property's template.
+_PROPERTY_VALUE = (str, bool, int, float, list, dict)
+
+
+def _complex(properties: dict[str, Any]) -> bool:
+    return any(isinstance(value, list | dict) for value in properties.values())
+
+
+def _property_targets(cs: dict[str, Any], a: dict[str, Any]) -> dict[str, Any]:
+    """set_properties' targets: ids, materials and profiles (catalogue 1.41.0, by name or STEP id), each only when
+    given, and at least one of them."""
+    out: dict[str, Any] = {}
+    if _given(a.get("ids")):
+        out["ids"] = _id_list(cs, a["ids"])
+    for key in ("materials", "profiles"):
+        given = a.get(key)
+        if not _given(given):
+            continue
+        if not isinstance(given, list) or not given or len(given) > MAX_IDS:
+            raise WriteToolError(f"{key} must be a list of at most {MAX_IDS} names or STEP ids, or null")
+        if any(isinstance(x, bool) or not isinstance(x, str | int) for x in given):
+            raise WriteToolError(f"{key} must be a list of at most {MAX_IDS} names or STEP ids, or null")
+        out[key] = [_slice(_trim(x), 200) if isinstance(x, str) else x for x in given]
+    if not out:
+        raise WriteToolError("give ids (elements or types), materials, profiles, or more than one of them")
     return out
 
 
@@ -2591,8 +2624,11 @@ def _build(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[s
         properties: dict[str, Any] = {}
         for i, p in enumerate(a["properties"]):
             value = p.get("value") if isinstance(p, dict) else None
-            if not isinstance(p, dict) or not _given(p.get("name")) or not isinstance(value, str | bool | int | float):
-                raise WriteToolError("every property needs a name and a string, number or boolean value")
+            if not isinstance(p, dict) or not _given(p.get("name")) or not isinstance(value, _PROPERTY_VALUE):
+                raise WriteToolError("every property needs a name and a value of one of the kinds the tool takes")
+            if isinstance(value, list | dict):  # a list, bounds, a table, a reference or a complex property (1.41.0)
+                properties[_slice(_string(p["name"]), 200)] = value  # the core checks it against the template
+                continue
             unit = unit_in(value)
             if unit:
                 number = unit[0].replace(",", ".", 1)
@@ -2601,7 +2637,9 @@ def _build(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[s
                     "its unit"
                 )
             properties[_slice(_string(p["name"]), 200)] = _slice(value, 1000) if isinstance(value, str) else value
-        return {"tool": name, "ids": _id_list(cs, a.get("ids")), "pset": pset, "properties": _in_js_order(properties)}
+        targets = _property_targets(cs, a)
+        op = {"tool": name, **targets, "pset": pset, "properties": _in_js_order(properties)}
+        return catalogue_op(cs, name, op) if set(targets) != {"ids"} or _complex(properties) else op
     if name == "set_classification":
         system = _text(a, "system", required=True)
         class_name = _text(a, "name", required=True)
@@ -3181,13 +3219,19 @@ def _ids_text(ids: list[Any] | None) -> str:
     return ", ".join(_fmt(x) for x in ids or [])
 
 
+def _value_text(value: Any) -> str:
+    """A property's value as a step's line shows it: a list, bounds, a table, a reference or a complex property as
+    its JSON (catalogue 1.41.0), one value as the app writes it."""
+    return json.dumps(value, ensure_ascii=False)[:200] if isinstance(value, list | dict) else _fmt(value)
+
+
 def _targets_text(op: dict[str, Any]) -> str:
     """A classification step's targets: its ids and its materials by name (catalogue 1.4.0)."""
     materials = op.get("materials") or []
     named = ""
     if materials:
         key = "ai.change.classification.materials" + (".one" if len(materials) == 1 else "")
-        named = _t(key, names=", ".join(materials))
+        named = _t(key, names=", ".join(map(str, materials)))  # names, or STEP ids (set_properties)
     return ", ".join(text for text in (_ids_text(op.get("ids")), named) if text)
 
 
@@ -3516,8 +3560,9 @@ def _describe(op: dict[str, Any]) -> str:
             height=_t("ai.change.spaces.height", height=_fmt(op["height"])) if op.get("height") else "",
         )
     if tool == "set_properties":
-        props = ", ".join(f"{k} = {_fmt(v)}" for k, v in (op.get("properties") or {}).items())
-        return _t("ai.change.set_properties", pset=op["pset"], ids=_ids_text(op.get("ids")), props=props)
+        props = ", ".join(f"{k} = {_value_text(v)}" for k, v in (op.get("properties") or {}).items())
+        on = ", ".join(text for text in (_targets_text(op), ", ".join(map(str, op.get("profiles") or []))) if text)
+        return _t("ai.change.set_properties", pset=op["pset"], ids=on, props=props)
     if tool == "set_classification":
         cls = " ".join(value for value in (op.get("code"), op.get("name")) if value)
         system = " ".join(value for value in (op.get("system"), op.get("edition")) if value)

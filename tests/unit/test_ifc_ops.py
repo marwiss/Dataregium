@@ -36,7 +36,7 @@ import ifcopenshell.util.element
 import ifcopenshell.util.placement
 
 from opencde import __version__
-from opencde.documents.changes import OPS_TOOLS, take_ops
+from opencde.documents.changes import OPS_TOOLS, ops_problem, take_ops
 from opencde.ifcgraph.ops import SERVER, DataspatiumError, ServerChangeSet, _ChangeSet, run
 from opencde.mcp import write_tools
 
@@ -277,9 +277,10 @@ def test_the_core_s_operations_since_catalogue_1_1_0_apply_on_the_server() -> No
 
 
 def test_the_core_s_operations_since_catalogue_1_37_0_apply_on_the_server() -> None:
-    """Catalogue 1.37.0 to 1.40.0 (ifc-model-ops 1.44.0 to 1.47.0): a site with a building on it and a grid, a dimension
+    """Catalogue 1.37.0 to 1.42.0 (ifc-model-ops 1.44.0 to 1.49.0): a site with a building on it and a grid, a dimension
     in the building, quantities of a method of one's own, the base quantities measured on the geometry by ifc5d (which
-    the ``ifc-db`` extra brings through IfcEdit, ADR 0031), and a property taken out of its set."""
+    the ``ifc-db`` extra brings through IfcEdit, ADR 0031), a property taken out of its set, a list value, a set on a
+    material and a space made under a storey, each as the server's checks take a client's operation."""
     model = new_model()
     ops = [
         {"tool": "create_site", "name": "North plot", "at": [0, 80], "elevation": 1.5},
@@ -296,7 +297,14 @@ def test_the_core_s_operations_since_catalogue_1_37_0_apply_on_the_server() -> N
          "properties": {"FireRating": "EI 60", "AcousticRating": "R'w 52"}},
         {"tool": "remove_properties", "ids": ["new-4"], "pset": "Pset_WallCommon", "properties": ["FireRating"],
          "confirm": True},
+        {"tool": "set_properties", "ids": ["new-4"], "pset": "SE-ACME-42_Access",
+         "properties": {"KeyGroups": {"list": ["A", "B"]}}},
+        {"tool": "assign", "ids": ["new-4"], "material": "Concrete"},
+        {"tool": "set_properties", "materials": ["Concrete"], "pset": "Pset_MaterialCommon",
+         "properties": {"MassDensity": 2400}},
+        {"tool": "create_spatial", "ifc_class": "IfcSpace", "parent": "Building/Level 1", "name": "Hall"},
     ]  # fmt: skip
+    assert ops_problem(ops) is None, "the server takes each as a client sends it"
     answer = run(model, ops, proposer="anna")
     assert answer["failed"] is None, answer
     site, building, grid, wall, dimension = (model.by_guid(answer["created"][f"new-{n}"]) for n in (1, 2, 3, 4, 5))
@@ -308,6 +316,11 @@ def test_the_core_s_operations_since_catalogue_1_37_0_apply_on_the_server() -> N
     assert psets["SE-ACME-42_Areas"]["BTA"] == pytest.approx(12.5)
     assert psets["Qto_WallBaseQuantities"]["Length"] == pytest.approx(10), "measured on the geometry"
     assert psets["Pset_WallCommon"].keys() >= {"AcousticRating"} and "FireRating" not in psets["Pset_WallCommon"]
+    assert list(psets["SE-ACME-42_Access"]["KeyGroups"]) == ["A", "B"], "an IfcPropertyListValue"
+    material = ifcopenshell.util.element.get_material(wall)
+    assert ifcopenshell.util.element.get_psets(material)["Pset_MaterialCommon"]["MassDensity"] == pytest.approx(2400)
+    (space,) = [s for s in model.by_type("IfcSpace") if s.Name == "Hall"]
+    assert ifcopenshell.util.element.get_aggregate(space).Name == "Level 1"
 
 
 def test_a_material_takes_a_class_and_loses_it_on_the_server() -> None:

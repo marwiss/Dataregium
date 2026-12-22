@@ -652,8 +652,9 @@ kopia får en ref, i den ordning elementen anges) och `edit_fill_type` (en dörr
 `create_phase`, `edit_type` (en skiktad typs skikt, namn eller fördefinierade typ ändras på plats, och dess element
 anpassas till en ny tjocklek), `remove_properties`, `set_quantities` (mängder efter en egen mätmetod, i en egen
 mängduppsättning), `compute_quantities` (basmängderna mätta på geometrin med IfcOpenShells ifc5d), `create_site`,
-`create_grid`, `edit_grid` och `create_dimension` (ett mått skrivet som en IfcAnnotation DIMENSION): operationerna i
-katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.40.0, ifc-model-ops 1.47.0), som kapabiliteterna listar som
+`create_grid`, `edit_grid`, `create_dimension` (ett mått skrivet som en IfcAnnotation DIMENSION) och `create_spatial`
+(varje rumsligt element IFC tillåter, under de föräldrar standarderna tillåter): operationerna i
+katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.43.0, ifc-model-ops 1.50.0), som kapabiliteterna listar som
 `ifc_changes.ops_tools`. Katalogens operationer på ett typbibliotek (`append_type`, `update_type` och `lift_type`)
 namnger biblioteket med dess `id` ur `GET …/type-libraries`; servern öppnar bara de som den som föreslår når
 från ändringssetets container, och vägrar alla andra med 400 på `library`, sagt likadant för varje orsak (ADR
@@ -721,7 +722,9 @@ så att det behåller sitt GlobalId. `create_wall` och `create_slab` tar `load_b
 servern, som appen, ihop väggarna som möts, ger det som skapats eller ändrats basmängder och sätter `IsExternal` ur
 topologin; det den inte kan göra blir en rad i `notes`. `set_properties` prövar en mängd som heter `Pset_` eller
 `Qto_` mot IfcOpenShells mall för filens schema och avvisar en okänd egenskap, ett värde av fel typ och ett tal med
-sin enhet; en egen mängd får inte börja så. `transform_elements` flyttar en dörr eller ett fönster med sin öppning och
+sin enhet; en egen mängd får inte börja så. Ett värde kan också vara en lista, gränser, en tabell, en referens eller en
+sammansatt egenskap, av det slag mallen anger, och mängden kan läggas på material och profiler (`materials`,
+`profiles`) bredvid eller i stället för `ids`. `transform_elements` flyttar en dörr eller ett fönster med sin öppning och
 aldrig tomten, byggnaden eller en våning. I IFC4X3 har en våning sin höjd enbart i sin placering, och ett utrymme är
 `SPACE`, aldrig `INTERNAL` eller `EXTERNAL` (buildingSMART:s regel IFC102).
 

@@ -916,7 +916,7 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
         *sorted(write_tools.FROM_CATALOGUE, key=[op["name"] for op in write_tools.CATALOGUE["operations"]].index),
         "manage_changeset",
     ], "the copy's tools, then those the catalogue alone builds (F280 a), in its order"
-    assert len(write_tools.FROM_CATALOGUE) == 42, "create_dimension since catalogue 1.40.0"
+    assert len(write_tools.FROM_CATALOGUE) == 43, "create_spatial since catalogue 1.42.0"
     assert write_tools.CREATES[:3] == ("create_wall", "create_slab", "create_roof") and "array_elements" in (
         write_tools.CREATES
     )
@@ -1086,6 +1086,34 @@ def test_the_catalogue_s_examples_are_what_the_tools_build() -> None:
     assert [tool["name"] for tool in write_tools.TOOLS[:-1]] == tools, (
         "every operation a tool, in the catalogue's order"
     )
+
+
+def test_properties_of_every_kind_go_on_elements_materials_and_profiles() -> None:
+    """Catalogue 1.41.0: a value may be a list, bounds, a table, a reference or a complex property, which the core
+    checks against the template, and the set may go on materials and profiles by name or STEP id, beside or instead
+    of ids; one of them is given, and a value of no kind the tool takes is refused without quoting it."""
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+    on = {"ids": None, "materials": ["Oak", 12], "profiles": None}
+    bounds = {"lower": 0.3, "upper": 0.6}
+    step = write_tools.build(cs, "set_properties", {**on, "pset": "Pset_EnvironmentalCondition",
+                             "properties": [{"name": "ReferenceAirRelativeHumidity", "value": bounds}]})  # fmt: skip
+    assert step == {"tool": "set_properties", "materials": ["Oak", 12], "pset": "Pset_EnvironmentalCondition",
+                    "properties": {"ReferenceAirRelativeHumidity": bounds}}  # fmt: skip
+    assert write_tools.describe(step) == (
+        'Pset_EnvironmentalCondition on the materials Oak, 12: ReferenceAirRelativeHumidity = {"lower": 0.3, '
+        '"upper": 0.6}'
+    )
+    plain = {"pset": "Pset_WallCommon", "properties": [{"name": "FireRating", "value": "EI 60"}]}
+    assert write_tools.build(cs, "set_properties", {"ids": [5], **plain})["ids"] == [5]
+    for wrong in (
+        {"ids": None, "materials": None, "profiles": None, **plain},
+        {"profiles": [True], **plain},
+        {"ids": [5], "pset": "X1", "properties": [{"name": "A", "value": None}]},
+        {"ids": [5], "pset": "X1", "properties": [{"name": "A", "value": {"secret": "<script>"}}]},
+    ):
+        with pytest.raises(write_tools.WriteToolError) as refused:
+            write_tools.build(cs, "set_properties", wrong)
+        assert "secret" not in str(refused.value) and "script" not in str(refused.value)
 
 
 def test_a_classification_names_materials_beside_or_instead_of_ids() -> None:

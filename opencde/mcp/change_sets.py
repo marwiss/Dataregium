@@ -266,8 +266,9 @@ def _python(schema: dict[str, Any], name: str) -> Any:
     for kind in schema["type"] if isinstance(schema["type"], list) else [schema["type"]]:
         if kind == "number":
             options += [_Int, _Float]
-        elif kind == "array":
-            options.append(_LIST[_python(schema["items"], name)])
+        elif kind == "array":  # without items any JSON value (set_properties' value, catalogue 1.41.0)
+            items = schema.get("items")
+            options.append(_LIST[_python(items, name) if isinstance(items, dict) and "type" in items else _AnyJson])
         elif kind == "object" and "properties" not in schema:  # a map by name (set_quantities, catalogue 1.38.0)
             values = schema.get("additionalProperties")
             value = _python(values, f"{name}_value") if isinstance(values, dict) and "type" in values else _AnyJson

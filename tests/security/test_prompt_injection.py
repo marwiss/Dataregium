@@ -1331,6 +1331,8 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
     },
     "set_properties": {
         "ids": [WALL_A],
+        "materials": None,
+        "profiles": None,
         "pset": "Pset_WallCommon",
         "properties": [{"name": "Reference", "value": "YV1"}],
     },
@@ -1486,6 +1488,24 @@ RAMP = {"length": 6, "rise": 0.5, "width": 1.2, "thickness": 0.2, "landing": 1.5
 CURTAIN = {"start": [0, 0], "end": [6, 0], "height": 3, "base": None, "bays": 4, "bay_width": None, "rows": None,
            "row_height": 1.5}  # fmt: skip
 OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
+    "set_properties": [  # every kind of value, and sets on materials and profiles (catalogue 1.41.0)
+        ON_A_DRAFT["set_properties"]
+        | {
+            "ids": None,
+            "materials": ["Concrete"],
+            "pset": "Pset_MaterialCommon",
+            "properties": [{"name": "MassDensity", "value": 2400}],
+        },
+        ON_A_DRAFT["set_properties"]
+        | {
+            "ids": None,
+            "profiles": ["VKR 100x100x5"],
+            "pset": "Pset_ProfileMechanical",
+            "properties": [{"name": "MassPerLength", "value": 14.7}],
+        },
+        ON_A_DRAFT["set_properties"]
+        | {"pset": "SE-ACME-42_Access", "properties": [{"name": "KeyGroups", "value": {"list": ["A", "B"]}}]},
+    ],
     "set_classification": [
         ON_A_DRAFT["set_classification"] | {"parents": [{"code": "2", "name": "Building elements", "uri": None}]},
         ON_A_DRAFT["set_classification"] | {"ids": None, "materials": ["Concrete"]},
