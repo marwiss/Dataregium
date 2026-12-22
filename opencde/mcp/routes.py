@@ -93,8 +93,7 @@ def check_origin(request: Request, settings: SettingsDep) -> None:
     origin = request.headers.get("origin")
     if origin is None:
         return
-    allowed = {_own_origin(settings), *(value.lower() for value in settings.cors_origins if value != "*")} - {"null"}
-    if origin.lower() not in allowed:
+    if origin.lower() not in {_own_origin(settings), *settings.named_origins}:
         raise ApiError(403, "Requests from this origin may not reach the MCP endpoint", code=CODE_FORBIDDEN)
 
 

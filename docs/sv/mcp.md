@@ -111,7 +111,9 @@ Mcp-Name: list_models
 | `413` | En kropp som är större än 1 MB |
 
 Handskakningsrevisionerna besvarar felen i en begäran med `200`, som deras
-servrar gjorde. `/mcp` har ingen CORS: ingen webbläsare behöver den.
+servrar gjorde. En klient i webbläsaren når `/mcp` med CORS
+från ett ursprung som `OPENCDE_CORS_ORIGINS` nämner, utan kakor; `*` öppnar
+resten av API:t men inte `/mcp`.
 
 ## Verktygen
 

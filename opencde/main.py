@@ -26,6 +26,7 @@ from opencde.admin import router as admin_router
 from opencde.admin.access import install_page_handlers
 from opencde.auth import metadata as oauth2_metadata
 from opencde.auth import routes as oauth2_routes
+from opencde.auth.resources import MCP_PATH
 from opencde.bootstrap import (
     make_graph,
     make_postgres,
@@ -304,6 +305,29 @@ def create_app(settings: Settings | None = None, *, startup_wait_seconds: float 
         ],
         max_age=600,
     )
+    if settings.mcp_enabled and settings.named_origins:
+        # The MCP endpoint is shared with the named origins only, which its own check lets in (ADR 0028).
+        app.add_middleware(
+            ApiCORSMiddleware,
+            include_prefixes=(MCP_PATH,),
+            exclude_patterns=(),
+            allow_private_network=settings.is_local,
+            allow_origins=settings.named_origins,
+            allow_credentials=False,
+            allow_methods=["POST"],
+            allow_headers=[
+                "Authorization",
+                "Content-Type",
+                "Accept",
+                "MCP-Protocol-Version",
+                "Mcp-Method",
+                "Mcp-Name",
+                "X-Request-ID",
+            ],
+            # The challenge names the metadata and the scope to ask for.
+            expose_headers=["WWW-Authenticate", "X-Request-ID"],
+            max_age=600,
+        )
     if settings.is_local:
         # Added last, so that it is the first layer a request meets (ADR 0023).
         app.add_middleware(LoopbackHostMiddleware, hosts=LOOPBACK_HOSTS)

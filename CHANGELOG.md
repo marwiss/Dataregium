@@ -9,6 +9,9 @@ are in the commit history.
 
 ## Unreleased
 
+- A browser client on another origin reaches `/model-ops/1.0` as it reaches the rest of the API, and `/mcp` when
+  `OPENCDE_CORS_ORIGINS` names its origin; `*` and `null` still do not open `/mcp`. The `GET`s of `/model-ops/1.0`
+  answer with an `ETag`.
 - ifc-model-ops 1.57.0, catalogue 1.48.0, with sixteen new operations: `attach_fill`, `rebase_coordinates`,
   `merge_storeys`, `edit_storey`, `adopt_guids`, `renew_guids`, `remove_representation`, `rebuild_as_extrusion`,
   `merge_stacked`, `repair_geometry`, `set_group_parent`, `set_asset`, `nest_elements`, `move_spatial`, `join_walls`

@@ -111,7 +111,9 @@ Mcp-Name: list_models
 | `413` | A body larger than 1 MB |
 
 The handshake revisions answer the errors of a request with `200`, as their
-servers did. `/mcp` has no CORS: no browser needs it.
+servers did. A browser client reaches `/mcp` with CORS from
+an origin that `OPENCDE_CORS_ORIGINS` names, without cookies; `*` opens the rest
+of the API but not `/mcp`.
 
 ## The tools
 

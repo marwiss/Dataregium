@@ -866,6 +866,11 @@ class Settings(BaseSettings):
         return self.environment == "production"
 
     @property
+    def named_origins(self) -> list[str]:
+        """The origins ``cors_origins`` names, which the MCP endpoint is open to: neither ``*`` nor ``null``."""
+        return [origin.lower() for origin in self.cors_origins if origin.lower() not in ("*", "null")]
+
+    @property
     def registers_localhost(self) -> bool:
         """Whether a client may register a way back to http://localhost: everywhere with
         ``OPENCDE_ALLOW_LOCALHOST_REDIRECTS``, and while the MCP endpoint is on for a sign-in to it alone (F40 b)."""

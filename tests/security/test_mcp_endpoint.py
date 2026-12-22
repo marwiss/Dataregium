@@ -1,6 +1,6 @@
 # This file was generated with the assistance of an AI coding tool.
 """The MCP endpoint's guards (ADR 0028): the token on every request, the scope of a tool with its step-up, the
-origin against DNS rebinding, no CORS and no session, the limit per token, the AI policy of a project, and nothing a
+origin against DNS rebinding, CORS for named origins only, no session, the limit per token, the AI policy of a project, and nothing a
 client or a project writes in a log or taken as an instruction. The database is stood in for
 (``tests/mcp_support.py``); ``tests/integration/test_mcp_list_models.py`` has its side.
 """
@@ -153,9 +153,42 @@ def test_a_bad_origin_is_refused_before_the_token_is_looked_at(tmp_path: Path) -
     assert answer.status_code == 403
 
 
-def test_the_endpoint_shares_nothing_cross_origin_and_never_makes_a_session(tmp_path: Path) -> None:
-    with endpoint(tmp_path, cors_origins=["https://dataspatium.example"]) as client:
-        allowed = rpc(client, "tools/list", sent=headers("tools/list") | {"Origin": "https://dataspatium.example"})
+PREFLIGHT = {
+    "Access-Control-Request-Method": "POST",
+    "Access-Control-Request-Headers": "authorization,content-type,mcp-protocol-version,mcp-method,mcp-name",
+}
+
+
+def test_a_named_origin_gets_cors_without_credentials(tmp_path: Path) -> None:
+    app = "https://dataspatium.example"
+    with endpoint(tmp_path, cors_origins=["*", "null", app]) as client:
+        preflight = client.options("/mcp", headers={"Origin": app, **PREFLIGHT})
+        answer = rpc(client, "tools/list", sent=headers("tools/list") | {"Origin": app})
+        unsigned = client.post("/mcp", json={}, headers={"Origin": app})
+        deleting = client.options("/mcp", headers={"Origin": app, "Access-Control-Request-Method": "DELETE"})
+    assert preflight.status_code == 200, preflight.text
+    assert preflight.headers["access-control-allow-origin"] == app
+    assert answer.status_code == 200 and answer.headers["access-control-allow-origin"] == app
+    assert unsigned.status_code == 401 and unsigned.headers["access-control-allow-origin"] == app
+    assert "www-authenticate" in unsigned.headers["access-control-expose-headers"].lower()
+    assert deleting.status_code == 400
+    for given in (preflight, answer, unsigned):
+        assert "access-control-allow-credentials" not in given.headers
+
+
+@pytest.mark.parametrize("origin", ["null", "https://evil.example", "https://dataspatium.example.evil.example"])
+def test_no_other_origin_gets_cors_on_the_endpoint(tmp_path: Path, origin: str) -> None:
+    with endpoint(tmp_path, cors_origins=["*", "null", "https://dataspatium.example"]) as client:
+        preflight = client.options("/mcp", headers={"Origin": origin, **PREFLIGHT})
+        answer = rpc(client, "tools/list", sent=headers("tools/list") | {"Origin": origin})
+    assert preflight.status_code == 400 and answer.status_code == 403
+    assert "access-control-allow-origin" not in preflight.headers
+    assert "access-control-allow-origin" not in answer.headers
+
+
+def test_the_endpoint_shares_nothing_when_no_origin_is_named_and_never_makes_a_session(tmp_path: Path) -> None:
+    with endpoint(tmp_path, cors_origins=["*"]) as client:
+        allowed = rpc(client, "tools/list")
         preflight = client.options(
             "/mcp",
             headers={"Origin": "https://dataspatium.example", "Access-Control-Request-Method": "POST"},
