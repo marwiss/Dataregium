@@ -133,7 +133,9 @@ async def model_publication(
     async def work(tx: Tx) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[revisions.Tagging]]:
         await tx.one(PROJECT_OPEN, pid)
         acting = await tx.one(ROLE, principal.user_id, pid)
-        if acting is None or acting["role"] != Role.MANAGER.value:  # demoted, or the project closed, since the read
+        if acting is None:  # no member any longer
+            raise HTTPException(404, "Project not found")
+        if acting["role"] != Role.MANAGER.value:  # demoted, or the project closed, since the read
             raise HTTPException(403, REFUSED)
         if await tx.one(MODEL_LOCK, mid, pid) is None:
             raise HTTPException(404, "Information model not found")

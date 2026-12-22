@@ -62,6 +62,7 @@ from opencde.ifcgraph.maintenance import delete_geometry, drop_partial
 from opencde.ifcgraph.residents import Residents, replace_with
 from opencde.ifcgraph.worker_errors import Refused, error_class, from_stderr, said
 from opencde.logging import get_logger
+from opencde.mcp import write_tools
 from opencde.postgres.database import Postgres
 from opencde.repos.git import Git, GitError
 from opencde.repos.reading import restore, restore_record
@@ -901,7 +902,9 @@ class IfcGraphService:
         trial's file at once, which the trial checks in place of the snippet and which goes with the trial."""
         proposal_id = new_id()
         if base is None:
-            base = await asyncio.to_thread(self._base_of, snippet_key)
+            base, said_of_steps = await asyncio.to_thread(self._read_set, snippet_key)
+            if said_of_steps:
+                fields = {"provenance": json.dumps(said_of_steps, separators=(",", ":")), **(fields or {})}
         stored = None
         if file_key is not None:
             stored = make_key("proposals", proposal_id, "ifc")
@@ -933,16 +936,27 @@ class IfcGraphService:
         self._start_proposal(proposal_id)
         return proposal_id
 
-    def _base_of(self, snippet_key: str) -> dict[str, Any]:
+    def _read_set(self, snippet_key: str) -> tuple[dict[str, Any], dict[str, Any]]:
         """The base version a stored change set names, put on the proposal when it is queued, so that the Documents
-        API lists the proposal against its document before the trial and when the trial failed; empty when the
-        snippet cannot be read, which the trial then says."""
+        API lists the proposal against its document before the trial and when the trial failed; and, for the one who
+        reviews, the server's own lines about its operations and who the client says made each. Both are of the very
+        change set that is tried, whatever the topic's text says. Empty when the snippet cannot be read, which the
+        trial then says."""
         try:
             with self.storage.open_read(snippet_key) as handle:
-                base = json.loads(handle.read().decode("utf-8"))["base"]
-            return {"document_id": str(base["document_id"]), "version_index": int(base["version_index"])}
+                change_set = json.loads(handle.read().decode("utf-8"))
+            base = change_set["base"]
+            found = {"document_id": str(base["document_id"]), "version_index": int(base["version_index"])}
         except (OSError, ValueError, KeyError, TypeError):
-            return {}
+            return {}, {}
+        ops = change_set.get("ops")
+        if not ops:
+            return found, {}
+        try:
+            told: dict[str, Any] = {"steps": write_tools.described(ops)}
+        except (KeyError, IndexError, TypeError, ValueError, AttributeError):  # the trial says what is wrong with it
+            told = {}
+        return found, told | ({"made_by": change_set["made_by"]} if change_set.get("made_by") else {})
 
     def _start_proposal(self, proposal_id: str) -> None:
         task = asyncio.create_task(self._run_proposal(proposal_id), name=f"ifcproposal-{proposal_id}")

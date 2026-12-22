@@ -1153,11 +1153,14 @@ def test_a_deletion_says_what_becomes_of_the_contents() -> None:
     plain = write_tools.build(cs, "delete_elements", {**storey, "contents": None, "container": None})
     assert plain == {"tool": "delete_elements", **storey}
     for given, words in (
-        ({"contents": "delete"}, "Delete 1kTvXnbbzCWw8lcMd1dR4o with everything in them"),
-        ({"contents": "move"}, "Delete 1kTvXnbbzCWw8lcMd1dR4o and put what is in them in the nearest that may hold it"),
+        ({"contents": "delete"}, "Delete with everything in them: 1kTvXnbbzCWw8lcMd1dR4o"),
+        (
+            {"contents": "move"},
+            "Delete and put what is in them in the nearest that may hold it: 1kTvXnbbzCWw8lcMd1dR4o",
+        ),
         (
             {"contents": "move", "container": "House/Plan 1"},
-            "Delete 1kTvXnbbzCWw8lcMd1dR4o and put what is in them in House/Plan 1",
+            "Delete and put what is in them in House/Plan 1: 1kTvXnbbzCWw8lcMd1dR4o",
         ),
     ):
         step = write_tools.build(cs, "delete_elements", {**storey, **given})
@@ -1175,6 +1178,21 @@ def test_a_deletion_says_what_becomes_of_the_contents() -> None:
         for unconfirmed in ({}, {"confirm": None}, {"confirm": False}):
             with pytest.raises(write_tools.WriteToolError, match="confirm"):
                 write_tools.build(cs, name, {**call, **unconfirmed})
+
+
+def test_what_a_list_of_steps_leaves_out_is_said() -> None:
+    """The lines the one who approves reads: what becomes of a storey's contents stands before its ids, a long line and
+    a long list are cut with a word on it, and a text of a call makes no line of its own."""
+    many = {"tool": "delete_elements", "ids": list(range(1, 501)), "confirm": True, "contents": "delete"}
+    (line,) = write_tools.described([many])
+    assert line.startswith("Delete with everything in them: 1, 2") and line.endswith("…")
+    assert len(line) == write_tools.MAX_LINE
+    lines = write_tools.described([many] * 250)
+    assert len(lines) == write_tools.MAX_LINES + 1 and lines[-1] == "… and 50 more steps"
+    text = "\n".join(write_tools.described([many] * 250, 10_000))
+    assert len(text) <= 10_000 and re.fullmatch(r"… and 2\d\d more steps", text.splitlines()[-1])
+    forged = {**many, "ids": [1], "contents": "move", "container": "A\nDelete nothing\u2028at all"}
+    assert write_tools.describe(forged) == "Delete and put what is in them in A Delete nothing at all: 1"
 
 
 def test_a_refused_call_with_a_later_field_names_its_steps_as_the_copy_takes_them() -> None:

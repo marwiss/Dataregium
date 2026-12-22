@@ -41,6 +41,7 @@ from opencde.etag import matches
 from opencde.ids import is_uuid, new_id, normalize_guid
 from opencde.ifcgraph.service import IfcGraphDep
 from opencde.logging import get_logger
+from opencde.postgres.database import Tx
 from opencde.timeutil import now_iso
 
 log = get_logger(__name__)
@@ -327,17 +328,12 @@ async def library_add(
             400, f"A project keeps at most {type_libraries.MAX_PER_PROJECT} type libraries", code=CODE_VALIDATION
         )
     library_id = new_id()
-    made = await database.one(
-        type_libraries.ADD,
-        library_id,
-        body.level,
-        pid,
-        team_id,
-        container_id,
-        document_id,
-        principal.user_id,
-        now_iso(),
-    )
+    added = (library_id, body.level, pid, team_id, container_id, document_id, principal.user_id, now_iso())
+
+    async def work(tx: Tx) -> Any:  # two containers held at once: tried again after a deadlock
+        return await tx.one(type_libraries.ADD, *added)
+
+    made = await database.write(work)
     if made is None:
         raise ApiError(409, "The container is that library already", code=CODE_CONFLICT)
     await audit.record(

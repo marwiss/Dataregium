@@ -137,6 +137,11 @@ class IfcProposalReport(BaseModel):
         description="For a change set with `ops`: the GlobalId of each element the operations created, by its ref "
         "(`new-1`, `new-2` …).",
     )
+    steps: list[str] | None = Field(
+        None,
+        description="For a change set with `ops`: the server's own line about each operation, in English and in their "
+        "order, the first 200 and then how many more; of the change set that is tried, whatever the topic's text says.",
+    )
     made_by: list[Maker] | None = Field(
         None,
         description="For a change set with `ops` whose client said it: who made each operation, in their order, a "
@@ -175,11 +180,12 @@ class IfcProposalReport(BaseModel):
     )
 
 
-def _makers(node: dict[str, Any]) -> list[Maker] | None:
-    """Who made each operation, as the change set said and the trial keeps beside it; None where it did not say."""
+def _told(node: dict[str, Any]) -> dict[str, Any]:
+    """The lines about a change set's operations and who made each, as the trial keeps them; empty for a whole file
+    and for a trial from before they were kept."""
     if node.get("kind") == KIND_FILE or not node.get("provenance"):
-        return None
-    return json.loads(node["provenance"]).get("made_by")
+        return {}
+    return json.loads(node["provenance"])
 
 
 def proposal_report(node: dict[str, Any]) -> IfcProposalReport:
@@ -203,7 +209,8 @@ def proposal_report(node: dict[str, Any]) -> IfcProposalReport:
         checks=[IfcValidationCheck.model_validate(check) for check in node["checks"]],
         issues=[IfcProposalIssue.model_validate(issue) for issue in node["issues"]],
         created=node.get("created"),
-        made_by=_makers(node),
+        steps=_told(node).get("steps"),
+        made_by=_told(node).get("made_by"),
         notes=node.get("notes"),
         error=node.get("error"),
         approved_by=node.get("approved_by"),

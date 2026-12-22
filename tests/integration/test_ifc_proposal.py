@@ -383,6 +383,7 @@ def test_a_change_set_with_operations_builds_a_wall_that_the_approval_keeps(
     assert put.status_code == 200, put.text
     report = tried(client, editor, proposal)
     assert report["made_by"] == makers, "the one who reviews sees who made each operation"
+    assert len(report["steps"]) == 3 and "FireRating" in report["steps"][2], "and the server's own line about each"
     assert report["state"] == "clean", report
     assert report["change_count"] == 3 and report["applied"] == 3
     assert report["notes"] == [

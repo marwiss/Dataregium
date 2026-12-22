@@ -3132,8 +3132,8 @@ _TEXTS = {
     "ai.change.assign.material": " the material {material}",
     "ai.change.transform_elements": "Move {ids} by ({dx}, {dy}, {dz}) m",
     "ai.change.delete_elements": "Delete {ids}",
-    "ai.change.delete_elements.delete": "Delete {ids} with everything in them",
-    "ai.change.delete_elements.move": "Delete {ids} and put what is in them in {container}",
+    "ai.change.delete_elements.delete": "Delete with everything in them: {ids}",
+    "ai.change.delete_elements.move": "Delete and put what is in them in {container}: {ids}",
     "ai.change.delete_elements.nearest": "the nearest that may hold it",
     "ai.change.change_type": "Change the type of {ids} to {type}",
     "ai.change.purge_unused": "Purge unused types, materials, profiles and styles",
@@ -3492,9 +3492,34 @@ def _describe_element(op: dict[str, Any]) -> str:
     )
 
 
+#: What breaks a line or hides in one: a text of a call never makes a second line that reads as a step of its own.
+_BREAKS = re.compile(r"[\x00-\x1f\x7f\u2028\u2029]+")
+MAX_LINE = 500  # characters of a step's line where several are listed
+MAX_LINES = 200
+
+
+def described(ops: list[dict[str, Any]], most: int | None = None) -> list[str]:
+    """The operations' lines, each cut at :data:`MAX_LINE`, the first :data:`MAX_LINES` of them or as many as ``most``
+    characters hold, and then a line with how many more there are: what is left out is always said."""
+    lines, held = [], 0
+    for op in ops[:MAX_LINES]:
+        line = describe(op)
+        line = line if len(line) <= MAX_LINE else line[: MAX_LINE - 1] + "…"
+        held += len(line) + 1
+        if most is not None and held > most - 40:  # room for the last line
+            break
+        lines.append(line)
+    left = len(ops) - len(lines)
+    return [*lines, f"… and {left} more steps"] if left else lines
+
+
 def describe(op: dict[str, Any]) -> str:
     """One line about an operation, for the list and the answers: the copy's line, or the catalogue's summary for an
     operation in a form the copy's lines do not read (one the catalogue took, F280 a)."""
+    return _BREAKS.sub(" ", _line(op))
+
+
+def _line(op: dict[str, Any]) -> str:
     try:
         return _describe(op)
     except (KeyError, IndexError, TypeError, ValueError, AttributeError):

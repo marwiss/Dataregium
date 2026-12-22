@@ -675,7 +675,7 @@ counts as applied. The capabilities document announces the form as `ifc_changes.
 `made_by` (optional, with `ifc_changes.made_by` in the capabilities) says beside the operations who made each of them,
 in their order and as many: `hand` (a person), `code` (code a person ran) or `ai`. Otherwise the change set is refused
 with 400 and `field` `made_by`. `GET …/ifc-proposal` gives the list back, so that the one who reviews sees which steps
-an AI made. It is the client's word, which the server cannot check: it never reaches the operations, and bears on
+an AI made, beside `steps`, the server's own line about each operation of the change set that is tried. It is the client's word, which the server cannot check: it never reaches the operations, and bears on
 neither the trial nor the approval.
 
 ```json

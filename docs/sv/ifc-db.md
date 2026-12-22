@@ -696,7 +696,7 @@ som tillämpad. Kapabilitetsdokumentet annonserar formen som `ifc_changes.ops_fo
 `made_by` (valfritt, med `ifc_changes.made_by` i kapabiliteterna) anger bredvid operationerna vem som gjort var och en,
 i deras ordning och lika många: `hand` (en person), `code` (kod som en person kört) eller `ai`. Annars vägras
 ändringssetet med 400 och `field` `made_by`. `GET …/ifc-proposal` ger listan tillbaka, så att den som granskar ser vilka
-steg en AI gjort. Det är klientens uppgift, som servern inte kan kontrollera: den når aldrig operationerna och
+steg en AI gjort, bredvid `steps`, serverns egen rad om varje operation i det ändringsset som prövas. Det är klientens uppgift, som servern inte kan kontrollera: den når aldrig operationerna och
 påverkar varken prövningen eller godkännandet.
 
 ```json

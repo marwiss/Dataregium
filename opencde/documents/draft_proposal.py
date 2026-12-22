@@ -124,7 +124,7 @@ async def propose_draft(
                 project_id=draft.project_id,
                 author=author,
                 title=title,
-                description=description or "\n".join(write_tools.describe(step) for step in draft.steps)[:TEXT_MAX],
+                description=description or "\n".join(write_tools.described(draft.steps, TEXT_MAX)),
                 change_set=change_set,
                 reference=REFERENCE,
             )

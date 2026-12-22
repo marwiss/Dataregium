@@ -9,6 +9,8 @@ are in the commit history.
 
 ## Unreleased
 
+- `GET …/ifc-proposal` gives `steps`, the server's own line about each operation of the change set that is tried, so
+  that the one who approves need not go by the topic's text, which stays as it was when a change set is proposed again.
 - A manager publishes an information model's containers in one call, `POST
   …/information-models/{model_id}/publication`: every container named with the ETag that was read, or none of them.
   409 names each one that cannot be published and why, `dry_run` answers without publishing, and `left_out` lists the
