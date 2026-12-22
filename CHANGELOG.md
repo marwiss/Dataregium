@@ -22,6 +22,14 @@ are in the commit history.
   client's change set and as an MCP tool. `create_grid` and `edit_grid` take radial grids and arc axes, and
   `remove_psets` and `remove_properties` take materials and profiles too. `set_entity_attributes` sets explicit
   attributes of any instance after the file's schema and is refused when the step breaks one of its rules.
+- ifc-model-ops 1.53.1, catalogue 1.45.0, with four new operations: `add_to_assembly` makes existing elements parts
+  of an assembly or another whole, `create_group` makes a group, system, zone, distribution system or circuit,
+  `create_port` puts a port on a distribution element and `connect_ports` connects two ports. `create_element` makes
+  plates (`IfcPlate`), parts of built elements (`IfcBuildingElementPart`) and fasteners (`IfcMechanicalFastener`),
+  and `create_slab` makes a slab a part of a whole with `part_of`. In IFC 4.3 `set_group` makes a load-bearing or
+  outer-shell system an `IfcBuiltSystem` and links it to the buildings it serves with
+  `IfcRelReferencedInSpatialStructure`, as IFC 4.3 deprecates the classes of IFC4, and `delete_elements` takes the
+  ports of a deleted element with it.
 
 ## 0.7.5 â€” 2026-12-21
 

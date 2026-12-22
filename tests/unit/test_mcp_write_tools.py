@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 from typing import Any
 
 import pytest
@@ -41,6 +42,8 @@ SERVER_WORDS = (
      "property 1: give the number only, without its unit (0.18)"),
     (" with vertical_datum NN 1900", " with this vertical_datum"),
     ("IfcStair or IfcCurtainWall;", "IfcStair, IfcCurtainWall or IfcRamp;"),  # catalogue 1.9.0
+    ("IfcCurtainWall or IfcRamp;", "IfcCurtainWall, IfcRamp, IfcPlate, IfcBuildingElementPart or "
+     "IfcMechanicalFastener;"),  # catalogue 1.45.0
     ("rectangle, circle or polygon", "rectangle, circle, polygon, i, l, u, t, rectangle_hollow, circle_hollow or type"),
     ("stairs of one flight: predefined_type", "stairs of one flight and, with stair.turn, quarter-turn and half-turn "
      "stairs of two: predefined_type"),  # catalogue 1.13.0
@@ -916,7 +919,7 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
         *sorted(write_tools.FROM_CATALOGUE, key=[op["name"] for op in write_tools.CATALOGUE["operations"]].index),
         "manage_changeset",
     ], "the copy's tools, then those the catalogue alone builds (F280 a), in its order"
-    assert len(write_tools.FROM_CATALOGUE) == 44, "set_entity_attributes since catalogue 1.44.0"
+    assert len(write_tools.FROM_CATALOGUE) == 48, "the four of catalogue 1.45.0"
     assert write_tools.CREATES[:3] == ("create_wall", "create_slab", "create_roof") and "array_elements" in (
         write_tools.CREATES
     )
@@ -1069,6 +1072,14 @@ def _as_the_app_builds(built: Any, example: Any, call: Any) -> bool:
     return built == example
 
 
+def _of_the_change_set(name: str, tool: dict[str, Any]) -> bool:
+    """Whether an example's refs are counted (the catalogue's conventions, 1.45.0): not when it makes rooms, takes a
+    type from a library or names an element of another model by its GlobalId."""
+    guid = re.compile(write_tools.CATALOGUE["conventions"]["guid_pattern"])
+    named = re.findall(r'"([^"]*)"', json.dumps(tool))
+    return name != "create_spaces" and not tool.get("library") and not any(guid.fullmatch(text) for text in named)
+
+
 def test_the_catalogue_s_examples_are_what_the_tools_build() -> None:
     """ifc-model-ops's examples, made by running the app's own build(), taken in the catalogue's order as one change
     set (its conventions): each tool call builds the step the example gives, nulls aside, but for the defaults the
@@ -1080,7 +1091,8 @@ def test_the_catalogue_s_examples_are_what_the_tools_build() -> None:
             name = operation["name"]
             built = write_tools.build(cs, name, copy.deepcopy(example["tool"]))
             assert _as_the_app_builds(_bare(built), _bare(example["operation"]), example["tool"]), name
-            write_tools.give_refs(cs, built)
+            if _of_the_change_set(name, example["tool"]):
+                write_tools.give_refs(cs, built)
             cs["ops"].append(built)
     tools = [op["name"] for op in write_tools.CATALOGUE["operations"]]
     assert [tool["name"] for tool in write_tools.TOOLS[:-1]] == tools, (

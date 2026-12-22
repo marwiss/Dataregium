@@ -1263,6 +1263,7 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "load_bearing": None,
         "status": None,
         "slope": None,
+        "part_of": None,
     },
     "create_roof": {
         "storey": None,

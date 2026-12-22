@@ -123,6 +123,9 @@ ELEMENT_CLASSES = (
     "IfcStair",
     "IfcCurtainWall",
     "IfcRamp",
+    "IfcPlate",  # catalogue 1.45.0
+    "IfcBuildingElementPart",
+    "IfcMechanicalFastener",
 )
 CLASS_KIND = {
     "IfcColumn": "column",
@@ -817,12 +820,12 @@ def _with_catalogue(tools: tuple[dict[str, Any], ...]) -> tuple[dict[str, Any], 
 
 
 #: The fields the catalogue added to the copy's tools since the copy was made (catalogue 1.17.0, ifc-model-ops
-#: 1.21.0) up to ifc-model-ops 1.40.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
+#: 1.21.0) up to ifc-model-ops 1.53.1, as dotted paths: a call that gives one is taken as the catalogue takes it.
 SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
     "create_storeys_and_grid": ("building",),
     "define_type": ("transom_width", "transom_depth"),
     "create_wall": ("base",),
-    "create_slab": ("slope",),
+    "create_slab": ("slope", "part_of"),
     "create_roof": ("direction",),
     "create_opening": ("depth",),
     "create_element": ("railing.inset", "railing.sides", "stair.end", "stair.max_riser", "stair.rise"),

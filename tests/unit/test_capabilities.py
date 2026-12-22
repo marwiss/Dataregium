@@ -146,6 +146,10 @@ def test_capabilities_document_has_the_agreed_shape_and_no_secrets(client: TestC
         "create_dimension",
         "create_spatial",
         "set_entity_attributes",
+        "add_to_assembly",
+        "create_group",
+        "create_port",
+        "connect_ports",
     ]
     assert extensions["project_administration"] == {
         "enabled": True,

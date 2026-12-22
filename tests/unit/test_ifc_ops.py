@@ -27,10 +27,12 @@ pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
 import ifcopenshell
 import ifcopenshell.api.aggregate
 import ifcopenshell.api.context
+import ifcopenshell.api.geometry
 import ifcopenshell.api.owner
 import ifcopenshell.api.owner.settings as owner_settings
 import ifcopenshell.api.project
 import ifcopenshell.api.root
+import ifcopenshell.api.spatial
 import ifcopenshell.api.unit
 import ifcopenshell.util.element
 import ifcopenshell.util.placement
@@ -327,6 +329,63 @@ def test_the_core_s_operations_since_catalogue_1_37_0_apply_on_the_server() -> N
     guid = run(model, [{"tool": "set_entity_attributes", "id": wall.GlobalId, "attributes": {"GlobalId": "x" * 22}}],
                proposer="anna")  # fmt: skip
     assert guid["failed"] is not None and model.by_guid(wall.GlobalId) == wall, "the GlobalId is never set"
+
+
+def test_the_core_s_parts_groups_and_ports_of_catalogue_1_45_0_apply_on_the_server() -> None:
+    """Catalogue 1.45.0 (ifc-model-ops 1.53.1): an insulation layer and a bolt as parts of a wall of the model (a part
+    of a step's wall the server, as the app, refuses), a slab as a part of it, a plate made an assembly that a member
+    joins, a group of the wall, and two pipes' ports connected, each as the server's checks take a client's
+    operation."""
+    model = new_model()
+    first = run(model, [STOREYS, WALL], proposer="anna")
+    assert first["failed"] is None, first
+    wall = made(model, first, "new-1")
+    (storey,) = [s for s in model.by_type("IfcBuildingStorey") if s.Name == "Level 1"]
+    pipes = []
+    for n in (1, 2):
+        pipe = ifcopenshell.api.root.create_entity(model, ifc_class="IfcPipeSegment", name=f"Pipe {n}")
+        ifcopenshell.api.geometry.edit_object_placement(model, product=pipe)
+        ifcopenshell.api.spatial.assign_container(model, products=[pipe], relating_structure=storey)
+        pipes.append(pipe.GlobalId)
+    shape = {"profile": "rectangle", "x": 4, "y": 0.1, "radius": None, "outline": None, "depth": 2.7, "along": "z"}
+    bolt = {"profile": "circle", "x": None, "y": None, "radius": 0.008, "outline": None, "depth": 0.2, "along": "x"}
+    ops = [
+        {"tool": "create_element", "storey": None, "ifc_class": "IfcBuildingElementPart", "predefined_type": "INSULATION",
+         "name": "Insulation", "at": [2, 0.1], "z": 0, "rotation": 0, "shape": shape, "part_of": wall.GlobalId},
+        {"tool": "create_element", "storey": None, "ifc_class": "IfcMechanicalFastener", "predefined_type": "BOLT",
+         "name": "M16 bolt", "at": [0, 0], "z": 2.4, "rotation": 90, "shape": bolt, "part_of": wall.GlobalId},
+        {"tool": "create_slab", "storey": None, "outline": [[0, 0], [4, 0], [4, 1], [0, 1]], "thickness": 0.2,
+         "name": "Ledge", "part_of": wall.GlobalId},
+        {"tool": "create_element", "storey": "Level 1", "ifc_class": "IfcPlate", "predefined_type": "SHEET",
+         "name": "Sheet", "at": [2, 2], "z": 0, "rotation": 0, "shape": {**shape, "y": 0.02}},
+        {"tool": "create_element", "storey": "Level 1", "ifc_class": "IfcMember", "predefined_type": "STUD",
+         "name": "Stud", "at": [2, 3], "z": 0, "rotation": 0, "shape": {**shape, "x": 0.045, "y": 0.095}},
+        {"tool": "create_assembly", "ids": ["new-4"], "name": "Panel"},
+        {"tool": "add_to_assembly", "whole": "new-6", "ids": ["new-5"]},
+        {"tool": "create_group", "name": "Walls to check", "ids": [wall.GlobalId]},
+        {"tool": "create_port", "element": pipes[0], "name": "Out", "flow_direction": "SOURCE",
+         "predefined_type": "PIPE", "system_type": "HEATING"},
+        {"tool": "create_port", "element": pipes[1], "name": "In", "flow_direction": "SINK",
+         "predefined_type": "PIPE", "system_type": "HEATING"},
+        {"tool": "connect_ports", "port": "new-8", "other": "new-9"},
+    ]  # fmt: skip
+    assert ops_problem(ops) is None, "the server takes each as a client sends it"
+    answer = run(model, ops, proposer="anna")
+    assert answer["failed"] is None, answer
+    layer, fastener, slab, plate, member, panel, group, out, into = (
+        made(model, answer, f"new-{n}") for n in range(1, 10)
+    )
+    assert (layer.is_a(), fastener.is_a(), plate.is_a()) == ("IfcBuildingElementPart", "IfcMechanicalFastener",
+                                                            "IfcPlate")  # fmt: skip
+    assert {ifcopenshell.util.element.get_aggregate(e) for e in (layer, fastener, slab)} == {wall}
+    assert ifcopenshell.util.element.get_container(layer, should_get_direct=True) is None, (
+        "a part stands in the storey through its whole"
+    )
+    assert panel.is_a("IfcElementAssembly")
+    assert set(ifcopenshell.util.element.get_parts(panel)) == {plate, member}
+    assert group.is_a() == "IfcGroup" and list(group.IsGroupedBy[0].RelatedObjects) == [wall]
+    (connection,) = model.by_type("IfcRelConnectsPorts")
+    assert (connection.RelatingPort, connection.RelatedPort) == (out, into), "the flow runs from the source"
 
 
 def test_a_material_takes_a_class_and_loses_it_on_the_server() -> None:
