@@ -168,6 +168,12 @@ class IfcProposalReport(BaseModel):
         "had moved on since the base: the state, the issues and the teams are then those of the merged file against "
         "that version.",
     )
+    renamed: list[dict[str, Any]] | None = Field(
+        None,
+        description="For a change set whose operations gave objects other GlobalIds: `step_id`, `old` and `new` of each, "
+        "so that a client moves what goes by the old one, as issues do.",
+    )
+    renamed_count: int | None = Field(None, description="How many objects got another GlobalId, listed or not.")
     renumbered: dict[str, int] | None = Field(
         None,
         description="When it is `approved` and the merge moved ids of the trial's file: each such STEP id, as a "
@@ -224,6 +230,8 @@ def proposal_report(node: dict[str, Any]) -> IfcProposalReport:
         merged_with_version_index=(
             None if node.get("merged_with_version_index") is None else int(node["merged_with_version_index"])
         ),
+        renamed=node.get("renamed"),
+        renamed_count=node.get("renamed_count"),
         renumbered=node.get("renumbered"),
         renumbered_count=None if node.get("renumbered_count") is None else int(node["renumbered_count"]),
         teams=[

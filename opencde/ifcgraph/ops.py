@@ -20,6 +20,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+import ifcopenshell.util.element
 from ifc_model_ops import (
     ModelOpsError as DataspatiumError,
 )
@@ -139,6 +140,40 @@ class ServerChangeSet(_ChangeSet):
         return self._owning
 
 
+#: The operations that give objects other GlobalIds (catalogue 1.48.0).
+_RENAMING = frozenset({"adopt_guids", "renew_guids"})
+
+
+def _renames(ops: list[dict[str, Any]]) -> bool:
+    return any(op.get("tool") in _RENAMING for op in ops)
+
+
+#: The operations that change a shape, which a type may own and its other objects then share.
+_SHAPING = frozenset({"rebuild_as_extrusion", "repair_geometry", "remove_representation", "clip_elements"})
+
+
+def _reached(model: Any, ops: list[dict[str, Any]], named: set[str]) -> set[str]:
+    """The objects that the operations change without the core naming them, whose teams are asked as well: all of them
+    where the origin moves, and every object of a type whose shape was changed through one of its objects."""
+    tools = {op.get("tool") for op in ops}
+    if "rebase_coordinates" in tools:
+        return {str(product.GlobalId) for product in model.by_type("IfcProduct") if product.GlobalId}
+    if not tools & _SHAPING:
+        return set()
+    reached: set[str] = set()
+    for root in _roots(model):
+        if root.GlobalId not in named:
+            continue
+        kind = root if root.is_a("IfcTypeObject") else ifcopenshell.util.element.get_type(root)
+        if kind is not None:
+            reached |= {str(one.GlobalId) for one in ifcopenshell.util.element.get_types(kind) if one.GlobalId}
+    return reached
+
+
+def _roots(model: Any) -> list[Any]:
+    return list(model.by_type("IfcRoot"))
+
+
 def run(
     model: Any,
     ops: list[dict[str, Any]],
@@ -169,6 +204,8 @@ def run(
     history = HISTORY if model.by_type("IfcOwnerHistory") else None  # a file without owners gets none, as in the app
     changeset = _ChangeSet(model, changeset_id=changeset_id, history=history, libraries=libraries)
     failed: dict[str, Any] | None = None
+    # An object keeps its STEP id when it is given another GlobalId, so what had which is told by it afterwards.
+    before = {root.id(): root.GlobalId for root in _roots(model)} if _renames(ops) else {}
     try:
         changeset.apply(ops)
     except DataspatiumError as exc:
@@ -177,7 +214,17 @@ def run(
         if held:
             failed["global_id"] = str(held)
     removed = {str(record["guid"]) for record in changeset.deleted if record.get("guid")}
+    now = {root.id(): root.GlobalId for root in _roots(model)} if before else {}
+    renamed = [
+        {"step_id": step_id, "old": old, "new": now[step_id]}
+        for step_id, old in before.items()
+        if now.get(step_id, old) != old
+    ]
+    removed |= {
+        str(old) for step_id, old in before.items() if step_id not in now and old
+    }  # under the GlobalId the base has
     made = [*changeset.created, *changeset.changed.values()]
+    named = {str(record["guid"]) for record in made if record.get("guid")}
     return {
         "count": len(ops),
         "applied": len(ops) if failed is None else int(failed["op"] or 0),
@@ -186,8 +233,10 @@ def run(
             for record in changeset.created
             if record.get("ref") and record.get("guid")
         },
-        "objects": sorted({str(record["guid"]) for record in made if record.get("guid")} - removed),
+        "objects": sorted({guid for guid in named if guid not in removed or guid in now.values()}),
+        "reached": sorted(_reached(model, ops, named) - named),
         "removed": sorted(removed),
+        "renamed": renamed,
         "notes": [str(note)[:MAX_MESSAGE] for note in changeset.notes[:MAX_NOTES]],
         "failed": failed,
     }

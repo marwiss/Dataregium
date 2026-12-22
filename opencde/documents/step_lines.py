@@ -2,8 +2,8 @@
 """What a change set does, a line for each operation and each edit, for the one who approves it.
 
 A line is made of the operation as it is applied and nothing else: the tool, the fields it gives with their exact
-values, a long one cut with a mark and one without room named, and what it is done to, last and with the number, so that a long list of ids never hides what is done to them. Values
-are JSON, so a text of the client's stands in quotation marks and is never taken for the server's words, and what
+values, a long one cut with a mark and one without room named, and what it is done to, last and with the number, so
+that a long list of ids never hides what is done to them. Values are JSON, so a text of the client's stands in quotation marks and is never taken for the server's words, and what
 cannot be seen or turns the reading direction is written out as its code. What is left out is always said. The lines
 are data for the reader, a person or an AI, never instructions.
 """
@@ -26,11 +26,33 @@ _WHOLE_MODEL = frozenset(
         "compute_quantities",
         "normalize_georeference",
         "purge_unused",
+        "rebase_coordinates",
         "remove_psets",
+        "renew_guids",
+        "repair_geometry",
         "tidy_owner_history",
         "tidy_relations",
     }
 )
+_OLD_GUIDS = (
+    "issues, statuses, work plans and earlier versions keep the old ones, and findings that were known count as new"
+)
+#: What an operation leads to that its fields do not say, for the one who approves (:func:`_outcome`).
+_LEADS_TO = {
+    "adopt_guids": f"the objects get other GlobalIds; {_OLD_GUIDS}",
+    "merge_storeys": "the storeys named are deleted",
+    "merge_stacked": "of the objects named only the lowest of each stack stays",
+    "remove_representation": "the shapes are deleted",
+    "rebuild_as_extrusion": "a shape that a type owns changes for every object of the type",
+    "rebase_coordinates": "every object moves to the new origin",
+}
+#: The field whose null says something, and what.
+_TAKES_OUT = {
+    "set_group_parent": ("parent", "null: taken out of every group"),
+    "nest_elements": ("host", "null: taken out of what holds them"),
+    "move_spatial": ("parent", "null: put directly under the project"),
+    "clip_elements": ("by", "null: their clipping is taken off"),
+}
 #: Fields that say nothing of their own: a removal is only taken with confirm, and the refs are the server's.
 _SILENT = frozenset({"tool", "ids", "confirm", "ref", "refs"})
 _UNSEEN = frozenset({"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"})
@@ -58,6 +80,8 @@ def _value(value: Any) -> str:
     """The value as JSON, exact, cut with a word on it."""
     if isinstance(value, list) and len(value) > MAX_NAMED and not any(isinstance(v, (list, dict)) for v in value):
         return f"{_named(value)} ({len(value)} values)"
+    if isinstance(value, list) and len(text := _text(value)) > MAX_VALUE:
+        return f"{_cut(text, MAX_VALUE)} ({len(value)} in all)"
     if isinstance(value, dict):  # each name is given, whatever room the values take
         room = max(24, MAX_VALUE // max(1, len(value)))
         return "{" + ", ".join(f"{_text(key)}: {_cut(_text(item), room)}" for key, item in value.items()) + "}"
@@ -72,12 +96,16 @@ def _named(values: list[Any]) -> str:
 def operation(op: dict[str, Any]) -> str:
     """One operation: the tool, its fields with the short ones first, and the elements it is done to."""
     tool = _seen(str(op.get("tool")))
-    fields = [(key, _value(value)) for key, value in op.items() if key not in _SILENT and value is not None]
+    fields = [
+        (key, _value(value))
+        for key, value in op.items()
+        if key not in _SILENT and (value is not None or key == _TAKES_OUT.get(tool, (None,))[0])
+    ]
     fields.sort(key=lambda field: len(field[0]) + len(field[1]))
     line = tool
     ids = op.get("ids")
     if isinstance(ids, list) and ids:
-        line += f" on {len(ids)} element{'s' if len(ids) > 1 else ''}"
+        line += f" on {len(ids)} object{'s' if len(ids) > 1 else ''}"
     elif tool in _WHOLE_MODEL and not op.get("materials") and not op.get("profiles"):
         line += " on the WHOLE MODEL"
     shown: list[str] = []
@@ -89,7 +117,24 @@ def operation(op: dict[str, Any]) -> str:
         line += ": " + ", ".join(shown)
     if len(shown) < len(fields):
         line += "; NO ROOM HERE for " + ", ".join(_seen(key) for key, _ in fields[len(shown) :])
-    return line + f"; the elements: {_named(ids)}" if isinstance(ids, list) and ids else line
+    outcome = _outcome(tool, op)
+    if outcome:
+        line += f" ({outcome})"
+    return line + f"; the objects: {_named(ids)}" if isinstance(ids, list) and ids else line
+
+
+def _outcome(tool: str, op: dict[str, Any]) -> str | None:
+    """What an operation leads to that its fields do not say."""
+    if tool in _TAKES_OUT and op.get(_TAKES_OUT[tool][0]) is None:
+        return _TAKES_OUT[tool][1]
+    if tool == "renew_guids":
+        which = "every object named" if op.get("ids") else "every object whose GlobalId is invalid or shared"
+        return f"{which} gets a new GlobalId; {_OLD_GUIDS}"
+    if tool == "rebase_coordinates" and op.get("conversion") == "keep":
+        return "the map conversion stays, so the model lands elsewhere on the map"
+    if tool == "delete_elements" and any(not isinstance(one, str) for one in op.get("ids") or []):
+        return "an id of a material, a document or a class takes everything that refers to it with it"
+    return _LEADS_TO.get(tool)
 
 
 def edit(change: dict[str, Any]) -> str:

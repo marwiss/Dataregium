@@ -1075,7 +1075,15 @@ class IfcGraphService:
             touching = changes
             if made is not None:  # what the operations touched is in a team's part as a change's instance is
                 touching = workdir / "touching.json"
-                named = [{"guid": guid} for guid in [*made["objects"], *made["removed"]]]
+                named = [
+                    {"guid": guid}
+                    for guid in [
+                        *made["objects"],
+                        *made["reached"],
+                        *made["removed"],
+                        *(one["old"] for one in made["renamed"]),
+                    ]
+                ]
                 touching.write_text(json.dumps({"changes": [*change_set["changes"], *named]}), encoding="utf-8")
             teams, teams_error = await self._parts_touched(project_id, source, out, touching)
             checked, new = await self._new_findings(project_id, version, source, key)
@@ -1096,6 +1104,9 @@ class IfcGraphService:
         if made is not None:  # what the client maps its refs and its preview by, and what the approval shows
             fields["created"] = json.dumps(made["created"], separators=(",", ":"))
             fields["notes"] = json.dumps(made["notes"], separators=(",", ":"))
+            if made["renamed"]:
+                fields["renamed"] = json.dumps(made["renamed"][:MAX_OPS_OBJECTS], separators=(",", ":"))
+                fields["renamed_count"] = len(made["renamed"])
             fields["ops_objects"] = json.dumps(made["objects"][:MAX_OPS_OBJECTS], separators=(",", ":"))
         return fields
 
@@ -1644,7 +1655,7 @@ class IfcGraphService:
         node["issues"] = unpack_report(node.pop("report", None))
         node["checks"] = json.loads(node["checks"]) if node.get("checks") else []
         node["teams"] = json.loads(node["teams"]) if node.get("teams") else []
-        for name in ("created", "notes", "ops_objects", "rooms", "renumbered"):  # some trials have them
+        for name in ("created", "notes", "ops_objects", "rooms", "renumbered", "renamed"):  # some trials have them
             node[name] = json.loads(node[name]) if node.get(name) else None
         return node
 

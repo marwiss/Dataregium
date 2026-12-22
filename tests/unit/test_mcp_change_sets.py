@@ -36,7 +36,8 @@ from tests.mcp_support import CLOUD, DOCUMENT, call, endpoint, principal, rpc
 
 PROPOSER = principal(scopes=("mcp", "mcp:propose"))
 WALL = {"storey": None, "start": [0, 0], "end": [4, 0], "thickness": None, "height": None, "name": "New wall",
-        "type": None, "partition": None, "load_bearing": None, "status": None, "base": None}  # fmt: skip
+        "type": None, "partition": None, "load_bearing": None, "status": None, "base": None,
+        "slant": None, "through": None}  # fmt: skip
 DOOR = {"wall_id": "new-1", "offset": 1, "width": None, "height": None, "sill": None, "fill": "door", "name": None,
         "type": None, "side": None, "depth": None}  # fmt: skip
 RENAME = {"guid": "1Xezbq735AdBO_4DerG66G", "step_id": None, "path": None, "attribute": "Name", "op": "set",
@@ -242,7 +243,7 @@ def test_a_type_an_element_and_an_edit_go_through_the_apps_schemas(client: TestC
         "load-bearing"
     )
     shape = {"profile": "rectangle", "x": 0.3, "y": 0.3, "radius": None, "outline": None, "wall": None,
-             "flange": None, "fillet": None, "section": None, "depth": 3, "along": None}  # fmt: skip
+             "flange": None, "fillet": None, "section": None, "depth": 3, "along": None, "path": None}  # fmt: skip
     column = {"storey": None, "ifc_class": "IfcColumn", "predefined_type": None, "object_type": None, "type": None,
               "name": "P1", "at": [2, 0], "z": None, "rotation": None, "shape": shape, "stair": None, "curtain": None,
               "ramp": None, "railing": None, "part_of": None, "host": None}  # fmt: skip
@@ -255,13 +256,14 @@ def test_a_type_an_element_and_an_edit_go_through_the_apps_schemas(client: TestC
     assert "stair.risers" in refused(call(client, "create_element", {"changeset_id": handle, **flight}))
     edit = {"id": "new-2", "name": None, "start": None, "end": [5, 0], "thickness": None, "height": None,
             "type": None, "outline": None, "offset": None, "width": None, "sill": None, "pitch": None,
-            "overhang": None, "base": None}  # fmt: skip
+            "overhang": None, "base": None, "through": None, "slant": None,
+            "slope": None, "top": None, "depth": None, "heights": None, "pitches": None, "stair": None}  # fmt: skip
     edited = ok(call(client, "edit_element", {"changeset_id": handle, **edit}))
     assert edited == {"ok": True, "step": 4, "description": "Change new-2: end at (5, 0)"}, "an edit has no ref"
     stored = write_tools.to_wheel(json.loads(graph.drafts[handle]["steps"]))
     assert [op["tool"] for op in stored] == ["define_type", "create_wall", "create_element", "edit_element"]
     assert stored[1]["type"] == "new-1" and stored[1]["load_bearing"] is True and "status" not in stored[1]
-    square = {key: value for key, value in shape.items() if key not in ("wall", "flange", "fillet", "section")}
+    square = {key: value for key, value in shape.items() if key not in ("wall", "flange", "fillet", "section", "path")}
     assert stored[2]["shape"] == {**square, "along": "z"} and stored[3] == {
         "tool": "edit_element",
         "id": "new-2",

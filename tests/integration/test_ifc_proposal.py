@@ -385,7 +385,7 @@ def test_a_change_set_with_operations_builds_a_wall_that_the_approval_keeps(
     report = tried(client, editor, proposal)
     assert report["made_by"] == makers, "the one who reviews sees who made each operation"
     assert report["steps"][2] == (
-        'set_properties on 1 element: pset = "Pset_WallCommon", properties = {"FireRating": "EI60"}; the elements: "new-1"'
+        'set_properties on 1 object: pset = "Pset_WallCommon", properties = {"FireRating": "EI60"}; the objects: "new-1"'
     ), "and the server's own line about each"
     assert report["state"] == "clean", report
     assert report["change_count"] == 3 and report["applied"] == 3

@@ -188,19 +188,23 @@ UNITS = frozenset(
 #: The compound EPSG codes of SWEREF 99 with RH 2000 heights: 5845 (TM) to 5857 (the local zones in the order of 3007
 #: to 3018).
 RH2000_CODES = (5845, 5857)
-#: The fields edit_element takes per kind of element besides name (the wheel's ``_ChangeSet.EDITS``), and the kind a
-#: create step makes.
-EDITS = {
-    "wall": ("start", "end", "thickness", "height", "type"),
-    "slab": ("outline", "thickness", "type"),
-    "opening": ("offset", "width", "height", "sill"),
-    "roof": ("pitch", "overhang", "base"),
+#: The fields edit_element takes per kind of element besides name, as the core has them, and the kind a create step
+#: makes; a create_element step makes one only where it is a stair (:func:`_edit_kind`).
+EDITS: dict[str, tuple[str, ...]] = {kind: tuple(fields) for kind, fields in ifc_model_ops._ChangeSet.EDITS.items()}
+EDIT_OF = {
+    "create_wall": "wall",
+    "create_slab": "slab",
+    "create_opening": "opening",
+    "create_slab_opening": "opening",
+    "create_roof": "roof",
+    "create_terrain": "terrain",
 }
-EDIT_OF = {"create_wall": "wall", "create_slab": "slab", "create_opening": "opening", "create_roof": "roof"}
+COPIES = ("copy_elements", "array_elements", "split_wall")
 EDIT_KINDS = (
-    "a wall takes start, end, thickness, height and type; a slab outline, thickness and type; an opening, door or "
-    "window offset, width, height and sill; a roof pitch, overhang and base; any element name"
-)
+    "; ".join(f"{'an' if kind[0] in 'aeiou' else 'a'} {kind} {'takes ' if not index else ''}{', '.join(fields)}"
+              for index, (kind, fields) in enumerate(EDITS.items()))
+    + "; any element name"
+)  # fmt: skip
 CHANGE_ATTRIBUTE = "change_attribute"  # the server's own step: a post in `changes`
 
 
@@ -548,8 +552,9 @@ TOOLS: tuple[dict[str, Any], ...] = (
                         "long_name": _str(),
                         "number": _str(),
                         "room_type": _str(),
+                        "external": {"type": ["boolean", "null"]},  # catalogue 1.48.0
                     },
-                    "required": ["at", "index", "name", "long_name", "number", "room_type"],
+                    "required": ["at", "index", "name", "long_name", "number", "room_type", "external"],
                     "additionalProperties": False,
                 },
             },
@@ -770,10 +775,37 @@ def _closed(schema: Any) -> Any:
     return out
 
 
+#: The app's read tools, which this server's MCP endpoint does not have, where a text points to one in brackets.
+_READ_TOOLS = re.compile(
+    r" \([^()]*\b(?:search_ifc_class|search_bsdd|get_parameters|get_topology|georeference_report)\b[^()]*\)"
+)
+#: And where a sentence names one, the server's words for it.
+_SERVER_WORDS = (
+    ("(add_port)", "(create_port)"),
+    ("its index in get_topology", "its index among the storey's rooms in a report"),
+    (
+        "search_bsdd finds a class in a free bSDD dictionary: take its dictionary as system",
+        "For a class in a bSDD dictionary take its dictionary as system",
+    ),
+    (" get_parameters reads an element's current measures.", ""),
+)
+_ADOPT_GUIDS_TEXT = (
+    "Repair of a file that a program exported with new GlobalIds: elements get their earlier GlobalIds back, so that "
+    "issues, phases and changes tied to them go on. pairs is [{id, global_id}], the element here and the GlobalId it is "
+    "to have; two may change places. Two objects never get the same GlobalId. confirm must be true: ask the person first."
+)
+
+
 def _catalogue_tool(name: str) -> dict[str, Any]:
     (operation,) = [op for op in CATALOGUE["operations"] if op["name"] == name]
     properties = {key: _closed(value) for key, value in operation["tool"]["properties"].items()}
-    return {"name": name, "description": operation["description"], "properties": properties}
+    description = _READ_TOOLS.sub("", str(operation["description"]))
+    for app, server in _SERVER_WORDS:
+        description = description.replace(app, server)
+    if name == "adopt_guids":  # by pairs alone: the server opens no earlier version of a model (catalogue_op)
+        properties = {key: properties[key] for key in ("pairs", "confirm")}
+        description = _ADOPT_GUIDS_TEXT
+    return {"name": name, "description": description, "properties": properties}
 
 
 #: The catalogue's sentence on set_classification's materials (catalogue 1.4.0), after the copy's description.
@@ -820,18 +852,29 @@ def _with_catalogue(tools: tuple[dict[str, Any], ...]) -> tuple[dict[str, Any], 
 
 
 #: The fields the catalogue added to the copy's tools since the copy was made (catalogue 1.17.0, ifc-model-ops
-#: 1.21.0) up to ifc-model-ops 1.56.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
+#: 1.21.0) up to ifc-model-ops 1.57.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
 SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
     "create_storeys_and_grid": ("building",),
     "define_type": ("transom_width", "transom_depth"),
-    "create_wall": ("base",),
-    "create_slab": ("slope", "part_of"),
-    "create_roof": ("direction",),
+    "create_wall": ("base", "slant", "through"),
+    "create_slab": ("slope", "part_of", "falls", "top"),
+    "create_roof": ("direction", "pitches"),
     "create_opening": ("depth",),
-    "create_element": ("railing.inset", "railing.sides", "stair.end", "stair.max_riser", "stair.rise"),
+    "create_element": (
+        "railing.inset",
+        "railing.sides",
+        "stair.end",
+        "stair.max_riser",
+        "stair.rise",
+        "shape.path",
+    ),
+    "create_spaces": ("rooms.external",),
     "set_classification": ("profiles",),
     "remove_classification": ("profiles",),
+    "assign": ("container",),
+    "edit_element": ("through", "slant", "slope", "top", "depth", "heights", "pitches", "stair"),
     "set_material": ("description", "rename"),
+    "set_group": ("id",),
     "copy_elements": ("about", "angle"),
     "delete_elements": ("contents", "container"),
 }
@@ -839,10 +882,13 @@ SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
 
 def _with_later_fields(tools: tuple[dict[str, Any], ...]) -> tuple[dict[str, Any], ...]:
     """The copy's tools with the fields the catalogue added since (:data:`SINCE_THE_COPY`) that their schemas do not
-    name yet, from the catalogue's schema of the tool, after their own."""
+    name yet, from the catalogue's schema of the tool, after their own, and with the catalogue's text, which tells of
+    them."""
     out = []
     for given in tools:
         fields = dict(given["properties"])
+        if given["name"] in SINCE_THE_COPY:
+            given = {**given, "description": _catalogue_tool(str(given["name"]))["description"]}
         for path in SINCE_THE_COPY.get(str(given["name"]), ()):
             if "." not in path and path not in fields:
                 fields[path] = _catalogue_tool(str(given["name"]))["properties"][path]
@@ -1352,6 +1398,13 @@ def _vertical_datum(a: dict[str, Any], crs: str | None, op: dict[str, Any]) -> d
     return op
 
 
+def _edit_kind(made: dict[str, Any] | None) -> str | None:
+    """The kind of element a step of this change set made, of those edit_element measures; None for another."""
+    if made and made["tool"] == "create_element":
+        return "stair" if made.get("ifc_class") == "IfcStair" else None
+    return EDIT_OF.get(made["tool"]) if made else None
+
+
 def _edit_op(cs: dict[str, Any], a: dict[str, Any]) -> dict[str, Any]:
     """An edit_element step: only the fields given, checked as the create steps check them, of one kind of element
     (EDITS) and, for an element of this change set, of its kind; a type's ref must be a wall or slab type, whose layers
@@ -1395,19 +1448,23 @@ def _edit_op(cs: dict[str, Any], a: dict[str, Any]) -> dict[str, Any]:
     if overhang is not None:
         op["overhang"] = overhang
     measures = [key for key in op if key not in ("tool", "id", "name")] + (["type"] if _given(a.get("type")) else [])
+    measures += [key for key in SINCE_THE_COPY["edit_element"] if _given(a.get(key))]  # the catalogue checks them
     if not measures and label is None:
         raise WriteToolError(f"nothing to change: {EDIT_KINDS}; give at least one, and null for the rest")
     kinds = [kind for kind, fields in EDITS.items() if all(m in fields for m in measures)]
     if measures and not kinds:
         raise WriteToolError(f"{', '.join(measures)} do not go together: {EDIT_KINDS}")
     made = _step_of(cs, op["id"])
-    if made and measures and EDIT_OF.get(made["tool"]) not in kinds:
-        takes = EDITS[EDIT_OF[made["tool"]]] if made["tool"] in EDIT_OF else None
+    own = _edit_kind(made)
+    if made and made["tool"] in COPIES:  # of whatever kind the copied one is: the core says
+        made = None
+    if made and measures and own not in kinds:
+        takes = EDITS[own] if own else None
         raise WriteToolError(
             f"{op['id']} is made by {made['tool']}, so it takes {', '.join(takes) + ' or name' if takes else 'only name'}"
         )
-    if made and made["tool"] in EDIT_OF:
-        kinds = [EDIT_OF[made["tool"]]]
+    if own:
+        kinds = [own]
     if _given(a.get("type")):
         kind = kinds[0] if len(kinds) == 1 else None
         ref = _id_or_ref(cs, a["type"], "type")
@@ -2181,14 +2238,16 @@ def _define_type(cs: dict[str, Any], name: str, a: dict[str, Any]) -> dict[str, 
         which = f"layer {i + 1}"
         if not isinstance(layer, dict) or not _given(layer.get("material")) or not _trim(_string(layer["material"])):
             raise WriteToolError(f"{which} needs a material")
-        if not _finite(layer.get("thickness")) or layer["thickness"] <= 0:
-            raise WriteToolError(f"{which}: thickness must be a number greater than zero (metres)")
+        if not _finite(layer.get("thickness")) or layer["thickness"] < 0:  # 0 is a membrane (catalogue 1.48.0)
+            raise WriteToolError(f"{which}: thickness must be a number, zero or more (metres)")
         category = _trim(_string(layer["category"])).lower() if _given(layer.get("category")) else None
         if category and category not in MATERIAL_CATEGORIES:
             raise WriteToolError(f"{which}: category must be {', '.join(MATERIAL_CATEGORIES)} or null")
-        role = _SPACES_OR_HYPHENS.sub("_", _trim(_string(layer["role"])).lower()) if _given(layer.get("role")) else None
-        if role and role not in LAYER_ROLES:
-            raise WriteToolError(f"{which}: role must be {', '.join(LAYER_ROLES)} or null")
+        if _given(layer.get("role")) and not isinstance(layer["role"], str):
+            raise WriteToolError(f"{which}: role must be a text or null")
+        role = _trim(_string(layer["role"])) if _given(layer.get("role")) else None
+        known = _SPACES_OR_HYPHENS.sub("_", role.lower()) if role else None
+        role = known if known in LAYER_ROLES else role and _slice(role, 200)  # words of one's own: catalogue 1.48.0
         layers.append(
             {
                 "material": _slice(_trim(_string(layer["material"])), 200),
@@ -2197,6 +2256,8 @@ def _define_type(cs: dict[str, Any], name: str, a: dict[str, Any]) -> dict[str, 
                 "role": role or None,
             }
         )
+    if not any(layer["thickness"] for layer in layers):
+        raise WriteToolError("a type needs a layer with a thickness; only its membranes may be 0 m thick")
     if _layers_thickness(layers) > 5:
         raise WriteToolError("the layers add up to more than 5 m")
     predefined = _predefined(a)
@@ -2378,7 +2439,11 @@ def _steps_named_rightly(cs: dict[str, Any], name: str, a: dict[str, Any]) -> bo
     again where the copy refused the call for another reason and the catalogue would take it (:func:`build`), since
     the core cannot tell what a change set's steps are."""
     try:
-        if name == "create_slab":
+        if name == "edit_element":
+            return False  # the copy knows the later fields and which go together, and its refusal stands
+        if name in ("create_wall", "create_roof"):
+            _type_of(cs, a, "wall" if name == "create_wall" else "roof", name)
+        elif name == "create_slab":
             _type_of(cs, a, "slab", name)
             if _given(a.get("part_of")):
                 _whole_ref(cs, a["part_of"], "part_of", SLAB_WHOLES)
@@ -2878,7 +2943,16 @@ def catalogue_op(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> 
         raise WriteToolError(f"unknown tool {name}")
     schema = _OPERATIONS[name]["operation"]
     given = {key: value for key, value in (args or {}).items() if key != "tool"}
+    said = SAID_NULL.get(name)
+    if said is not None and said not in given:
+        raise WriteToolError(f"{said} is required; null is an answer too: see the tool's text")
+    if name == "adopt_guids" and given.get("library") is not None:
+        raise WriteToolError(_GUIDS_FROM_LIBRARY)
     op = {"tool": name, **_nulls_taken(schema, given)}
+    if name == "edit_type":  # a layer's role: left out it stays, null takes it away (catalogue 1.48.0)
+        for layer, asked in zip(op.get("layers") or [], given.get("layers") or [], strict=False):
+            if isinstance(layer, dict) and isinstance(asked, dict) and "role" in asked:
+                layer["role"] = asked["role"]
     found = ifc_model_ops_cli.schema_problems(_defaults_left(schema, _OPERATIONS[name]["tool"]), op, "")
     if found:
         path, keyword, limit, _message = found[0]  # the core's message may quote the value: never repeated
@@ -2958,6 +3032,14 @@ def _nulls_taken(schema: Any, value: Any) -> Any:
     return value
 
 
+#: Fields where null is no default but says something: that what is named is taken out of what holds it.
+SAID_NULL = {"set_group_parent": "parent", "nest_elements": "host", "move_spatial": "parent", "clip_elements": "by"}
+_GUIDS_FROM_LIBRARY = (
+    "library: this server opens no earlier version of a model for adopt_guids; give pairs of an element and the "
+    "GlobalId it is to have"
+)
+
+
 def _defaults_left(schema: Any, tool: Any) -> Any:
     """The operation's schema without requiring the fields the tool takes as null, at any depth: the core gives
     each its default. A field with one value it takes has none: ``confirm: true`` is given, never supplied."""
@@ -2996,6 +3078,11 @@ def _takes_null(schema: Any) -> bool:
         or (isinstance(types, list) and "null" in types)
         or any(_takes_null(option) for option in schema.get("anyOf") or [])
     )
+
+
+def fields_of(name: str) -> set[str]:
+    """The fields an operation of the catalogue has, ``tool`` with them."""
+    return {"tool", *_OPERATIONS[name]["operation"]["properties"]}
 
 
 def _refs_within(cs: dict[str, Any], schema: Any, value: Any) -> None:
@@ -3118,6 +3205,8 @@ _TEXTS = {
     "ai.change.set_group.zone.remove": "Take {ids} out of the zone {name}",
     "ai.change.set_group.system": "Group {ids} in the system {name}",
     "ai.change.set_group.system.remove": "Take {ids} out of the system {name}",
+    "ai.change.set_group.group": "Group {ids} in the group {name}",
+    "ai.change.set_group.group.remove": "Take {ids} out of the group {name}",
     "ai.change.set_approval": "Approve {ids} in {name}",
     "ai.change.set_approval.remove": "Take {ids} out of the approval {name}",
     "ai.change.set_document.remove": "Take the document {document} off {ids}",
@@ -3518,13 +3607,29 @@ def describe(op: dict[str, Any]) -> str:
     operation in a form the copy's lines do not read (one the catalogue took, F280 a). A text of the call is in it as
     it came, since a tool's answer is data."""
     try:
-        return _describe(op)
+        return _describe(op) + _later_words(op)
     except (KeyError, IndexError, TypeError, ValueError, AttributeError, ArithmeticError):
         tool = str(op.get("tool"))
         if tool not in _OPERATIONS:
             raise
         named = f": {_ids_text(op['ids'])}" if isinstance(op.get("ids"), list) and op["ids"] else ""
         return f"{tool}{named}. {_OPERATIONS[tool]['summary']}"
+
+
+def _later_words(op: dict[str, Any]) -> str:
+    """The fields the catalogue added since the copy's line was made, which that line does not read."""
+    tool = str(op.get("tool"))
+    if tool in ("delete_elements", "set_group"):  # their lines do
+        return ""
+    keys = [path for path in SINCE_THE_COPY.get(tool, ()) if "." not in path and op.get(path) is not None]
+    return "".join(f"; {key}: {_words(op[key])}" for key in keys)
+
+
+def _words(value: Any) -> str:
+    """A value in a step's line, a text of the call as it came."""
+    if isinstance(value, list) and all(isinstance(item, str) for item in value):
+        return ", ".join(value)
+    return _value_text(value)
 
 
 def _describe(op: dict[str, Any]) -> str:
@@ -3761,6 +3866,8 @@ def _describe(op: dict[str, Any]) -> str:
             dz=_fmt(op["dz"]),
         )
     if tool == "set_group":
+        if op.get("id") is not None:  # catalogue 1.48.0: the group by its id, of whatever class
+            op = {**op, "kind": "group", "name": _fmt(op["id"])}
         if op.get("remove"):
             return _t(f"ai.change.set_group.{op['kind']}.remove", ids=_ids_text(op.get("ids")), name=op["name"])
         return (

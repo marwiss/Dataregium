@@ -7,6 +7,20 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
+## Unreleased
+
+- ifc-model-ops 1.57.0, catalogue 1.48.0, with sixteen new operations: `attach_fill`, `rebase_coordinates`,
+  `merge_storeys`, `edit_storey`, `adopt_guids`, `renew_guids`, `remove_representation`, `rebuild_as_extrusion`,
+  `merge_stacked`, `repair_geometry`, `set_group_parent`, `set_asset`, `nest_elements`, `move_spatial`, `join_walls`
+  and `clip_elements`. Leaning and curved walls, slabs with falls, roofs with a pitch for each side, elements along a
+  path, outdoor rooms and layers with a role of one's own; `edit_element` also changes stairs, terrains, a roof's
+  outline and a slab's slope. A team's approval is found for an element that got another GlobalId, also when it is
+  then deleted, and `GET …/ifc-proposal` lists such elements in `renamed` (`step_id`, `old` and `new`).
+- **Changed** with catalogue 1.48.0: a courtyard is no longer a room, so `create_spaces` makes no space of it;
+  `copy_elements` copies ports and their connections; `delete_elements` also deletes a material, document or class
+  named by its STEP id. A field an operation does not have is refused also when it is null, and `move_spatial`,
+  `set_group_parent` and `nest_elements` must say `null` to take something out.
+
 ## 0.7.6 — 2026-12-22
 
 - **Security:** a proposed snippet is tried and approved only as it was when it was checked. One who could change the

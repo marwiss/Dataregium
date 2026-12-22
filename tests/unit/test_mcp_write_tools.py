@@ -23,8 +23,11 @@ from typing import Any
 
 import pytest
 
+from opencde.documents.changes import ops_problem
 from opencde.mcp import write_tools
 from tests.conftest import FIXTURES_DIR
+
+GUID = "1kTvXnbbzCWw8lcMd1dR4o"
 
 #: What the app's write-tools.js at 9dc4f9f answered: per sequence the calls with their answers, and the wheel's list.
 AT_9DC4F9F = json.loads((FIXTURES_DIR / "write_tools_9dc4f9f.json").read_text(encoding="utf-8"))
@@ -41,6 +44,16 @@ SERVER_WORDS = (
     ('Pset_WallCommon.ThermalTransmittance: give the number only, without its unit (0.18, not " 0,18 W/m²K ")',
      "property 1: give the number only, without its unit (0.18)"),
     (" with vertical_datum NN 1900", " with this vertical_datum"),
+    (  # catalogue 1.48.0: the core's own table, with a stair and a terrain
+        "a wall takes start, end, thickness, height and type; a slab outline, thickness and type; an opening, door or "
+        "window offset, width, height and sill; a roof pitch, overhang and base; any element name",
+        write_tools.EDIT_KINDS,
+    ),
+    ("so it takes start, end, thickness, height, type or", "so it takes start, end, through, thickness, height, slant, "
+     "type or"),
+    ("so it takes outline, thickness, type or", "so it takes outline, thickness, slope, top, type or"),
+    ("so it takes offset, width, height, sill or", "so it takes offset, width, height, sill, outline, depth or"),
+    ("so it takes pitch, overhang, base or", "so it takes outline, pitch, pitches, overhang, base or"),
     ("IfcStair or IfcCurtainWall;", "IfcStair, IfcCurtainWall or IfcRamp;"),  # catalogue 1.9.0
     ("IfcCurtainWall or IfcRamp;", "IfcCurtainWall, IfcRamp, IfcPlate, IfcBuildingElementPart or "
      "IfcMechanicalFastener;"),  # catalogue 1.45.0
@@ -798,7 +811,16 @@ def test_the_port_answers_the_apps_examples_as_the_app_does(calls: list[Any], wh
 
 #: The calls of 9dc4f9f the app answers otherwise since, by sequence and index: the new part_of and the answer. A part
 #: of a wall step was refused, and is taken since ifc-model-ops 1.53.1 (the app's wholeRef); a type step still is.
+_LAYER = {"material": "Betong", "thickness": 0.2, "category": None, "role": None}
 SINCE_9DC4F9F = {
+    ("refused", 8): (  # a layer 0 m thick is taken since catalogue 1.48.0; a negative one is not
+        {"layers": [{**_LAYER, "thickness": -0.1}]},
+        {"error": "layer 1: thickness must be a number, zero or more (metres)"},
+    ),
+    ("refused", 10): (  # a layer's role in words of one's own is taken; one without a material is not
+        {"layers": [{**_LAYER, "material": " ", "role": "structure"}]},
+        {"error": "layer 1 needs a material"},
+    ),
     ("refused", 51): (
         {"part_of": "new-1"},
         {"error": "part_of new-1 is the define_type step; part_of takes create_element, create_roof, create_assembly, "
@@ -869,8 +891,9 @@ def test_the_server_names_no_tool_it_does_not_offer() -> None:
             assert name not in tool["description"] or name in offered, (tool["name"], name)
     element = write_tools.tool("create_element")["description"]
     assert "predefined_type is a value of the class's list, such as COLUMN;" in element
-    assert write_tools.tool("edit_element")["description"].endswith(
+    assert (
         "type (define_type) to change it. Change elements with this instead of deleting and recreating them."
+        in write_tools.tool("edit_element")["description"]
     )
     column = {"ifc_class": "IfcColumn", "predefined_type": "USERDEFINED", "at": [0, 0]}
     assert write_tools.call({"ops": [], "refs": 0}, "create_element", column) == {
@@ -932,12 +955,13 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
         *sorted(write_tools.FROM_CATALOGUE, key=[op["name"] for op in write_tools.CATALOGUE["operations"]].index),
         "manage_changeset",
     ], "the copy's tools, then those the catalogue alone builds (F280 a), in its order"
-    assert len(write_tools.FROM_CATALOGUE) == 49, "normalize_georeference of catalogue 1.46.0"
+    assert len(write_tools.FROM_CATALOGUE) == 65, "the sixteen of catalogue 1.48.0"
     assert write_tools.CREATES[:3] == ("create_wall", "create_slab", "create_roof") and "array_elements" in (
         write_tools.CREATES
     )
     assert list(write_tools.tool("create_wall")["properties"]) == [
-        "storey", "start", "end", "thickness", "height", "name", "type", "partition", "load_bearing", "status", "base"
+        "storey", "start", "end", "thickness", "height", "name", "type", "partition", "load_bearing", "status", "base",
+        "slant", "through"
     ]  # fmt: skip
     assert list(write_tools.tool("define_type")["properties"]) == [
         "kind", "name", "layers", "predefined_type", "material", "material_category", "operation", "partitioning",
@@ -950,9 +974,9 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
     ]  # fmt: skip
     assert list(write_tools.tool("edit_element")["properties"]) == [
         "id", "name", "start", "end", "thickness", "height", "type", "outline", "offset", "width", "sill", "pitch",
-        "overhang", "base"
+        "overhang", "base", "through", "slant", "slope", "top", "depth", "heights", "pitches", "stair"
     ]  # fmt: skip
-    assert list(write_tools.tool("assign")["properties"]) == ["ids", "storey", "material", "category"]
+    assert list(write_tools.tool("assign")["properties"]) == ["ids", "storey", "material", "category", "container"]
     assert list(write_tools.tool("set_site")["properties"])[-1] == "vertical_datum"
     assert list(write_tools.tool("set_classification")["properties"]) == [
         "ids", "materials", "system", "name", "code", "uri", "edition", "source", "dictionary_uri", "parents",
@@ -1102,6 +1126,8 @@ def test_the_catalogue_s_examples_are_what_the_tools_build() -> None:
     for operation in write_tools.CATALOGUE["operations"]:
         for example in operation["examples"]:
             name = operation["name"]
+            if example["tool"].get("library") and name == "adopt_guids":
+                continue  # this server opens no earlier version for it, and says so (catalogue 1.48.0)
             built = write_tools.build(cs, name, copy.deepcopy(example["tool"]))
             assert _as_the_app_builds(_bare(built), _bare(example["operation"]), example["tool"]), name
             if _of_the_change_set(name, example["tool"]):
@@ -1178,6 +1204,87 @@ def test_a_deletion_says_what_becomes_of_the_contents() -> None:
         for unconfirmed in ({}, {"confirm": None}, {"confirm": False}):
             with pytest.raises(write_tools.WriteToolError, match="confirm"):
                 write_tools.build(cs, name, {**call, **unconfirmed})
+
+
+def test_the_fields_of_catalogue_1_48_0_reach_the_operation() -> None:
+    """The catalogue's examples give none of them, so each is given here: none is dropped on the way, over MCP
+    or in a client's change set."""
+    square = [[0, 0], [10, 0], [10, 8], [0, 8]]
+    wall = {"storey": "Plan 1", "start": [0, 0], "end": [10, 0], "thickness": 0.2, "height": 3}
+    roof = {"storey": "Plan 1", "shape": "hip", "outline": square, "pitch": 30}
+    slab = {"storey": "Plan 1", "outline": square, "thickness": 0.2}
+    layer = {"material": "Foil", "thickness": 0, "category": None, "role": "Vapour barrier"}
+    beam = {"storey": "Plan 1", "ifc_class": "IfcBeam", "at": [0, 0]}
+    bent = {"profile": "rectangle", "x": 0.1, "y": 0.2, "path": [[0, 0, 0], [3, 0, 0], [3, 3, 0]]}
+    given: list[tuple[str, dict[str, Any], tuple[str, ...]]] = [
+        ("create_wall", {**wall, "slant": 10}, ("slant",)),
+        ("create_wall", {**wall, "through": [5, 2]}, ("through",)),
+        ("create_slab", {**slab, "top": 0.1}, ("top",)),
+        ("create_slab", {**slab, "falls": {"drains": [[5, 4]], "fall": 1}}, ("falls",)),
+        ("create_roof", {**roof, "pitches": [30, 45, 30, 45]}, ("pitches",)),
+        ("create_element", {**beam, "shape": bent}, ("shape", "path")),
+        ("create_spaces", {"storey": "Plan 1", "rooms": [{"at": [1, 1], "name": "Yard", "external": True}]},
+         ("rooms", "external")),
+        ("assign", {"ids": [5], "container": "House"}, ("container",)),
+        ("set_group", {"id": 77, "ids": [5]}, ("id",)),
+        ("define_type", {"kind": "wall", "name": "YV9", "layers": [layer, {"material": "Brick", "thickness": 0.1}]}, ("layers", "role")),
+        ("edit_element", {"id": GUID, "outline": square, "pitch": 20}, ("pitch",)),
+        ("edit_element", {"id": GUID, "slant": 5, "height": 3}, ("slant",)),
+        ("edit_element", {"id": GUID, "start": [0, 0], "width": 1.2}, ("width",)),
+        ("edit_element", {"id": GUID, "heights": [[0, 0, 1.5]]}, ("heights",)),
+        ("edit_element", {"id": GUID, "slope": {"direction": 0, "rise": 0.3}}, ("slope",)),
+    ]  # fmt: skip
+    for name, arguments, path in given:
+        built = write_tools.build({"ops": [], "refs": 0}, name, arguments)
+        held: Any = built
+        for key in path:
+            held = (held[0] if isinstance(held, list) else held)[key]
+        assert held is not None, (name, path, built)
+        assert ops_problem([built]) is None, (name, built)
+        assert "ai.change." not in write_tools.describe(built), name
+    assert (
+        write_tools.build({"ops": [], "refs": 0}, "define_type", given[9][1])["layers"][0]["role"] == "Vapour barrier"
+    )
+    with pytest.raises(write_tools.WriteToolError, match="do not go together"):
+        write_tools.build({"ops": [], "refs": 0}, "edit_element", {"id": GUID, "slant": 5, "pitch": 20})
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+    cs["ops"].append(write_tools.build(cs, "create_slab", slab))
+    write_tools.give_refs(cs, cs["ops"][0])
+    with pytest.raises(write_tools.WriteToolError, match="made by create_slab"):
+        write_tools.build(cs, "edit_element", {"id": "new-1", "slant": 5})
+
+
+def test_a_layers_role_is_kept_taken_away_or_a_text() -> None:
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+    layer = {"material": "Foil", "thickness": 0.1}
+    for asked in ({}, {"role": None}, {"role": "Vapour barrier"}):
+        built = write_tools.build(cs, "edit_type", {"id": GUID, "layers": [{**layer, **asked}]})
+        assert built["layers"] == [{**layer, **asked}], "left out it stays, null takes it away"
+    wall = {"kind": "wall", "name": "YV9"}
+    for wrong in ([{**layer, "thickness": 0}], [{**layer, "role": {"a": 1}}], [{**layer, "role": 5}]):
+        with pytest.raises(write_tools.WriteToolError):
+            write_tools.build(cs, "define_type", {**wall, "layers": wrong})
+
+
+def test_what_is_taken_out_and_what_the_operation_lacks_is_said() -> None:
+    """A field whose null takes an element out of what holds it is given, never left out; and a field an operation
+    does not have is refused also when it is null, since the core refuses it at the trial (ifc-model-ops 1.57.0)."""
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+    for name, arguments, field in (
+        ("move_spatial", {"id": GUID}, "parent"),
+        ("set_group_parent", {"id": GUID}, "parent"),
+        ("nest_elements", {"ids": [GUID]}, "host"),
+    ):
+        with pytest.raises(write_tools.WriteToolError, match=f"{field} is required"):
+            write_tools.build(cs, name, arguments)
+        assert ops_problem([{"tool": name, **arguments}]) is not None
+        assert write_tools.build(cs, name, {**arguments, field: None})[field] is None
+    with pytest.raises(write_tools.WriteToolError, match="opens no earlier version"):
+        write_tools.build(cs, "adopt_guids", {"library": "House-v3.ifc", "by": "tag", "confirm": True})
+    wall = {"tool": "create_wall", "storey": "Plan 1", "start": [0, 0], "end": [10, 0], "thickness": 0.2, "height": 3}
+    assert ops_problem([wall]) is None
+    for unknown in ("ref", "material", "made_up"):
+        assert ops_problem([{**wall, unknown: None}]) is not None, unknown
 
 
 def test_what_a_list_of_steps_leaves_out_is_said() -> None:

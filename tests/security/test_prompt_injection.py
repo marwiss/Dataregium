@@ -1253,6 +1253,8 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "load_bearing": True,
         "status": "NEW",
         "base": None,
+        "slant": None,
+        "through": None,
     },
     "create_slab": {
         "storey": "Plan 1",
@@ -1264,6 +1266,8 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "status": None,
         "slope": None,
         "part_of": None,
+        "falls": None,
+        "top": None,
     },
     "create_roof": {
         "storey": None,
@@ -1280,6 +1284,7 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "lower_pitch": None,
         "break": None,
         "direction": None,
+        "pitches": None,
     },
     "create_opening": {
         "wall_id": WALL_A,
@@ -1315,6 +1320,7 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
             "section": None,
             "depth": 3,
             "along": "z",
+            "path": None,
         },
         "stair": None,
         "curtain": None,
@@ -1326,7 +1332,15 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
     "create_spaces": {
         "storey": "Plan 1",
         "rooms": [
-            {"at": [2, 2], "index": None, "name": "Kitchen", "long_name": None, "number": "101", "room_type": None}
+            {
+                "at": [2, 2],
+                "index": None,
+                "name": "Kitchen",
+                "long_name": None,
+                "number": "101",
+                "room_type": None,
+                "external": None,
+            }
         ],
         "height": None,
     },
@@ -1358,7 +1372,13 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "code": "QQB",
         "name": None,
     },
-    "assign": {"ids": [WALL_A], "storey": "Plan 1", "material": "Concrete", "category": "concrete"},
+    "assign": {
+        "ids": [WALL_A],
+        "storey": "Plan 1",
+        "material": "Concrete",
+        "category": "concrete",
+        "container": None,
+    },
     "set_material": {
         "material": "Concrete",
         "category": "concrete",
@@ -1390,6 +1410,14 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "pitch": None,
         "overhang": None,
         "base": None,
+        "through": None,
+        "slant": None,
+        "slope": None,
+        "top": None,
+        "depth": None,
+        "heights": None,
+        "pitches": None,
+        "stair": None,
     },
     "transform_elements": {"ids": [WALL_A], "dx": 1, "dy": 0, "dz": 0},
     "delete_elements": {"ids": [WALL_A], "confirm": True, "contents": None, "container": None},
@@ -1426,6 +1454,7 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "predefined_type": "HEATING",
         "long_name": "Radiators",
         "remove": None,
+        "id": None,
     },
     "set_approval": {
         "name": "Release of control area B2",
@@ -1480,7 +1509,7 @@ RAILING = {"path": OUTLINE, "height": 1.1, "rail": 0.05, "spacing": 1.2, "panel"
 PROFILE = {"profile": "rectangle_hollow", "x": 0.1, "y": 0.1, "radius": None, "wall": 0.005, "flange": None,
            "fillet": None, "section": "VKR 100x100x5"}  # fmt: skip
 POLYGON = {"profile": "polygon", "x": None, "y": None, "radius": None, "outline": OUTLINE, "wall": None,
-           "flange": None, "fillet": None, "section": None, "depth": 3, "along": "z"}  # fmt: skip
+           "flange": None, "fillet": None, "section": None, "depth": 3, "along": "z", "path": None}  # fmt: skip
 SECTION = {**POLYGON, "profile": "i", "x": 0.15, "y": 0.3, "outline": None, "wall": 0.0071, "flange": 0.0107,
            "fillet": 0.015, "section": "IPE 300", "along": "x"}  # fmt: skip
 RAMP = {"length": 6, "rise": 0.5, "width": 1.2, "thickness": 0.2, "landing": 1.5}
@@ -1488,6 +1517,9 @@ RAMP = {"length": 6, "rise": 0.5, "width": 1.2, "thickness": 0.2, "landing": 1.5
 #: polygon, a section, a ramp, a railing along an edge, a column type's profile, a gambrel roof and an outline.
 CURTAIN = {"start": [0, 0], "end": [6, 0], "height": 3, "base": None, "bays": 4, "bay_width": None, "rows": None,
            "row_height": 1.5}  # fmt: skip
+UNMEASURED = ON_A_DRAFT["edit_element"] | {"start": None, "end": None}
+EDITED_STAIR = write_tools.tool("edit_element")["properties"]["stair"]["properties"]
+GROUP = "2X4tPa9Hj0VvKm1QzR7cLd"
 OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
     "set_properties": [  # every kind of value, and sets on materials and profiles (catalogue 1.41.0)
         ON_A_DRAFT["set_properties"]
@@ -1518,7 +1550,16 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
     ],
     "copy_elements": [ON_A_DRAFT["copy_elements"] | {"angle": 90, "about": [6, 0]}],
     "delete_elements": [ON_A_DRAFT["delete_elements"] | {"contents": "move", "container": "Plan 1"}],
-    "create_slab": [ON_A_DRAFT["create_slab"] | {"slope": {"direction": 0, "angle": None, "rise": 0.45, "at": [0, 0]}}],
+    "create_wall": [ON_A_DRAFT["create_wall"] | {"through": [2, 1]}, ON_A_DRAFT["create_wall"] | {"slant": 5}],
+    "assign": [ON_A_DRAFT["assign"] | {"storey": None, "material": None, "category": None, "container": "Building"}],
+    "create_spaces": [
+        ON_A_DRAFT["create_spaces"] | {"rooms": [{**ON_A_DRAFT["create_spaces"]["rooms"][0], "external": True}]}
+    ],
+    "create_slab": [
+        ON_A_DRAFT["create_slab"] | {"falls": {"drains": [[1, 1]], "fall": 1, "depth": None, "underside": None}},
+        ON_A_DRAFT["create_slab"] | {"top": 0.1},
+        ON_A_DRAFT["create_slab"] | {"slope": {"direction": 0, "angle": None, "rise": 0.45, "at": [0, 0]}},
+    ],
     "create_element": [
         ON_A_DRAFT["create_element"]
         | {"ifc_class": "IfcStair", "predefined_type": None, "shape": None, "stair": RISING},
@@ -1529,6 +1570,8 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
         ON_A_DRAFT["create_element"]
         | {"ifc_class": "IfcRailing", "predefined_type": "GUARDRAIL", "shape": None, "railing": RAILING},
         ON_A_DRAFT["create_element"] | {"shape": POLYGON},
+        ON_A_DRAFT["create_element"]
+        | {"shape": {**SECTION, "depth": None, "along": None, "path": [[0, 0, 0], [3, 0, 0], [3, 3, 0]]}},
         ON_A_DRAFT["create_element"] | {"ifc_class": "IfcBeam", "predefined_type": "BEAM", "shape": SECTION},
         ON_A_DRAFT["create_element"] | {"ifc_class": "IfcRamp", "predefined_type": None, "shape": None, "ramp": RAMP},
         ON_A_DRAFT["create_element"]
@@ -1542,7 +1585,10 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
             "curtain": CURTAIN,
         },
     ],
-    "create_roof": [ON_A_DRAFT["create_roof"] | {"shape": "gambrel", "lower_pitch": 60, "break": 0.5}],
+    "create_roof": [
+        ON_A_DRAFT["create_roof"] | {"shape": "gambrel", "lower_pitch": 60, "break": 0.5},
+        ON_A_DRAFT["create_roof"] | {"shape": "hip", "pitches": [30, 30, 30, 30]},
+    ],
     "define_type": [
         ON_A_DRAFT["define_type"]
         | {"kind": "column", "layers": None, "predefined_type": None, "material": "Steel", "profile": PROFILE},
@@ -1558,13 +1604,26 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
         },
     ],
     "set_document": [ON_A_DRAFT["set_document"] | {"remove": True, "description": "The plan the site lies in"}],
-    "set_group": [ON_A_DRAFT["set_group"] | {"kind": "zone", "predefined_type": None, "remove": True}],
+    "set_group": [
+        ON_A_DRAFT["set_group"] | {"kind": "zone", "predefined_type": None, "remove": True},
+        ON_A_DRAFT["set_group"] | {"id": GROUP, "kind": None, "name": None, "predefined_type": None, "long_name": None},
+    ],
     "set_approval": [ON_A_DRAFT["set_approval"] | {"remove": True, "description": "Concrete works", "date": None}],
     "edit_fill_type": [ON_A_DRAFT["edit_fill_type"] | {"operation": None, "partitioning": "DOUBLE_PANEL_VERTICAL"}],
     "set_responsible_party": [
         ON_A_DRAFT["set_responsible_party"] | {"role": "USERDEFINED", "user_role": "Acoustician"}
     ],
-    "edit_element": [ON_A_DRAFT["edit_element"] | {"start": None, "end": None, "outline": OUTLINE}],
+    "edit_element": [
+        UNMEASURED | {"outline": OUTLINE},
+        UNMEASURED | {"start": [0, 0], "end": [5, 0], "through": [2, 1]},
+        UNMEASURED | {"slant": 5},
+        UNMEASURED | {"slope": {"direction": 0, "angle": None, "rise": 0.45, "at": [0, 0]}},
+        UNMEASURED | {"top": 0.1},
+        UNMEASURED | {"depth": 0.05},
+        UNMEASURED | {"heights": [[0, 0, 1.5]]},
+        UNMEASURED | {"pitches": [30, 30, 30, 30]},
+        UNMEASURED | {"stair": dict.fromkeys(EDITED_STAIR) | {"risers": 16}},
+    ],
 }
 
 

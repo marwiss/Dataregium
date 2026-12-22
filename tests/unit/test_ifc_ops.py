@@ -39,7 +39,7 @@ import ifcopenshell.util.placement
 
 from opencde import __version__
 from opencde.documents.changes import OPS_TOOLS, ops_problem, take_ops
-from opencde.ifcgraph.ops import SERVER, DataspatiumError, ServerChangeSet, _ChangeSet, run
+from opencde.ifcgraph.ops import SERVER, DataspatiumError, ServerChangeSet, _ChangeSet, _reached, run
 from opencde.mcp import write_tools
 
 FIXTURE = FIXTURES_DIR / "three_walls_gtin.ifc"  # IFC2X3 in millimetres, with an owner history and one storey
@@ -406,6 +406,71 @@ def test_the_core_s_georeference_of_catalogue_1_46_0_applies_on_the_server() -> 
     assert (conversion.Eastings, conversion.Northings, conversion.OrthogonalHeight) == (674000, 6580000, 12)
     assert conversion.TargetCRS.Name == "EPSG:3006"
     assert run(model, bare, proposer="anna")["failed"] is None, "a model with a conversion takes no fields"
+
+
+def test_the_core_s_repairs_of_catalogue_1_48_0_apply_on_the_server() -> None:
+    """Catalogue 1.48.0 (ifc-model-ops 1.57.0): two storeys merged, an element moved to another storey, a joint taken
+    apart, and new GlobalIds, of which the server's answer says which object had which, since issues, statuses and a
+    team's part of the model go by the old ones."""
+    model = new_model()
+    second = {**WALL, "start": [10, 0], "end": [10, 8]}
+    made_first = run(model, [STOREYS, WALL, second], proposer="anna")
+    assert made_first["failed"] is None and made_first["renamed"] == [], made_first
+    walls = [made(model, made_first, ref) for ref in ("new-1", "new-2")]
+    old = [wall.GlobalId for wall in walls]
+    (upper,) = [s for s in model.by_type("IfcBuildingStorey") if s.Name == "Level 2"]
+    ops = [
+        {"tool": "join_walls", "ids": old, "join": "none"},
+        {"tool": "renew_guids", "ids": [old[0]], "confirm": True},
+        {"tool": "merge_storeys", "ids": [upper.GlobalId], "into": "Level 1", "confirm": True},
+    ]
+    assert ops_problem(ops) is None, "the server takes each as a client sends it"
+    answer = run(model, ops, proposer="anna")
+    assert answer["failed"] is None, answer
+    renamed = {"step_id": walls[0].id(), "old": old[0], "new": walls[0].GlobalId}
+    assert answer["renamed"] == [renamed] and walls[0].GlobalId != old[0]
+    assert walls[1].GlobalId == old[1], "only the one that was named"
+    assert [storey.Name for storey in model.by_type("IfcBuildingStorey")] == ["Level 1"]
+
+
+def test_an_object_that_is_renamed_and_deleted_is_removed_under_the_guid_the_base_has() -> None:
+    """The team whose part an object is in is found by the GlobalId the base has: a change set that gives the object
+    another one first and then deletes it does not get around that team's approval."""
+    for name in ("renew_guids", "adopt_guids"):
+        model = new_model()
+        first = run(model, [STOREYS, WALL], proposer="anna")
+        wall = made(model, first, "new-1")
+        old, step_id, other = wall.GlobalId, wall.id(), "2Hf9sLq0D3xRkT7uVbNcWe"
+        pairs = {"pairs": [{"id": step_id, "global_id": other}]} if name == "adopt_guids" else {"ids": [old]}
+        ops = [{"tool": name, "confirm": True, **pairs}, {"tool": "delete_elements", "ids": [step_id], "confirm": True}]
+        assert ops_problem(ops) is None
+        answer = run(model, ops, proposer="anna")
+        assert answer["failed"] is None, answer
+        assert old in answer["removed"] and not model.by_type("IfcWall"), name
+
+
+def test_every_object_an_operation_changes_is_reached_so_that_its_team_is_asked() -> None:
+    """The core names some of what an operation changes: where the origin moves, every product does, and a shape that a
+    type owns is every occurrence's. What it does not name is in ``reached``."""
+    model = new_model()
+    second = {**WALL, "start": [0, 5], "end": [10, 5]}
+    answer = run(model, [STOREYS, WALL, second], proposer="anna")
+    walls = {made(model, answer, ref).GlobalId for ref in ("new-1", "new-2")}
+    assert answer["reached"] == [], "the core names all that these change"
+    moved = [{"tool": "rebase_coordinates", "point": [1000, 1000, 0], "crs": "EPSG:3006", "confirm": True}]
+    assert ops_problem(moved) is None
+    answer = run(model, moved, proposer="anna")
+    assert answer["failed"] is None, answer
+    assert walls <= {*answer["objects"], *answer["reached"]}
+
+    model = new_model()
+    answer = run(model, [STOREYS, WALL, second], proposer="anna")
+    first, other = (made(model, answer, ref) for ref in ("new-1", "new-2"))
+    kind = ifcopenshell.api.run("root.create_entity", model, ifc_class="IfcWallType", name="T")
+    ifcopenshell.api.run("type.assign_type", model, related_objects=[first, other], relating_type=kind)
+    named = {first.GlobalId}
+    assert _reached(model, [{"tool": "rebuild_as_extrusion"}], named) == {first.GlobalId, other.GlobalId}
+    assert _reached(model, [{"tool": "edit_element"}], named) == set()
 
 
 def test_a_storey_that_holds_something_goes_only_with_a_word_on_its_contents() -> None:
@@ -1161,7 +1226,9 @@ def test_edit_element_changes_elements_in_place_and_keeps_their_globalids(schema
     assert corners == [(0, 0), (10, 0), (10, 7), (0, 7)]
     assert len(roof_slabs(roof)) == 2
     wrong = run(model, [{"tool": "edit_element", "id": guids["new-1"], "pitch": 20}], proposer="anna")
-    assert wrong["failed"]["error"].endswith("takes start, end, thickness, height, type or name, not pitch")
+    assert wrong["failed"]["error"].endswith(
+        "takes start, end, through, thickness, height, slant, type or name, not pitch"
+    )
     beyond = run(model, [{"tool": "edit_element", "id": guids["new-5"], "offset": 9.5}], proposer="anna")
     assert "would reach beyond wall" in beyond["failed"]["error"]
     longer = run(model, [{"tool": "edit_element", "id": guids["new-1"], "end": [11, 0]}], proposer="anna")
@@ -1314,7 +1381,7 @@ def test_elements_are_copied_turned_and_mirrored_on_the_server() -> None:
     ]  # fmt: skip
     take_ops(cs, door)
     assert cs["ops"][2]["refs"] == ["new-2"] and cs["refs"] == 4, "the copy, the door type and its door"
-    answer = run(model, cs["ops"], proposer="anna")
+    answer = run(model, write_tools.to_wheel(cs["ops"]), proposer="anna")
     assert answer["failed"] is None, answer
     original, copied = (model.by_guid(answer["created"][ref]) for ref in ("new-1", "new-2"))
     assert original.GlobalId != copied.GlobalId and len(model.by_type("IfcWall")) == 2

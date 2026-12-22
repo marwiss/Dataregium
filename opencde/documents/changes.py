@@ -298,11 +298,24 @@ def take_ops(cs: dict[str, Any], ops: list[Any]) -> None:
             raise OpRefused(
                 index, f"step {step} ({name}) is not one the write tool makes: a value outside its limits or form"
             ) from None
+        # One the operation does not have is refused also when it is null, as the core does (ifc-model-ops 1.57.0).
+        if set(given) - write_tools.fields_of(name):
+            raise OpRefused(index, f"step {step} ({name}) holds a field or a value the write tool would not give it")
         # A field left null is one not given: the wheel reads it as the tool's default.
-        if any(value is not None and (key not in built or built[key] != value) for key, value in given.items()):
+        if any(
+            value is not None and (key not in built or _bare(built[key]) != _bare(value))
+            for key, value in given.items()
+        ):
             raise OpRefused(index, f"step {step} ({name}) holds a field or a value the write tool would not give it")
         write_tools.give_refs(cs, built)
         cs["ops"].append(built)
+
+
+def _bare(value: Any) -> Any:
+    """A value without the nulls in its objects, at any depth: a field left null is one not given there too."""
+    if isinstance(value, dict):
+        return {key: _bare(item) for key, item in value.items() if item is not None}
+    return [_bare(item) for item in value] if isinstance(value, list) else value
 
 
 def ops_problem(ops: list[dict[str, Any]]) -> str | None:

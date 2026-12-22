@@ -661,7 +661,7 @@ krets, som modellens schema har dem), `create_port` (en anslutning på ett distr
 (två anslutningar kopplas ihop, flödet från källan) och `normalize_georeference` (platsens vridning och förskjutning
 flyttas in i kartomvandlingen, som buildingSMART råder, eller en omvandling görs ur origos kartkoordinater):
 operationerna i
-katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.47.0, ifc-model-ops 1.56.0), som kapabiliteterna listar som
+katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.48.0, ifc-model-ops 1.57.0), som kapabiliteterna listar som
 `ifc_changes.ops_tools`. Katalogens operationer på ett typbibliotek (`append_type`, `update_type` och `lift_type`)
 namnger biblioteket med dess `id` ur `GET …/type-libraries`; servern öppnar bara de som den som föreslår når
 från ändringssetets container, och vägrar alla andra med 400 på `library`, sagt likadant för varje orsak (ADR
@@ -754,7 +754,13 @@ rader efter antal eller avstånd), med sina profiler, tvärprofiler och paneler 
 för modellen, med sin roll i `IfcRoleEnum`, som en `IfcActor` tilldelad projektet; en persons namn kommer aldrig från
 en AI. `delete_elements` tar med sig en helhets delar, och en tomt, en byggnad, en våning eller ett rum som
 innehåller något tas bort bara med `contents`: `delete` tar med sig innehållet, och `move` lägger det i `container`,
-eller i det närmaste som får hålla det. Rummen får rumsgränser av första nivån med sina ytor, som
+eller i det närmaste som får hålla det. Från katalogen 1.48.0 lagar katalogen också
+filer som andra program skrivit och flyttar det en modell innehåller (`merge_storeys`, `move_spatial`,
+`rebase_coordinates`, `rebuild_as_extrusion`, `repair_geometry`, `join_walls`, `clip_elements` med flera).
+`adopt_guids` och `renew_guids` ger objekt andra GlobalId, och ärenden, elementens status och tidigare versioner
+behåller dem de hade: prövningen listar dem i `renamed` (`step_id`, `old`, `new`), så att en klient kan flytta det som
+går efter det gamla. Den här servern tar `adopt_guids` bara med `pairs`, eftersom den inte öppnar någon tidigare
+version som `library`. Ett fält som en operation inte har vägras, också när det är null. Rummen får rumsgränser av första nivån med sina ytor, som
 görs om när en vägg, ett bjälklag eller en dörr nära dem ändras.
 
 Prövningen tillämpar först operationerna och sedan ändringarna, och räknar båda i `change_count`. En operation som

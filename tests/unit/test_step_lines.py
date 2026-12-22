@@ -18,16 +18,25 @@ def test_a_line_gives_every_value_and_the_number_of_elements() -> None:
     ids = [f"{GUID[:-3]}{n:03}" for n in range(500)]
     step = {"tool": "delete_elements", "ids": ids, "confirm": True, "contents": "delete"}
     line = step_lines.operation(step)
-    assert line.startswith('delete_elements on 500 elements: contents = "delete"; the elements: "1kTvX')
+    assert line.startswith('delete_elements on 500 objects: contents = "delete"; the objects: "1kTvX')
     assert line.endswith("and 495 more") and len(line) < step_lines.MAX_LINE
     assert step_lines.operation({"tool": "transform_elements", "ids": [1], "dx": 0.0004, "dy": None}) == (
-        "transform_elements on 1 element: dx = 0.0004; the elements: 1"
+        "transform_elements on 1 object: dx = 0.0004; the objects: 1"
     ), "exact, not rounded, and nothing about what the call leaves out"
     assert step_lines.operation({"tool": "remove_psets", "psets": ["A"], "confirm": True}) == (
         'remove_psets on the WHOLE MODEL: psets = ["A"]'
     )
     assert "WHOLE MODEL" not in step_lines.operation({"tool": "remove_psets", "psets": ["A"], "materials": ["Oak"]})
     assert step_lines.operation({"tool": "tidy_owner_history", "anonymise": True}).endswith("anonymise = true")
+
+
+def test_what_an_operation_leads_to_is_said_where_its_fields_do_not() -> None:
+    assert step_lines.operation({"tool": "move_spatial", "id": GUID, "parent": None}) == (
+        f'move_spatial: parent = null, id = "{GUID}" (null: put directly under the project)'
+    )
+    renewed = step_lines.operation({"tool": "renew_guids", "confirm": True})
+    assert renewed.startswith("renew_guids on the WHOLE MODEL (") and "statuses" in renewed
+    assert "(the storeys named are deleted)" in step_lines.operation({"tool": "merge_storeys", "ids": [1], "into": 2})
 
 
 def test_every_operation_of_the_catalogue_says_each_field_it_gives() -> None:
