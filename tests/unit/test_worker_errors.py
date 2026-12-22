@@ -17,6 +17,7 @@ def test_a_refusal_of_our_own_keeps_its_words() -> None:
         kept("ifc_model_ops.errors.ModelOpsError: no such type") == "ifc_model_ops.errors.ModelOpsError: no such type"
     )
     assert kept("the comparison is too large") == "the comparison is too large"
+    assert kept("DatabaseFull: The database is full and takes no changes").startswith("DatabaseFull: The database")
     assert (
         said(Refused("document version d/2 is not an IFC file")) == "Refused: document version d/2 is not an IFC file"
     )

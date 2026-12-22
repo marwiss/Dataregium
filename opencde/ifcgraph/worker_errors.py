@@ -43,6 +43,7 @@ OWN = frozenset(
         "MergeConflict",
         "MemoryLimitExceeded",
         "MemoryError",
+        "DatabaseFull",  # the graph's own words (graph.py), never the database's
     }
 )
 _CLASS = re.compile(r"([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)(?::\s|\s*$)")

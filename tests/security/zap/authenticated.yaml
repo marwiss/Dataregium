@@ -81,10 +81,14 @@ jobs:
   - type: passiveScan-wait
     parameters:
       maxDuration: 5
+  # One request at a time on the pages (F273 b): the scan's own forms change a user's roles and an
+  # organisation's members while another of its threads compares two answers of the same page, which
+  # rules 40018 and 6 then took for an injection. A page asked for twice in a row answers the same.
   - type: activeScan
     parameters:
       context: pages
-      maxScanDurationInMins: 10
+      threadPerHost: 1
+      maxScanDurationInMins: 40
   - type: report
     parameters:
       template: traditional-html
