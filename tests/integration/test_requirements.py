@@ -94,7 +94,8 @@ def test_requirements_reach_a_revision_and_freeze_with_it(made: tuple[TestClient
     assert step.json()["file_types"] == ["ifc"] and step.json()["actions"] == ["update", "retire"]
     schema = made_requirement({"level": "PIR", "code": "PIR-2", "title": "Schema", "check": {"kind": "ifc_schema"}})
     eir = {"level": "EIR", "team_id": team_id, "code": "EIR-1", "title": "Walls", "check": {"kind": "ids"}}
-    assert made_requirement(eir).status_code == 400, "an ids check names its IDS container"
+    unnamed = made_requirement(eir)
+    assert (unnamed.status_code, unnamed.json()["field"]) == (400, "check"), "an ids check names its IDS container"
     eir["check"] = {"kind": "ids", "ids_document_id": ids}
     assert made_requirement(eir).status_code == 201
     rules = {"level": "PIR", "code": "PIR-3", "title": "Rules", "check": {"kind": "gherkin"}}
@@ -103,7 +104,8 @@ def test_requirements_reach_a_revision_and_freeze_with_it(made: tuple[TestClient
     taken = made_requirement({**rules, "title": "Again"})
     assert taken.status_code == 409 and taken.json()["field"] == "code", taken.text
     assert made_requirement({**rules, "code": "X"}, editor.headers).status_code == 403
-    assert made_requirement({**eir, "level": "PIR", "code": "Y"}).status_code == 400, "a PIR names no team"
+    teamed = made_requirement({**eir, "level": "PIR", "code": "Y"})
+    assert (teamed.status_code, teamed.json()["field"]) == (400, "team_id"), "a PIR names no team"
     everyone = client.get(listed, headers=viewer)
     assert [r["code"] for r in everyone.json()] == ["PIR-1", "PIR-2", "PIR-3", "EIR-1"] and everyone.json()[0][
         "actions"
@@ -148,7 +150,7 @@ def test_requirements_reach_a_revision_and_freeze_with_it(made: tuple[TestClient
     no_reason = client.put(
         choose, json={"applies": False}, headers={**editor.headers, "If-Match": read.headers["ETag"]}
     )
-    assert no_reason.status_code == 400
+    assert (no_reason.status_code, no_reason.json()["field"]) == (400, "reason")
     removed = client.put(
         choose,
         json={"applies": False, "reason": "Checked by the client"},

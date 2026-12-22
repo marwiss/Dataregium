@@ -132,16 +132,17 @@ def test_containers_are_listed_and_changed_under_the_template(made: tuple[TestCl
 
     other = f"{base}/containers/{second}"
     etag = client.get(other, headers=editor.headers).headers["ETag"]
-    for wrong, status in (
-        ({"fields": {"project": "PRJ", "type": "X", "number": "002"}}, 400),
-        ({"fields": {"project": "PRJ", "type": "M", "number": "001"}}, 409),
-        ({"container_type": "spreadsheet"}, 400),
-        ({"path": "/a/../b"}, 400),
-        ({"title": None}, 400),
-        ({"team_id": "0" * 32}, 403),
+    for wrong, status, field in (
+        ({"fields": {"project": "PRJ", "type": "X", "number": "002"}}, 400, "fields"),
+        ({"fields": {"project": "PRJ", "type": "M", "number": "002", "colour": "red"}}, 400, "fields"),
+        ({"fields": {"project": "PRJ", "type": "M", "number": "001"}}, 409, None),
+        ({"container_type": "spreadsheet"}, 400, "container_type"),
+        ({"path": "/a/../b"}, 400, "path"),
+        ({"title": None}, 400, "title"),
+        ({"team_id": "0" * 32}, 403, None),
     ):
         refused = client.patch(other, json=wrong, headers={**editor.headers, "If-Match": etag})
-        assert refused.status_code == status, (wrong, refused.text)
+        assert (refused.status_code, refused.json().get("field")) == (status, field), (wrong, refused.text)
     assert client.patch(other, json={"team_id": "x"}, headers={**manager, "If-Match": etag}).status_code == 400
 
     under = client.get(f"{base}/containers", params={"path": "/Modeller"}, headers=viewer)

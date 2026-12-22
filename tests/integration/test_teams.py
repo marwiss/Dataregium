@@ -40,8 +40,9 @@ def test_a_change_to_a_teams_part_is_approved_by_its_responsible(ifc_client: tup
     teams = f"/manage/1.0/projects/{world.project_id}/teams"
     team = {"name": "Walls", "responsible": "editor", "members": ["contributor"], "ids_document_id": ids["document_id"]}
 
-    assert client.post(teams, json={**team, "responsible": "viewer"}, headers=administrator.headers).status_code == 400
-    assert client.post(teams, json={**team, "members": ["outsider"]}, headers=administrator.headers).status_code == 400
+    for wrong_team in ({"responsible": "viewer"}, {"members": ["outsider"]}, {"ids_document_id": "x"}):
+        refused = client.post(teams, json={**team, **wrong_team}, headers=administrator.headers)
+        assert (refused.status_code, refused.json()["field"]) == (400, next(iter(wrong_team))), refused.text
     wrong = {**team, "ids_document_id": model["document_id"]}
     assert client.post(teams, json=wrong, headers=administrator.headers).status_code == 400, "an IFC file is no IDS"
     project_editor = login_with_scope(client, world, "editor", "profile bcf project")

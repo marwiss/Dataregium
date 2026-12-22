@@ -102,9 +102,9 @@ def test_the_products_get_boxes_and_the_version_comes_as_gltf(
     assert len(document["meshes"]) == 1 and document["asset"]["extras"]["products"] == 3
     none = client.get(url, params={"classes": "IfcSlab"}, headers=editor.headers)
     assert none.status_code == 200 and read_glb(none.content)[0]["asset"]["extras"]["products"] == 0
-    assert client.get(url, params={"lod": "points"}, headers=editor.headers).status_code == 400
-    assert client.get(url, params={"classes": "DROP TABLE"}, headers=editor.headers).status_code == 400
-    assert client.get(url, params={"storey": "short"}, headers=editor.headers).status_code == 400
+    for name, value in (("lod", "points"), ("classes", "DROP TABLE"), ("storey", "short")):
+        refused = client.get(url, params={name: value}, headers=editor.headers)
+        assert (refused.status_code, refused.json()["field"]) == (400, name), refused.text
     assert client.get(url, headers=outsider.headers).status_code == 404, "not a member"
     assert client.get(url.replace("/versions/1/", "/versions/9/"), headers=editor.headers).status_code == 404
 

@@ -216,12 +216,17 @@ DEFAULT = "neutral"
 
 
 class TemplateError(ValueError):
-    """A container's fields that the template does not take; the message names the field."""
+    """A container's fields that the template does not take; the message names what is wrong, and ``field`` the
+    request's field it stands in (F290 a), never a name of an identifier's field, which the client may make up."""
+
+    def __init__(self, message: str, field: str) -> None:
+        super().__init__(message)
+        self.field = field
 
 
 def preset(name: str) -> Template:
     if name not in PRESETS:
-        raise TemplateError(f"no such template: {name}")
+        raise TemplateError(f"no such template: {name}", "preset")
     return Template.model_validate(PRESETS[name])
 
 
@@ -230,17 +235,17 @@ def identifier(template: Template, fields: dict[str, str]) -> str:
     names = [field.name for field in template.identifier.fields]
     unknown = sorted(set(fields) - set(names))
     if unknown:
-        raise TemplateError(f"the template has no field {unknown[0]}")
+        raise TemplateError(f"the template has no field {unknown[0]}", "fields")
     parts = []
     for field in template.identifier.fields:
         value = fields.get(field.name)
         if not isinstance(value, str) or not value:
-            raise TemplateError(f"the field {field.name} is missing")
+            raise TemplateError(f"the field {field.name} is missing", "fields")
         if field.digits is not None:
             if len(value) != field.digits or not value.isascii() or not value.isdigit():
-                raise TemplateError(f"the field {field.name} is a number of {field.digits} digits")
+                raise TemplateError(f"the field {field.name} is a number of {field.digits} digits", "fields")
         elif value not in {code.code for code in field.codes or []}:
-            raise TemplateError(f"the field {field.name} takes no value {value!r}")
+            raise TemplateError(f"the field {field.name} takes no value {value!r}", "fields")
         parts.append(value)
     return template.identifier.delimiter.join(parts)
 
@@ -250,12 +255,12 @@ def classified(template: Template, code: str | None) -> str | None:
     if code is None:
         return None
     if template.classification.system is None:
-        raise TemplateError("the project's template names no classification system")
+        raise TemplateError("the project's template names no classification system", "classification")
     listed = {entry.code for entry in template.classification.codes}
     if listed and code not in listed:
-        raise TemplateError(f"the classification takes no value {code!r}")
+        raise TemplateError(f"the classification takes no value {code!r}", "classification")
     if not re.match(CODE, code.replace(".", "")):
-        raise TemplateError("a classification code is letters, digits and dots")
+        raise TemplateError("a classification code is letters, digits and dots", "classification")
     return code
 
 
@@ -265,8 +270,8 @@ def normal_path(path: str | None) -> str:
     if path is None or path.strip() in ("", "/"):
         return "/"
     if len(path) > PATH:
-        raise TemplateError(f"a path has at most {PATH} characters")
+        raise TemplateError(f"a path has at most {PATH} characters", "path")
     segments = path.strip().strip("/").split("/")
     if any(not _SEGMENT.match(segment) or segment in (".", "..") for segment in segments):
-        raise TemplateError("a path is segments of 1 to 200 characters between slashes, without . or ..")
+        raise TemplateError("a path is segments of 1 to 200 characters between slashes, without . or ..", "path")
     return "/" + "/".join(segments)

@@ -29,7 +29,7 @@ from opencde.documents.changes import FILE_SNIPPET_TYPE, MAX_CHANGE_SET_BYTES, S
 from opencde.documents.patch import PATCH_SNIPPET_TYPE
 from opencde.documents.patching import MAX_PROVENANCE
 from opencde.documents.step import is_step
-from opencde.errors import CODE_VALIDATION, ApiError
+from opencde.errors import CODE_VALIDATION, ApiError, wrong_field
 from opencde.ids import is_uuid, new_id, normalize_guid
 from opencde.ifcgraph.service import IfcGraphDep
 from opencde.ratelimit import RATE_UPLOAD, limiter
@@ -125,7 +125,7 @@ async def snippet_put(
         change_set = await anyio.to_thread.run_sync(_read_json, storage, received)
         if tried and not await _base_seen(documents, topic, change_set):
             storage.delete(received)
-            raise HTTPException(400, "The change set's base is not a version of a document of this project")
+            raise wrong_field("The change set's base is not a version of a document of this project", "base")
         try:  # a type library the base's container does not reach, where the change set is tried (ADR 0038)
             if tried:
                 await type_libraries.check(

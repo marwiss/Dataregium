@@ -381,7 +381,7 @@ async def model_patch(
     mid = _id(model_id, "Information model")
     given = body.model_dump(exclude_unset=True)
     if "name" in given and given["name"] is None:
-        raise _invalid("an information model keeps a name")
+        raise _invalid("an information model keeps a name", "name")
     if "team_id" in given and role is not Role.MANAGER:
         raise HTTPException(403, "Only a manager names an information model's team")
     current = await _view(database, principal.user_id, pid, mid, role)

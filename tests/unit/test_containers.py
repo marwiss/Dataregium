@@ -60,8 +60,9 @@ def test_the_identifier_is_built_from_the_fields_and_held_to_the_code_lists() ->
         ({key: value for key, value in fields.items() if key != "originator"}, "the field originator is missing"),
         ({**fields, "colour": "red"}, "the template has no field colour"),
     ):
-        with pytest.raises(TemplateError, match=words):
+        with pytest.raises(TemplateError, match=words) as refused:
             containers.identifier(template, wrong)
+        assert refused.value.field == "fields", "the request's field, never the identifier's, which may be made up"
     with pytest.raises(TemplateError, match="takes no value"):
         containers.identifier(containers.preset("neutral"), fields)  # an empty list takes nothing
 
@@ -92,8 +93,9 @@ def test_the_classification_follows_the_templates_system() -> None:
     listed = Template.model_validate(
         {**containers.PRESETS["sv-exempel"], "classification": {"system": "CoClass", "codes": [{"code": "A"}]}}
     )
-    with pytest.raises(TemplateError, match="takes no value"):
+    with pytest.raises(TemplateError, match="takes no value") as refused:
         containers.classified(listed, "B")
+    assert refused.value.field == "classification"
 
 
 def test_a_path_is_metadata_in_one_normal_form() -> None:
@@ -101,8 +103,9 @@ def test_a_path_is_metadata_in_one_normal_form() -> None:
     assert containers.normal_path("Modeller/Arkitekt/") == "/Modeller/Arkitekt"
     assert containers.normal_path("/Ritningar") == "/Ritningar"
     for wrong in ("/a//b", "/a/../b", "/./a", "/a\x00b", "/" + "x" * 201, "/a" * 600):
-        with pytest.raises(TemplateError):
+        with pytest.raises(TemplateError) as refused:
             containers.normal_path(wrong)
+        assert refused.value.field == "path"
 
 
 def test_the_containers_are_announced_with_postgresql_alone(tmp_path: Path) -> None:

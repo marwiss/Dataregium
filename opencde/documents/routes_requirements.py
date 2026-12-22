@@ -254,15 +254,15 @@ async def _checked(database: Postgres | Tx, pid: str, wanted: dict[str, Any]) ->
     and an ``ids`` check names a container of the project while the others name none."""
     if wanted["level"] == "EIR":
         if wanted["team_id"] is None or await database.one(TEAM_OF_PROJECT, wanted["team_id"], pid) is None:
-            raise _invalid("an EIR names a team of the project with team_id")
+            raise _invalid("an EIR names a team of the project with team_id", "team_id")
     elif wanted["team_id"] is not None:
-        raise _invalid("a PIR is the project's and names no team")
+        raise _invalid("a PIR is the project's and names no team", "team_id")
     named = wanted["ids_document_id"]
     if wanted["check_kind"] == "ids":
         if named is None or not is_uuid(named) or await database.one(CONTAINER_OF_PROJECT, named, pid) is None:
-            raise _invalid("an ids check names an IDS container of the project with ids_document_id")
+            raise _invalid("an ids check names an IDS container of the project with ids_document_id", "check")
     elif named is not None:
-        raise _invalid("only an ids check names an IDS container")
+        raise _invalid("only an ids check names an IDS container", "check")
 
 
 async def _write(database: Postgres, work: Any) -> Any:
@@ -445,7 +445,7 @@ async def requirement_patch(
     given = body.model_dump(exclude_unset=True)
     for kept in ("level", "code", "title", "check", "container_types", "classifications"):
         if kept in given and given[kept] is None:
-            raise _invalid(f"an information requirement keeps its {kept}")
+            raise _invalid(f"an information requirement keeps its {kept}", kept)
     current = await _view(database, principal.user_id, pid, rid, role)
     held = next((r for r in await database.run(requirements.REQUIREMENTS, pid) if r["requirement_id"] == rid), None)
     if held is None:
@@ -610,7 +610,7 @@ async def container_requirement_put(
             409, "Requirements are chosen while the revision is in wip", code=CODE_CONFLICT, details={"state": state}
         )
     if not body.applies and not (body.reason or "").strip():
-        raise _invalid("give the reason a requirement is taken out")
+        raise _invalid("give the reason a requirement is taken out", "reason")
     requirement = next(
         (r for r in await database.run(requirements.REQUIREMENTS, pid) if r["requirement_id"] == rid), None
     )

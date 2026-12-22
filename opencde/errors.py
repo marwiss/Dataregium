@@ -92,6 +92,12 @@ class ApiError(HTTPException):
         self.details = details
 
 
+def wrong_field(message: str, field: str) -> ApiError:
+    """400 with the request's field that is wrong beside the message (F290 a), so that a client need not read its
+    words. ``field`` is a name the server chose, never one the request made up."""
+    return ApiError(400, message, code=CODE_VALIDATION, details={"field": field})
+
+
 class UserFacingError(ValueError):
     """A request that cannot be fulfilled, with a message that is safe to show.
 

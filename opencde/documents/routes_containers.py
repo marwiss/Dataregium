@@ -396,9 +396,9 @@ async def template_put(
     try:
         template = containers.preset(body.preset) if body.preset is not None else body.template
     except TemplateError as exc:
-        raise _invalid(str(exc)) from None
+        raise _invalid(str(exc), exc.field) from None
     if template is None:  # the model holds one of the two
-        raise _invalid("give either preset or template")
+        raise _invalid("give either preset or template", "preset")
     held = await database.one(TEMPLATE, pid)
     _, current = await _template(database, pid)
     if if_match is not None and if_match != current:
@@ -454,7 +454,7 @@ async def containers_list(
     try:
         prefix = containers.normal_path(path)
     except TemplateError as exc:
-        raise _invalid(str(exc)) from None
+        raise _invalid(str(exc), exc.field) from None
     search = {"q": q.lower() if q else None, "state": state, "status": status, "revision": revision}
     if field:
         search["fields"] = _fields_sought(field)
@@ -519,7 +519,7 @@ def _checked(template: Template, current: dict[str, Any], body: ContainerPATCH |
     wrong. What is left out stays as it is, also when the template has changed since it was set."""
     given = body.model_dump(exclude_unset=True)
     if "title" in given and given["title"] is None:
-        raise TemplateError("a container keeps a title")
+        raise TemplateError("a container keeps a title", "title")
     fields, information_id = current["fields"], current["information_id"]
     if "fields" in given:
         fields = given["fields"] or {}
@@ -528,7 +528,7 @@ def _checked(template: Template, current: dict[str, Any], body: ContainerPATCH |
     if "container_type" in given:
         kind = given["container_type"]
         if kind is not None and kind not in template.container_types:
-            raise TemplateError(f"the container type takes no value {kind!r}")
+            raise TemplateError(f"the container type takes no value {kind!r}", "container_type")
     classification = current["classification"]
     if "classification" in given:
         classification = containers.classified(template, given["classification"])
@@ -577,7 +577,7 @@ async def container_patch(
     try:
         wanted = _checked(template, current, body)
     except TemplateError as exc:
-        raise _invalid(str(exc)) from None
+        raise _invalid(str(exc), exc.field) from None
     did = current["document_id"]
 
     def unchanged(row: dict[str, Any]) -> bool:
@@ -756,7 +756,7 @@ async def _upload(
         )
     latest = container["latest_version"]
     if base_version_index is not None and latest is None:
-        raise _invalid("base_version_index needs a version to build on")
+        raise _invalid("base_version_index needs a version to build on", "base_version_index")
     entry = {
         "session_file_id": FILE_ID,
         "file_name": file.file_name,
@@ -853,7 +853,7 @@ async def container_post(
     try:
         wanted = _checked(template, empty, body)
     except TemplateError as exc:
-        raise _invalid(str(exc)) from None
+        raise _invalid(str(exc), exc.field) from None
     team_id = await _team(database, pid, principal.user_id, body.team_id, role)
     did = new_id()
 
@@ -986,7 +986,7 @@ async def container_transition(
     if body.status is not None:
         template, _ = await _template(database, pid)
         if body.status not in {entry.code for entry in template.status_codes}:
-            raise _invalid(f"the template has no status code {body.status!r}")
+            raise _invalid(f"the template has no status code {body.status!r}", "status")
     did = current["document_id"]
 
     async def work(tx: Tx) -> revisions.Tagging | None:

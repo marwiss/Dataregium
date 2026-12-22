@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from opencde.accounts.roles import Role, at_least
 from opencde.accounts.routes_manage import IdPath, ProjectPrincipal, _managed, _record
 from opencde.deps import AuditLogDep, ProjectsDep, UsersDep
+from opencde.errors import wrong_field
 from opencde.ids import is_uuid, normalize_guid
 from opencde.store.accounts.teams import MAX_MEMBERS, MAX_TEAMS, TeamsDep
 from opencde.store.cde import DocumentStore
@@ -52,16 +53,18 @@ async def _checked(
     members = {user.username: (user, role) for user, role in await projects.members(project_id)}
     responsible = members.get(body.responsible.strip())
     if responsible is None or not at_least(responsible[1], Role.EDITOR):
-        raise HTTPException(400, "The responsible must be a member of the project with the role editor or manager")
+        raise wrong_field(
+            "The responsible must be a member of the project with the role editor or manager", "responsible"
+        )
     missing = [name for name in body.members if name.strip() not in members]
     if missing:
-        raise HTTPException(400, f"Not members of the project: {', '.join(sorted(missing)[:10])}")
+        raise wrong_field(f"Not members of the project: {', '.join(sorted(missing)[:10])}", "members")
     if not is_uuid(body.ids_document_id):
-        raise HTTPException(400, "ids_document_id names no IDS document of the project")
+        raise wrong_field("ids_document_id names no IDS document of the project", "ids_document_id")
     document_id = normalize_guid(body.ids_document_id)
     latest = await documents.latest(user_id=principal.user_id, document_id=document_id)  # a manager is a member
     if latest is None or latest.project_id != project_id or not latest.file_name.lower().endswith(IDS_SUFFIX):
-        raise HTTPException(400, "ids_document_id names no IDS document of the project")
+        raise wrong_field("ids_document_id names no IDS document of the project", "ids_document_id")
     return {
         "name": body.name.strip(),
         "responsible_user_id": responsible[0].id,

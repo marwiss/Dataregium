@@ -14,7 +14,9 @@ are in the commit history.
   information model names its team. The containers' capabilities list it as the part `teams` with `teams_url`.
 - A 400 names the field that is wrong in `field` where the server can tell: the first error's field of the body or
   query, `team_id` for a team the project lacks or a team that cannot be told, and `ops` for a change set's step that
-  is unknown or not one the write tools make. The words of `message` are unchanged.
+  is unknown or not one the write tools make. So do the checks of a container's `fields`, `container_type`,
+  `classification`, `path` and `status`, of an information requirement, an element's status and a team, and of the
+  geometry's `lod`, `classes` and `storey`. The words of `message` are unchanged.
 - A geodata collection links its vector tilesets with the relation `tilesets-vector` of OGC API - Tiles, so that a
   client finds them from the collection.
 - ifc-model-ops 1.47.0 (was 1.43.1), catalogue 1.40.0, with seven new operations in the trial, `/model-ops/1.0`

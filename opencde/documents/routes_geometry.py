@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse
 
 from opencde.auth.dependencies import DocumentsPrincipal
 from opencde.deps import SettingsDep
+from opencde.errors import wrong_field
 from opencde.ids import is_uuid
 from opencde.ifcgraph.gltf import LODS
 from opencde.ifcgraph.service import STATE_DONE, STATE_FAILED, IfcGraphDep
@@ -47,7 +48,7 @@ def _classes(value: str | None) -> tuple[str, ...]:
         return ()
     names = tuple(sorted({name.strip() for name in value.split(",") if name.strip()}))
     if len(names) > MAX_CLASSES or any(not _CLASS.match(name) for name in names):
-        raise HTTPException(400, f"classes is up to {MAX_CLASSES} IFC class names, comma-separated")
+        raise wrong_field(f"classes is up to {MAX_CLASSES} IFC class names, comma-separated", "classes")
     return names
 
 
@@ -83,9 +84,9 @@ async def ifc_geometry(
     if ifcgraph is None or not settings.ifcgraph_enabled or not settings.ifcgraph_spatial:
         raise HTTPException(404, "The IFC-DB module is off on this server, or its spatial layer is")
     if lod not in LODS:
-        raise HTTPException(400, f"lod is one of {', '.join(LODS)}")
+        raise wrong_field(f"lod is one of {', '.join(LODS)}", "lod")
     if storey is not None and not _GUID.match(storey):
-        raise HTTPException(400, "storey is a GlobalId of 22 characters")
+        raise wrong_field("storey is a GlobalId of 22 characters", "storey")
     chosen = _classes(classes)
     if not is_uuid(document_id):
         raise HTTPException(404, "Document version not found")

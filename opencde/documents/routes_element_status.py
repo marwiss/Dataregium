@@ -154,7 +154,7 @@ async def element_status_add(
         raise HTTPException(403, "A performer or a role above records an element's status")
     template, _ = await _template(database, pid)
     if body.status not in {code.code for code in template.element_status_codes}:
-        raise _invalid("status is not one of the template's element_status_codes")
+        raise _invalid("status is not one of the template's element_status_codes", "status")
     teams = await database.run(TEAMS_OF_MEMBER, pid, principal.user_id)
     team_id = teams[0]["id"] if len(teams) == 1 else None
 

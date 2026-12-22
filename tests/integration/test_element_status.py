@@ -60,6 +60,7 @@ def test_an_elements_status_is_recorded_once_and_read_by_every_member(made: tupl
 
     unknown = client.post(url, json={**entry, "status": "painted"}, headers=contributor)
     assert unknown.status_code == 400 and unknown.json()["code"] == "validation_error", unknown.text
+    assert unknown.json()["field"] == "status"
     for wrong in (
         {**entry, "global_id": "not-a-guid"},
         {**entry, "client_id": "6f1c2a7e-3b4d-1e5f-8a9b-0c1d2e3f4a5b"},  # a UUID v1
