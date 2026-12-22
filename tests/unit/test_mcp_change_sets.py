@@ -274,7 +274,7 @@ def test_a_step_that_is_refused_leaves_the_draft_as_it_was(client: TestClient, g
     handle = opened(client)
     ok(call(client, "create_wall", {"changeset_id": handle, **WALL}))
     before = dict(graph.drafts[handle])
-    delete = {"changeset_id": handle, "ids": ["new-1"], "confirm": None}
+    delete = {"changeset_id": handle, "ids": ["new-1"], "confirm": None, "contents": None, "container": None}
     assert "confirm: true" in refused(call(client, "delete_elements", delete))
     assert graph.drafts[handle] == before, "the transaction was rolled back"
 

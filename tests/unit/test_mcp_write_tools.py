@@ -1145,6 +1145,38 @@ def test_a_part_names_its_whole_as_the_app_takes_it() -> None:
         write_tools.build(cs, "create_element", {**railing, "part_of": "new-2"})
 
 
+def test_a_deletion_says_what_becomes_of_the_contents() -> None:
+    """Catalogue 1.47.0: contents and container go with the call, in the step the person approves and its words, and a
+    deletion that is not confirmed is refused also with them."""
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+    storey = {"ids": ["1kTvXnbbzCWw8lcMd1dR4o"], "confirm": True}
+    plain = write_tools.build(cs, "delete_elements", {**storey, "contents": None, "container": None})
+    assert plain == {"tool": "delete_elements", **storey}
+    for given, words in (
+        ({"contents": "delete"}, "Delete 1kTvXnbbzCWw8lcMd1dR4o with everything in them"),
+        ({"contents": "move"}, "Delete 1kTvXnbbzCWw8lcMd1dR4o and put what is in them in the nearest that may hold it"),
+        (
+            {"contents": "move", "container": "House/Plan 1"},
+            "Delete 1kTvXnbbzCWw8lcMd1dR4o and put what is in them in House/Plan 1",
+        ),
+    ):
+        step = write_tools.build(cs, "delete_elements", {**storey, **given})
+        assert step == {"tool": "delete_elements", **storey, **given}
+        assert write_tools.describe(step) == words
+        with pytest.raises(write_tools.WriteToolError):
+            write_tools.build(cs, "delete_elements", {**storey, **given, "confirm": None})
+    with pytest.raises(write_tools.WriteToolError):
+        write_tools.build(cs, "delete_elements", {**storey, "contents": "burn"})
+    # The tools the catalogue alone builds hold a removal to the same: confirm is given, never supplied.
+    wall = {"ids": ["1kTvXnbbzCWw8lcMd1dR4o"], "pset": "Pset_WallCommon", "properties": ["FireRating"]}
+    psets = {"ids": wall["ids"], "psets": ["Pset_WallCommon"]}
+    for name, call in (("remove_properties", wall), ("remove_psets", psets)):
+        assert write_tools.build(cs, name, {**call, "confirm": True})["confirm"] is True
+        for unconfirmed in ({}, {"confirm": None}, {"confirm": False}):
+            with pytest.raises(write_tools.WriteToolError, match="confirm"):
+                write_tools.build(cs, name, {**call, **unconfirmed})
+
+
 def test_a_refused_call_with_a_later_field_names_its_steps_as_the_copy_takes_them() -> None:
     """Where the copy refuses a call for another reason first and the catalogue would take it, because it gives a field
     added since the copy, the steps it names are checked as the copy checks them: the core sees no change set's

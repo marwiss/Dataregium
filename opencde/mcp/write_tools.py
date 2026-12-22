@@ -820,7 +820,7 @@ def _with_catalogue(tools: tuple[dict[str, Any], ...]) -> tuple[dict[str, Any], 
 
 
 #: The fields the catalogue added to the copy's tools since the copy was made (catalogue 1.17.0, ifc-model-ops
-#: 1.21.0) up to ifc-model-ops 1.53.1, as dotted paths: a call that gives one is taken as the catalogue takes it.
+#: 1.21.0) up to ifc-model-ops 1.56.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
 SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
     "create_storeys_and_grid": ("building",),
     "define_type": ("transom_width", "transom_depth"),
@@ -833,6 +833,7 @@ SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
     "remove_classification": ("profiles",),
     "set_material": ("description", "rename"),
     "copy_elements": ("about", "angle"),
+    "delete_elements": ("contents", "container"),
 }
 
 
@@ -2959,7 +2960,7 @@ def _nulls_taken(schema: Any, value: Any) -> Any:
 
 def _defaults_left(schema: Any, tool: Any) -> Any:
     """The operation's schema without requiring the fields the tool takes as null, at any depth: the core gives
-    each its default."""
+    each its default. A field with one value it takes has none: ``confirm: true`` is given, never supplied."""
     if not isinstance(schema, dict) or not isinstance(tool, dict):
         return schema
     out = dict(schema)
@@ -2967,7 +2968,11 @@ def _defaults_left(schema: Any, tool: Any) -> Any:
     if isinstance(fields, dict):
         out["properties"] = {key: _defaults_left(value, given.get(key)) for key, value in fields.items()}
         if "required" in schema:
-            out["required"] = [key for key in schema["required"] if key == "tool" or not _takes_null(given.get(key))]
+            out["required"] = [
+                key
+                for key in schema["required"]
+                if "const" in (fields.get(key) or {}) or not _takes_null(given.get(key))
+            ]
     if isinstance(schema.get("items"), dict):
         out["items"] = _defaults_left(schema["items"], tool.get("items"))
     if isinstance(schema.get("anyOf"), list):
@@ -3127,6 +3132,9 @@ _TEXTS = {
     "ai.change.assign.material": " the material {material}",
     "ai.change.transform_elements": "Move {ids} by ({dx}, {dy}, {dz}) m",
     "ai.change.delete_elements": "Delete {ids}",
+    "ai.change.delete_elements.delete": "Delete {ids} with everything in them",
+    "ai.change.delete_elements.move": "Delete {ids} and put what is in them in {container}",
+    "ai.change.delete_elements.nearest": "the nearest that may hold it",
     "ai.change.change_type": "Change the type of {ids} to {type}",
     "ai.change.purge_unused": "Purge unused types, materials, profiles and styles",
     "ai.change.rotate_elements": "Turn {ids} by {angle}° about ({x}, {y})",
@@ -3682,7 +3690,11 @@ def _describe(op: dict[str, Any]) -> str:
             dz=_fmt(op["dz"]),
         )
     if tool == "delete_elements":
-        return _t("ai.change.delete_elements", ids=_ids_text(op.get("ids")))
+        ids = _ids_text(op.get("ids"))
+        if op.get("contents") == "move":  # catalogue 1.47.0: the reviewer reads what becomes of a storey's contents
+            to = _fmt(op["container"]) if _given(op.get("container")) else _t("ai.change.delete_elements.nearest")
+            return _t("ai.change.delete_elements.move", ids=ids, container=to)
+        return _t("ai.change.delete_elements" + (".delete" if op.get("contents") == "delete" else ""), ids=ids)
     if tool in ("append_type", "lift_type"):
         return _t(f"ai.change.{tool}", type=op["type"], library=op["library"])
     if tool == "update_type":

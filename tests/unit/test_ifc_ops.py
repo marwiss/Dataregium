@@ -408,6 +408,25 @@ def test_the_core_s_georeference_of_catalogue_1_46_0_applies_on_the_server() -> 
     assert run(model, bare, proposer="anna")["failed"] is None, "a model with a conversion takes no fields"
 
 
+def test_a_storey_that_holds_something_goes_only_with_a_word_on_its_contents() -> None:
+    """Catalogue 1.47.0 (ifc-model-ops 1.56.0): deleting a storey with a wall in it is refused without contents, takes
+    the wall with it with ``delete``, and puts it in another storey with ``move``."""
+    for contents, walls in (("delete", 0), ("move", 1)):
+        model = new_model()
+        assert run(model, [STOREYS, WALL], proposer="anna")["failed"] is None
+        (storey,) = [s for s in model.by_type("IfcBuildingStorey") if s.Name == "Level 1"]
+        gone = {"tool": "delete_elements", "ids": [storey.GlobalId], "confirm": True}
+        assert run(model, [gone], proposer="anna")["failed"] is not None, "the wall would be left without a container"
+        chosen = [{**gone, "contents": contents, **({"container": "Level 2"} if contents == "move" else {})}]
+        assert ops_problem(chosen) is None, "the server takes it as a client sends it"
+        answer = run(model, chosen, proposer="anna")
+        assert answer["failed"] is None, answer
+        assert [s.Name for s in model.by_type("IfcBuildingStorey")] == ["Level 2"]
+        assert len(model.by_type("IfcWall")) == walls
+    (wall,) = model.by_type("IfcWall")
+    assert ifcopenshell.util.element.get_container(wall).Name == "Level 2"
+
+
 def test_a_material_takes_a_class_and_loses_it_on_the_server() -> None:
     """Catalogue 1.4.0: set_classification and remove_classification name the model's materials beside or instead of
     ids; the class goes on the material through an IfcExternalReferenceRelationship and comes off again, and a
@@ -611,10 +630,10 @@ def test_the_site_gets_its_place_on_earth_and_the_map_conversion_its_epsg_code()
     old = new_model("IFC2X3")
     noted = run(old, [site_op], proposer="anna")
     assert noted["failed"] is None and old.by_type("IfcSite")[0].Name == "Riddarholmen"
-    assert noted["notes"] == [
-        "the map conversion to EPSG:3006 was skipped: IFC2X3 has no IfcMapConversion; the site's latitude, longitude "
-        "and elevation were set"
-    ]
+    assert noted["notes"] == [], "since catalogue 1.47.0 the conversion is written in IFC2X3 too, as property sets"
+    kept = ifcopenshell.util.element.get_psets(old.by_type("IfcProject")[0])
+    assert kept["ePSet_MapConversion"]["Eastings"] == pytest.approx(674032.5)
+    assert kept["ePSet_ProjectedCRS"]["Name"] == "EPSG:3006"
     refused = run(model, [{**site_op, "crs": "SWEREF 99 TM"}], proposer="anna")
     assert refused["failed"]["error"] == "crs must be an EPSG code such as EPSG:3006"
 

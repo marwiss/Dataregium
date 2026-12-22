@@ -1392,7 +1392,7 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "base": None,
     },
     "transform_elements": {"ids": [WALL_A], "dx": 1, "dy": 0, "dz": 0},
-    "delete_elements": {"ids": [WALL_A], "confirm": True},
+    "delete_elements": {"ids": [WALL_A], "confirm": True, "contents": None, "container": None},
     "set_site": {  # SWEREF 99 18 00 with RH 2000 heights, as the tool's description advises
         "latitude": 59.33,
         "longitude": 18.07,
@@ -1517,6 +1517,7 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
         ON_A_DRAFT["remove_classification"] | {"ids": None, "profiles": ["VKR 100x100x5"]},
     ],
     "copy_elements": [ON_A_DRAFT["copy_elements"] | {"angle": 90, "about": [6, 0]}],
+    "delete_elements": [ON_A_DRAFT["delete_elements"] | {"contents": "move", "container": "Plan 1"}],
     "create_slab": [ON_A_DRAFT["create_slab"] | {"slope": {"direction": 0, "angle": None, "rise": 0.45, "at": [0, 0]}}],
     "create_element": [
         ON_A_DRAFT["create_element"]

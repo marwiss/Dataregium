@@ -144,8 +144,8 @@ class IfcProposalReport(BaseModel):
     )
     notes: list[str] | None = Field(
         None,
-        description="For a change set with `ops`: what an operation could not do in the file's schema, such as the "
-        "map conversion in IFC2X3.",
+        description="For a change set with `ops`: what an operation could not do in the file's schema, or left out "
+        "and why.",
     )
     error: str | None = Field(None, description="Why the trial could not run, when it `failed`.")
     approved_by: str | None = Field(None, description="Who approved it, when it is `approved`.")

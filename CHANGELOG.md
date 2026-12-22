@@ -48,6 +48,13 @@ are in the commit history.
 - ifc-model-ops 1.55.0, catalogue 1.46.0: the new operation `normalize_georeference` moves the site's turn and offset
   into the map conversion, as buildingSMART advises, so that every element keeps its place on the map, or gives a
   model without a conversion one from the map coordinates of its origin.
+- ifc-model-ops 1.56.0, catalogue 1.47.0: `delete_elements` takes `contents`, what becomes of what a site, building,
+  storey or space holds: `delete` takes it with it, `move` puts it in `container`. **Changed:** without `contents`, a
+  spatial element that holds something is no longer deleted but refused, since its contents were left without a
+  container. `set_site` writes the map conversion in IFC2X3 too, as the property sets `ePSet_MapConversion` and
+  `ePSet_ProjectedCRS`.
+- `remove_properties` and `remove_psets` without `confirm: true` are refused when the step is given, as
+  `delete_elements` is, and no longer first when the change set is tried.
 
 ## 0.7.5 â€” 2026-12-21
 

@@ -661,7 +661,7 @@ krets, som modellens schema har dem), `create_port` (en anslutning på ett distr
 (två anslutningar kopplas ihop, flödet från källan) och `normalize_georeference` (platsens vridning och förskjutning
 flyttas in i kartomvandlingen, som buildingSMART råder, eller en omvandling görs ur origos kartkoordinater):
 operationerna i
-katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.46.0, ifc-model-ops 1.55.0), som kapabiliteterna listar som
+katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.47.0, ifc-model-ops 1.56.0), som kapabiliteterna listar som
 `ifc_changes.ops_tools`. Katalogens operationer på ett typbibliotek (`append_type`, `update_type` och `lift_type`)
 namnger biblioteket med dess `id` ur `GET …/type-libraries`; servern öppnar bara de som den som föreslår når
 från ändringssetets container, och vägrar alla andra med 400 på `library`, sagt likadant för varje orsak (ADR
@@ -746,14 +746,16 @@ aldrig tomten, byggnaden eller en våning. I IFC4X3 har en våning sin höjd enb
 rader efter antal eller avstånd), med sina profiler, tvärprofiler och paneler som delar, av en typ `curtain_wall` från
 `define_type` med ramens och panelernas material och mått. `set_responsible_party` anger den organisation som svarar
 för modellen, med sin roll i `IfcRoleEnum`, som en `IfcActor` tilldelad projektet; en persons namn kommer aldrig från
-en AI. `delete_elements` tar med sig en helhets delar, och rummen får rumsgränser av första nivån med sina ytor, som
+en AI. `delete_elements` tar med sig en helhets delar, och en tomt, en byggnad, en våning eller ett rum som
+innehåller något tas bort bara med `contents`: `delete` tar med sig innehållet, och `move` lägger det i `container`,
+eller i det närmaste som får hålla det. Rummen får rumsgränser av första nivån med sina ytor, som
 görs om när en vägg, ett bjälklag eller en dörr nära dem ändras.
 
 Prövningen tillämpar först operationerna och sedan ändringarna, och räknar båda i `change_count`. En operation som
 inte kan tillämpas är en anmärkning av slaget `op` med sitt index (`op`) och `tool`, med orden i appens kod, som kan
 citera dess argument och filen; operationerna efter den och ändringarna tillämpas inte, som i appen. Prövningen ger
 också `created`, GlobalId för varje skapat element efter dess ref, så att klienten kan para ihop sina egna, och
-`notes`, vad en operation inte kunde göra i filens schema, som kartkonverteringen i IFC2X3.
+`notes`, vad en operation inte kunde göra i filens schema, eller lämnade ute och varför.
 
 När IFC-DB-modulen är på prövar servern varje ändringsset när det laddas upp:
 en arbetare tillämpar ändringarna på basversionens fil, resultatet går genom
