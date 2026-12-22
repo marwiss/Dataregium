@@ -512,10 +512,10 @@ class PostgresTeamRepository:
         return await self.postgres.write(work)
 
     async def delete(self, project_id: str, team_id: str) -> bool:
-        deleted = await self.postgres.execute(
-            "DELETE FROM teams WHERE project_id = $1 AND id = $2", project_id, team_id
-        )
-        return deleted > 0
+        async def work(tx: Tx) -> int:  # it takes the team off its containers: tried again after a deadlock
+            return await tx.execute("DELETE FROM teams WHERE project_id = $1 AND id = $2", project_id, team_id)
+
+        return await self.postgres.write(work) > 0
 
     async def parts(self, project_id: str) -> list[dict[str, Any]]:
         """Each team with the file of the latest version of its IDS document, for the trial of a change set."""

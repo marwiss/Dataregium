@@ -585,26 +585,44 @@ def test_a_models_containers_are_published_together_or_not_at_all(with_git: tupl
     both = [{"document_id": did, "etag": etag(did)} for did in (walls, roofs)]
     tried = publish(*both, dry_run=True)
     assert tried.status_code == 200 and tried.json()["dry_run"], tried.text
-    assert [one["revision"]["code"] for one in tried.json()["published"]] == ["C01", "C01"]
+    assert [(one["revision"]["code"], one["etag"]) for one in tried.json()["published"]] == [("C01", None)] * 2
     assert (state(walls), state(roofs)) == ("shared", "shared"), "a dry run writes nothing"
     assert [one["etag"] for one in both] == [etag(walls), etag(roofs)]
     assert not [tag for tag in _tags(settings, world.project_id) if tag.endswith("-published")]
+    before = client.get(f"{base}/containers/{walls}/journal", headers=manager).json()
+    assert before[-1]["to_state"] == "shared", "nor in the journal"
 
-    done = publish(both[0], reason="Handed over")
+    third = container("Doors")
+    held = client.get(url, headers=editor.headers).headers["ETag"]
+    assert client.put(f"{url}/members/{third}", headers={**editor.headers, "If-Match": held}).status_code == 200
+    done = publish({**both[0], "etag": etag(walls), "status": "S1"}, {"document_id": third, "etag": etag(third)},
+                   reason="Handed over")  # fmt: skip
     assert done.status_code == 200, done.text
-    (published,) = done.json()["published"]
-    assert (published["document_id"], published["revision"]["state"]) == (walls, "published")
-    assert published["etag"] == etag(walls), "the new ETag, to go on with"
+    published = done.json()["published"]
+    assert [(one["document_id"], one["revision"]["state"], one["revision"]["code"]) for one in published] == [
+        (walls, "published", "C01"),
+        (third, "published", "C01"),
+    ]
+    assert [one["etag"] for one in published] == [etag(walls), etag(third)], "the new ETags, to go on with"
+    assert published[0]["revision"]["status"] == "S1"
     assert {one["document_id"]: one["code"] for one in done.json()["left_out"]} == {
         roofs: "not_named",
         draft: "not_shared",
     }
     journal = client.get(f"{base}/containers/{walls}/journal", headers=manager).json()
     assert (journal[-1]["to_state"], journal[-1]["reason"]) == ("published", "Handed over")
-    assert f"containers/{walls}/C01-published" in _tags(settings, world.project_id)
+    tags = _tags(settings, world.project_id)
+    assert {f"containers/{did}/C01-published" for did in (walls, third)} <= set(tags)
     again = publish(*({"document_id": did, "etag": etag(did)} for did in (roofs, walls)))
     assert [(one["document_id"], one["code"]) for one in again.json()["containers"]] == [(walls, "not_shared")]
     assert state(roofs) == "shared"
+    last = publish({"document_id": roofs, "etag": etag(roofs)})
+    assert last.status_code == 200, last.text
+    assert {one["document_id"]: one["code"] for one in last.json()["left_out"]} == {
+        walls: "already_published",
+        third: "already_published",
+        draft: "not_shared",
+    }
 
 
 @pytest.fixture

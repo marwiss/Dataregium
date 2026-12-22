@@ -95,7 +95,7 @@ WHERE d.project_id = $2 AND container_visible(d.document_id, d.team_id, m.role, 
   AND ($4::text IS NULL OR d.container_type = $4)
   AND ($5::text IS NULL OR d.classification = $5)
   AND ($6::text IS NULL OR d.team_id = $6)
-  AND ($7::text IS NULL OR d.document_id = $7)
+  AND ($7::text[] IS NULL OR d.document_id = ANY($7::text[]))
   AND ($11::text IS NULL OR strpos(lower(d.title), $11) > 0 OR strpos(lower(coalesce(d.description, '')), $11) > 0
        OR strpos(lower(coalesce(d.information_id, '')), $11) > 0)
   AND ($12::text IS NULL OR r.state = $12)
@@ -124,12 +124,12 @@ SELECT 1 FROM documents WHERE project_id = $1 AND information_id = $2 AND docume
 """
 TEAM_OF_PROJECT = "SELECT name FROM teams WHERE id = $1 AND project_id = $2"
 #: The information models of the member's project a container is in (step 10 d1; every member sees the models).
-MODELS_OF_DOCUMENT = """
-SELECT im.id AS model_id, im.name
+MODELS_OF_DOCUMENTS = """
+SELECT x.document_id, im.id AS model_id, im.name
 FROM information_model_members x
 JOIN information_models im ON im.id = x.model_id
 JOIN memberships m ON m.project_id = im.project_id AND m.user_id = $1
-WHERE x.document_id = $2
+WHERE x.document_id = ANY($2::text[])
 ORDER BY im.name COLLATE "C", im.id COLLATE "C"
 """
 
@@ -308,7 +308,7 @@ async def _rows(
     container_type: str | None = None,
     classification: str | None = None,
     team_id: str | None = None,
-    did: str | None = None,
+    did: str | list[str] | None = None,
     top: int = 1,
     skip: int = 0,
     search: dict[str, Any] | None = None,
@@ -323,7 +323,7 @@ async def _rows(
         container_type,
         classification,
         team_id,
-        did,
+        [did] if isinstance(did, str) else did,
         top,
         skip,
         now_iso(),
@@ -489,12 +489,29 @@ async def _one(database: Postgres | Tx, principal: Principal, pid: str, document
     if not is_uuid(document_id):
         raise HTTPException(404, "Container not found")
     did = normalize_guid(document_id)
-    rows = await _rows(database, principal.user_id, pid, did=did)
-    if not rows:
+    found = await _several(database, principal, pid, [did], role, base)
+    if did not in found:
         raise HTTPException(404, "Container not found")
-    models = await database.run(MODELS_OF_DOCUMENT, principal.user_id, did)
+    return found[did]
+
+
+async def _several(
+    database: Postgres | Tx, principal: Principal, pid: str, dids: list[str], role: Role, base: str
+) -> dict[str, dict[str, Any]]:
+    """The containers of ``dids`` that the member sees, by id, each as its own ``GET`` gives it, in as many
+    statements for many as for one."""
+    rows = await _rows(database, principal.user_id, pid, did=dids, top=len(dids))
+    models: dict[str, list[dict[str, Any]]] = {}
+    for row in await database.run(MODELS_OF_DOCUMENTS, principal.user_id, dids):
+        models.setdefault(row["document_id"], []).append({"model_id": row["model_id"], "name": row["name"]})
     counts = await _summaries(database, principal.user_id, pid, rows)
-    return {**_container(rows[0], base, role, counts.get(rows[0]["revision_id"])), "information_models": models}
+    return {
+        row["document_id"]: {
+            **_container(row, base, role, counts.get(row["revision_id"])),
+            "information_models": models.get(row["document_id"], []),
+        }
+        for row in rows
+    }
 
 
 @router.get("/projects/{project_id}/containers/{document_id}", summary="Information containers (extension): one")
