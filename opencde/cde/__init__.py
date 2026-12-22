@@ -27,6 +27,7 @@ from opencde.documents import routes_handover as documents_handover
 from opencde.documents import routes_history as documents_history
 from opencde.documents import routes_merge as documents_merge
 from opencde.documents import routes_model_ops as documents_model_ops
+from opencde.documents import routes_model_publication as documents_model_publication
 from opencde.documents import routes_models as documents_models
 from opencde.documents import routes_organisations as documents_organisations
 from opencde.documents import routes_precheck as documents_precheck
@@ -110,6 +111,7 @@ def routers(settings: Settings) -> list[APIRouter]:
             documents_revision_signatures.router,
             documents_revision_decisions.router,
             documents_models.router,
+            documents_model_publication.router,
             documents_element_status.router,
             documents_type_libraries.router,
             documents_type_library_files.router,

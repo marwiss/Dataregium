@@ -273,7 +273,7 @@ def _container(row: dict[str, Any], base: str, role: Role, summary: dict[str, in
     }
 
 
-async def _summaries(database: Postgres, user_id: str, pid: str, rows: list[dict[str, Any]]) -> dict[str, Any]:
+async def _summaries(database: Postgres | Tx, user_id: str, pid: str, rows: list[dict[str, Any]]) -> dict[str, Any]:
     """Each listed container's requirements, counted on the latest revision the caller sees (step 10 d2)."""
     found = await requirements.for_caller(database, user_id, pid, rows)
     return {rid: requirements.counted(entries) for rid, (_, entries) in found.items()}
@@ -485,7 +485,7 @@ async def containers_list(
     return items
 
 
-async def _one(database: Postgres, principal: Principal, pid: str, document_id: str, role: Role, base: str) -> Any:
+async def _one(database: Postgres | Tx, principal: Principal, pid: str, document_id: str, role: Role, base: str) -> Any:
     if not is_uuid(document_id):
         raise HTTPException(404, "Container not found")
     did = normalize_guid(document_id)

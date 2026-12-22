@@ -523,6 +523,90 @@ def test_information_models_hold_containers(made: tuple[TestClient, World]) -> N
     assert client.get(second_url, headers=manager).json()["member_count"] == 1
 
 
+@pytest.mark.parametrize("store_kind", ["postgres"], indirect=True)
+def test_a_models_containers_are_published_together_or_not_at_all(with_git: tuple[TestClient, World, Settings]) -> None:
+    """SA-297: a manager publishes the containers it names with the ETags it read; one that has changed, is locked, is
+    not shared or is not in the model stops them all, and a dry run answers the same and writes nothing."""
+    client, world, settings = with_git
+    manager = login_as(client, world, "manager").headers
+    editor = login_as(client, world, "editor")
+    base = f"/documents/1.0/projects/{world.project_id}"
+
+    def container(title: str, share: bool = True) -> str:
+        body = {"title": title, "file": {"file_name": f"{title}.txt", "size_in_bytes": 3}}
+        made = client.post(f"{base}/containers", json=body, headers=editor.headers).json()
+        _uploaded(client, editor, made["upload"], b"one")
+        did = made["container"]["document_id"]
+        if share:
+            held = {**editor.headers, "If-Match": etag(did, editor.headers)}
+            moved = client.post(f"{base}/containers/{did}/transitions", json={"to": "shared"}, headers=held)
+            assert moved.status_code == 200, moved.text
+        return str(did)
+
+    def etag(did: str, headers: dict[str, str] = manager) -> str:
+        return client.get(f"{base}/containers/{did}", headers=headers).headers["ETag"]
+
+    def state(did: str) -> str:
+        return client.get(f"{base}/containers/{did}", headers=manager).json()["revision"]["state"]
+
+    walls, roofs, draft, outside = container("Walls"), container("Roofs"), container("Draft", False), container("Else")
+    made_ = client.post(f"{base}/information-models", json={"name": "House"}, headers=editor.headers)
+    url = made_.headers["Location"].removeprefix("http://testserver")
+    for did in (walls, roofs, draft):
+        held = client.get(url, headers=editor.headers).headers["ETag"]
+        assert client.put(f"{url}/members/{did}", headers={**editor.headers, "If-Match": held}).status_code == 200
+
+    def publish(*named: dict[str, Any], headers: dict[str, str] = manager, **more: Any) -> Any:
+        return client.post(f"{url}/publication", json={"containers": list(named), **more}, headers=headers)
+
+    both = [{"document_id": did, "etag": etag(did)} for did in (walls, roofs)]
+    assert publish(*both, headers=editor.headers).status_code == 403, "an editor does not publish"
+    outsider = login_as(client, world, "outsider").headers
+    assert publish(*both, headers=outsider).status_code == 404
+    for wrong in ([both[0], both[0]], [{"document_id": "x", "etag": "y"}], [{**both[0], "status": "NOPE"}]):
+        refused = publish(*wrong)
+        assert (refused.status_code, refused.json()["field"]) == (400, "containers"), refused.text
+
+    stale = {"document_id": roofs, "etag": '"stale"'}
+    stopped = publish(both[0], stale, *({"document_id": did, "etag": etag(did)} for did in (draft, outside)))
+    assert stopped.status_code == 409 and stopped.json()["code"] == "conflict", stopped.text
+    assert [(one["document_id"], one["code"]) for one in stopped.json()["containers"]] == [
+        (roofs, "changed"),
+        (draft, "not_shared"),
+        (outside, "not_in_model"),
+    ]
+    assert state(walls) == "shared", "none is published when one cannot be"
+    locked = client.put(f"{base}/containers/{roofs}/lock", json={}, headers=editor.headers)
+    assert locked.status_code == 200, locked.text
+    held_by_another = publish(both[0], {"document_id": roofs, "etag": etag(roofs)})
+    assert [one["code"] for one in held_by_another.json()["containers"]] == ["locked"]
+    assert client.delete(f"{base}/containers/{roofs}/lock", headers=editor.headers).is_success
+
+    both = [{"document_id": did, "etag": etag(did)} for did in (walls, roofs)]
+    tried = publish(*both, dry_run=True)
+    assert tried.status_code == 200 and tried.json()["dry_run"], tried.text
+    assert [one["revision"]["code"] for one in tried.json()["published"]] == ["C01", "C01"]
+    assert (state(walls), state(roofs)) == ("shared", "shared"), "a dry run writes nothing"
+    assert [one["etag"] for one in both] == [etag(walls), etag(roofs)]
+    assert not [tag for tag in _tags(settings, world.project_id) if tag.endswith("-published")]
+
+    done = publish(both[0], reason="Handed over")
+    assert done.status_code == 200, done.text
+    (published,) = done.json()["published"]
+    assert (published["document_id"], published["revision"]["state"]) == (walls, "published")
+    assert published["etag"] == etag(walls), "the new ETag, to go on with"
+    assert {one["document_id"]: one["code"] for one in done.json()["left_out"]} == {
+        roofs: "not_named",
+        draft: "not_shared",
+    }
+    journal = client.get(f"{base}/containers/{walls}/journal", headers=manager).json()
+    assert (journal[-1]["to_state"], journal[-1]["reason"]) == ("published", "Handed over")
+    assert f"containers/{walls}/C01-published" in _tags(settings, world.project_id)
+    again = publish(*({"document_id": did, "etag": etag(did)} for did in (roofs, walls)))
+    assert [(one["document_id"], one["code"]) for one in again.json()["containers"]] == [(walls, "not_shared")]
+    assert state(roofs) == "shared"
+
+
 @pytest.fixture
 async def at_fifteen(pg: Postgres, postgres_target: PostgresTarget) -> AsyncIterator[Postgres]:
     """A new database beside the session's, migrated up to 0015: a server from before the revisions."""

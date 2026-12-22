@@ -127,6 +127,7 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                         "decision",
                         "element_status",
                         "teams",
+                        "model_publication",
                     ],
                     "states": ["wip", "shared", "published"],
                     "team_visibility": True,
@@ -136,6 +137,8 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                     "teams_url": "/documents/1.0/projects/{project_id}/teams",
                     "information_models_url": "/documents/1.0/projects/{project_id}/information-models",
                     "information_model_url": "/documents/1.0/projects/{project_id}/information-models/{model_id}",
+                    "model_publication_url": "/documents/1.0/projects/{project_id}/information-models/{model_id}"
+                    "/publication",
                     "requirements_url": "/documents/1.0/projects/{project_id}/information-requirements",
                     "requirement_url": "/documents/1.0/projects/{project_id}/information-requirements/{requirement_id}",
                     "container_requirements_url": "/documents/1.0/projects/{project_id}/containers/{document_id}"

@@ -9,6 +9,10 @@ are in the commit history.
 
 ## Unreleased
 
+- A manager publishes an information model's containers in one call, `POST
+  …/information-models/{model_id}/publication`: every container named with the ETag that was read, or none of them.
+  409 names each one that cannot be published and why, `dry_run` answers without publishing, and `left_out` lists the
+  model's other containers. The capabilities list it as the part `model_publication`.
 - A change set says who made each of its operations with `made_by`, a list of `hand`, `code` or `ai` as long as `ops`,
   and `GET …/ifc-proposal` gives it to the one who reviews. It is the client's word: neither the trial nor the
   approval depends on it. The capabilities list the values as `ifc_changes.made_by`.
