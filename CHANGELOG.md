@@ -23,6 +23,8 @@ are in the commit history.
   answer with an `ETag`.
 - **Security:** a team whose door or window moves with the wall it stands in is asked for its approval, and so is one
   whose objects get another material through their type.
+- `POST …/information-models/{model_id}/element-status/batch` records the statuses of up to 500 elements in one call
+  and answers for each: `recorded`, `present` or `refused`; announced as `element_status_batch`.
 - ifc-model-ops 1.60.0, catalogue 1.51.0, with eight operations more than 1.59.0: `move_opening`, `flip_fill`,
   `update_coverings`, `set_constituents`, `set_shape_aspect`, `set_surface_texture`, `create_plan_symbols` and
   `edit_array`. `create_element` also makes a single flight of a stair or a ramp and one of boards, and nests an

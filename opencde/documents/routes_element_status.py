@@ -6,7 +6,9 @@ under ``/documents/1.0/projects/{project_id}``.
   template's ``element_status_codes``, when (``at``) and why (``note``). A performer and every role above write; the
   entry names the writer and the writer's team. ``client_id`` (a UUID v4) makes it idempotent per writer: the same
   again answers 200 with the entry already recorded, a new one 201.
-* ``GET`` the same: ``{items, next}`` in the order recorded, for every member; ``?since=`` with an earlier ``next``
+* ``POST …/element-status/batch``: 1 to 500 such entries in one call, each answered by itself: ``recorded``,
+  ``present`` for one recorded already, or ``refused`` with why.
+* ``GET`` the same as the first: ``{items, next}`` in the order recorded, for every member; ``?since=`` with an earlier ``next``
   gives what came after it.
 
 Entries are only added: a later status of an element is a new entry. They need the server's own data in PostgreSQL
@@ -16,8 +18,9 @@ Entries are only added: a later status of an element is a new entry. They need t
 from __future__ import annotations
 
 import uuid
+from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -35,6 +38,9 @@ from opencde.timeutil import now_iso, to_iso
 router = APIRouter(prefix="/documents/1.0", tags=[TAG])
 
 MAX_PAGE = 1000
+MAX_BATCH = 500
+URL = "/projects/{project_id}/information-models/{model_id}/element-status"
+NOT_A_CODE = "status is not one of the template's element_status_codes"
 WRITERS = (Role.PERFORMER, Role.CONTRIBUTOR, Role.EDITOR, Role.MANAGER)
 
 #: The model, from the caller's membership.
@@ -97,6 +103,24 @@ class ElementStatusPage(BaseModel):
     next: str = Field(description="The cursor to give as `since` for what comes after these.")
 
 
+class ElementStatusBatchPOST(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[ElementStatusPOST] = Field(min_length=1, max_length=MAX_BATCH)
+
+
+class ElementStatusAnswer(BaseModel):
+    client_id: str = Field(description="The item's, so that the client knows which it is.")
+    result: Literal["recorded", "present", "refused"]
+    entry: ElementStatusEntry | None = Field(None, description="The entry as it is recorded; null for a refused one.")
+    field: str | None = Field(None, description="What a refused item has wrong: `status`.")
+    message: str | None = None
+
+
+class ElementStatusBatch(BaseModel):
+    items: list[ElementStatusAnswer] = Field(description="One for each item of the call, in its order.")
+
+
 def _entry(row: dict[str, Any]) -> dict[str, Any]:
     return {name: row[name] for name in ElementStatusEntry.model_fields}
 
@@ -106,8 +130,47 @@ async def _model(database: Any, user_id: str, pid: str, model_id: str) -> None:
         raise HTTPException(404, "Information model not found")
 
 
+@dataclass(frozen=True)
+class _Writer:
+    """Who records the statuses of which model: checked once for a call."""
+
+    database: Any
+    pid: str
+    model_id: str
+    user_id: str
+    username: str
+    team_id: str | None
+    codes: frozenset[str]
+
+    async def lock(self, tx: Tx) -> None:
+        if await tx.one(MODEL_LOCK, self.model_id, self.pid) is None:  # the model went in between
+            raise HTTPException(404, "Information model not found")
+
+    async def record(self, tx: Tx, item: ElementStatusPOST) -> tuple[bool, dict[str, Any]]:
+        """Whether the item was added, and the entry its ``client_id`` has."""
+        recorded = await tx.one(ENTRY, self.model_id, self.pid, self.username, item.client_id)
+        if recorded is not None:
+            return False, recorded
+        values = (item.global_id, item.status, to_iso(item.at), now_iso(), self.user_id, self.username)
+        await tx.execute(ENTRY_ADD, new_id(), self.pid, self.model_id, *values, self.team_id, item.client_id, item.note)
+        return True, await tx.one(ENTRY, self.model_id, self.pid, self.username, item.client_id) or {}
+
+
+async def _writer(users: Any, postgres: Any, principal: Any, project_id: str, model_id: str) -> _Writer:
+    database = _database(postgres)
+    pid, role = await _role(users, principal, project_id)
+    await _model(database, principal.user_id, pid, model_id)
+    if role not in WRITERS:
+        raise HTTPException(403, "A performer or a role above records an element's status")
+    template, _ = await _template(database, pid)
+    teams = await database.run(TEAMS_OF_MEMBER, pid, principal.user_id)
+    team_id = teams[0]["id"] if len(teams) == 1 else None
+    codes = frozenset(code.code for code in template.element_status_codes)
+    return _Writer(database, pid, model_id, principal.user_id, principal.username, team_id, codes)
+
+
 @router.get(
-    "/projects/{project_id}/information-models/{model_id}/element-status",
+    URL,
     summary="Information models (extension): the elements' statuses on site",
     response_model=ElementStatusPage,
 )
@@ -129,7 +192,7 @@ async def element_statuses(
 
 
 @router.post(
-    "/projects/{project_id}/information-models/{model_id}/element-status",
+    URL,
     summary="Information models (extension): record an element's status on site",
     status_code=201,
     response_model=ElementStatusEntry,
@@ -147,29 +210,15 @@ async def element_status_add(
 ) -> dict[str, Any]:
     """A performer or any role above records an element's status for the writer's team; 400 naming ``status`` for
     one the template lacks. The same ``client_id`` again answers 200 with what was recorded."""
-    database = _database(postgres)
-    pid, role = await _role(users, principal, project_id)
-    await _model(database, principal.user_id, pid, model_id)
-    if role not in WRITERS:
-        raise HTTPException(403, "A performer or a role above records an element's status")
-    template, _ = await _template(database, pid)
-    if body.status not in {code.code for code in template.element_status_codes}:
-        raise _invalid("status is not one of the template's element_status_codes", "status")
-    teams = await database.run(TEAMS_OF_MEMBER, pid, principal.user_id)
-    team_id = teams[0]["id"] if len(teams) == 1 else None
+    writer = await _writer(users, postgres, principal, project_id, model_id)
+    if body.status not in writer.codes:
+        raise _invalid(NOT_A_CODE, "status")
 
     async def work(tx: Tx) -> tuple[bool, dict[str, Any]]:
-        if await tx.one(MODEL_LOCK, model_id, pid) is None:  # the model went in between
-            raise HTTPException(404, "Information model not found")
-        recorded = await tx.one(ENTRY, model_id, pid, principal.username, body.client_id)
-        if recorded is not None:
-            return False, recorded
-        values = (body.global_id, body.status, to_iso(body.at), now_iso(), principal.user_id, principal.username)
-        await tx.execute(ENTRY_ADD, new_id(), pid, model_id, *values, team_id, body.client_id, body.note)
-        made = await tx.one(ENTRY, model_id, pid, principal.username, body.client_id)
-        return True, made or {}
+        await writer.lock(tx)
+        return await writer.record(tx, body)
 
-    added, row = await database.write(work)
+    added, row = await writer.database.write(work)
     if not added:
         response.status_code = 200
         return _entry(row)
@@ -179,6 +228,59 @@ async def element_status_add(
         actor=principal.user_id,
         client_id=principal.client_id,
         ip=client_ip(request),
-        details={"project_id": pid, "model_id": model_id, "status": body.status},
+        details={"project_id": writer.pid, "model_id": model_id, "status": body.status},
     )
     return _entry(row)
+
+
+@router.post(
+    URL + "/batch",
+    summary="Information models (extension): record many elements' statuses on site",
+    response_model=ElementStatusBatch,
+)
+async def element_statuses_add(
+    request: Request,
+    principal: DocumentsPrincipal,
+    project_id: ProjectId,
+    model_id: ModelId,
+    body: ElementStatusBatchPOST,
+    users: UsersDep,
+    postgres: PostgresDep,
+    audit_log: AuditLogDep,
+) -> dict[str, Any]:
+    """Each item as a call of its own, in order and in one transaction: `recorded`, `present` where its `client_id` is
+    recorded already, also earlier in the same call, or `refused` for a status the template lacks, which stops none of
+    the others. An item of the wrong form is 400 for the call, naming it, and then none is recorded."""
+    writer = await _writer(users, postgres, principal, project_id, model_id)
+
+    async def work(tx: Tx) -> list[dict[str, Any]]:
+        await writer.lock(tx)
+        answers: list[dict[str, Any]] = []
+        for item in body.items:
+            if item.status not in writer.codes:
+                wrong = {"result": "refused", "field": "status", "message": NOT_A_CODE}
+                answers.append({"client_id": item.client_id, **wrong})
+                continue
+            added, row = await writer.record(tx, item)
+            answers.append(
+                {"client_id": item.client_id, "result": "recorded" if added else "present", "entry": _entry(row)}
+            )
+        return answers
+
+    answers = await writer.database.write(work)
+    recorded = [answer["entry"]["status"] for answer in answers if answer["result"] == "recorded"]
+    if recorded:
+        await audit.record(
+            audit_log,
+            "models.element_status",
+            actor=principal.user_id,
+            client_id=principal.client_id,
+            ip=client_ip(request),
+            details={
+                "project_id": writer.pid,
+                "model_id": model_id,
+                "status": ", ".join(sorted(set(recorded))),
+                "count": len(recorded),
+            },
+        )
+    return {"items": answers}

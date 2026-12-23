@@ -25,6 +25,7 @@ def test_the_routes_want_a_token_first_and_plain_ids(tmp_path: Path) -> None:
     with TestClient(create_app(settings, startup_wait_seconds=0)) as client:
         decision = f"/documents/1.0/projects/{PROJECT}/containers/{'1' * 32}/revisions/{'2' * 32}/decision"
         statuses = f"/documents/1.0/projects/{PROJECT}/information-models/{'3' * 32}/element-status"
+        assert client.post(f"{statuses}/batch", json={}).status_code == 401
         for url in (decision, statuses):
             assert client.get(url).status_code == 401
             assert client.post(url, json={}).status_code == 401

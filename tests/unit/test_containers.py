@@ -136,6 +136,7 @@ def test_the_containers_are_announced_with_postgresql_alone(tmp_path: Path) -> N
                 "element_status",
                 "teams",
                 "model_publication",
+                "element_status_batch",
             ],
             "states": ["wip", "shared", "published"],
             "team_visibility": True,
@@ -170,6 +171,8 @@ def test_the_containers_are_announced_with_postgresql_alone(tmp_path: Path) -> N
             "decision_url": "/documents/1.0/projects/{project_id}/containers/{document_id}"
             "/revisions/{revision_id}/decision",
             "element_status_url": "/documents/1.0/projects/{project_id}/information-models/{model_id}/element-status",
+            "element_status_batch_url": "/documents/1.0/projects/{project_id}/information-models/{model_id}"
+            "/element-status/batch",
             "signing_key_url": "/documents/1.0/signing-key",
             "jwks_url": "/documents/1.0/jwks",
             "presets": ["neutral", "sv-exempel"],

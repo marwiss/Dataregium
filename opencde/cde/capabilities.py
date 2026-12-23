@@ -128,6 +128,7 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                         "element_status",
                         "teams",
                         "model_publication",
+                        "element_status_batch",
                     ],
                     "states": ["wip", "shared", "published"],
                     "team_visibility": True,
@@ -171,6 +172,8 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                     "/revisions/{revision_id}/decision",
                     "element_status_url": "/documents/1.0/projects/{project_id}/information-models/{model_id}"
                     "/element-status",
+                    "element_status_batch_url": "/documents/1.0/projects/{project_id}/information-models/{model_id}"
+                    "/element-status/batch",
                     "signing_key_url": "/documents/1.0/signing-key",
                     "jwks_url": "/documents/1.0/jwks",
                     "presets": sorted(CONTAINER_PRESETS),

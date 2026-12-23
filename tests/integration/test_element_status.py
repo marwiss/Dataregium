@@ -88,3 +88,49 @@ def test_an_elements_status_is_recorded_once_and_read_by_every_member(made: tupl
     assert client.post(url, json=entry, headers=outsider).status_code == 404
     other = f"{base}/information-models/{'0' * 32}/element-status"
     assert client.get(other, headers=viewer).status_code == 404
+
+
+@pytest.mark.parametrize("store_kind", ["postgres"], indirect=True)
+def test_many_statuses_in_one_call_are_answered_one_by_one(made: tuple[TestClient, World]) -> None:
+    client, world = made
+    editor = login_as(client, world, "editor").headers
+    base = f"/documents/1.0/projects/{world.project_id}"
+    model = client.post(f"{base}/information-models", json={"name": "House B"}, headers=editor)
+    url = f"{base}/information-models/{model.json()['model_id']}/element-status"
+
+    def item(n: int, **other: str) -> dict[str, str]:
+        client_id = f"6f1c2a7e-3b4d-4e5f-8a9b-{n:012x}"
+        return {
+            "global_id": WALL,
+            "status": "installed",
+            "at": "2026-12-18T09:30:00Z",
+            "client_id": client_id,
+        } | other
+
+    alone = client.post(url, json=item(1), headers=editor)
+    assert alone.status_code == 201, alone.text
+    sent = [item(1), item(2), item(3, status="painted"), item(2, status="inspected"), item(4, status="inspected")]
+    answer = client.post(f"{url}/batch", json={"items": sent}, headers=editor)
+    assert answer.status_code == 200, answer.text
+    items = answer.json()["items"]
+    assert [one["result"] for one in items] == ["present", "recorded", "refused", "present", "recorded"]
+    assert [one["client_id"] for one in items] == [one["client_id"] for one in sent]
+    assert items[0]["entry"] == alone.json() and items[3]["entry"] == items[1]["entry"]
+    assert items[2]["field"] == "status" and items[2]["entry"] is None and "painted" not in answer.text
+    retried = client.post(f"{url}/batch", json={"items": sent}, headers=editor).json()["items"]
+    assert [one["result"] for one in retried] == ["present", "present", "refused", "present", "present"]
+    journal = client.get(url, headers=editor).json()["items"]
+    assert [entry["status"] for entry in journal] == ["installed", "installed", "inspected"]
+
+    many = {"items": [item(n) for n in range(100, 600)]}
+    assert {one["result"] for one in client.post(f"{url}/batch", json=many, headers=editor).json()["items"]} == {
+        "recorded"
+    }
+    wrong = ({"items": []}, {"items": [item(n) for n in range(501)]}, {"items": [item(9), item(10, at="yesterday")]})
+    for body in wrong:
+        assert client.post(f"{url}/batch", json=body, headers=editor).status_code == 400
+    assert len(client.get(url, headers=editor).json()["items"]) == 503, "a call of the wrong form records nothing"
+    viewer = login_as(client, world, "viewer").headers
+    assert client.post(f"{url}/batch", json={"items": [item(7)]}, headers=viewer).status_code == 403
+    outsider = login_as(client, world, "outsider").headers
+    assert client.post(f"{url}/batch", json={"items": [item(7)]}, headers=outsider).status_code == 404
