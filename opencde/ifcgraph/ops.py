@@ -213,7 +213,7 @@ _ON_LINES = frozenset({"create_alignment", "edit_alignment", "set_stationing"})
 #: The operations that cut a pipe, duct or cable segment or move its ends, and its ports with them.
 _JOINS_RUNS = frozenset({"split_segment", "create_fitting"})
 #: The fields of edit_element that move an element, and with it what stands in its openings.
-_MOVING = frozenset({"start", "end", "through", "straight", "base"})
+_MOVING = frozenset({"start", "end", "through", "straight", "base", "slant", "slope", "top"})
 
 
 def _moves(op: dict[str, Any]) -> bool:

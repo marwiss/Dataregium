@@ -13,8 +13,8 @@ are in the commit history.
   and a geodata import, write out the characters that cannot be seen or that turn the reading direction. A failed
   geodata import names no path on the server and quotes none of SQLite's words, and an encrypted `.ifczip` is refused
   without its member's name.
-- **Security:** a team whose door or window moves with the wall it stands in is asked for its approval, and so is one
-  whose objects get another material through their type.
+- **Security:** a team whose door or window moves or leans with the wall it stands in is asked for its approval, and
+  so is one whose objects get another material through their type.
 - **Changed:** while someone else holds a container's lock, a revert, the approval of a change proposal and a new
   version as a STEP patch are 423 `locked`, as the other writes to the container are. An upload through the Documents
   API 1.0 is not held by the lock.
@@ -30,6 +30,12 @@ are in the commit history.
   were not reported before, so a check that is run again may show more clashes.
 - A refused publication says why in `reason` (`already_published`, `checking`, `issues`, `unknown`), and an upload that
   did not merge keeps its sender's message, which the document's history gives in `message`.
+- ifc-model-ops 1.66.0, catalogue 1.57.0. **Fixed:** `compute_quantities` measured a file with a project library in
+  millimetres or feet too large, lengths in millimetres a thousand times; quantities written so are to be computed
+  again. An element that shares its shape with another is changed or deleted without the other, so walls and slabs that
+  share one are no longer refused. Openings, doors, windows, parts and ports that a file places in the storey go along
+  when their element moves, and copies keep the joints and coverings the originals have to each other. Nodes, members and
+  loads of a structural model are given in the building's coordinates.
 - ifc-model-ops 1.65.0, catalogue 1.56.0, with `grade_terrain`, which forms the ground under and beside a road along a
   line. `remove_properties` takes quantities out of a set of any name.
 - ifc-model-ops 1.64.0, catalogue 1.55.0: `create_element` sweeps a profile of one's own along `shape.path`,

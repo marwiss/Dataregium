@@ -36,6 +36,7 @@ import ifcopenshell.api.spatial
 import ifcopenshell.api.unit
 import ifcopenshell.util.element
 import ifcopenshell.util.placement
+import ifcopenshell.util.unit
 
 from opencde import __version__
 from opencde.documents.changes import OPS_TOOLS, ops_problem, take_ops
@@ -1482,9 +1483,9 @@ def test_the_core_s_new_steps_of_catalogue_1_50_0_apply_on_the_server() -> None:
     assert money["failed"] is None and money["reached"] == [], "a currency changes no object"
 
 
-def test_elements_whose_costs_actors_or_solid_change_are_reached() -> None:
-    """The core names the cost item, the organisation or the element edited; the elements covered, and those that share
-    the solid, are reached as well, so that their teams are asked."""
+def test_elements_whose_costs_or_actors_change_are_reached() -> None:
+    """The core names the cost item or the organisation; the elements covered are reached as well, so that their teams
+    are asked. One that shares the solid of an element that is edited keeps its own since ifc-model-ops 1.66.0."""
     model = new_model()
     column = {"tool": "create_element", "storey": "Level 1", "ifc_class": "IfcColumn", "predefined_type": None,
               "object_type": None, "name": "C1", "at": [2, 2], "z": 0, "rotation": 0, "stair": None, "part_of": None,
@@ -1512,7 +1513,11 @@ def test_elements_whose_costs_actors_or_solid_change_are_reached() -> None:
     assert two.GlobalId not in reached(edit), "with a solid of its own"
     body = [rep for product in (one, two) for rep in product.Representation.Representations]
     body[-1].Items = body[0].Items
-    assert two.GlobalId in reached({**edit, "shape": {"depth": 6}}), "it changed with the first"
+    assert two.GlobalId not in reached({**edit, "shape": {"depth": 6}}), "the first got a solid of its own"
+    solid = next(rep.Items[0] for rep in two.Representation.Representations if rep.RepresentationIdentifier == "Body")
+    assert round(solid.Depth * ifcopenshell.util.unit.calculate_unit_scale(model), 6) == 4, (
+        "and the second is as it was"
+    )
 
     kind = run(model, [{"tool": "define_type", "kind": "wall", "name": "YV1", "predefined_type": None,
                         "layers": [{"material": "Brick", "thickness": 0.12, "category": None, "role": None}]}],
@@ -1704,3 +1709,30 @@ def test_a_terrain_is_formed_along_a_path_in_place() -> None:
     answer = run(model, [{**grade, "id": terrain}], proposer="anna")
     assert answer["failed"] is None and terrain in answer["objects"], answer
     assert model.by_guid(terrain).is_a("IfcGeographicElement")
+
+
+@pytest.mark.parametrize("edit", [{"start": [-1, -1], "end": [6, -1]}, {"slant": 5}, None])
+def test_a_door_placed_in_the_storey_goes_with_its_wall_and_is_reached(edit: dict[str, Any] | None) -> None:
+    """ifc-model-ops 1.66.0 takes an opening and its door along that another program placed in the storey, and a door
+    leans with its wall: the core names the wall alone, and the door's team is asked too."""
+    model = new_model()
+    door = {"tool": "create_opening", "wall_id": "new-1", "offset": 1, "width": 0.9, "height": 2.1, "sill": 0,
+            "fill": "door", "name": None, "type": None}  # fmt: skip
+    first = run(model, [STOREYS, {**WALL, "start": [0, 0], "end": [6, 0]}, door], proposer="anna")
+    assert first["failed"] is None, first
+    wall, filling = made(model, first, "new-1"), model.by_type("IfcDoor")[0]
+    held = [model.by_type("IfcOpeningElement")[0], filling]
+    where = [ifcopenshell.util.placement.get_local_placement(one.ObjectPlacement) for one in held]
+    for one, matrix in zip(held, where, strict=True):
+        axes = [model.createIfcDirection([float(x) for x in matrix[:3, k]]) for k in (2, 0)]
+        at = model.createIfcCartesianPoint([float(x) for x in matrix[:3, 3]])
+        one.ObjectPlacement = model.createIfcLocalPlacement(None, model.createIfcAxis2Placement3D(at, *axes))
+    move = {"tool": "transform_elements", "ids": [wall.GlobalId], "dx": 1, "dy": 0, "dz": 0}
+    step = move if edit is None else {"tool": "edit_element", "id": wall.GlobalId, **edit}
+    assert ops_problem([step]) is None
+    answer = run(model, [step], proposer="anna")
+    assert answer["failed"] is None, answer
+    assert abs(ifcopenshell.util.placement.get_local_placement(filling.ObjectPlacement) - where[1]).max() > 0.01, (
+        "the door moved"
+    )
+    assert filling.GlobalId in {*answer["objects"], *answer["reached"]}, answer
