@@ -7,6 +7,10 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
+## Unreleased
+
+- The capabilities give `ifc_changes.max_copies`, the most copies one step of `copy_elements` or `array_elements` makes.
+
 ## 0.7.8 — 2026-12-23
 
 - **Fixed:** letters such as å, ä and ö that a program wrote straight into an IFC file, in UTF-8 or Windows-1252, were

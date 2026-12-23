@@ -693,6 +693,9 @@ befintliga instanser, så som appen fann det, för sammanfogningen, och en ändr
 som tillämpad. Kapabilitetsdokumentet annonserar formen som `ifc_changes.ops_form` och verktygen som
 `ifc_changes.ops_tools`.
 
+Ett steg med `copy_elements` eller `array_elements` gör högst `ifc_changes.max_copies` kopior, elementen gånger
+våningarna eller de ytterligare platserna i raden; ett som skulle göra fler nekas med 400 och ges som flera steg.
+
 `made_by` (valfritt, med `ifc_changes.made_by` i kapabiliteterna) anger bredvid operationerna vem som gjort var och en,
 i deras ordning och lika många: `hand` (en person), `code` (kod som en person kört) eller `ai`. Annars vägras
 ändringssetet med 400 och `field` `made_by`. `GET …/ifc-proposal` ger listan tillbaka, så att den som granskar ser vilka

@@ -70,6 +70,7 @@ def test_capabilities_document_has_the_agreed_shape_and_no_secrets(client: TestC
     assert extensions["ifc_geometry"] == {"enabled": False}, "the geometry needs the IFC-DB module"
     assert extensions["ifc_changes"]["snippet_type"] == "DataregiumIfcChangeSet", "the form of a proposed change"
     assert extensions["ifc_changes"]["ifc_proposals_url"] == "/documents/1.0/documents/{document_id}/ifc-proposals"
+    assert extensions["ifc_changes"]["max_copies"] == 500, "of one copy_elements or array_elements"
     assert extensions["ifc_changes"]["ops_form"] == "dataspatium-tools/1", "the write tools' operations, too"
     assert extensions["ifc_changes"]["ops_tools"] == [
         "create_storeys_and_grid",

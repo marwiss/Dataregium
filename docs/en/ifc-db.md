@@ -672,6 +672,9 @@ operations do to existing instances, as the app found it, for the merge, and a c
 counts as applied. The capabilities document announces the form as `ifc_changes.ops_form` and the tools as
 `ifc_changes.ops_tools`.
 
+A step of `copy_elements` or `array_elements` makes at most `ifc_changes.max_copies` copies, the elements times the
+storeys or the further places in the row; one that would make more is refused with 400, and is given as several steps.
+
 `made_by` (optional, with `ifc_changes.made_by` in the capabilities) says beside the operations who made each of them,
 in their order and as many: `hand` (a person), `code` (code a person ran) or `ai`. Otherwise the change set is refused
 with 400 and `field` `made_by`. `GET …/ifc-proposal` gives the list back, so that the one who reviews sees which steps
