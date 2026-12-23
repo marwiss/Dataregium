@@ -168,6 +168,9 @@ def main(argv: list[str]) -> None:
     mimetypes.init()  # read before: its tables are in /etc/mime.types and its kin, which xmlschema's IDS reading wants
     system = [Path(folder) for folder in SYSTEM]
     confine(execute=[*system, *installation(), *given.run], read=[*read, *map(Path, ETC), RANDOM], write=[*write, SINK])
+    from opencde.ifcgraph.characters import prepare
+
+    prepare(module)  # ä written straight into a file is read, not left out
     sys.argv = [module, *arguments]
     runpy.run_module(module, run_name="__main__", alter_sys=True)
 

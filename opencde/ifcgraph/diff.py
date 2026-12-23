@@ -221,10 +221,11 @@ def _instances(a: Path, b: Path) -> tuple[Any, Any, Any] | None:
     import numpy as np
 
     from opencde.documents.step import fingerprints
+    from opencde.ifcgraph.characters import as_standard  # the server writes a letter so that the upload did not
 
-    with a.open("rb") as stream:
+    with as_standard(a) as path, path.open("rb") as stream:
         left = fingerprints(stream)
-    with b.open("rb") as stream:
+    with as_standard(b) as path, path.open("rb") as stream:
         right = fingerprints(stream)
     if left.over or right.over:
         return None

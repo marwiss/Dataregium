@@ -7,6 +7,13 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
+## Unreleased
+
+- **Fixed:** letters such as å, ä and ö that a program wrote straight into an IFC file, in UTF-8 or Windows-1252, were
+  left out of every name when the server read the file, and so were missing in the version an approved change proposal
+  made. They are now read, and written as ISO 10303-21 writes them. The uploaded file is kept as it was, but a version
+  that has lost its letters does not get them back.
+
 ## 0.7.7 — 2026-12-23
 
 - **Security:** the error texts that others than the sender read, of a proposal's trial, a building merge, an IDS file
