@@ -1336,6 +1336,7 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
             "path": None,
             "bend": None,
             "alignment": None,
+            "line": None,
         },
         "stair": None,
         "curtain": None,
@@ -1442,8 +1443,9 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "falls": None,
         "level": None,
         "shape": None,
+        "follow": None,
     },
-    "transform_elements": {"ids": [WALL_A], "dx": 1, "dy": 0, "dz": 0},
+    "transform_elements": {"ids": [WALL_A], "dx": 1, "dy": 0, "dz": 0, "follow": None},
     "delete_elements": {"ids": [WALL_A], "confirm": True, "contents": None, "container": None},
     "set_site": {  # SWEREF 99 18 00 with RH 2000 heights, as the tool's description advises
         "latitude": 59.33,
@@ -1542,7 +1544,7 @@ PROFILE = {"profile": "rectangle_hollow", "x": 0.1, "y": 0.1, "radius": None, "w
            "fillet": None, "outer_fillet": 0.0075, "edge_radius": None, "section": "VKR 100x100x5"}  # fmt: skip
 POLYGON = {"profile": "polygon", "x": None, "y": None, "radius": None, "outline": OUTLINE, "wall": None,
            "flange": None, "fillet": None, "outer_fillet": None, "edge_radius": None, "section": None, "depth": 3,
-           "along": "z", "path": None, "bend": None, "alignment": None}  # fmt: skip
+           "along": "z", "path": None, "bend": None, "alignment": None, "line": None}  # fmt: skip
 ALONG = {**POLYGON, "profile": "circle", "radius": 0.05, "outline": None, "depth": None, "along": None}
 SECTION = {**POLYGON, "profile": "i", "x": 0.15, "y": 0.3, "outline": None, "wall": 0.0071, "flange": 0.0107,
            "fillet": 0.015, "edge_radius": 0.002, "section": "IPE 300", "along": "x"}  # fmt: skip

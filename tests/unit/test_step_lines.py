@@ -173,3 +173,21 @@ def test_what_an_objective_holds_for_is_said() -> None:
     assert "the whole project" in step_lines.operation(made)
     assert "the whole project" not in step_lines.operation({**made, "ids": ["new-1"]})
     assert "every object it holds for" in step_lines.operation({"tool": "edit_objective", "objective": "Quiet rooms"})
+
+
+def test_what_follows_a_moved_wall_a_boundary_and_a_drawings_signs_is_said() -> None:
+    """Catalogues 1.67.0 and 1.68.0."""
+    move = {"tool": "transform_elements", "ids": [GUID], "dx": 1, "dy": 0, "dz": 0}
+    assert "corners stay closed" in step_lines.operation({**move, "follow": True})
+    assert "corners" not in step_lines.operation(move) + step_lines.operation({**move, "follow": False})
+    assert "corners stay closed" in step_lines.operation(
+        {"tool": "edit_element", "id": GUID, "end": [8, 0], "follow": True}
+    )
+    line = {"tool": "edit_property_line", "id": GUID, "points": [[0, 0], [9, 0]]}
+    assert "setback lines that name the boundary are worked out anew" in step_lines.operation(line)
+    drawing = {"tool": "update_drawing", "id": GUID}
+    assert step_lines.operation({**drawing, "annotations": []}).endswith(
+        "(the signs given replace the signs the drawing had)"
+    )
+    both = step_lines.operation({**drawing, "annotations": [], "axes": []})
+    assert "grid lines the drawing had; the signs given" in both and "replace" not in step_lines.operation(drawing)

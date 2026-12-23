@@ -61,6 +61,7 @@ _LEADS_TO = {
     "join_spaces": "only the largest of the spaces stays, and the others are deleted with their properties",
     "remove_from_assembly": "an assembly left without parts is removed",
     "swap_fill": "its opening changes with it, and it leaves out the properties its new class lacks",
+    "edit_property_line": "the setback lines that name the boundary are worked out anew, each at the distances it had",
     "set_stationing": "the stations it has that are not given here are taken away",
 }
 #: The field whose null says something, and what.
@@ -150,8 +151,12 @@ def _outcome(tool: str, op: dict[str, Any]) -> str | None:
             if op["convert"]
             else "the numbers stay, so everything measured in a changed unit gets another size"
         )
-    if tool == "update_drawing" and op.get("axes") is not None:
-        return "the axes given replace the grid lines the drawing had"
+    if tool in ("transform_elements", "edit_element") and op.get("follow"):
+        return "the walls joined to one that is moved are drawn out, cut or moved with it, so that corners stay closed"
+    if tool == "update_drawing":
+        replaced = {"axes": "the axes given replace the grid lines", "annotations": "the signs given replace the signs"}
+        said = [f"{words} the drawing had" for key, words in replaced.items() if op.get(key) is not None]
+        return "; ".join(said) or None
     if tool == "set_revisions" and op.get("adopt"):
         return f"{_LEADS_TO[tool]}, and its other documents of that identification become issues of one"
     if tool == "update_alike_assemblies":

@@ -1869,3 +1869,20 @@ def test_a_service_life_given_to_a_type_reaches_its_elements() -> None:
     answer = run(model, [step], proposer="anna")
     assert answer["failed"] is None, answer
     assert model.by_type("IfcDoor")[0].GlobalId in {*answer["objects"], *answer["reached"]}, answer
+
+
+def test_the_walls_that_follow_a_moved_wall_and_the_door_in_one_are_told() -> None:
+    """Catalogue 1.67.0: follow takes the joined walls along, whose teams are asked as well."""
+    model = new_model()
+    side = {**WALL, "start": WALL["end"], "end": [WALL["end"][0], 5]}
+    door = {"tool": "create_opening", "wall_id": "new-2", "offset": 2, "width": 0.9, "height": 2.1, "sill": 0,
+            "fill": "door", "type": None}  # fmt: skip
+    first = run(model, [STOREYS, WALL, side, door], proposer="anna")
+    assert first["failed"] is None, first
+    wall, joined = made(model, first, "new-1").GlobalId, made(model, first, "new-2").GlobalId
+    step = {"tool": "transform_elements", "ids": [wall], "dx": 0, "dy": -1, "dz": 0, "follow": True}
+    assert ops_problem([step]) is None
+    answer = run(model, [step], proposer="anna")
+    assert answer["failed"] is None, answer
+    told = {*answer["objects"], *answer["reached"]}
+    assert {wall, joined, model.by_type("IfcDoor")[0].GlobalId} <= told, answer

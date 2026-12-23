@@ -246,7 +246,7 @@ def test_a_type_an_element_and_an_edit_go_through_the_apps_schemas(client: TestC
     )
     shape = {"profile": "rectangle", "x": 0.3, "y": 0.3, "radius": None, "outline": None, "wall": None,
              "flange": None, "fillet": None, "outer_fillet": None, "edge_radius": None, "section": None, "depth": 3,
-             "along": None, "path": None, "bend": None, "alignment": None}  # fmt: skip
+             "along": None, "path": None, "bend": None, "alignment": None, "line": None}  # fmt: skip
     column = {"storey": None, "ifc_class": "IfcColumn", "predefined_type": None, "object_type": None, "type": None,
               "name": "P1", "at": [2, 0], "z": None, "rotation": None, "shape": shape, "stair": None, "curtain": None,
               "ramp": None, "railing": None, "ports": None, "part_of": None, "host": None, "nested_in": None}  # fmt: skip
@@ -261,13 +261,14 @@ def test_a_type_an_element_and_an_edit_go_through_the_apps_schemas(client: TestC
             "type": None, "outline": None, "offset": None, "width": None, "sill": None, "pitch": None,
             "overhang": None, "base": None, "through": None, "slant": None,
             "slope": None, "top": None, "depth": None, "heights": None, "pitches": None, "stair": None,
-            "straight": None, "falls": None, "level": None, "shape": None}  # fmt: skip
+            "straight": None, "falls": None, "level": None, "shape": None,
+            "follow": None}  # fmt: skip
     edited = ok(call(client, "edit_element", {"changeset_id": handle, **edit}))
     assert edited == {"ok": True, "step": 4, "description": "Change new-2: end at (5, 0)"}, "an edit has no ref"
     stored = write_tools.to_wheel(json.loads(graph.drafts[handle]["steps"]))
     assert [op["tool"] for op in stored] == ["define_type", "create_wall", "create_element", "edit_element"]
     assert stored[1]["type"] == "new-1" and stored[1]["load_bearing"] is True and "status" not in stored[1]
-    unsaid = ("wall", "flange", "fillet", "outer_fillet", "edge_radius", "section", "path", "bend", "alignment")
+    unsaid = ("wall", "flange", "fillet", "outer_fillet", "edge_radius", "section", "path", "bend", "alignment", "line")
     square = {key: value for key, value in shape.items() if key not in unsaid}
     assert stored[2]["shape"] == {**square, "along": "z"} and stored[3] == {
         "tool": "edit_element",

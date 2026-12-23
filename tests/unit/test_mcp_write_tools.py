@@ -977,7 +977,7 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
         ),
         "manage_changeset",
     ], "the copy's tools, then those the catalogue alone builds (F280 a), in its order"
-    assert len(write_tools.FROM_CATALOGUE) == 132, "with set_service_life of catalogue 1.65.0"
+    assert len(write_tools.FROM_CATALOGUE) == 134, "with copy_work_schedule and edit_property_line of catalogue 1.67.0"
     assert write_tools.CREATES[:3] == ("create_wall", "create_slab", "create_roof") and "array_elements" in (
         write_tools.CREATES
     )
@@ -998,7 +998,7 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
     assert list(write_tools.tool("edit_element")["properties"]) == [
         "id", "name", "start", "end", "thickness", "height", "type", "outline", "offset", "width", "sill", "pitch",
         "overhang", "base", "through", "slant", "straight", "slope", "falls", "level", "top", "depth", "heights",
-        "pitches", "stair", "shape"
+        "pitches", "stair", "shape", "follow"
     ]  # fmt: skip
     assert list(write_tools.tool("assign")["properties"]) == ["ids", "storey", "material", "category", "container"]
     assert list(write_tools.tool("set_site")["properties"])[-1] == "vertical_datum"
@@ -1925,3 +1925,18 @@ def test_a_service_life_is_only_taken_off_when_null_is_said() -> None:
     assert write_tools.call(cs, "set_service_life", {"ids": ids, "years": None}).get("ok")
     assert "error" in write_tools.call(cs, "set_service_life", {"ids": ids, "years": 0})
     assert [op["years"] for op in cs["ops"]] == [50, None] and ops_problem(write_tools.to_wheel(cs["ops"])) is None
+
+
+def test_walls_follow_a_moved_wall_and_a_beam_lies_by_its_profiles_line() -> None:
+    """Catalogue 1.67.0: follow and shape.line go with the copy's fields; follow alone changes nothing."""
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+    wall = "2Wq7Hn0xK4vBc9Ls1Df3gT"
+    moved = write_tools.call(cs, "transform_elements", {"ids": [wall], "dx": 1, "dy": 0, "dz": 0, "follow": True})
+    assert moved["description"].endswith("follow: true")
+    assert write_tools.call(cs, "edit_element", {"id": wall, "end": [8, 0], "follow": True}).get("ok")
+    assert "nothing to change" in write_tools.call(cs, "edit_element", {"id": wall, "follow": True})["error"]
+    line = write_tools.call(cs, "edit_element", {"id": wall, "shape": {"line": "top"}})
+    assert line["description"] == f"Change {wall}: shape: {{line: top}}"
+    assert "error" in write_tools.call(cs, "edit_element", {"id": wall, "shape": {"line": "left"}})
+    assert [op.get("follow") for op in cs["ops"]] == [True, True, None]
+    assert ops_problem(write_tools.to_wheel(cs["ops"])) is None

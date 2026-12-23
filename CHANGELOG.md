@@ -9,6 +9,15 @@ are in the commit history.
 
 ## Unreleased
 
+- ifc-model-ops 1.79.0, catalogue 1.69.0, with `copy_work_schedule`, which copies a whole work schedule, such as to
+  keep it as a baseline, and `edit_property_line`, which draws a plot's boundary anew in place, its setback lines with
+  it. `transform_elements` and `edit_element` take `follow`, which takes the walls joined to a moved wall along, and
+  `create_element` and `edit_element` a `line`, whether a beam lies by its profile's top, middle or underside.
+  `create_property_line` works a setback line out of its boundary and draws easements; `create_drawing` and
+  `update_drawing` take `annotations`, the drawing's signs; `create_task`, `set_task_time` and `link_tasks` count in
+  working time with `worktime`; `edit_cost_item` moves an item to another place; `create_footings` takes `below`; and
+  `split_slab` divides slabs with falls, with `drains`, and clipped ones. `update_coverings` also fits what lies on
+  slabs and the claddings of curved and leaning walls. Second-level space boundaries follow later changes.
 - **Fixed:** a digital comprehensive plan of Lantmäteriet's national specification (Översiktsplan, a `.geojson` file
   with `"feature:mediatyp": "application/vnd.lm.oversiktsplan.v2+json"`) was read as one layer without geometries. Its
   plan, decisions and contents are now the layers `oversiktsplan`, `beslut` and `innehall` of the geodata module, the

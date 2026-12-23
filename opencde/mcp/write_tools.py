@@ -810,6 +810,7 @@ _SERVER_WORDS = (
     ),
     (" get_parameters reads an element's current measures.", ""),
     (" as get_parameters gives them", ""),
+    ("; get_parameters gives the line it has", ""),
 )
 _ADOPT_GUIDS_TEXT = (
     "Repair of a file that a program exported with new GlobalIds: elements get their earlier GlobalIds back, so that "
@@ -883,7 +884,7 @@ _DOOR_PARTS = (
     "casing_thickness",
 )
 #: The fields the catalogue added to the copy's tools since the copy was made (catalogue 1.17.0, ifc-model-ops
-#: 1.21.0) up to ifc-model-ops 1.76.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
+#: 1.21.0) up to ifc-model-ops 1.79.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
 SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
     "create_storeys_and_grid": ("building",),
     "define_type": (
@@ -914,6 +915,7 @@ SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
         "shape.edge_radius",
         "shape.bend",
         "shape.alignment",
+        "shape.line",
         "ports",
         "nested_in",
     ),
@@ -934,7 +936,9 @@ SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
         "pitches",
         "stair",
         "shape",
+        "follow",
     ),
+    "transform_elements": ("follow",),
     "set_material": ("description", "rename"),
     "set_group": ("id",),
     "copy_elements": ("about", "angle", "storeys"),
@@ -1513,7 +1517,9 @@ def _edit_op(cs: dict[str, Any], a: dict[str, Any]) -> dict[str, Any]:
     if overhang is not None:
         op["overhang"] = overhang
     measures = [key for key in op if key not in ("tool", "id", "name")] + (["type"] if _given(a.get("type")) else [])
-    measures += [key for key in SINCE_THE_COPY["edit_element"] if _given(a.get(key))]  # the catalogue checks them
+    measures += [  # the catalogue checks them; follow says how a wall's new ends are taken, and measures nothing
+        key for key in SINCE_THE_COPY["edit_element"] if key != "follow" and _given(a.get(key))
+    ]
     if not measures and label is None:
         raise WriteToolError(f"nothing to change: {EDIT_KINDS}; give at least one, and null for the rest")
     kinds = [kind for kind, fields in EDITS.items() if all(m in fields for m in measures)]
@@ -3856,7 +3862,7 @@ def describe(op: dict[str, Any]) -> str:
     operation in a form the copy's lines do not read (one the catalogue took, F280 a). A text of the call is in it as
     it came, since a tool's answer is data."""
     try:
-        return _describe(op) + _later_words(op)
+        return (_describe(op) + _later_words(op)).replace(": ; ", ": ", 1)  # a change of later fields alone
     except (KeyError, IndexError, TypeError, ValueError, AttributeError, ArithmeticError):
         tool = str(op.get("tool"))
         if tool not in _OPERATIONS:

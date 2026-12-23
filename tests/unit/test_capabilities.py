@@ -235,6 +235,8 @@ def test_capabilities_document_has_the_agreed_shape_and_no_secrets(client: TestC
         "split_slab",
         "reference_elements",
         "set_service_life",
+        "copy_work_schedule",
+        "edit_property_line",
     ]
     assert extensions["project_administration"] == {
         "enabled": True,
