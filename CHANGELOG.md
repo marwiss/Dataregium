@@ -7,7 +7,7 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
-## Unreleased
+## 0.7.13 — 2026-12-23
 
 - ifc-model-ops 1.88.0, catalogue 1.76.0. `create_opening`, `create_slab_opening` and `edit_element` take `diameter`,
   a round opening or recess, and `rotate_elements` takes `follow`, which keeps what is connected to a turned pipe, duct
