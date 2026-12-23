@@ -31,18 +31,27 @@ def test_letters_are_written_as_the_standard_writes_them() -> None:
         "the byte order mark is no letter"
     )
     assert as_the_standard_writes("'\U0001f3e0'".encode()) == b"'\\X4\\0001F3E0\\X0\\'", "beyond the first plane"
+    halves = b"'\\X2\\00E4D83CDFE0\\X0\\'"
+    assert as_the_standard_writes(halves) == b"'\\X4\\000000E40001F3E0\\X0\\'", "the two halves of UTF-16"
+    alone = b"'\\X2\\D83C\\X0\\'"
+    assert as_the_standard_writes(alone) == alone, "a half alone is no character"
     assert as_the_standard_writes(b"'\x81'") == b"'\\X2\\0081\\X0\\'", "a byte Windows-1252 leaves undefined"
 
 
-@pytest.fixture(params=["utf-8", "cp1252"])
-def straight(request: pytest.FixtureRequest, tmp_path: Path) -> Path:
-    """The model with a wall's name written straight into it."""
+@pytest.fixture(params=["utf-8", "cp1252", "halves"])
+def straight(request: pytest.FixtureRequest, tmp_path: Path) -> tuple[Path, str]:
+    """The model with a wall's name written so that IfcOpenShell leaves letters out, and the name."""
     text = MODEL.read_text(encoding="ascii")
     assert text.count("'YVT-A'") >= 1
+    name = NAME if request.param == "cp1252" else NAME + " \U0001f3e0"
+    if request.param == "halves":
+        written = b"\\X2\\" + name.encode("utf-16-be").hex().upper().encode() + b"\\X0\\"
+    else:
+        written = name.encode(request.param)
     path = tmp_path / "data" / "straight.ifc"
     path.parent.mkdir()
-    path.write_bytes(text.replace("'YVT-A'", f"'{NAME}'").encode(request.param))
-    return path
+    path.write_bytes(text.encode().replace(b"'YVT-A'", b"'" + written + b"'"))
+    return path, name
 
 
 def run_worker(tmp_path: Path, *command: str) -> str:
@@ -53,28 +62,30 @@ def run_worker(tmp_path: Path, *command: str) -> str:
     return done.stdout
 
 
-def test_a_change_leaves_the_other_names_whole(straight: Path, tmp_path: Path) -> None:
+def test_a_change_leaves_the_other_names_whole(straight: tuple[Path, str], tmp_path: Path) -> None:
     ifcopenshell = pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
-    before = straight.read_bytes()
+    path, name = straight
+    before = path.read_bytes()
     with tempfile.TemporaryDirectory(prefix="ifcgraph-") as job:
         changes, out = Path(job) / "changes.json", Path(job) / "out.ifc"
         change = {"guid": WALL, "attribute": "Description", "op": "set", "new": "Ytterväg"}
         changes.write_text(json.dumps({"changes": [change]}), encoding="utf-8")
-        answer = json.loads(run_worker(tmp_path, "opencde.ifcgraph.apply", File(straight), File(changes), File(out)))
+        answer = json.loads(run_worker(tmp_path, "opencde.ifcgraph.apply", File(path), File(changes), File(out)))
         assert answer["applied"] == 1 and answer["problems"] == [], answer
         assert out.read_bytes().isascii(), "written as the standard writes it"
         model = ifcopenshell.open(str(out))
-    assert model.by_guid(WALL).Name == NAME and model.by_guid(WALL).Description == "Ytterväg"
+    assert model.by_guid(WALL).Name == name and model.by_guid(WALL).Description == "Ytterväg"
     whole = ifcopenshell.open(str(MODEL))
     assert [one.id() for one in model] == [one.id() for one in whole], "every instance, by its own number"
-    assert straight.read_bytes() == before, "the uploaded file is as it was"
+    assert path.read_bytes() == before, "the uploaded file is as it was"
 
 
-def test_the_file_and_its_change_differ_in_the_change_alone(straight: Path, tmp_path: Path) -> None:
+def test_the_file_and_its_change_differ_in_the_change_alone(straight: tuple[Path, str], tmp_path: Path) -> None:
     pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
+    path, _name = straight
     coded = tmp_path / "data" / "coded.ifc"
-    coded.write_bytes(as_the_standard_writes(straight.read_bytes()))
-    report = json.loads(run_worker(tmp_path, "opencde.ifcgraph.diff", File(straight), File(coded)))
+    coded.write_bytes(as_the_standard_writes(path.read_bytes()))
+    report = json.loads(run_worker(tmp_path, "opencde.ifcgraph.diff", File(path), File(coded)))
     assert not report.get("changed") and not report.get("added") and not report.get("removed"), report
 
 
