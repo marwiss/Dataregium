@@ -13,7 +13,7 @@ services:
       OPENCDE_ROLES: '["core"]'  # also for `opencde doctor` and `upgrade-check` run in the container
 
   cde:
-    image: ghcr.io/marwiss/opencdeserver:${OPENCDE_IMAGE_TAG:-0.7.8}
+    image: ghcr.io/marwiss/opencdeserver:${OPENCDE_IMAGE_TAG:-0.7.9}
     pull_policy: always
     restart: unless-stopped
     command: ["serve", "--host", "0.0.0.0", "--port", "8000", "--role", "cde"]
