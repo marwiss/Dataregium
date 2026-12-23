@@ -9,8 +9,9 @@ are in the commit history.
 
 ## Unreleased
 
-- ifc-model-ops 1.73.0: a change set's answer names the openings, doors, windows and parts that go with an element that
-  is moved or turned among the objects it changed.
+- ifc-model-ops 1.74.0, catalogue 1.64.0, with `reference_elements`, which lets an element belong to further storeys
+  beside the one that contains it. A change set's answer names the openings, doors, windows and parts that go with an
+  element that is moved or turned, and what goes with a moved storey, among the objects it changed.
 
 ## 0.7.9 — 2026-12-23
 

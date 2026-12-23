@@ -49,6 +49,9 @@ def test_what_an_operation_leads_to_is_said_where_its_fields_do_not() -> None:
     assert "the assemblies named" in line and "are deleted from them" in line
     moved = {"tool": "add_to_assembly", "whole": GUID, "ids": [GUID]}
     assert "taken out" in step_lines.operation({**moved, "move": True}) and "taken" not in step_lines.operation(moved)
+    further = {"tool": "reference_elements", "ids": [GUID], "structures": None, "remove": True}
+    assert "(null: taken out of every further storey they belong to)" in step_lines.operation(further)
+    assert "taken out" not in step_lines.operation({**further, "structures": ["Plan 2"], "remove": False})
     assert "the others are deleted" in step_lines.operation({"tool": "join_spaces", "ids": [1, 2]})
     assert "(the storeys named are deleted)" in step_lines.operation({"tool": "merge_storeys", "ids": [1], "into": 2})
 

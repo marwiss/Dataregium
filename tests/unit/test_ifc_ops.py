@@ -1835,3 +1835,22 @@ def test_a_door_in_an_assembly_made_like_another_is_reached_with_the_wall_it_sta
     assert answer["failed"] is None, answer
     assert ifcopenshell.util.placement.get_local_placement(other.ObjectPlacement)[1][3] == pytest.approx(before + 1)
     assert other.GlobalId in {*answer["objects"], *answer["reached"]}, answer
+
+
+def test_an_element_belongs_to_a_further_storey_and_is_taken_out_of_it() -> None:
+    """Catalogue 1.64.0: reference_elements leaves the element where it stands and names it among what changed."""
+    model = new_model()
+    further = {"tool": "create_storeys_and_grid", "storeys": [{"name": "U", "elevation": 6}], "grid": None}
+    first = run(model, [STOREYS, WALL, further], proposer="anna")
+    assert first["failed"] is None, first
+    wall = made(model, first, "new-1")
+    before = ifcopenshell.util.element.get_container(wall)
+    step = {"tool": "reference_elements", "ids": [wall.GlobalId], "structures": ["U"]}
+    assert ops_problem([step]) is None
+    answer = run(model, [step], proposer="anna")
+    assert answer["failed"] is None and wall.GlobalId in answer["objects"], answer
+    assert [relation.RelatingStructure.Name for relation in wall.ReferencedInStructures] == ["U"]
+    assert ifcopenshell.util.element.get_container(wall) == before
+    out = {**step, "structures": None, "remove": True}
+    assert ops_problem([out]) is None and run(model, [out], proposer="anna")["failed"] is None
+    assert not wall.ReferencedInStructures
