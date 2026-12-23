@@ -888,7 +888,7 @@ _DOOR_PARTS = (
     "casing_thickness",
 )
 #: The fields the catalogue added to the copy's tools since the copy was made (catalogue 1.17.0, ifc-model-ops
-#: 1.21.0) up to ifc-model-ops 1.95.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
+#: 1.21.0) up to ifc-model-ops 1.99.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
 SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
     "create_storeys_and_grid": ("building",),
     "define_type": (
@@ -914,6 +914,7 @@ SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
         "stair.rise",
         "stair.tread_thickness",
         "stair.riser_thickness",
+        "stair.nosing",
         "stair.stringers",
         "stair.spiral",
         "stair.winders",
@@ -952,11 +953,16 @@ SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
     "transform_elements": ("follow",),
     "rotate_elements": ("follow",),
     "set_approval": ("requested_by", "given_by"),
+    "set_document": ("revision", "created", "revised"),
     "set_material": ("description", "rename"),
     "set_group": ("id",),
     "copy_elements": ("about", "angle", "storeys"),
     "delete_elements": ("contents", "container"),
 }
+
+
+#: The fields that name a person, which the server takes from nobody.
+_PERSONS = {"set_approval": ("requested_by_person", "given_by_person"), "assign_actor": ("person",)}
 
 
 def _with_later_fields(tools: tuple[dict[str, Any], ...]) -> tuple[dict[str, Any], ...]:
@@ -1790,7 +1796,7 @@ def _shape_of(s: Any, typed: dict[str, Any] | None) -> dict[str, Any]:
             raise WriteToolError("a polygon is an outline in the plan, so shape.along must be z")
         if not isinstance(s.get("outline"), list):
             raise WriteToolError("shape.outline must be [x, y] corners in metres in the storey's plane")
-        out["outline"] = _corners([_point(p, "shape.outline") for p in s["outline"]])
+        out["outline"] = _corners([_corner(p, "shape.outline") for p in s["outline"]])
         if len(out["outline"]) < 3 or len(out["outline"]) > MAX_OUTLINE:
             raise WriteToolError(f"shape.outline must be 3 to {MAX_OUTLINE} different [x, y] corners")
     else:
@@ -2641,12 +2647,11 @@ def build(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[st
     call, such as a stair given by its end instead of its risers, the call as the catalogue takes it."""
     given = copy.deepcopy(args or {})
     later = any(_given_at(given, path.split(".")) for path in SINCE_THE_COPY.get(name, ()))
-    if name == "set_approval" and any(
-        given.get(key) is not None for key in ("requested_by_person", "given_by_person")
-    ):  # as contact_person is
+    persons = _PERSONS.get(name, ())
+    if any(given.get(key) is not None for key in persons):  # as contact_person is
         raise WriteToolError(
-            "requested_by_person and given_by_person are not taken here: a person's name is personal data that only the "
-            "person enters, in the model's form"
+            f"{' and '.join(persons)} {'are' if len(persons) > 1 else 'is'} not taken here: a person's name is personal "
+            "data that only the person enters, in the model's form"
         )
     if _other_defaults(name, given) and _steps_named_rightly(cs, name, given):
         return catalogue_op(cs, name, given)

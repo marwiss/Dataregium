@@ -190,6 +190,8 @@ def _outcome(tool: str, op: dict[str, Any]) -> str | None:
         return "the cost items nested in it are deleted too, all the way down"
     if tool == "change_group_class" and op.get("predefined_type") is None:
         return "the kind they had is taken away"
+    if tool == "edit_port" and op.get("along"):
+        return "the flow is carried on through the whole run the port is on, both ways, to a branch or an equipment"
     if tool == "edit_port" and op.get("connected"):
         return "the port it is connected to gets the opposite flow and the same kind and system type"
     if tool == "delete_elements" and any(not isinstance(one, str) for one in op.get("ids") or []):

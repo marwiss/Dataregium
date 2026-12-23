@@ -1314,6 +1314,15 @@ def test_a_wall_like_another_a_handrail_and_arcs_are_taken_as_the_catalogue_take
         with pytest.raises(write_tools.WriteToolError, match="personal data"):
             write_tools.build(cs, "set_approval", {**approval, "given_by_person": person})
         assert ops_problem([{"tool": "set_approval", **approval, "given_by_person": person}]) is not None
+        with pytest.raises(write_tools.WriteToolError, match="person is not taken here"):
+            write_tools.build(cs, "assign_actor", {"ids": [GUID], "organization": "Bygg AB", "person": person})
+        assert ops_problem([{"tool": "assign_actor", "ids": [GUID], "organization": "Bygg AB", "person": person}])
+    issue = {"ids": [GUID], "name": "Letter", "identification": "L1", "revision": "B", "created": "2026-01-15"}
+    issued = step("set_document", {**issue, "location": None, "description": None, "remove": None, "revised": None})
+    assert (issued["revision"], issued["created"]) == ("B", "2026-01-15")
+    bench = {"profile": "polygon", "outline": [[0, 0], [2, 0, 3, 1], [2, 2], [0, 2]], "depth": 0.4, "along": "z"}
+    seat = step("create_element", {"ifc_class": "IfcFurniture", "shape": bench, "position": [0, 0]})
+    assert seat["shape"]["outline"] == bench["outline"], "a side may be an arc (catalogue 1.84.0)"
     joined = {"operation": "connect_ports", "items": [{"port": GUID, "other": "3Jg0uDwqT2Nwz4YYjv7f0x"}]}
     many = write_tools.build({"ops": [], "refs": 0}, "create_elements", joined)
     counted: dict[str, Any] = {"ops": [], "refs": 0}

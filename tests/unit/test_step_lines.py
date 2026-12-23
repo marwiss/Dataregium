@@ -205,5 +205,8 @@ def test_what_the_steps_on_a_run_of_pipes_lead_to_is_said() -> None:
     resized = {"tool": "resize_run", "ids": [GUID], "shape": shape}
     assert "the segments named" in step_lines.operation(resized)
     assert "every segment they are connected to" in step_lines.operation({**resized, "extent": "system"})
+    assert "through the whole run" in step_lines.operation(
+        {"tool": "edit_port", "port": GUID, "flow_direction": "SOURCE", "along": True}
+    )
     assert "the outlet stays" in step_lines.operation({"tool": "set_run_fall", "per_mille": 10})
     assert "taken off" in step_lines.operation({"tool": "set_clearance", "id": GUID, "box": None})

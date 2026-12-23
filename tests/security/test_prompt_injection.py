@@ -1477,6 +1477,9 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "identification": "1780K-P2024/1",
         "location": "https://example.org/plans/1780K-P2024-1",
         "description": None,
+        "revision": None,
+        "created": None,
+        "revised": None,
         "remove": None,
     },
     "set_group": {
@@ -1538,14 +1541,14 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
 STAIR = {"risers": 16, "riser_height": 0.175, "tread_length": 0.27, "width": 1, "thickness": 0.2, "landing": None,
          "turn": None, "first": None, "angle": None, "rise": None, "max_riser": None, "end": None,
          "tread_thickness": None, "riser_thickness": None, "stringers": None, "spiral": None,
-         "winders": None}  # fmt: skip
+         "winders": None, "nosing": None}  # fmt: skip
 TURNING = {**STAIR, "turn": "left", "first": 8, "angle": 180}
 WINDING = {**TURNING, "first": 6, "angle": None, "winders": 3}
 SPIRAL = {**STAIR, "tread_length": None, "width": None,
           "spiral": {"inner_radius": 0.1, "outer_radius": 1.1, "angle": 360, "column": 0.1}}  # fmt: skip
 #: A stair from its rise to an end on the plan (catalogue 1.34.0).
 RISING = {**STAIR, "risers": None, "riser_height": None, "tread_length": None, "max_riser": 0.18, "end": [2, 6]}
-BOARDS = {**STAIR, "landing": None, "turn": None, "first": None, "angle": None, "tread_thickness": 0.04,
+BOARDS = {**STAIR, "landing": None, "turn": None, "first": None, "angle": None, "tread_thickness": 0.04, "nosing": 0.03,
           "riser_thickness": 0.02, "stringers": {"thickness": 0.05, "depth": 0.3, "sides": "both"}}  # fmt: skip
 RAILING = {"path": OUTLINE, "height": 1.1, "rail": 0.05, "spacing": 1.2, "panel": 0.04, "sides": None, "inset": None,
            "start": None, "end": None, "wall": None}  # fmt: skip
@@ -1714,7 +1717,10 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
             "panel_thickness": 0.03,
         },
     ],
-    "set_document": [ON_A_DRAFT["set_document"] | {"remove": True, "description": "The plan the site lies in"}],
+    "set_document": [
+        ON_A_DRAFT["set_document"] | {"remove": True, "description": "The plan the site lies in"},
+        ON_A_DRAFT["set_document"] | {"revision": "B", "created": "2026-01-15", "revised": "2026-12-01"},
+    ],
     "set_group": [
         ON_A_DRAFT["set_group"] | {"kind": "zone", "predefined_type": None, "remove": True},
         ON_A_DRAFT["set_group"] | {"id": GROUP, "kind": None, "name": None, "predefined_type": None, "long_name": None},

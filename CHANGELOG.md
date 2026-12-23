@@ -7,6 +7,16 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
+## Unreleased
+
+- ifc-model-ops 1.99.0, catalogue 1.85.0. `edit_port` takes `along`, which carries the flow on through a whole run,
+  stairs take `nosing`, a polygon's sides may be arcs, `set_document` takes `revision`, `created` and `revised`, and a
+  move with `follow` gives the last pipe before equipment an offset instead of being refused. Steps in large models are
+  faster.
+- **Behaviour:** `compute_quantities` gives the right volume of a body along an alignment; earlier versions could write
+  a wrong one, so quantities computed on such bodies should be computed again.
+- The server takes no person's name in `assign_actor` (`person`).
+
 ## 0.7.14 — 2026-12-23
 
 - ifc-model-ops 1.95.0, catalogue 1.83.0. `insert_in_segment` puts a valve, a damper or a pump in a pipe, duct or
