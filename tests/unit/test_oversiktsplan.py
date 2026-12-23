@@ -248,3 +248,15 @@ def test_each_check_judges_its_own_kind_of_plan() -> None:
     assert judge(options, {**done, "state": "failed", "error": said})[:2] == ("failed", said)
     stopped = {**comprehensive, "findings": [oversiktsplan_rules.finding("OP-JSON-042", "feature 1")]}
     assert judge(options, {**done, "natspec": stopped})[:2] == ("failed", "stop: OP-JSON-042 (feature 1)")
+
+
+def test_the_store_takes_every_check_the_server_offers() -> None:
+    """The column's constraint lists the checks: one that a migration forgot answers 500 when a project asks for it."""
+    from opencde.documents.requirements import FILE_TYPES
+    from opencde.postgres import database
+
+    migrations = sorted((Path(database.__file__).parent / "migrations").glob("*.sql"))
+    lists = [re.findall(r"ADD CONSTRAINT information_requirements_check_kind_check CHECK \((.*?)\);", text, re.DOTALL)
+             for text in (m.read_text(encoding="utf-8") for m in migrations)]  # fmt: skip
+    last = [found for each in lists for found in each][-1]
+    assert set(re.findall(r"'([a-z_]+)'", last)) == set(FILE_TYPES) | {check.kind for check in requirements.CHECKS}

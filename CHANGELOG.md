@@ -14,7 +14,8 @@ are in the commit history.
   plan, decisions and contents are now the layers `oversiktsplan`, `beslut` and `innehall` of the geodata module, the
   contents with their geometries. A plan uploaded earlier gets them when a new version of it is uploaded.
 - The geodata module has the requirement check `oversiktsplan_natspec` (`version` 1.0): a comprehensive plan breaks none
-  of the national specification's requirements that stop a delivery; the others are warnings in its words.
+  of the national specification's requirements that stop a delivery; the others are warnings in its words. Migration
+  0037 lets a requirement name it: take a backup first, which is the way back to an earlier release.
 
 ## 0.7.10 — 2026-12-23
 
