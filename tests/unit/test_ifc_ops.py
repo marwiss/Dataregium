@@ -37,6 +37,7 @@ import ifcopenshell.api.spatial
 import ifcopenshell.api.unit
 import ifcopenshell.util.element
 import ifcopenshell.util.placement
+import ifcopenshell.util.system
 import ifcopenshell.util.unit
 
 from opencde import __version__
@@ -132,7 +133,7 @@ def test_a_wall_carries_its_centre_line_as_its_axis_after_its_body(
 ) -> None:
     """The topology reads a wall's centre line without the geometry kernel: create_wall writes it as the Axis, a
     polyline from (0, 0) to (length, 0) in the wall's own placement and the file's unit, in a sub-context
-    Model/Axis/GRAPH_VIEW that the file's walls share."""
+    Plan/Axis/GRAPH_VIEW that the file's new walls share (ifc-model-ops 1.82.0; Model/Axis before)."""
     model = new_model(schema, prefix)
     answer = run(model, [STOREYS, WALL, {**WALL, "start": [10, 0], "end": [10, 6]}], proposer="anna")
     assert answer["failed"] is None, answer
@@ -148,9 +149,9 @@ def test_a_wall_carries_its_centre_line_as_its_axis_after_its_body(
     assert [list(p.Coordinates) for p in line.Points] == [[0, 0], pytest.approx([10 * per_metre, 0])]
     (context,) = [c for c in model.by_type("IfcGeometricRepresentationSubContext") if c.ContextIdentifier == "Axis"]
     assert (context.ContextType, context.TargetView, context.ParentContext.ContextType) == (
-        "Model",
+        "Plan",
         "GRAPH_VIEW",
-        "Model",
+        "Plan",
     )
     assert axis.ContextOfItems == context == second.Representation.Representations[1].ContextOfItems, "one shared"
     (other,) = second.Representation.Representations[1].Items
@@ -161,9 +162,9 @@ def test_a_wall_carries_its_centre_line_as_its_axis_after_its_body(
 
 def test_a_file_with_an_axis_context_keeps_it_for_its_new_walls() -> None:
     model = new_model()
-    (parent,) = model.by_type("IfcGeometricRepresentationContext")
+    parent = ifcopenshell.api.context.add_context(model, context_type="Plan")
     own = ifcopenshell.api.context.add_context(
-        model, context_type="Model", context_identifier="Axis", target_view="GRAPH_VIEW", parent=parent
+        model, context_type="Plan", context_identifier="Axis", target_view="GRAPH_VIEW", parent=parent
     )
     answer = run(model, [STOREYS, WALL], proposer="anna")
     wall = model.by_guid(answer["created"]["new-1"])
@@ -404,7 +405,8 @@ def test_the_core_s_georeference_of_catalogue_1_46_0_applies_on_the_server() -> 
     assert ops_problem(given) is None, "the server takes it as a client sends it"
     answer = run(model, given, proposer="anna")
     assert answer["failed"] is None, answer
-    (conversion,) = model.by_type("IfcMapConversion")
+    conversion, plan = model.by_type("IfcMapConversion")  # one for the model's context and one for the plan's
+    assert plan.Eastings == conversion.Eastings and plan.TargetCRS == conversion.TargetCRS
     assert (conversion.Eastings, conversion.Northings, conversion.OrthogonalHeight) == (674000, 6580000, 12)
     assert conversion.TargetCRS.Name == "EPSG:3006"
     assert run(model, bare, proposer="anna")["failed"] is None, "a model with a conversion takes no fields"
@@ -727,7 +729,8 @@ def test_lengths_are_metres_in_a_file_of_millimetres() -> None:
     level_2 = next(storey for storey in model.by_type("IfcBuildingStorey") if storey.Name == "Level 2")
     assert level_2.Elevation == pytest.approx(3_500)
     assert model.by_type("IfcSite")[0].RefElevation == pytest.approx(20_000)
-    (conversion,) = model.by_type("IfcMapConversion")
+    conversion, plan = model.by_type("IfcMapConversion")  # one for the model's context and one for the plan's
+    assert plan.Eastings == conversion.Eastings and plan.TargetCRS == conversion.TargetCRS
     assert (conversion.Eastings, conversion.OrthogonalHeight, conversion.Scale) == pytest.approx(
         (600_000, 20, 0.001)
     ), "in the map's metres, with the file's unit as the Scale (bSI rule GRF005)"
@@ -1642,6 +1645,41 @@ def test_a_pipe_is_cut_and_its_ports_are_reached() -> None:
     answer = run(model, [{**cut, "id": made(model, first, "new-1").GlobalId}], proposer="anna")
     assert answer["failed"] is None and len(ports) == 2
     assert ports <= {*answer["objects"], *answer["reached"]}
+
+
+def test_what_is_connected_to_a_moved_pipe_is_told() -> None:
+    """Catalogue 1.72.0: with follow the next segment gets longer, and it and its ports are changed too."""
+    model = new_model()
+
+    def pipe(*path: list[float]) -> dict[str, Any]:
+        return {"tool": "create_element", "storey": "Level 1", "ifc_class": "IfcPipeSegment",
+                "ports": {"flow": "along"}, "shape": {"profile": "circle", "radius": 0.05, "path": list(path)}}  # fmt: skip
+
+    first = run(model, [STOREYS, pipe([0, 0, 1], [5, 0, 1]), pipe([5, 0, 1], [5, 4, 1])], proposer="anna")
+    moved, next_ = (made(model, first, ref) for ref in ("new-1", "new-2"))
+    ports = {ref: sorted(own.id() for own in ifcopenshell.util.system.get_ports(one)) for ref, one in
+             (("a", moved), ("b", next_))}  # fmt: skip
+    join = {"tool": "connect_ports", "port": ports["a"][1], "other": ports["b"][0]}
+    assert run(model, [join], proposer="anna")["failed"] is None
+    move = {"tool": "transform_elements", "ids": [moved.GlobalId], "dx": 0, "dy": -1, "dz": 0, "follow": True}
+    assert ops_problem([move]) is None
+    answer = run(model, [move], proposer="anna")
+    assert answer["failed"] is None, answer
+    told = {*answer["objects"], *answer["reached"]}
+    assert next_.GlobalId in told and {port.GlobalId for port in model.by_type("IfcDistributionPort")} - told == set()
+
+
+def test_what_goes_with_a_deleted_element_is_told() -> None:
+    model = new_model()
+    opening = {"tool": "create_opening", "wall_id": "new-1", "offset": 1, "width": 1, "height": 1, "sill": 1,
+               "fill": None, "type": None, "name": None}  # fmt: skip
+    first = run(model, [STOREYS, WALL, opening], proposer="anna")
+    assert first["failed"] is None, first
+    hole = model.by_type("IfcOpeningElement")[0].GlobalId
+    drop = {"tool": "delete_elements", "ids": [made(model, first, "new-1").GlobalId], "confirm": True}
+    answer = run(model, [drop], proposer="anna")
+    assert answer["failed"] is None and not model.by_type("IfcOpeningElement")
+    assert hole in {*answer["reached"], *answer["removed"]}
 
 
 def test_an_element_is_copied_out_of_a_library_with_its_type() -> None:

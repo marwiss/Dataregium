@@ -56,6 +56,7 @@ _LEADS_TO = {
     "remove_objective": "the objects it holds for are then without it",
     "edit_alignment": "what is placed or swept along it follows",
     "set_revisions": "the list replaces the revisions the document had",
+    "move_task": "the tasks nested in it go with it, and no day changes",
     "split_slab": "the larger part keeps the slab, and the openings and coverings in the other go to the new one",
     "split_space": "the largest room keeps the space, and each other room becomes a new one",
     "join_spaces": "only the largest of the spaces stays, and the others are deleted with their properties",
@@ -152,7 +153,10 @@ def _outcome(tool: str, op: dict[str, Any]) -> str | None:
             else "the numbers stay, so everything measured in a changed unit gets another size"
         )
     if tool in ("transform_elements", "edit_element") and op.get("follow"):
-        return "the walls joined to one that is moved are drawn out, cut or moved with it, so that corners stay closed"
+        return (
+            "the walls joined to one that is moved are drawn out, cut or moved with it, so that corners stay closed, "
+            "and the fittings and segments connected to a moved pipe, duct or cable are moved, lengthened or shortened"
+        )
     if tool == "update_drawing":
         replaced = {"axes": "the axes given replace the grid lines", "annotations": "the signs given replace the signs"}
         said = [f"{words} the drawing had" for key, words in replaced.items() if op.get(key) is not None]

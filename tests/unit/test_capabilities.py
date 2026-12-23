@@ -176,6 +176,7 @@ def test_capabilities_document_has_the_agreed_shape_and_no_secrets(client: TestC
         "create_task",
         "set_task_time",
         "link_tasks",
+        "move_task",
         "create_cost_schedule",
         "create_cost_item",
         "assign_cost",

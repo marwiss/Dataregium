@@ -179,6 +179,7 @@ def test_what_follows_a_moved_wall_a_boundary_and_a_drawings_signs_is_said() -> 
     """Catalogues 1.67.0 and 1.68.0."""
     move = {"tool": "transform_elements", "ids": [GUID], "dx": 1, "dy": 0, "dz": 0}
     assert "corners stay closed" in step_lines.operation({**move, "follow": True})
+    assert "connected to a moved pipe" in step_lines.operation({**move, "follow": True})
     assert "corners" not in step_lines.operation(move) + step_lines.operation({**move, "follow": False})
     assert "corners stay closed" in step_lines.operation(
         {"tool": "edit_element", "id": GUID, "end": [8, 0], "follow": True}

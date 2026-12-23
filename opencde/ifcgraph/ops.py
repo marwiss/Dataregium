@@ -173,7 +173,7 @@ def _reached(model: Any, ops: list[dict[str, Any]], named: set[str]) -> set[str]
     units = set().union(*(_given(op) for op in ops if op.get("tool") == "set_units"))
     reached: set[str] = set()
     if units & _MEASURING:
-        reached |= {str(one.GlobalId) for kind in ("IfcObject", "IfcTypeObject") for one in model.by_type(kind)}
+        reached |= _objects(model)
     elif "currency" in units:
         reached |= {str(one.GlobalId) for one in model.by_type("IfcCostItem")}
     if "rebase_coordinates" in tools:
@@ -188,6 +188,8 @@ def _reached(model: Any, ops: list[dict[str, Any]], named: set[str]) -> set[str]
         for relation in model.by_type("IfcRelConnectsStructuralActivity"):
             if relation.RelatedStructuralActivity.GlobalId in named:
                 reached.add(str(relation.RelatingElement.GlobalId))
+            elif relation.RelatingElement.GlobalId in named:  # a load has the shape of the member it lies on
+                reached.add(str(relation.RelatedStructuralActivity.GlobalId))
     if "edit_grid" in tools:  # an axis that is renamed takes the name of its lines on the drawings with it
         for relation in model.by_type("IfcRelAssignsToProduct"):
             if relation.RelatingProduct.is_a("IfcGrid") and relation.RelatingProduct.GlobalId in named:
@@ -291,6 +293,10 @@ def _along(model: Any, named: set[str]) -> set[str]:
         for relation in getattr(whole, "IsNestedBy", None) or ():
             lines += relation.RelatedObjects
     return reached
+
+
+def _objects(model: Any) -> set[str]:
+    return {str(one.GlobalId) for kind in ("IfcObject", "IfcTypeObject") for one in model.by_type(kind)}
 
 
 def _ports(model: Any, named: set[str]) -> set[str]:
@@ -412,6 +418,7 @@ def run(
     failed: dict[str, Any] | None = None
     # An object keeps its STEP id when it is given another GlobalId, so what had which is told by it afterwards.
     before = {root.id(): root.GlobalId for root in _roots(model)} if _renames(ops) else {}
+    stood = _objects(model)
     layered = _on_layers(model, ops) | _measured(model, ops)
     assigned = _assigned(model) if _ASSIGNING & {op.get("tool") for op in ops} else {}
     try:
@@ -438,6 +445,7 @@ def run(
         after = _assigned(model)
         moved = {step_id for step_id in {*assigned, *after} if assigned.get(step_id) != after.get(step_id)}
         reassigned = {str(root.GlobalId) for root in _roots(model) if root.id() in moved}
+    gone = stood - _objects(model)  # with an element its openings go, and with an alignment its segments, unnamed
     return {
         "count": len(ops),
         "applied": len(ops) if failed is None else int(failed["op"] or 0),
@@ -448,7 +456,7 @@ def run(
         },
         "objects": sorted({guid for guid in named if guid not in removed or guid in now.values()}),
         "reached": sorted(
-            (_reached(model, ops, named) | reassigned | layered | _measured(model, ops)) - named - removed
+            (_reached(model, ops, named) | reassigned | layered | gone | _measured(model, ops)) - named - removed
         ),
         "removed": sorted(removed),
         "renamed": renamed,

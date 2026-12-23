@@ -11,6 +11,17 @@ are in the commit history.
 
 - The clash check no longer reports a covering against what it covers, such as a pipe against its insulation, nor a
   whole against its part.
+- ifc-model-ops 1.82.0, catalogue 1.72.0, with `move_task`, which moves a task with what is nested in it to another
+  place in its plan. `transform_elements` with `follow` also takes along the fittings and segments connected to a moved
+  pipe, duct or cable. `create_roof` makes hip and mansard roofs over any outline, and gable and gambrel roofs over one
+  with inner corners at right angles. `create_property_line` and `edit_property_line` take `further_outlines`, and the
+  latter `boundary` and `distances`; `set_service_life` takes `source`, where the years come from; and `line` goes with
+  a beam's `path`. What is nested in a roof, a ceiling or a cladding follows the face it sits on,
+  `create_wall_framing` frames leaning and curved walls, and assemblies are mirrored part by part.
+  A new wall's axis lies in the context Plan/Axis, so a georeferenced model may have a map conversion for each of its
+  two contexts.
+- The team that answers for an opening, an alignment's segment or a load is asked also when the change set only names
+  the wall, the alignment or the member it belongs to.
 
 ## 0.7.11 — 2026-12-23
 
