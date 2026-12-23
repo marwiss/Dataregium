@@ -198,7 +198,7 @@ def _reached(model: Any, ops: list[dict[str, Any]], named: set[str]) -> set[str]
 
 
 #: The operations that say what a type is of, which then holds for every object of it.
-_ON_TYPES = frozenset({"assign", "set_constituents", "set_shape_aspect", "set_surface_texture"})
+_ON_TYPES = frozenset({"assign", "set_constituents", "set_shape_aspect", "set_surface_texture", "set_face_style"})
 _MOVES = frozenset({"transform_elements", "rotate_elements", "mirror_elements", "align_walls"})
 #: The fields of edit_element that move an element, and with it what stands in its openings.
 _MOVING = frozenset({"start", "end", "through", "straight", "base"})
@@ -222,18 +222,38 @@ def _sharing(model: Any, named: set[str]) -> set[str]:
     for product in model.by_type("IfcProduct"):
         if product.GlobalId not in named or product.Representation is None:
             continue
-        waiting = [part for part in model.traverse(product.Representation) if part.is_a("IfcSolidModel")]
-        seen = {part.id() for part in waiting}
-        while waiting:
-            for user in model.get_inverse(waiting.pop()):
-                if user.id() in seen:
-                    continue
-                seen.add(user.id())
-                if user.is_a("IfcProduct") or user.is_a("IfcTypeProduct"):
-                    reached.add(str(user.GlobalId))
-                elif any(user.is_a(kind) for kind in _HOLDS_SHAPES):
-                    waiting.append(user)
+        solids = [part for part in model.traverse(product.Representation) if part.is_a("IfcSolidModel")]
+        reached |= _shown_by(model, solids)
     return reached
+
+
+def _shown_by(model: Any, parts: list[Any]) -> set[str]:
+    """The products and types whose shapes hold any of the parts of shapes."""
+    reached: set[str] = set()
+    waiting = list(parts)
+    seen = {part.id() for part in waiting}
+    while waiting:
+        for user in model.get_inverse(waiting.pop()):
+            if user.id() in seen:
+                continue
+            seen.add(user.id())
+            if user.is_a("IfcProduct") or user.is_a("IfcTypeProduct"):
+                reached.add(str(user.GlobalId))
+            elif any(user.is_a(kind) for kind in _HOLDS_SHAPES):
+                waiting.append(user)
+    return reached
+
+
+def _on_layers(model: Any, ops: list[dict[str, Any]]) -> set[str]:
+    """What lies on the presentation layers that the operations rename, merge or remove, which name no element."""
+    names = {str(op.get("layer")).strip().casefold() for op in ops if op.get("tool") in ("edit_layer", "remove_layer")}
+    if not names:
+        return set()
+    layers = model.by_type("IfcPresentationLayerAssignment")
+    return _shown_by(
+        model,
+        [part for one in layers if str(one.Name).strip().casefold() in names for part in one.AssignedItems or ()],
+    )
 
 
 #: What stands between a solid and the product or type it is the shape of.
@@ -291,6 +311,7 @@ def run(
     failed: dict[str, Any] | None = None
     # An object keeps its STEP id when it is given another GlobalId, so what had which is told by it afterwards.
     before = {root.id(): root.GlobalId for root in _roots(model)} if _renames(ops) else {}
+    layered = _on_layers(model, ops)
     assigned = _assigned(model) if _ASSIGNING & {op.get("tool") for op in ops} else {}
     try:
         changeset.apply(ops)
@@ -325,7 +346,7 @@ def run(
             if record.get("ref") and record.get("guid")
         },
         "objects": sorted({guid for guid in named if guid not in removed or guid in now.values()}),
-        "reached": sorted((_reached(model, ops, named) | reassigned) - named),
+        "reached": sorted((_reached(model, ops, named) | reassigned | layered) - named - removed),
         "removed": sorted(removed),
         "renamed": renamed,
         "notes": [str(note)[:MAX_MESSAGE] for note in changeset.notes[:MAX_NOTES]],

@@ -964,7 +964,7 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
         *sorted(write_tools.FROM_CATALOGUE, key=[op["name"] for op in write_tools.CATALOGUE["operations"]].index),
         "manage_changeset",
     ], "the copy's tools, then those the catalogue alone builds (F280 a), in its order"
-    assert len(write_tools.FROM_CATALOGUE) == 92, "with the eight of catalogue 1.51.0"
+    assert len(write_tools.FROM_CATALOGUE) == 96, "with the four of catalogue 1.52.0"
     assert write_tools.CREATES[:3] == ("create_wall", "create_slab", "create_roof") and "array_elements" in (
         write_tools.CREATES
     )
@@ -1804,3 +1804,15 @@ def test_a_flight_is_a_part_of_a_stair_of_the_same_kind() -> None:
     assert "error" in write_tools.call(cs, "create_element", {**stair, "predefined_type": None}), (
         "nothing says its form"
     )
+
+
+def test_a_stair_is_a_spiral_or_winds_through_its_turn() -> None:
+    """Catalogue 1.52.0: the measures as the catalogue takes them, and the step's line says what the stair is."""
+    stair = {"risers": 16, "riser_height": 0.175, "tread_length": 0.27, "width": 1, "thickness": 0.2, "landing": None}
+    for more, said in (({"spiral": {"inner_radius": 0.1}}, "spiral stair with 16 risers"), ({"turn": "left", "first": 6, "winders": 3},
+                                                                         "after 6 risers with 3 winding steps")):  # fmt: skip
+        cs: dict[str, Any] = {"ops": [], "refs": 0}
+        given = {"ifc_class": "IfcStair", "at": [0, 0], "stair": {**stair, **more}}
+        answer = write_tools.call(cs, "create_element", given)
+        assert said in answer["description"], answer
+        assert ops_problem(write_tools.to_wheel(cs["ops"])) is None

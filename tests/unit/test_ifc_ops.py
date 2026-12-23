@@ -1546,3 +1546,33 @@ def test_what_moves_with_a_wall_and_what_a_type_holds_for_is_reached() -> None:
         assert answer["failed"] is None and hung in {*answer["objects"], *answer["reached"]}, (op, answer)
     higher = run(model, [{"tool": "edit_element", "id": wall, "height": 3.2}], proposer="anna")
     assert hung not in {*higher["objects"], *higher["reached"]}, "the door stays as it was"
+
+
+def test_what_lies_on_a_layer_is_reached_when_the_layer_changes() -> None:
+    """Catalogue 1.52.0: a layer is renamed, merged or removed by its name alone, and the core names no element."""
+    model = new_model()
+    first = run(model, [STOREYS, WALL, {**WALL, "start": [0, 5], "end": [10, 5]}], proposer="anna")
+    on, off = (made(model, first, ref).GlobalId for ref in ("new-1", "new-2"))
+    assert run(model, [{"tool": "assign_layer", "ids": [on], "name": "A-WALL"}], proposer="anna")["failed"] is None
+    for op in ({"tool": "edit_layer", "layer": "A-WALL", "name": "W"}, {"tool": "remove_layer", "layer": "W"}):
+        assert ops_problem([op]) is None
+        answer = run(model, [op], proposer="anna")
+        assert answer["failed"] is None and on in answer["reached"] and off not in answer["reached"], answer
+
+
+def test_a_spiral_stair_and_one_with_winding_steps_are_made() -> None:
+    model = new_model()
+    stair = {"risers": 16, "riser_height": 0.175, "tread_length": 0.27, "width": 1, "thickness": 0.2, "landing": None}
+    base = {"tool": "create_element", "storey": "Level 1", "ifc_class": "IfcStair", "predefined_type": None,
+            "object_type": None, "name": None, "z": 0, "rotation": 0, "shape": None, "part_of": None,
+            "host": None}  # fmt: skip
+    ops = [
+        STOREYS,
+        {**base, "at": [0, 0], "stair": {**stair, "tread_length": None, "spiral": {"inner_radius": 0.1, "angle": 360}}},
+        {**base, "at": [9, 0], "stair": {**stair, "turn": "left", "first": 6, "winders": 3}},
+    ]
+    assert ops_problem(ops) is None
+    answer = run(model, ops, proposer="anna")
+    assert answer["failed"] is None, answer
+    kinds = {stair.PredefinedType for stair in model.by_type("IfcStair")}
+    assert kinds == {"SPIRAL_STAIR", "QUARTER_WINDING_STAIR"}

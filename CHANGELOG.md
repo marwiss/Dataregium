@@ -25,6 +25,9 @@ are in the commit history.
   whose objects get another material through their type.
 - `POST …/information-models/{model_id}/element-status/batch` records the statuses of up to 500 elements in one call
   and answers for each: `recorded`, `present` or `refused`; announced as `element_status_batch`.
+- ifc-model-ops 1.61.0, catalogue 1.52.0, with four operations more than 1.60.0: `assign_layer`, `edit_layer`,
+  `remove_layer` and `set_face_style`. Stairs may be spirals or wind through their turn, and profiles take their outer
+  round corners. The teams of the elements on a layer that is renamed, merged or removed are asked for their approval.
 - ifc-model-ops 1.60.0, catalogue 1.51.0, with eight operations more than 1.59.0: `move_opening`, `flip_fill`,
   `update_coverings`, `set_constituents`, `set_shape_aspect`, `set_surface_texture`, `create_plan_symbols` and
   `edit_array`. `create_element` also makes a single flight of a stair or a ramp and one of boards, and nests an

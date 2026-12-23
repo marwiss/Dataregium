@@ -1317,6 +1317,8 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
             "wall": None,
             "flange": None,
             "fillet": None,
+            "outer_fillet": None,
+            "edge_radius": None,
             "section": None,
             "depth": 3,
             "along": "z",
@@ -1510,19 +1512,24 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
 }
 STAIR = {"risers": 16, "riser_height": 0.175, "tread_length": 0.27, "width": 1, "thickness": 0.2, "landing": None,
          "turn": None, "first": None, "angle": None, "rise": None, "max_riser": None, "end": None,
-         "tread_thickness": None, "riser_thickness": None, "stringers": None}  # fmt: skip
+         "tread_thickness": None, "riser_thickness": None, "stringers": None, "spiral": None,
+         "winders": None}  # fmt: skip
 TURNING = {**STAIR, "turn": "left", "first": 8, "angle": 180}
+WINDING = {**TURNING, "first": 6, "angle": None, "winders": 3}
+SPIRAL = {**STAIR, "tread_length": None, "width": None,
+          "spiral": {"inner_radius": 0.1, "outer_radius": 1.1, "angle": 360, "column": 0.1}}  # fmt: skip
 #: A stair from its rise to an end on the plan (catalogue 1.34.0).
 RISING = {**STAIR, "risers": None, "riser_height": None, "tread_length": None, "max_riser": 0.18, "end": [2, 6]}
 BOARDS = {**STAIR, "landing": None, "turn": None, "first": None, "angle": None, "tread_thickness": 0.04,
           "riser_thickness": 0.02, "stringers": {"thickness": 0.05, "depth": 0.3, "sides": "both"}}  # fmt: skip
 RAILING = {"path": OUTLINE, "height": 1.1, "rail": 0.05, "spacing": 1.2, "panel": 0.04, "sides": None, "inset": None}
 PROFILE = {"profile": "rectangle_hollow", "x": 0.1, "y": 0.1, "radius": None, "wall": 0.005, "flange": None,
-           "fillet": None, "section": "VKR 100x100x5"}  # fmt: skip
+           "fillet": None, "outer_fillet": 0.0075, "edge_radius": None, "section": "VKR 100x100x5"}  # fmt: skip
 POLYGON = {"profile": "polygon", "x": None, "y": None, "radius": None, "outline": OUTLINE, "wall": None,
-           "flange": None, "fillet": None, "section": None, "depth": 3, "along": "z", "path": None}  # fmt: skip
+           "flange": None, "fillet": None, "outer_fillet": None, "edge_radius": None, "section": None, "depth": 3,
+           "along": "z", "path": None}  # fmt: skip
 SECTION = {**POLYGON, "profile": "i", "x": 0.15, "y": 0.3, "outline": None, "wall": 0.0071, "flange": 0.0107,
-           "fillet": 0.015, "section": "IPE 300", "along": "x"}  # fmt: skip
+           "fillet": 0.015, "edge_radius": 0.002, "section": "IPE 300", "along": "x"}  # fmt: skip
 RAMP = {"length": 6, "rise": 0.5, "width": 1.2, "thickness": 0.2, "landing": 1.5}
 #: Other calls the stand-ins answer, for the arguments that a tool's call above leaves null: a stair, a turning one, a
 #: polygon, a section, a ramp, a railing along an edge, a column type's profile, a gambrel roof and an outline.
@@ -1592,6 +1599,22 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
         ON_A_DRAFT["create_element"]
         | {"ifc_class": "IfcStair", "predefined_type": None, "shape": None, "stair": TURNING},
         ON_A_DRAFT["create_element"]
+        | {"ifc_class": "IfcStair", "predefined_type": None, "shape": None, "stair": WINDING},
+        ON_A_DRAFT["create_element"]
+        | {"ifc_class": "IfcStair", "predefined_type": None, "shape": None, "stair": SPIRAL},
+        ON_A_DRAFT["create_element"]
+        | {
+            "shape": {
+                **POLYGON,
+                "profile": "rectangle_hollow",
+                "x": 0.1,
+                "y": 0.1,
+                "outline": None,
+                "wall": 0.005,
+                "outer_fillet": 0.0075,
+            }
+        },
+        ON_A_DRAFT["create_element"]
         | {"ifc_class": "IfcRailing", "predefined_type": "GUARDRAIL", "shape": None, "railing": RAILING},
         ON_A_DRAFT["create_element"] | {"shape": POLYGON},
         ON_A_DRAFT["create_element"]
@@ -1652,6 +1675,9 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
             "stair": dict.fromkeys(EDITED_STAIR)
             | {"tread_thickness": 0.04, "stringers": {"thickness": 0.05, "depth": 0.3, "sides": "both"}}
         },
+        UNMEASURED | {"stair": dict.fromkeys(EDITED_STAIR) | {"winders": 3}},
+        UNMEASURED | {"stair": dict.fromkeys(EDITED_STAIR) | {"spiral": SPIRAL["spiral"]}},
+        UNMEASURED | {"shape": dict.fromkeys(EDITED_SHAPE) | {"outer_fillet": 0.01, "edge_radius": 0.002}},
         UNMEASURED | {"straight": True},
         UNMEASURED | {"falls": {"drains": [[2, 2]], "fall": 0.02, "depth": None, "underside": "level"}},
         UNMEASURED | {"level": True},

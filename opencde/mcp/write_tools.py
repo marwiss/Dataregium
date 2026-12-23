@@ -856,10 +856,10 @@ def _with_catalogue(tools: tuple[dict[str, Any], ...]) -> tuple[dict[str, Any], 
 
 
 #: The fields the catalogue added to the copy's tools since the copy was made (catalogue 1.17.0, ifc-model-ops
-#: 1.21.0) up to ifc-model-ops 1.60.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
+#: 1.21.0) up to ifc-model-ops 1.61.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
 SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
     "create_storeys_and_grid": ("building",),
-    "define_type": ("transom_width", "transom_depth"),
+    "define_type": ("transom_width", "transom_depth", "profile.outer_fillet", "profile.edge_radius"),
     "create_wall": ("base", "slant", "through"),
     "create_slab": ("slope", "part_of", "falls", "top"),
     "create_roof": ("direction", "pitches"),
@@ -873,7 +873,11 @@ SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
         "stair.tread_thickness",
         "stair.riser_thickness",
         "stair.stringers",
+        "stair.spiral",
+        "stair.winders",
         "shape.path",
+        "shape.outer_fillet",
+        "shape.edge_radius",
         "nested_in",
     ),
     "create_spaces": ("rooms.external", "rooms.outline"),
@@ -3711,14 +3715,17 @@ def _describe_element(op: dict[str, Any]) -> str:
             rise=_fmt(ramp["rise"]),
             width=_fmt(ramp["width"]),
             slope=_fmt(round(ramp["length"] / ramp["rise"] * 10) / 10),
-            rotation=_fmt(op["rotation"]),
+            rotation=_fmt(op.get("rotation") or 0),
         ) + (_t("ai.change.stair.landing", landing=_fmt(ramp["landing"])) if ramp.get("landing") else "")
     elif stair and stair.get("risers") is None:  # a stair from its rise or to its end (catalogue 1.34.0)
         end = stair.get("end")
         body = "stair" + (f" to ({_fmt(end[0])}, {_fmt(end[1])})" if isinstance(end, list) and len(end) == 2 else "")
         body += f", {_fmt(stair['width'])} m wide" if stair.get("width") is not None else ""
+    elif stair and stair.get("spiral"):  # catalogue 1.52.0
+        said = {key: value for key, value in stair["spiral"].items() if value is not None}
+        body = f"spiral stair with {_fmt(stair['risers'])} risers, {_words(said)}"
     elif stair:
-        turn = stair.get("turn")
+        turn, winders = stair.get("turn"), stair.get("winders")
         body = (
             _t(
                 "ai.change.stair.quarter" if turn else "ai.change.stair",
@@ -3726,13 +3733,13 @@ def _describe_element(op: dict[str, Any]) -> str:
                 riser=_fmt(stair["riser_height"]),
                 tread=_fmt(stair["tread_length"]),
                 width=_fmt(stair["width"]),
-                rotation=_fmt(op["rotation"]),
+                rotation=_fmt(op.get("rotation") or 0),
             )
             + (
                 _t(
                     ("ai.change.stair.back." if stair.get("angle") == 180 else "ai.change.stair.turn.") + turn,
                     first=_fmt(stair["first"]),
-                )
+                ).replace("over a landing", f"with {_fmt(winders)} winding steps" if winders else "over a landing")
                 if turn
                 else ""
             )
@@ -3742,8 +3749,8 @@ def _describe_element(op: dict[str, Any]) -> str:
         body = "the shape of its type" if op.get("type") is not None else "a place without a shape"
     else:
         body = (_t("ai.change.shape.type") if s["profile"] == "type" else _profile_text(s)) + (
-            _t("ai.change.shape.along", depth=depth, rotation=_fmt(op["rotation"]))
-            if s["along"] == "x"
+            _t("ai.change.shape.along", depth=depth, rotation=_fmt(op.get("rotation") or 0))
+            if s.get("along") == "x"
             else _t("ai.change.shape.up", depth=depth)
         )
     whole = _t("ai.change.storey.whole") if op.get("part_of") else _t("ai.change.storey.lowest")

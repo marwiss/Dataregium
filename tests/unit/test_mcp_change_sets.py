@@ -243,7 +243,8 @@ def test_a_type_an_element_and_an_edit_go_through_the_apps_schemas(client: TestC
         "load-bearing"
     )
     shape = {"profile": "rectangle", "x": 0.3, "y": 0.3, "radius": None, "outline": None, "wall": None,
-             "flange": None, "fillet": None, "section": None, "depth": 3, "along": None, "path": None}  # fmt: skip
+             "flange": None, "fillet": None, "outer_fillet": None, "edge_radius": None, "section": None, "depth": 3,
+             "along": None, "path": None}  # fmt: skip
     column = {"storey": None, "ifc_class": "IfcColumn", "predefined_type": None, "object_type": None, "type": None,
               "name": "P1", "at": [2, 0], "z": None, "rotation": None, "shape": shape, "stair": None, "curtain": None,
               "ramp": None, "railing": None, "part_of": None, "host": None, "nested_in": None}  # fmt: skip
@@ -264,7 +265,8 @@ def test_a_type_an_element_and_an_edit_go_through_the_apps_schemas(client: TestC
     stored = write_tools.to_wheel(json.loads(graph.drafts[handle]["steps"]))
     assert [op["tool"] for op in stored] == ["define_type", "create_wall", "create_element", "edit_element"]
     assert stored[1]["type"] == "new-1" and stored[1]["load_bearing"] is True and "status" not in stored[1]
-    square = {key: value for key, value in shape.items() if key not in ("wall", "flange", "fillet", "section", "path")}
+    unsaid = ("wall", "flange", "fillet", "outer_fillet", "edge_radius", "section", "path")
+    square = {key: value for key, value in shape.items() if key not in unsaid}
     assert stored[2]["shape"] == {**square, "along": "z"} and stored[3] == {
         "tool": "edit_element",
         "id": "new-2",

@@ -46,6 +46,7 @@ _LEADS_TO = {
     "adopt_guids": f"the objects get other GlobalIds; {_OLD_GUIDS}",
     "merge_storeys": "the storeys named are deleted",
     "merge_stacked": "of the objects named only the lowest of each stack stays",
+    "remove_layer": "the elements on it are then on no layer",
     "remove_representation": "the shapes are deleted",
     "rebuild_as_extrusion": "a shape that a type owns changes for every object of the type",
     "rebase_coordinates": "every object moves to the new origin",
@@ -57,6 +58,7 @@ _TAKES_OUT = {
     "move_spatial": ("parent", "null: put directly under the project"),
     "clip_elements": ("by", "null: their clipping is taken off"),
     "set_true_north": ("angle", "null: true north is taken off"),
+    "assign_layer": ("name", "no name: taken off every layer"),
 }
 #: Fields that say nothing of their own: a removal is only taken with confirm, and the refs are the server's.
 _SILENT = frozenset({"tool", "ids", "confirm", "ref", "refs"})

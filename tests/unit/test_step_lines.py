@@ -133,3 +133,9 @@ def test_what_a_hidden_item_does_beside_common_is_said() -> None:
     )
     assert "names elements of the model: wall_id 7, wall_id 99" in line
     assert "a value of their own instead of common's: wall_id in 1, width in 1" in line
+
+
+def test_a_layer_taken_away_is_said() -> None:
+    assert "taken off every layer" in step_lines.operation({"tool": "assign_layer", "ids": [1]})
+    assert "taken off" not in step_lines.operation({"tool": "assign_layer", "ids": [1], "name": "A-WALL"})
+    assert "on no layer" in step_lines.operation({"tool": "remove_layer", "layer": "A-WALL"})
