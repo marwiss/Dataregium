@@ -7,12 +7,14 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
-## Unreleased
+## 0.7.7 — 2026-12-23
 
 - **Security:** the error texts that others than the sender read, of a proposal's trial, a building merge, an IDS file
   and a geodata import, write out the characters that cannot be seen or that turn the reading direction. A failed
   geodata import names no path on the server and quotes none of SQLite's words, and an encrypted `.ifczip` is refused
   without its member's name.
+- **Security:** a team whose door or window moves with the wall it stands in is asked for its approval, and so is one
+  whose objects get another material through their type.
 - **Changed:** while someone else holds a container's lock, a revert, the approval of a change proposal and a new
   version as a STEP patch are 423 `locked`, as the other writes to the container are. An upload through the Documents
   API 1.0 is not held by the lock.
@@ -21,8 +23,6 @@ are in the commit history.
 - A browser client on another origin reaches `/model-ops/1.0` as it reaches the rest of the API, and `/mcp` when
   `OPENCDE_CORS_ORIGINS` names its origin; `*` and `null` still do not open `/mcp`. The `GET`s of `/model-ops/1.0`
   answer with an `ETag`.
-- **Security:** a team whose door or window moves with the wall it stands in is asked for its approval, and so is one
-  whose objects get another material through their type.
 - `POST …/information-models/{model_id}/element-status/batch` records the statuses of up to 500 elements in one call
   and answers for each: `recorded`, `present` or `refused`; announced as `element_status_batch`.
 - **Fixed:** the clash check's `intersection` finds elements in the same place, and those that overlap between faces
