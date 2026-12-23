@@ -998,7 +998,7 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
     assert list(write_tools.tool("edit_element")["properties"]) == [
         "id", "name", "start", "end", "thickness", "height", "type", "outline", "offset", "width", "sill", "pitch",
         "overhang", "base", "through", "slant", "straight", "slope", "falls", "level", "top", "depth", "heights",
-        "pitches", "stair", "shape", "railing", "follow"
+        "pitches", "stair", "shape", "railing", "diameter", "follow"
     ]  # fmt: skip
     assert list(write_tools.tool("assign")["properties"]) == ["ids", "storey", "material", "category", "container"]
     assert list(write_tools.tool("set_site")["properties"])[-1] == "vertical_datum"
@@ -1305,6 +1305,9 @@ def test_a_wall_like_another_a_handrail_and_arcs_are_taken_as_the_catalogue_take
     assert document["location"] == "" and "identification" not in document, "off, and left as it is"
     approval = {"ids": [GUID], "name": "B2", "requested_by": "The builder", "given_by": ""}
     assert step("set_approval", approval)["given_by"] == "", "an empty text takes it off"
+    hole = {"wall_id": GUID, "offset": 1, "sill": 2, "diameter": 0.2, "width": None, "fill": None}
+    hole_made = step("create_opening", hole)
+    assert hole_made["diameter"] == 0.2 and hole_made.get("width") is None and hole_made.get("height") is None
     round_ = [[0, 0], [4, 0, 5, 2], [4, 4], [0, 4]]
     assert step("create_slab", {"outline": round_})["outline"] == round_
     assert step("create_roof", {"shape": "flat", "outline": round_})["outline"] == round_

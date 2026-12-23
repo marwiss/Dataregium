@@ -192,3 +192,9 @@ def test_what_follows_a_moved_wall_a_boundary_and_a_drawings_signs_is_said() -> 
     )
     both = step_lines.operation({**drawing, "annotations": [], "axes": []})
     assert "grid lines the drawing had; the signs given" in both and "replace" not in step_lines.operation(drawing)
+
+
+def test_what_a_turned_pipe_takes_along_is_said() -> None:
+    turn = {"tool": "rotate_elements", "ids": [GUID], "angle": 10, "about": [0, 0]}
+    assert "another angle" in step_lines.operation({**turn, "follow": True})
+    assert "another angle" not in step_lines.operation(turn)

@@ -35,7 +35,7 @@ WALL = {"storey": None, "start": [0, 0], "end": [4, 0], "thickness": 0.2, "heigh
         "type": None, "partition": None, "load_bearing": None, "status": None, "base": None,
         "slant": None, "through": None, "like": None}  # fmt: skip
 DOOR = {"wall_id": "new-1", "offset": 1, "width": 0.9, "height": 2.1, "sill": 0, "fill": "door", "name": None,
-        "type": None, "side": None, "depth": None}  # fmt: skip
+        "type": None, "side": None, "depth": None, "diameter": None}  # fmt: skip
 
 
 async def _cloud(settings: Settings, project_id: str) -> None:

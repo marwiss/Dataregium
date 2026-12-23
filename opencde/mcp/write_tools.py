@@ -886,7 +886,7 @@ _DOOR_PARTS = (
     "casing_thickness",
 )
 #: The fields the catalogue added to the copy's tools since the copy was made (catalogue 1.17.0, ifc-model-ops
-#: 1.21.0) up to ifc-model-ops 1.86.1, as dotted paths: a call that gives one is taken as the catalogue takes it.
+#: 1.21.0) up to ifc-model-ops 1.88.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
 SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
     "create_storeys_and_grid": ("building",),
     "define_type": (
@@ -900,7 +900,7 @@ SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
     "create_wall": ("base", "slant", "through", "like"),
     "create_slab": ("slope", "part_of", "falls", "top"),
     "create_roof": ("direction", "pitches"),
-    "create_opening": ("depth",),
+    "create_opening": ("depth", "diameter"),
     "create_element": (
         "railing.inset",
         "railing.sides",
@@ -940,9 +940,11 @@ SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
         "stair",
         "shape",
         "railing",
+        "diameter",
         "follow",
     ),
     "transform_elements": ("follow",),
+    "rotate_elements": ("follow",),
     "set_approval": ("requested_by", "given_by"),
     "set_material": ("description", "rename"),
     "set_group": ("id",),
@@ -2651,10 +2653,13 @@ def build(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[st
 
 def _other_defaults(name: str, given: dict[str, Any]) -> bool:
     """Whether what a call leaves out is something else than the copy's own default: a wall like another takes the
-    other's measures, a handrail along a wall has sizes of its own (catalogue 1.73.0), and an empty text takes a
+    other's measures, a handrail along a wall has sizes of its own (catalogue 1.73.0), a round opening has no width
+    and height (catalogue 1.76.0), and an empty text takes a
     document's field off, where the copy reads it as left out (catalogue 1.74.0)."""
     if name == "set_document":
         return any(given.get(key) == "" for key in ("name", "identification", "location", "description"))
+    if name == "create_opening":
+        return _given(given.get("diameter"))
     return (name == "create_wall" and _given(given.get("like"))) or (
         name == "create_element" and _given_at(given, ["railing", "wall"])
     )
@@ -4015,9 +4020,9 @@ def _describe(op: dict[str, Any]) -> str:
                 fill=_t("ai.change.fill." + (op.get("fill") or "none")),
                 name=op.get("name") or "",
                 wall=_fmt(op["wall_id"]),
-                width="–" if op["width"] is None else _fmt(op["width"]),
-                height="–" if op["height"] is None else _fmt(op["height"]),
-                offset=_fmt(op["offset"]),
+                width="–" if op.get("width") is None else _fmt(op["width"]),
+                height="–" if op.get("height") is None else _fmt(op["height"]),
+                offset=_fmt(op.get("offset") or 0),
             )
             + _typed_text(op)
             + (_t("ai.change.side.right") if op.get("side") == "right" else "")

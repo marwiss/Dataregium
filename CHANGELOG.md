@@ -7,6 +7,12 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
+## Unreleased
+
+- ifc-model-ops 1.88.0, catalogue 1.76.0. `create_opening`, `create_slab_opening` and `edit_element` take `diameter`,
+  a round opening or recess, and `rotate_elements` takes `follow`, which keeps what is connected to a turned pipe, duct
+  or cable connected to it. A bounded value may have a `set_point` alone.
+
 ## 0.7.12 — 2026-12-23
 
 - The clash check no longer reports a covering against what it covers, such as a pipe against its insulation, nor a

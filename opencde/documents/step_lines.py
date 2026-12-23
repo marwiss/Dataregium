@@ -158,6 +158,11 @@ def _outcome(tool: str, op: dict[str, Any]) -> str | None:
             "and what is connected to a moved pipe, duct or cable goes along through the network, as far as the first "
             "segment that can be lengthened or shortened"
         )
+    if tool == "rotate_elements" and op.get("follow"):
+        return (
+            "what is connected to a pipe, duct or cable that turns goes along or is lengthened or shortened, and the "
+            "bends between them get another angle or are put in"
+        )
     if tool == "update_drawing":
         replaced = {"axes": "the axes given replace the grid lines", "annotations": "the signs given replace the signs"}
         said = [f"{words} the drawing had" for key, words in replaced.items() if op.get(key) is not None]
