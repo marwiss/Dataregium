@@ -1632,6 +1632,21 @@ def test_what_follows_an_alignment_is_reached() -> None:
     assert apart not in {*answer["objects"], *answer["reached"]}
 
 
+def test_the_volume_along_an_alignment_is_right_at_map_coordinates() -> None:
+    """IfcOpenShell 0.9.0 leaves two faces in such a solid, which gave thousands of cubic metres (ifc-model-ops 1.99.0)."""
+    model = new_model("IFC4X3_ADD2")
+    line = {"tool": "create_alignment", "name": "T1", "start": [672345.678, 6580123.456], "direction": 0,
+            "start_height": 10, "horizontal": [{"type": "line", "length": 40}],
+            "vertical": [{"type": "gradient", "length": None, "start_gradient": 0}]}  # fmt: skip
+    layer = {"tool": "create_element", "ifc_class": "IfcSlab", "name": "Layer",
+             "shape": {"profile": "polygon", "outline": [[2, 0], [4, 0], [4, -0.5], [2, -0.5]],
+                       "alignment": {"id": "T1"}}}  # fmt: skip
+    answer = run(model, [STOREYS, line, layer, {"tool": "compute_quantities", "ids": None}], proposer="anna")
+    assert answer["failed"] is None, answer
+    sets = ifcopenshell.util.element.get_psets(model.by_type("IfcSlab")[0], qtos_only=True)
+    assert abs(sets["Qto_SlabBaseQuantities"]["NetVolume"] - 40) < 0.01
+
+
 def test_a_pipe_is_cut_and_its_ports_are_reached() -> None:
     model = new_model()
     pipe = {"tool": "create_element", "storey": "Level 1", "ifc_class": "IfcPipeSegment", "ports": {"flow": "along"},

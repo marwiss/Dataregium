@@ -13,8 +13,10 @@ are in the commit history.
   stairs take `nosing`, a polygon's sides may be arcs, `set_document` takes `revision`, `created` and `revised`, and a
   move with `follow` gives the last pipe before equipment an offset instead of being refused. Steps in large models are
   faster.
-- **Behaviour:** `compute_quantities` gives the right volume of a body along an alignment; earlier versions could write
-  a wrong one, so quantities computed on such bodies should be computed again.
+- **Behaviour:** `compute_quantities` gives the right volume of a slab, a wall, a proxy or a geotechnical stratum that is
+  swept along an alignment. Earlier versions wrote one that is slightly wrong near the origin and far too large at map
+  coordinates. Values already in a file stay as they are, so compute them again; courses, pavements, beams and members
+  were right.
 - The server takes no person's name in `assign_actor` (`person`).
 
 ## 0.7.14 — 2026-12-23
