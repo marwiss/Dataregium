@@ -56,7 +56,7 @@ MAX_IDS = 500
 CREATES: tuple[str, ...] = tuple(ifc_model_ops._ChangeSet.CREATES)
 #: Catalogue 1.6.0's operations on a library of types, which the core takes from the type libraries the server opens
 #: (ADR 0038, F260): their library is an id that list_type_libraries gives, checked when the step is added.
-LIBRARY_OPS = ("append_type", "update_type", "lift_type")
+LIBRARY_OPS = ("append_type", "update_type", "lift_type", "append_element")
 _LIBRARY_TEXT = (
     " On this server library is the id of a type library that list_type_libraries gives for the project and the "
     "document; a library the change set's document does not reach is refused."
@@ -66,7 +66,22 @@ MAX_ROOMS = 200
 #: The kinds of define_type: with material layers, and without (a material at most; doors and windows with their
 #: geometry).
 LAYERED_KINDS = ("wall", "slab", "roof", "covering")
-ELEMENT_KINDS = ("column", "beam", "footing", "railing", "door", "window", "curtain_wall")
+#: The kinds of what is drawn along a line, whose types have a profile (catalogue 1.53.0), and their classes.
+RUN_CLASS = {
+    "member": "IfcMember",
+    "pipe_segment": "IfcPipeSegment",
+    "pipe_fitting": "IfcPipeFitting",
+    "duct_segment": "IfcDuctSegment",
+    "duct_fitting": "IfcDuctFitting",
+    "cable_carrier_segment": "IfcCableCarrierSegment",
+    "cable_carrier_fitting": "IfcCableCarrierFitting",
+    "cable_segment": "IfcCableSegment",
+    "cable_fitting": "IfcCableFitting",
+}
+PROFILED_KINDS = ("column", "beam", *RUN_CLASS)
+#: The classes that stand for all of them in IFC2X3, by how their kinds end.
+FLOW_CLASS = {"IfcFlowSegment": "_segment", "IfcFlowFitting": "_fitting"}
+ELEMENT_KINDS = ("column", "beam", "footing", "railing", "door", "window", "curtain_wall", *RUN_CLASS)
 TYPE_KINDS = LAYERED_KINDS + ELEMENT_KINDS
 #: The type class of each kind (IFC4 and later); slab and roof types are both IfcSlabType, so their names must differ.
 TYPE_CLASS = {
@@ -81,6 +96,7 @@ TYPE_CLASS = {
     "door": "IfcDoorType",
     "window": "IfcWindowType",
     "curtain_wall": "IfcCurtainWallType",
+    **{kind: f"{cls}Type" for kind, cls in RUN_CLASS.items()},
 }
 #: The door OperationTypes and window PartitioningTypes whose geometry IfcOpenShell draws; the first is the default.
 DOOR_OPERATIONS = (
@@ -134,6 +150,7 @@ CLASS_KIND = {
     "IfcCovering": "covering",
     "IfcRailing": "railing",
     "IfcCurtainWall": "curtain_wall",
+    **{cls: kind for kind, cls in RUN_CLASS.items()},
 }
 MAX_RISERS = 60
 #: A curtain wall's members' width and depth and its panels' thickness in metres without a type, as the wheel's
@@ -201,7 +218,7 @@ EDIT_OF = {
     "create_footings": "shape",
     "create_coverings": "shape",
 }
-COPIES = ("copy_elements", "array_elements", "split_wall")
+COPIES = ("copy_elements", "array_elements", "split_wall", "split_segment", "append_element")
 EDIT_KINDS = (
     "; ".join(f"{'an' if kind[0] in 'aeiou' else 'a'} {kind} {'takes ' if not index else ''}{', '.join(fields)}"
               for index, (kind, fields) in enumerate(EDITS.items()))
@@ -856,7 +873,7 @@ def _with_catalogue(tools: tuple[dict[str, Any], ...]) -> tuple[dict[str, Any], 
 
 
 #: The fields the catalogue added to the copy's tools since the copy was made (catalogue 1.17.0, ifc-model-ops
-#: 1.21.0) up to ifc-model-ops 1.61.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
+#: 1.21.0) up to ifc-model-ops 1.62.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
 SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
     "create_storeys_and_grid": ("building",),
     "define_type": ("transom_width", "transom_depth", "profile.outer_fillet", "profile.edge_radius"),
@@ -878,6 +895,9 @@ SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
         "shape.path",
         "shape.outer_fillet",
         "shape.edge_radius",
+        "shape.bend",
+        "shape.alignment",
+        "ports",
         "nested_in",
     ),
     "create_spaces": ("rooms.external", "rooms.outline"),
@@ -930,7 +950,10 @@ def _with_the_rest(tools: tuple[dict[str, Any], ...]) -> tuple[dict[str, Any], .
     for index, name in enumerate(names):
         if index and not any(given["name"] == name for given in out):
             after = next(at for at, given in enumerate(out) if given["name"] == names[index - 1])
-            out.insert(after + 1, _catalogue_tool(name))
+            added = _catalogue_tool(name)
+            if name in LIBRARY_OPS:
+                added["description"] = str(added["description"]) + _LIBRARY_TEXT
+            out.insert(after + 1, added)
     return tuple(out)
 
 
@@ -1580,6 +1603,8 @@ def _element_type(cs: dict[str, Any], a: dict[str, Any], cls: str) -> dict[str, 
         raise WriteToolError(
             f"type {ref} is not a type; give the ref of a define_type step, or a type's id or GlobalId"
         )
+    if cls in FLOW_CLASS and found["kind"].endswith(FLOW_CLASS[cls]):
+        kind = found["kind"]
     if not kind:
         raise WriteToolError(
             f"define_type makes no type for {cls}; give a type of the model by its GlobalId or id, or null"
@@ -2063,9 +2088,9 @@ def _element_type_op(cs: dict[str, Any], tool: str, kind: str, type_name: str, a
     if material:
         op["material"] = material
         op["material_category"] = category or None
-    if _given(a.get("profile")):  # only a column or beam type carries profile (catalogue 1.11.0)
-        if kind not in ("column", "beam"):
-            raise WriteToolError("profile is for a column or beam type; leave it null")
+    if _given(a.get("profile")):  # catalogue 1.11.0 and 1.53.0
+        if kind not in PROFILED_KINDS:
+            raise WriteToolError(f"profile is for a type of {_either(PROFILED_KINDS)}; leave it null")
         op["profile"] = _type_profile_of(a["profile"])
     if kind == "curtain_wall":
         return _curtain_type_op(a, op, predefined)
@@ -2255,7 +2280,7 @@ def _define_type(cs: dict[str, Any], name: str, a: dict[str, Any]) -> dict[str, 
     if kind not in LAYERED_KINDS:
         return _element_type_op(cs, name, kind, type_name, a)
     if _given(a.get("profile")):
-        raise WriteToolError("profile is for a column or beam type; leave it null")
+        raise WriteToolError(f"profile is for a type of {_either(PROFILED_KINDS)}; leave it null")
     given = a.get("layers")
     if not isinstance(given, list) or not given or len(given) > MAX_LAYERS:
         raise WriteToolError(
@@ -3543,6 +3568,7 @@ _TEXTS = {
     "ai.change.party.person": ", with a contact person",
     "ai.change.party.noperson": ", without a contact person",
     "ai.change.type.curtain_wall": "Curtain wall type",
+    **{f"ai.change.type.{kind}": f"{kind.capitalize().replace('_', ' ')} type" for kind in RUN_CLASS},
     "ai.change.define_type.curtain": ": mullions and transoms {width} × {depth} m, glass {thickness} m",
     "ai.change.define_type.panel": ", glass {material}",
     "ai.change.curtain": "curtain wall from ({x1}, {y1}) to ({x2}, {y2}), {height} m high, {bays} × {rows} panels",

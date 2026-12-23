@@ -813,6 +813,14 @@ def test_the_port_answers_the_apps_examples_as_the_app_does(calls: list[Any], wh
 #: of a wall step was refused, and is taken since ifc-model-ops 1.53.1 (the app's wholeRef); a type step still is.
 _LAYER = {"material": "Betong", "thickness": 0.2, "category": None, "role": None}
 SINCE_9DC4F9F = {
+    ("refused", 4): (  # the kinds of catalogue 1.53.0
+        {},
+        {"error": f"kind must be {', '.join(write_tools.TYPE_KINDS[:-1])} or cable_fitting"},
+    ),
+    ("refused", 37): (
+        {},
+        {"error": "type new-1 is a wall type; IfcMember takes a member type"},
+    ),
     ("refused", 8): (  # a layer 0 m thick is taken since catalogue 1.48.0; a negative one is not
         {"layers": [{**_LAYER, "thickness": -0.1}]},
         {"error": "layer 1: thickness must be a number, zero or more (metres)"},
@@ -964,7 +972,7 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
         *sorted(write_tools.FROM_CATALOGUE, key=[op["name"] for op in write_tools.CATALOGUE["operations"]].index),
         "manage_changeset",
     ], "the copy's tools, then those the catalogue alone builds (F280 a), in its order"
-    assert len(write_tools.FROM_CATALOGUE) == 96, "with the four of catalogue 1.52.0"
+    assert len(write_tools.FROM_CATALOGUE) == 107, "with the eleven of catalogue 1.53.0"
     assert write_tools.CREATES[:3] == ("create_wall", "create_slab", "create_roof") and "array_elements" in (
         write_tools.CREATES
     )
@@ -979,7 +987,7 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
     ]  # fmt: skip
     assert list(write_tools.tool("create_element")["properties"]) == [
         "storey", "ifc_class", "predefined_type", "object_type", "type", "name", "at", "z", "rotation", "shape",
-        "stair", "curtain", "ramp", "railing", "part_of", "host", "nested_in"
+        "stair", "curtain", "ramp", "railing", "part_of", "host", "nested_in", "ports"
     ]  # fmt: skip
     assert list(write_tools.tool("edit_element")["properties"]) == [
         "id", "name", "start", "end", "thickness", "height", "type", "outline", "offset", "width", "sill", "pitch",
@@ -1596,7 +1604,7 @@ def test_a_turning_stair_a_railing_along_an_edge_and_a_types_profile_are_the_app
         write_tools.build(cs, "create_element", {**by_type, "type": None})
     with pytest.raises(write_tools.WriteToolError, match=r"profile.wall"):
         write_tools.build(cs, "define_type", {**column_type, "name": "X", "profile": {**profile, "wall": 0.3}})
-    with pytest.raises(write_tools.WriteToolError, match="profile is for a column or beam type"):
+    with pytest.raises(write_tools.WriteToolError, match="profile is for a type of column, beam, member"):
         write_tools.build(cs, "define_type", {"kind": "door", "name": "D", "profile": profile})
 
 
@@ -1816,3 +1824,21 @@ def test_a_stair_is_a_spiral_or_winds_through_its_turn() -> None:
         answer = write_tools.call(cs, "create_element", given)
         assert said in answer["description"], answer
         assert ops_problem(write_tools.to_wheel(cs["ops"])) is None
+
+
+def test_a_type_of_a_pipe_or_a_member_is_taken_and_goes_with_its_class() -> None:
+    """Catalogue 1.53.0: the kinds of what is drawn along a line, each with a profile."""
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+    circle = {"profile": "circle", "radius": 0.05}
+    for kind in write_tools.RUN_CLASS:
+        made = write_tools.call(cs, "define_type", {"kind": kind, "name": "T1", "material": "Steel", "profile": circle})
+        assert made.get("ok"), made
+        assert "T1" in made["description"] and "define_type." not in made["description"], made
+    assert "type of the same name" in str(write_tools.call(cs, "define_type", {"kind": "member", "name": "t1"}))
+    pipe = {"ifc_class": "IfcPipeSegment", "shape": {"profile": "type", "path": [[0, 0, 1], [4, 0, 1]]}}
+    assert write_tools.call(cs, "create_element", {**pipe, "type": "new-2"}).get("ok")
+    assert "new-4 is a duct_segment type" in str(write_tools.call(cs, "create_element", {**pipe, "type": "new-4"}))
+    flow = {**pipe, "ifc_class": "IfcFlowSegment"}  # IFC2X3 has one class for all of them
+    assert write_tools.call(cs, "create_element", {**flow, "type": "new-4"}).get("ok")
+    assert "type" in str(write_tools.call(cs, "create_element", {**flow, "type": "new-3"}).get("error"))
+    assert ops_problem(write_tools.to_wheel(cs["ops"])) is None

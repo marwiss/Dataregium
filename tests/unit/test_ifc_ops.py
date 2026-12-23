@@ -1576,3 +1576,81 @@ def test_a_spiral_stair_and_one_with_winding_steps_are_made() -> None:
     assert answer["failed"] is None, answer
     kinds = {stair.PredefinedType for stair in model.by_type("IfcStair")}
     assert kinds == {"SPIRAL_STAIR", "QUARTER_WINDING_STAIR"}
+
+
+def _column(at: list[float]) -> dict[str, Any]:
+    shape = {"profile": "rectangle", "x": 0.3, "y": 0.3, "depth": 3, "along": "z"}
+    return {"tool": "create_element", "storey": "Level 1", "ifc_class": "IfcColumn", "at": at, "shape": shape}
+
+
+def test_what_moves_with_an_element_or_a_storey_is_reached() -> None:
+    """The bars in a beam and what a storey holds are placed in relation to it, and the core names only the moved."""
+    model = new_model()
+    bar = {"tool": "create_reinforcing_bar", "path": [[0, 0, 0], [0, 0, 2]], "diameter": 0.016, "part_of": "new-1"}
+    first = run(model, [STOREYS, _column([0, 0]), bar, _column([5, 0])], proposer="anna")
+    column, steel, other = (made(model, first, ref).GlobalId for ref in ("new-1", "new-2", "new-3"))
+    moved = run(model, [{"tool": "transform_elements", "ids": [column], "dx": 1, "dy": 0, "dz": 0}], proposer="anna")
+    assert moved["failed"] is None and steel in {*moved["objects"], *moved["reached"]}
+    assert other not in {*moved["objects"], *moved["reached"]}
+    raised = {"tool": "edit_storey", "storey": "Level 1", "elevation": 0.5, "contents": "move"}
+    assert ops_problem([raised]) is None
+    answer = run(model, [raised], proposer="anna")
+    assert answer["failed"] is None and {column, other} <= {*answer["objects"], *answer["reached"]}
+
+
+def test_what_follows_an_alignment_is_reached() -> None:
+    """Catalogue 1.53.0: an edited line moves its stations, what is placed along it and what is swept along it."""
+    model = new_model("IFC4X3_ADD2")
+    line = {"tool": "create_alignment", "name": "T1", "start": [0, 0], "horizontal": [{"type": "line", "length": 90}],
+            "start_height": 5, "vertical": [{"type": "gradient", "start_gradient": 0.01}]}  # fmt: skip
+    swept = {"profile": "rectangle", "x": 0.1, "y": 0.1, "alignment": {"id": "T1", "from": 10, "to": 50}}
+    ops = [
+        STOREYS,
+        line,
+        _column([0, 0]),
+        {"tool": "create_element", "ifc_class": "IfcRail", "name": "Rail", "shape": swept},
+        _column([5, 40]),
+        {"tool": "place_along", "ids": ["new-2"], "alignment": "T1", "distance": 20},
+        {"tool": "set_stationing", "id": "T1", "referents": [{"distance": 0, "station": 100}]},
+    ]
+    assert ops_problem(ops) is None
+    first = run(model, ops, proposer="anna")
+    assert first["failed"] is None, first
+    placed, rail, apart = (made(model, first, ref).GlobalId for ref in ("new-2", "new-3", "new-4"))
+    station = model.by_type("IfcReferent")[0].GlobalId
+    answer = run(model, [{"tool": "edit_alignment", "id": "T1", "direction": 10}], proposer="anna")
+    assert answer["failed"] is None, answer
+    assert {placed, rail, station} <= {*answer["objects"], *answer["reached"]}
+    assert apart not in {*answer["objects"], *answer["reached"]}
+
+
+def test_a_pipe_is_cut_and_its_ports_are_reached() -> None:
+    model = new_model()
+    pipe = {"tool": "create_element", "storey": "Level 1", "ifc_class": "IfcPipeSegment", "ports": {"flow": "along"},
+            "shape": {"profile": "circle", "radius": 0.05, "path": [[0, 0, 1], [5, 0, 1]]}}  # fmt: skip
+    cut = {"tool": "split_segment", "id": "new-1", "at": 2}
+    assert ops_problem([STOREYS, pipe, cut]) is None
+    first = run(model, [STOREYS, pipe], proposer="anna")
+    ports = {port.GlobalId for port in model.by_type("IfcDistributionPort")}
+    answer = run(model, [{**cut, "id": made(model, first, "new-1").GlobalId}], proposer="anna")
+    assert answer["failed"] is None and len(ports) == 2
+    assert ports <= {*answer["objects"], *answer["reached"]}
+
+
+def test_an_element_is_copied_out_of_a_library_with_its_type() -> None:
+    """Catalogue 1.53.0: append_element names a library as append_type does (ADR 0038)."""
+    library, model = new_model(), new_model()
+    source = run(library, [STOREYS, {**_column([1, 1]), "name": "Boiler"}], proposer="anna")
+    ops = [
+        STOREYS,
+        {"tool": "append_element", "library": "lib", "element": "Boiler", "storey": "Level 1", "at": [3, 4]},
+    ]
+    assert ops_problem(ops) is None
+    opened = {"lib": {"file": library, "uri": None, "name": "Products", "version": "1", "date": None}}
+    answer = run(model, ops, proposer="anna", libraries=opened)
+    assert answer["failed"] is None, answer
+    copy = made(model, answer, "new-1")
+    assert copy.Name == "Boiler" and copy.is_a("IfcColumn") and copy.Representation is not None
+    assert copy.GlobalId != made(library, source, "new-1").GlobalId
+    refused = run(new_model(), ops, proposer="anna", libraries={})
+    assert refused["failed"]["tool"] == "append_element", "a library the server did not open"

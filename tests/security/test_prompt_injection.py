@@ -1323,11 +1323,14 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
             "depth": 3,
             "along": "z",
             "path": None,
+            "bend": None,
+            "alignment": None,
         },
         "stair": None,
         "curtain": None,
         "ramp": None,
         "railing": None,
+        "ports": None,
         "part_of": None,
         "host": None,
         "nested_in": None,
@@ -1527,7 +1530,8 @@ PROFILE = {"profile": "rectangle_hollow", "x": 0.1, "y": 0.1, "radius": None, "w
            "fillet": None, "outer_fillet": 0.0075, "edge_radius": None, "section": "VKR 100x100x5"}  # fmt: skip
 POLYGON = {"profile": "polygon", "x": None, "y": None, "radius": None, "outline": OUTLINE, "wall": None,
            "flange": None, "fillet": None, "outer_fillet": None, "edge_radius": None, "section": None, "depth": 3,
-           "along": "z", "path": None}  # fmt: skip
+           "along": "z", "path": None, "bend": None, "alignment": None}  # fmt: skip
+ALONG = {**POLYGON, "profile": "circle", "radius": 0.05, "outline": None, "depth": None, "along": None}
 SECTION = {**POLYGON, "profile": "i", "x": 0.15, "y": 0.3, "outline": None, "wall": 0.0071, "flange": 0.0107,
            "fillet": 0.015, "edge_radius": 0.002, "section": "IPE 300", "along": "x"}  # fmt: skip
 RAMP = {"length": 6, "rise": 0.5, "width": 1.2, "thickness": 0.2, "landing": 1.5}
@@ -1620,6 +1624,31 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
         ON_A_DRAFT["create_element"]
         | {"shape": {**SECTION, "depth": None, "along": None, "path": [[0, 0, 0], [3, 0, 0], [3, 3, 0]]}},
         ON_A_DRAFT["create_element"] | {"ifc_class": "IfcBeam", "predefined_type": "BEAM", "shape": SECTION},
+        ON_A_DRAFT["create_element"]
+        | {
+            "ifc_class": "IfcPipeSegment",
+            "predefined_type": None,
+            "at": None,
+            "ports": {"flow": "along", "system_type": "DOMESTICCOLDWATER"},
+            "shape": ALONG | {"path": [[0, 0, 0], [3, 0, 0], [3, 3, 0]], "bend": 0.2},
+        },
+        ON_A_DRAFT["create_element"]
+        | {
+            "ifc_class": "IfcRail",
+            "predefined_type": None,
+            "at": None,
+            "shape": ALONG
+            | {
+                "alignment": {
+                    "id": "Track 1",
+                    "from": 10,
+                    "to": 50,
+                    "offset_lateral": 0.7,
+                    "offset_vertical": 0.1,
+                    "follow": "cant",
+                }
+            },
+        },
         ON_A_DRAFT["create_element"] | {"ifc_class": "IfcRamp", "predefined_type": None, "shape": None, "ramp": RAMP},
         ON_A_DRAFT["create_element"]
         | {

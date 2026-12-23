@@ -587,7 +587,7 @@
   "tier.experimental": "Experimental",
   "nav.type_libraries": "Type libraries",
   "notice.file_refused": "The file was refused: it must be a non-empty .ifc or .ifczip file within the limits.",
-  "help.admin.type_libraries": "The server's libraries of types, which every file of every project reaches in a change set (append_type, update_type, lift_type). Each upload of a library is a version; the newest is used. Removing a library takes its versions and files; the types models took from it stay in them.",
+  "help.admin.type_libraries": "The server's libraries of types, which every file of every project reaches in a change set (append_type, update_type, lift_type, append_element). Each upload of a library is a version; the newest is used. Removing a library takes its versions and files; the types models took from it stay in them.",
   "admin.type_libraries.unavailable": "Type libraries need the server's own data in PostgreSQL.",
   "admin.type_libraries.none": "The server has no type libraries yet.",
   "admin.type_libraries.file": "File",

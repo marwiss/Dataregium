@@ -50,6 +50,9 @@ _LEADS_TO = {
     "remove_representation": "the shapes are deleted",
     "rebuild_as_extrusion": "a shape that a type owns changes for every object of the type",
     "rebase_coordinates": "every object moves to the new origin",
+    "create_fitting": "the segments' ends are moved to it, and a tee cuts the first segment in two",
+    "edit_alignment": "what is placed or swept along it follows",
+    "set_stationing": "the stations it has that are not given here are taken away",
 }
 #: The field whose null says something, and what.
 _TAKES_OUT = {
@@ -59,6 +62,7 @@ _TAKES_OUT = {
     "clip_elements": ("by", "null: their clipping is taken off"),
     "set_true_north": ("angle", "null: true north is taken off"),
     "assign_layer": ("name", "no name: taken off every layer"),
+    "compute_space_boundaries": ("spaces", "null: every space of the model"),
 }
 #: Fields that say nothing of their own: a removal is only taken with confirm, and the refs are the server's.
 _SILENT = frozenset({"tool", "ids", "confirm", "ref", "refs"})
@@ -146,7 +150,7 @@ def _outcome(tool: str, op: dict[str, Any]) -> str | None:
 
 
 #: The fields of a repeated create operation that name an element beside the new one.
-_NAMES_ANOTHER = ("wall_id", "slab_id", "part_of", "host", "type")
+_NAMES_ANOTHER = ("wall_id", "slab_id", "part_of", "host", "nested_in", "type")
 
 
 def _of_items(op: dict[str, Any]) -> str | None:

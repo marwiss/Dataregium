@@ -198,6 +198,17 @@ def test_capabilities_document_has_the_agreed_shape_and_no_secrets(client: TestC
         "edit_layer",
         "remove_layer",
         "set_face_style",
+        "split_segment",
+        "create_fitting",
+        "append_element",
+        "create_wall_framing",
+        "create_reinforcing_bar",
+        "create_stirrups",
+        "create_alignment",
+        "edit_alignment",
+        "set_stationing",
+        "place_along",
+        "compute_space_boundaries",
     ]
     assert extensions["project_administration"] == {
         "enabled": True,

@@ -661,8 +661,8 @@ krets, som modellens schema har dem), `create_port` (en anslutning på ett distr
 (två anslutningar kopplas ihop, flödet från källan) och `normalize_georeference` (platsens vridning och förskjutning
 flyttas in i kartomvandlingen, som buildingSMART råder, eller en omvandling görs ur origos kartkoordinater):
 operationerna i
-katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.52.0, ifc-model-ops 1.61.0), som kapabiliteterna listar som
-`ifc_changes.ops_tools`. Katalogens operationer på ett typbibliotek (`append_type`, `update_type` och `lift_type`)
+katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.53.0, ifc-model-ops 1.62.0), som kapabiliteterna listar som
+`ifc_changes.ops_tools`. Katalogens operationer på ett typbibliotek (`append_type`, `update_type`, `lift_type` och `append_element`)
 namnger biblioteket med dess `id` ur `GET …/type-libraries`; servern öppnar bara de som den som föreslår når
 från ändringssetets container, och vägrar alla andra med 400 på `library`, sagt likadant för varje orsak (ADR
 0038). De är också MCP-skrivverktyg, bredvid `list_type_libraries`. Servern

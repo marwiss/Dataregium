@@ -30,6 +30,13 @@ are in the commit history.
   were not reported before, so a check that is run again may show more clashes.
 - A refused publication says why in `reason` (`already_published`, `checking`, `issues`, `unknown`), and an upload that
   did not merge keeps its sender's message, which the document's history gives in `message`.
+- ifc-model-ops 1.62.0, catalogue 1.53.0, with eleven operations more than 1.61.0: `split_segment` and
+  `create_fitting` for pipes, ducts and cables, `create_alignment`, `edit_alignment`, `set_stationing` and
+  `place_along` (IFC 4.3), `create_wall_framing`, `create_reinforcing_bar`, `create_stirrups`,
+  `compute_space_boundaries` and `append_element`, which copies an element out of a type library. `define_type` makes
+  the types of members, pipes, ducts and cables, and `create_spatial` a room from its outline and height.
+- The teams of what moves with an element or a storey, such as the parts of an assembly, the bars in a beam and what
+  stands on the storey, are asked for their approval, and so are those of what follows an alignment that is changed.
 - ifc-model-ops 1.61.0, catalogue 1.52.0, with four operations more than 1.60.0: `assign_layer`, `edit_layer`,
   `remove_layer` and `set_face_style`. Stairs may be spirals or wind through their turn, and profiles take their outer
   round corners. The teams of the elements on a layer that is renamed, merged or removed are asked for their approval.

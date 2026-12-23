@@ -139,3 +139,10 @@ def test_a_layer_taken_away_is_said() -> None:
     assert "taken off every layer" in step_lines.operation({"tool": "assign_layer", "ids": [1]})
     assert "taken off" not in step_lines.operation({"tool": "assign_layer", "ids": [1], "name": "A-WALL"})
     assert "on no layer" in step_lines.operation({"tool": "remove_layer", "layer": "A-WALL"})
+
+
+def test_what_a_line_and_its_spaces_lead_to_is_said() -> None:
+    assert "every space of the model" in step_lines.operation({"tool": "compute_space_boundaries", "level": 2})
+    assert "every space" not in step_lines.operation({"tool": "compute_space_boundaries", "spaces": ["new-1"]})
+    assert "taken away" in step_lines.operation({"tool": "set_stationing", "id": "T1", "referents": []})
+    assert "follows" in step_lines.operation({"tool": "edit_alignment", "id": "T1", "direction": 10})

@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from opencde.postgres.database import Postgres, Tx
 
 #: The operations that read a library, and the most libraries one change set may name.
-READING = ("append_type", "update_type", "lift_type")
+READING = ("append_type", "update_type", "lift_type", "append_element")
 MAX_PER_CHANGE_SET = 8
 #: The levels a container of the project is a library at, and the most libraries one project keeps.
 CONTAINER_LEVELS = ("project", "team", "file")

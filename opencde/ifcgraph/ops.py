@@ -180,8 +180,12 @@ def _reached(model: Any, ops: list[dict[str, Any]], named: set[str]) -> set[str]
         reached |= {str(one.GlobalId) for one in model.by_type("IfcProduct")}
     if "edit_element" in tools:
         reached |= _sharing(model, named)
-    if tools & _MOVES or any(op.get("tool") == "edit_element" and _MOVING & _given(op) for op in ops):
+    if tools & _MOVES or any(map(_moves, ops)):
         reached |= _carried(model, named)
+    if tools & _ON_LINES:
+        reached |= _along(model, named)
+    if tools & _JOINS_RUNS:
+        reached |= _ports(model, named)
     if tools & _ON_TYPES:
         for kind in model.by_type("IfcTypeObject"):
             if kind.GlobalId in named:
@@ -199,14 +203,41 @@ def _reached(model: Any, ops: list[dict[str, Any]], named: set[str]) -> set[str]
 
 #: The operations that say what a type is of, which then holds for every object of it.
 _ON_TYPES = frozenset({"assign", "set_constituents", "set_shape_aspect", "set_surface_texture", "set_face_style"})
-_MOVES = frozenset({"transform_elements", "rotate_elements", "mirror_elements", "align_walls"})
+_MOVES = frozenset({"transform_elements", "rotate_elements", "mirror_elements", "align_walls", "place_along"})
+#: The operations that change an alignment, which what is placed or swept along it follows.
+_ON_LINES = frozenset({"create_alignment", "edit_alignment", "set_stationing"})
+#: The operations that cut a pipe, duct or cable segment or move its ends, and its ports with them.
+_JOINS_RUNS = frozenset({"split_segment", "create_fitting"})
 #: The fields of edit_element that move an element, and with it what stands in its openings.
 _MOVING = frozenset({"start", "end", "through", "straight", "base"})
 
 
+def _moves(op: dict[str, Any]) -> bool:
+    """Whether an operation moves what it names, and with it what stands in it."""
+    return (
+        (op.get("tool") == "edit_element" and bool(_MOVING & _given(op)))
+        or (op.get("tool") == "edit_storey" and op.get("contents") == "move")
+        or (op.get("tool") == "move_spatial" and op.get("keep_place") is False)
+    )
+
+
 def _carried(model: Any, named: set[str]) -> set[str]:
-    """The openings of the named elements, and the doors and windows in them."""
+    """What moves with the named elements: their openings with the doors and windows in them, and everything placed in
+    relation to them, such as the parts of an assembly, the bars in a beam, the ports of a pipe and what a storey
+    holds."""
     reached: set[str] = set()
+    waiting = [one.ObjectPlacement for one in model.by_type("IfcProduct") if one.GlobalId in named]
+    seen: set[int] = set()
+    while waiting:
+        placement = waiting.pop()
+        if placement is None or placement.id() in seen:
+            continue
+        seen.add(placement.id())
+        for user in model.get_inverse(placement):
+            if user.is_a("IfcProduct"):
+                reached.add(str(user.GlobalId))
+            elif user.is_a("IfcObjectPlacement"):
+                waiting.append(user)
     for voids in model.by_type("IfcRelVoidsElement"):
         if voids.RelatingBuildingElement.GlobalId in named:
             opening = voids.RelatedOpeningElement
@@ -214,6 +245,34 @@ def _carried(model: Any, named: set[str]) -> set[str]:
             for filling in getattr(opening, "HasFillings", None) or ():
                 reached.add(str(filling.RelatedBuildingElement.GlobalId))
     return reached
+
+
+def _along(model: Any, named: set[str]) -> set[str]:
+    """What follows the named alignments: their layouts, segments and stations, and what is placed or swept along
+    them."""
+    reached: set[str] = set()
+    lines = [one for one in model.by_type("IfcProduct") if one.GlobalId in named and one.is_a("IfcAlignment")]
+    for line in lines:
+        if line.Representation is not None:
+            reached |= _shown_by(model, [part for part in model.traverse(line.Representation) if part.is_a("IfcCurve")])
+    seen: set[int] = set()
+    while lines:
+        whole = lines.pop()
+        if whole.id() in seen:
+            continue
+        seen.add(whole.id())
+        reached.add(str(whole.GlobalId))
+        for relation in getattr(whole, "IsNestedBy", None) or ():
+            lines += relation.RelatedObjects
+    return reached
+
+
+def _ports(model: Any, named: set[str]) -> set[str]:
+    """The ports of the named elements."""
+    import ifcopenshell.util.system
+
+    elements = [one for one in model.by_type("IfcElement") if one.GlobalId in named]
+    return {str(port.GlobalId) for one in elements for port in ifcopenshell.util.system.get_ports(one)}
 
 
 def _sharing(model: Any, named: set[str]) -> set[str]:
@@ -256,8 +315,9 @@ def _on_layers(model: Any, ops: list[dict[str, Any]]) -> set[str]:
     )
 
 
-#: What stands between a solid and the product or type it is the shape of.
-_HOLDS_SHAPES = ("IfcRepresentationItem", "IfcRepresentation", "IfcRepresentationMap", "IfcProductRepresentation")
+#: What stands between a solid or a curve and the product or type it is the shape of or places.
+_HOLDS_SHAPES = ("IfcRepresentationItem", "IfcRepresentation", "IfcRepresentationMap", "IfcProductRepresentation",
+                 "IfcObjectPlacement")  # fmt: skip
 
 
 def _assigned(model: Any) -> dict[int, set[int]]:
@@ -299,7 +359,7 @@ def run(
     app's preview, a replay and the server give an element the same GlobalId; one the model holds already fails the
     give an element the same GlobalId; one the model holds already fails the
     change set, and ``failed`` then names it as ``global_id``. ``libraries`` are the type libraries the server opened
-    for ``append_type``, ``update_type`` and ``lift_type`` (ADR 0038), by the id the operations name them by.
+    for ``append_type``, ``update_type``, ``lift_type`` and ``append_element`` (ADR 0038), by the id the operations name them by.
 
     What the operations make and change gets the core's own owner history, with this server as the application and
     the core's neutral user (:data:`HISTORY`), where the file records owners; ``proposer`` is in the journal, not in
