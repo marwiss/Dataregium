@@ -1211,6 +1211,16 @@ def test_a_tool_refusal_never_quotes_its_arguments(name: str, tmp_path: Path) ->
 PROPOSER = principal(scopes=(MCP_READ, MCP_PROPOSE))
 LAYER = {"material": "Concrete", "thickness": 0.2, "category": "concrete", "role": "load_bearing"}
 OUTLINE = [[0, 0], [4, 0], [4, 4], [0, 4]]
+NO_DOOR_PARTS: dict[str, Any] = dict.fromkeys(
+    (
+        "transom_offset",
+        "transom_thickness",
+        "threshold_depth",
+        "threshold_thickness",
+        "casing_depth",
+        "casing_thickness",
+    )
+)
 #: A call of each of the change sets' tools that the stand-ins answer (tests/mcp_drafts_support.py), on a draft that
 #: open_changeset opened, whose handle is given as ``changeset_id``, and that holds a wall type named after each
 #: string (``_drafted``); each argument of it is given each hostile value in turn.
@@ -1240,6 +1250,7 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "profile": None,
         "transom_width": None,
         "transom_depth": None,
+        **NO_DOOR_PARTS,
     },
     "create_wall": {
         "storey": "Plan 1",
@@ -1496,6 +1507,7 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "frame_depth": 0.05,
         "width": 1.2,
         "height": 2.1,
+        **NO_DOOR_PARTS,
     },
     "manage_changeset": {"action": "list"},
     "change_attribute": {
@@ -1685,7 +1697,12 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
         ON_A_DRAFT["set_group"] | {"id": GROUP, "kind": None, "name": None, "predefined_type": None, "long_name": None},
     ],
     "set_approval": [ON_A_DRAFT["set_approval"] | {"remove": True, "description": "Concrete works", "date": None}],
-    "edit_fill_type": [ON_A_DRAFT["edit_fill_type"] | {"operation": None, "partitioning": "DOUBLE_PANEL_VERTICAL"}],
+    "edit_fill_type": [
+        ON_A_DRAFT["edit_fill_type"] | {"operation": None, "partitioning": "DOUBLE_PANEL_VERTICAL"},
+        ON_A_DRAFT["edit_fill_type"]
+        | {"transom_offset": 2.1, "transom_thickness": 0.05, "threshold_depth": 0.1, "threshold_thickness": 0.025}
+        | {"casing_depth": 0.02, "casing_thickness": 0.07},
+    ],
     "set_responsible_party": [
         ON_A_DRAFT["set_responsible_party"] | {"role": "USERDEFINED", "user_role": "Acoustician"}
     ],

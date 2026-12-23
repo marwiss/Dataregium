@@ -9,11 +9,13 @@ are in the commit history.
 
 ## Unreleased
 
-- ifc-model-ops 1.71.0, catalogue 1.62.0, with `add_classification`, which puts a classification system into the model
-  before anything is classified, `remove_from_assembly`, `update_alike_assemblies`, which makes the assemblies of one
-  type like the one that was changed, and `release_assemblies`, which leaves one out of that. `add_to_assembly` takes
-  `move`, straight from one whole to another, and `create_assembly` a `storey`. A team whose door stands in a wall that
-  is moved this way is asked for its approval.
+- ifc-model-ops 1.72.0, catalogue 1.63.0, with `split_slab`, which parts a slab along a line, `add_classification`,
+  which puts a classification system into the model before anything is classified, `remove_from_assembly`,
+  `update_alike_assemblies`, which makes the assemblies of one type like the one that was changed, and
+  `release_assemblies`, which leaves one out of that. `add_to_assembly` takes `move`, straight from one whole to
+  another, and `create_assembly` a `storey`. `define_type` and `edit_fill_type` take a
+  door type's transom, threshold and casings. A team whose door stands in a wall that `update_alike_assemblies` moves
+  is asked for its approval.
 
 ## 0.7.8 — 2026-12-23
 

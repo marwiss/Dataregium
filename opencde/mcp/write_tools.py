@@ -873,11 +873,27 @@ def _with_catalogue(tools: tuple[dict[str, Any], ...]) -> tuple[dict[str, Any], 
     return tuple(out)
 
 
+#: A door type's light above the leaf, threshold and casings (catalogue 1.63.0).
+_DOOR_PARTS = (
+    "transom_offset",
+    "transom_thickness",
+    "threshold_depth",
+    "threshold_thickness",
+    "casing_depth",
+    "casing_thickness",
+)
 #: The fields the catalogue added to the copy's tools since the copy was made (catalogue 1.17.0, ifc-model-ops
-#: 1.21.0) up to ifc-model-ops 1.71.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
+#: 1.21.0) up to ifc-model-ops 1.72.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
 SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
     "create_storeys_and_grid": ("building",),
-    "define_type": ("transom_width", "transom_depth", "profile.outer_fillet", "profile.edge_radius"),
+    "define_type": (
+        "transom_width",
+        "transom_depth",
+        *_DOOR_PARTS,
+        "profile.outer_fillet",
+        "profile.edge_radius",
+    ),
+    "edit_fill_type": _DOOR_PARTS,
     "create_wall": ("base", "slant", "through"),
     "create_slab": ("slope", "part_of", "falls", "top"),
     "create_roof": ("direction", "pitches"),
@@ -2020,7 +2036,7 @@ def _stair_of(s: Any) -> dict[str, Any]:
 SHAPE_WHOLES = ("create_element", "create_roof", "create_assembly", "create_slab", "create_wall")
 SLAB_WHOLES = ("create_element", "create_roof", "create_assembly")
 #: The steps whose ref an IfcCovering takes as host.
-HOSTS = ("create_wall", "create_slab", "create_roof", "create_element", "create_spaces", "split_space")
+HOSTS = ("create_wall", "create_slab", "create_roof", "create_element", "create_spaces", "split_space", "split_slab")
 
 
 def _whole_ref(cs: dict[str, Any], x: Any, key: str, tools: tuple[str, ...]) -> Any:
@@ -2212,9 +2228,10 @@ def _fill_type_op(cs: dict[str, Any], a: dict[str, Any]) -> dict[str, Any]:
         if value < low or value > high:
             raise WriteToolError(f"{key} must be {_fmt(low)} to {_fmt(high)} m")
         op[key] = value
-    if len(op) < 3:
+    if len(op) < 3 and not any(_given(a.get(key)) for key in _DOOR_PARTS):  # those the catalogue checks
         raise WriteToolError(
-            "nothing to change: give operation or partitioning, lining_depth, lining_thickness or frame_depth"
+            "nothing to change: give operation or partitioning, lining_depth, lining_thickness or frame_depth, or a "
+            "door type's transom, threshold or casings"
         )
     return op
 
@@ -3850,7 +3867,7 @@ def describe(op: dict[str, Any]) -> str:
 def _later_words(op: dict[str, Any]) -> str:
     """The fields the catalogue added since the copy's line was made, which that line does not read."""
     tool = str(op.get("tool"))
-    if tool in ("delete_elements", "set_group"):  # their lines do
+    if tool in ("delete_elements", "set_group", "edit_fill_type"):  # their lines do
         return ""
     keys = [path for path in SINCE_THE_COPY.get(tool, ()) if "." not in path and op.get(path) is not None]
     return "".join(f"; {key}: {_words(op[key])}" for key in keys)
@@ -4068,6 +4085,7 @@ def _describe(op: dict[str, Any]) -> str:
             for key, _low, _high in _FILL_LENGTHS
             if key in op
         ]
+        parts += [f"{key.replace('_', ' ')} {_fmt(op[key])} m" for key in _DOOR_PARTS if key in op]
         return _t("ai.change.edit_fill_type", type=_fmt(op["type"]), changes=", ".join(parts))
     if tool == "change_type":
         return _t("ai.change.change_type", ids=_ids_text(op.get("ids")), type=_fmt(op["type"]))

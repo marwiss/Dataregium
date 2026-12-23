@@ -232,6 +232,7 @@ def test_capabilities_document_has_the_agreed_shape_and_no_secrets(client: TestC
         "remove_from_assembly",
         "update_alike_assemblies",
         "release_assemblies",
+        "split_slab",
     ]
     assert extensions["project_administration"] == {
         "enabled": True,

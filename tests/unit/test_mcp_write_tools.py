@@ -977,7 +977,7 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
         ),
         "manage_changeset",
     ], "the copy's tools, then those the catalogue alone builds (F280 a), in its order"
-    assert len(write_tools.FROM_CATALOGUE) == 129, "with the wholes in several levels of catalogue 1.62.0"
+    assert len(write_tools.FROM_CATALOGUE) == 130, "with split_slab of catalogue 1.63.0"
     assert write_tools.CREATES[:3] == ("create_wall", "create_slab", "create_roof") and "array_elements" in (
         write_tools.CREATES
     )
@@ -987,8 +987,9 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
     ]  # fmt: skip
     assert list(write_tools.tool("define_type")["properties"]) == [
         "kind", "name", "layers", "predefined_type", "material", "material_category", "operation", "partitioning",
-        "width", "height", "lining_depth", "panel_material", "member_width", "member_depth", "transom_width",
-        "transom_depth", "panel_thickness", "profile"
+        "width", "height", "transom_offset", "transom_thickness", "threshold_depth", "threshold_thickness",
+        "casing_depth", "casing_thickness", "lining_depth", "panel_material", "member_width", "member_depth",
+        "transom_width", "transom_depth", "panel_thickness", "profile"
     ]  # fmt: skip
     assert list(write_tools.tool("create_element")["properties"]) == [
         "storey", "ifc_class", "predefined_type", "object_type", "type", "name", "at", "z", "rotation", "shape",
@@ -1894,4 +1895,22 @@ def test_the_rooms_a_space_is_divided_into_get_a_ref_each_when_they_are_listed()
     assert write_tools.call(cs, "split_space", {"id": guid}).get("ok") and cs["refs"] == 3
     assert write_tools.call(cs, "join_spaces", {"ids": [guid, "new-1"]}).get("ok") and cs["refs"] == 3
     assert "new-9 is not a ref" in write_tools.call(cs, "join_spaces", {"ids": [guid, "new-9"]})["error"]
+    assert ops_problem(write_tools.to_wheel(cs["ops"])) is None
+
+
+def test_a_door_types_transom_threshold_and_casings_are_taken_and_a_slab_is_split() -> None:
+    """Catalogue 1.63.0: the new lengths alone are a change of the type, zero says something, and a length outside its
+    bounds is said to be so."""
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+    door = {"kind": "door", "name": "D9", "width": 0.9, "height": 2.7, "transom_offset": 2.1}
+    assert write_tools.call(cs, "define_type", door).get("ok") and cs["ops"][0]["transom_offset"] == 2.1
+    changed = write_tools.call(cs, "edit_fill_type", {"type": "new-1", "threshold_thickness": 0, "casing_depth": 0.05})
+    assert cs["ops"][1] == {"tool": "edit_fill_type", "type": "new-1", "threshold_thickness": 0, "casing_depth": 0.05}
+    assert "threshold thickness 0 m, casing depth 0.05 m" in changed["description"]
+    wrong = write_tools.call(cs, "edit_fill_type", {"type": "new-1", "casing_thickness": 5})
+    assert "casing_thickness" in wrong["error"], wrong
+    assert "nothing to change" in write_tools.call(cs, "edit_fill_type", {"type": "new-1"})["error"]
+    assert (
+        write_tools.call(cs, "split_slab", {"id": "2Wq7Hn0xK4vBc9Ls1Df3gT", "line": [[6, 0], [6, 5]]})["ref"] == "new-2"
+    )
     assert ops_problem(write_tools.to_wheel(cs["ops"])) is None

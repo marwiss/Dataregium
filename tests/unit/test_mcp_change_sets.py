@@ -235,7 +235,9 @@ def test_a_type_an_element_and_an_edit_go_through_the_apps_schemas(client: TestC
     wall_type = {"kind": "wall", "name": "YV1", "layers": layers, "predefined_type": None, "material": None,
                  "material_category": None, "operation": None, "partitioning": None, "width": None, "height": None,
                  "lining_depth": None, "panel_material": None, "member_width": None, "member_depth": None,
-                 "panel_thickness": None, "profile": None, "transom_width": None, "transom_depth": None}  # fmt: skip
+                 "panel_thickness": None, "profile": None, "transom_width": None, "transom_depth": None,
+                 "transom_offset": None, "transom_thickness": None, "threshold_depth": None,
+                 "threshold_thickness": None, "casing_depth": None, "casing_thickness": None}  # fmt: skip
     assert ok(call(client, "define_type", {"changeset_id": handle, **wall_type}))["ref"] == "new-1"
     typed = ok(call(client, "create_wall", {"changeset_id": handle, **WALL, "type": "new-1", "load_bearing": True}))
     assert typed["description"] == (

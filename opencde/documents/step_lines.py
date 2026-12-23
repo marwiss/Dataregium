@@ -56,6 +56,7 @@ _LEADS_TO = {
     "remove_objective": "the objects it holds for are then without it",
     "edit_alignment": "what is placed or swept along it follows",
     "set_revisions": "the list replaces the revisions the document had",
+    "split_slab": "the larger part keeps the slab, and the openings and coverings in the other go to the new one",
     "split_space": "the largest room keeps the space, and each other room becomes a new one",
     "join_spaces": "only the largest of the spaces stays, and the others are deleted with their properties",
     "remove_from_assembly": "an assembly left without parts is removed",
