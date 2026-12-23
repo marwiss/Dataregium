@@ -669,6 +669,7 @@ upload; until then they are `not_checked`:
 | `{"kind": "geodata_crs", "crs": "EPSG:3006"}` | Each layer's own coordinate system, the file's before the server's transform, is that one; `failed` lists the others, `name (EPSG:3010)`. `crs` may be given as `EPSG:3006`, `3006`, the OGC URN or the OGC URI, and is kept as `EPSG:3006` |
 | `{"kind": "geodata_layers", "layers": [{"name": "plangrans", "fields": ["id"]}]}` | The file has each of the 1–50 layers with at least its 0–100 fields, names as written; `failed` lists what is missing, `layer plangrans; field id in egenskapsgrans` |
 | `{"kind": "detaljplan_natspec", "version": "4.1"}` | A `.geojson` file that is a detailed plan of Lantmäteriet's national specification Detaljplan 4.1 (its `FeatureCollection` has `"feature:mediatyp": "application/vnd.lm.detaljplan.v4+json"`) breaks none of the requirements that stop a delivery to the national geodata platform; `failed` lists them, `stop: DP-0003 (<object identity>)`. Warnings alone pass, listed as `warning: DP-Krav-0013 (…)` (F249 a). A file that is no detailed plan fails |
+| `{"kind": "oversiktsplan_natspec", "version": "1.0"}` | The same of a comprehensive plan of Lantmäteriet's national specification Översiktsplan 1.0 (`"feature:mediatyp": "application/vnd.lm.oversiktsplan.v2+json"`): `stop: OP-JSON-042 (<object identity>)` for what the exchange model or its schema demands, `warning: OP-055 (…)` for the rest. A file the module could not read fails with the reason |
 
 `geodata_crs` and `geodata_layers` are `not_checked` with `the file could not be read` when the module could not read
 it. The options are part of `check` in a requirement, in a container's entry and in a frozen entry; a `PATCH` with a
@@ -690,8 +691,10 @@ A comprehensive plan of the national specification Översiktsplan (`"feature:med
 "application/vnd.lm.oversiktsplan.v2+json"`) becomes the layers `oversiktsplan`, `beslut` and `innehall`: the plan and
 its decisions without geometry, the contents with theirs. Contents in a second projection get a layer of their own,
 `innehall_3006`. A catalogue value is given as its word. A geometry that is not the specification's makes
-`geodata_readable` fail with the object's place in the file. The server does not check the specification's requirements
-on a comprehensive plan.
+`geodata_readable` fail with the object's place in the file. `innehallsgrupp` is the catalogue's group of a
+content's type. The requirements of `oversiktsplan_natspec` are in
+[`opencde/geo/natspec-oversiktsplan-1.0.json`](../../opencde/geo/natspec-oversiktsplan-1.0.json), in the same form;
+what they need of Boverket's ÖP catalogue, of earlier versions or of the municipality's other plans is not checked.
 
 With `organisations` in `parts`, requirements also come from the organisation a project is for (OIR) and from its
 asset (AIR). The server's administrator keeps the organisations and their assets, makes users `member` or `manager`

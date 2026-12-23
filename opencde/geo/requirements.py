@@ -10,6 +10,8 @@ Three, for GeoPackage and GeoJSON, judged on what the module read of a version:
   least those fields, names as written.
 * ``detaljplan_natspec`` with ``version`` (``"4.1"``): a GeoJSON file that is a detailed plan of Lantmäteriet's
   national specification breaks none of the requirements that stop a delivery (step 10 d5, ``geo/detaljplan.py``).
+* ``oversiktsplan_natspec`` with ``version`` (``"1.0"``): the same of a comprehensive plan (step 8,
+  ``geo/oversiktsplan.py``).
 
 The core judges them wherever a requirement names them (``opencde.modules.RequirementCheck``); a server whose
 database has no schema ``geo`` finds nothing, and they are ``not_checked``. Names and reasons from a file are data.
@@ -21,7 +23,7 @@ import json
 import re
 from typing import TYPE_CHECKING, Any
 
-from opencde.geo import detaljplan
+from opencde.geo import detaljplan, oversiktsplan, oversiktsplan_rules
 from opencde.modules import RequirementCheck
 
 if TYPE_CHECKING:
@@ -155,14 +157,22 @@ def judge_layers(options: dict[str, Any], found: dict[str, Any] | None) -> Resul
     return ("failed", "; ".join(missing), at) if missing else ("passed", None, at)
 
 
-def _natspec(given: dict[str, Any]) -> dict[str, Any]:
+def _specified(kind: str, held: str, given: dict[str, Any]) -> dict[str, Any]:
     unknown = sorted(set(given) - {"version"})
     if unknown:
-        raise ValueError(f"the check detaljplan_natspec takes no {', '.join(unknown)}")
-    version = given.get("version", detaljplan.VERSION)
-    if version != detaljplan.VERSION:
-        raise ValueError(f"version is the national specification's {detaljplan.VERSION}")
+        raise ValueError(f"the check {kind} takes no {', '.join(unknown)}")
+    version = given.get("version", held)
+    if version != held:
+        raise ValueError(f"version is the national specification's {held}")
     return {"version": version}
+
+
+def _natspec(given: dict[str, Any]) -> dict[str, Any]:
+    return _specified("detaljplan_natspec", detaljplan.VERSION, given)
+
+
+def _natspec_op(given: dict[str, Any]) -> dict[str, Any]:
+    return _specified("oversiktsplan_natspec", oversiktsplan_rules.VERSION, given)
 
 
 def judge_natspec(options: dict[str, Any], found: dict[str, Any] | None) -> Result:
@@ -175,8 +185,25 @@ def judge_natspec(options: dict[str, Any], found: dict[str, Any] | None) -> Resu
         return early or ("not_checked", None, None)
     at = found.get("finished_at")
     natspec = _loaded(found.get("natspec"))
-    if not isinstance(natspec, dict):
+    if not isinstance(natspec, dict) or "specification" in natspec:
         return "failed", f"the file is no detailed plan of the national specification ({detaljplan.MEDIA_TYPE})", at
+    status, words = detaljplan.judged([f for f in natspec.get("findings") or [] if isinstance(f, dict)])
+    return status, words, at
+
+
+def judge_natspec_op(options: dict[str, Any], found: dict[str, Any] | None) -> Result:
+    """A comprehensive plan against the national specification, as :func:`judge_natspec` a detailed one; a file the
+    module could not read fails with the reason, which names the object that is not the specification's."""
+    if found is not None and found.get("state") == "failed":
+        return judge_readable(options, found)
+    early = _read(found)
+    if early is not None or found is None:
+        return early or ("not_checked", None, None)
+    at = found.get("finished_at")
+    natspec = _loaded(found.get("natspec"))
+    if not isinstance(natspec, dict) or natspec.get("specification") != oversiktsplan.SPECIFICATION:
+        said = f"the file is no comprehensive plan of the national specification ({oversiktsplan.MEDIA_TYPE})"
+        return "failed", said, at
     status, words = detaljplan.judged([f for f in natspec.get("findings") or [] if isinstance(f, dict)])
     return status, words, at
 
@@ -186,4 +213,5 @@ CHECKS = (
     RequirementCheck("geodata_crs", FILE_TYPES, _crs, facts, judge_crs),
     RequirementCheck("geodata_layers", FILE_TYPES, _layers, facts, judge_layers),
     RequirementCheck("detaljplan_natspec", ("geojson",), _natspec, facts, judge_natspec),
+    RequirementCheck("oversiktsplan_natspec", ("geojson",), _natspec_op, facts, judge_natspec_op),
 )

@@ -235,12 +235,63 @@ def test_a_comprehensive_plan_shows_its_contents_on_the_map(geodata: tuple[TestC
     ids = {c["id"].split(".", 1)[1]: c["id"] for c in collections}
     assert set(ids) == {"oversiktsplan", "beslut", "innehall"}
     contents = client.get(f"{address}/{ids['innehall']}/items", headers=editor.headers).json()["features"]
-    assert [f["geometry"] and f["geometry"]["type"] for f in contents] == ["Polygon", "LineString", None]
+    assert [f["geometry"] and f["geometry"]["type"] for f in contents] == ["Polygon", "LineString", None, "Polygon"]
     longitude, latitude = contents[0]["geometry"]["coordinates"][0][0]
     assert 10 < longitude < 25 and 55 < latitude < 70, "transformed from the plan's projection"
     assert contents[0]["properties"]["innehallstyp"] == "Mångfunktionell bebyggelse"
     plan = client.get(f"{address}/{ids['oversiktsplan']}/items", headers=editor.headers).json()["features"]
     assert [f["geometry"] for f in plan] == [None]
+
+
+def test_a_comprehensive_plan_is_checked_against_the_national_specification(
+    geodata: tuple[TestClient, World, Settings],
+) -> None:
+    """Step 8, SA-314: a clean plan passes; a use outside the plan's boundary and a line that crosses itself are
+    warnings PostGIS finds, and a missing fact of the schema stops the delivery."""
+    import copy
+    import json
+
+    from tests.conftest import FIXTURES_DIR
+
+    client, world, settings = geodata
+    manager = login_as(client, world, "manager").headers
+    editor = login_as(client, world, "editor")
+    base = f"/documents/1.0/projects/{world.project_id}"
+    kinds = client.get("/.well-known/dataregium").json()["extensions"]["containers"]["check_kinds"]
+    assert kinds["oversiktsplan_natspec"] == ["geojson"]
+    body = {"level": "PIR", "code": "ÖP", "title": "Översiktsplan 1.0", "check": {"kind": "oversiktsplan_natspec"}}
+    made = client.post(f"{base}/information-requirements", json=body, headers=manager)
+    assert made.status_code == 201 and made.json()["check"] == {"kind": "oversiktsplan_natspec", "version": "1.0"}
+
+    clean = json.loads((FIXTURES_DIR / "oversiktsplan_2.0.geojson").read_text(encoding="utf-8"))
+    crossed, stopped = copy.deepcopy(clean), copy.deepcopy(clean)
+    use, line = (crossed["features"][n]["properties"] for n in (2, 3))
+    x, y = 150000.0, 6400000.0
+    use["geometri"]["position"]["coordinates"] = [[[x, y], [x + 9000, y], [x + 9000, y + 900], [x, y + 900], [x, y]]]
+    line["geometri"].update(
+        dimension=2,
+        position={"type": "LineString", "coordinates": [[x, y], [x + 500, y + 500], [x + 500, y], [x, y + 500]]},
+    )
+    del stopped["features"][0]["properties"]["kommunnamn"]
+    urls = {}
+    for name, plan in (("ren", clean), ("korsad", crossed), ("stoppad", stopped)):
+        data = json.dumps(plan, ensure_ascii=False).encode("utf-8")
+        body = {"title": name, "file": {"file_name": f"{name}.geojson", "size_in_bytes": len(data)}}
+        container = client.post(f"{base}/containers", json=body, headers=editor.headers).json()
+        _uploaded(client, editor, container["upload"], data)
+        urls[name] = f"{base}/containers/{container['container']['document_id']}/requirements"
+    assert asyncio.run(_read_all(settings)) == 3
+
+    def judged(name: str) -> tuple[str, str]:
+        entry = client.get(urls[name], headers=editor.headers).json()["requirements"][0]
+        return entry["status"], entry["detail"] or ""
+
+    assert judged("ren") == ("passed", "")
+    status, detail = judged("korsad")
+    assert status == "passed" and f"warning: OP-055 ({use['objektidentitet']})" in detail
+    assert f"warning: ÖP-X04 ({line['objektidentitet']})" in detail
+    plan_id = clean["features"][0]["properties"]["objektidentitet"]
+    assert judged("stoppad") == ("failed", f"stop: ÖP-X01 ({plan_id})")
 
 
 async def _catalogue(settings: Settings, provisions: dict[str, str]) -> None:

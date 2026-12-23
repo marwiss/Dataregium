@@ -5,14 +5,17 @@ A delivery is a GeoJSON FeatureCollection whose ``feature:mediatyp`` is ``applic
 Its features carry no GeoJSON geometry: an ``innehallOP`` has its own in ``geometri``, in one of SWEREF 99's
 projections, and the plan and its decisions have none. :func:`read` gives them as the layers ``oversiktsplan``,
 ``beslut`` and ``innehall``, so that the plan shows on the map. Nothing is left out in silence: an object that cannot
-be read refuses the file, naming the object by its place and never by a text of the file.
+be read refuses the file, naming the object by its place and never by a text of the file. What the plan breaks of the
+specification's requirements is ``oversiktsplan_rules``'.
 """
 
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from typing import Any
 
+from opencde.geo import oversiktsplan_rules
 from opencde.geo.detaljplan import CRS, GEOMETRIES, flattened
 from opencde.geo.gpkg import NotAGeoPackage
 
@@ -20,11 +23,30 @@ MEDIA_TYPE = "application/vnd.lm.oversiktsplan.v2+json"
 CONTENT = "innehallOP"
 CONTENT_LAYER = "innehall"
 #: What a feature is and the layer it goes to.
+SPECIFICATION = "oversiktsplan"
 LAYERS = {"oversiktsplan": "oversiktsplan", "beslutOP": "beslut", CONTENT: CONTENT_LAYER}
 #: The projection of a delivery without a geometry: SWEREF 99 TM.
 NATIONAL = 3006
 
 Row = tuple[int, dict[str, Any], str | None]
+
+
+@dataclass
+class Read:
+    """The delivery's layers as name, projection and rows, the contents' projection, and what the attributes break."""
+
+    srid: int
+    layers: list[tuple[str, int, list[Row]]]
+    findings: list[dict[str, str]]
+
+    def natspec(self) -> dict[str, Any]:
+        """What the import keeps of the version for the check ``oversiktsplan_natspec``."""
+        return {
+            "specification": SPECIFICATION,
+            "version": oversiktsplan_rules.VERSION,
+            "srid": self.srid,
+            "findings": self.findings,
+        }
 
 
 def recognised(document: Any) -> bool:
@@ -46,8 +68,32 @@ def _word(value: Any) -> Any:
     return value
 
 
-def _geometry(value: Any, place: int) -> tuple[int, str]:
-    """A content's geometry: its projection and its position in two dimensions as GeoJSON text."""
+def _group(value: Any) -> str | None:
+    """The group of a content's type in the national catalogue: what tells a land use from a direction."""
+    named = value.get("grupp") if isinstance(value, dict) else None
+    return " ".join(named.split()) if isinstance(named, str) else None
+
+
+#: How deep the positions of each type of geometry lie in its coordinates.
+DEPTHS = {"Point": 0, "MultiPoint": 1, "LineString": 1, "MultiLineString": 2, "Polygon": 2, "MultiPolygon": 3}
+
+
+def _sound(geometry: Any) -> bool:
+    """Whether a two-dimensional geometry's positions lie as deep as its type says, in each of a collection's."""
+
+    def nested(value: Any, depth: int) -> bool:
+        if depth == 0:
+            return isinstance(value, list) and len(value) == 2 and all(isinstance(n, float) for n in value)
+        return isinstance(value, list) and bool(value) and all(nested(item, depth - 1) for item in value)
+
+    kind = geometry.get("type")
+    if kind == "GeometryCollection":
+        return all(_sound(member) for member in geometry["geometries"])
+    return isinstance(kind, str) and kind in DEPTHS and nested(geometry.get("coordinates"), DEPTHS[kind])
+
+
+def _geometry(value: Any, place: int) -> tuple[int, dict[str, Any]]:
+    """A content's geometry: its projection and its position in two dimensions."""
     refused = NotAGeoPackage(f"feature {place} has a geometry that is not the national specification's")
     if not isinstance(value, dict):
         raise refused
@@ -55,14 +101,15 @@ def _geometry(value: Any, place: int) -> tuple[int, str]:
     if not isinstance(kind, str) or not isinstance(crs, str) or crs not in CRS or not isinstance(position, dict):
         raise refused
     flat = flattened(position) if position.get("type") == GEOMETRIES.get(kind) else None
-    if flat is None:
+    if flat is None or not _sound(flat):
         raise refused
-    return int(crs.removeprefix("EPSG:")), json.dumps(flat)
+    return int(crs.removeprefix("EPSG:")), flat
 
 
-def read(document: dict[str, Any]) -> list[tuple[str, int, list[Row]]]:
-    """The delivery's layers as name, projection and rows. Contents in a second projection get a layer of their own,
+def read(document: dict[str, Any]) -> Read:
+    """The delivery's layers and what its attributes break of the specification. Contents in a second projection get a layer of their own,
     ``innehall_3010``, as a layer has one projection."""
+    objects: dict[str, list[oversiktsplan_rules.Object]] = {kind: [] for kind in LAYERS}
     rows: dict[str, list[Row]] = {name: [] for name in LAYERS.values()}
     srids: dict[str, int] = {}
     for place, feature in enumerate(document["features"], start=1):
@@ -77,6 +124,10 @@ def read(document: dict[str, Any]) -> list[tuple[str, int, list[Row]]]:
                 name = f"{name}_{srid}"
                 srids[name] = srid
         shown = {key: _word(value) for key, value in properties.items() if key != "geometri"}
-        rows.setdefault(name, []).append((place, shown, geometry))
+        if kind == CONTENT:
+            shown["innehallsgrupp"] = _group(properties.get("innehallstyp"))
+        rows.setdefault(name, []).append((place, shown, json.dumps(geometry) if geometry is not None else None))
+        objects[kind].append((oversiktsplan_rules.subject(properties, place), properties, geometry))
     national = srids.get(CONTENT_LAYER, NATIONAL)
-    return [(name, srids.get(name, national), found) for name, found in rows.items()]
+    layers = [(name, srids.get(name, national), found) for name, found in rows.items()]
+    return Read(national, layers, oversiktsplan_rules.judge(*objects.values()))

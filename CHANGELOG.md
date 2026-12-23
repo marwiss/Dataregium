@@ -13,6 +13,8 @@ are in the commit history.
   with `"feature:mediatyp": "application/vnd.lm.oversiktsplan.v2+json"`) was read as one layer without geometries. Its
   plan, decisions and contents are now the layers `oversiktsplan`, `beslut` and `innehall` of the geodata module, the
   contents with their geometries. A plan uploaded earlier gets them when a new version of it is uploaded.
+- The geodata module has the requirement check `oversiktsplan_natspec` (`version` 1.0): a comprehensive plan breaks none
+  of the national specification's requirements that stop a delivery; the others are warnings in its words.
 
 ## 0.7.10 — 2026-12-23
 

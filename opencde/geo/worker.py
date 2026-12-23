@@ -39,7 +39,7 @@ def limit_memory(megabytes: int) -> None:
 
 def read_geojson(source: Path, out: IO[str], max_features: int, name: str) -> dict[str, int]:
     """Write a GeoJSON file's one layer and its objects to ``out``, a detailed plan's two and what it breaks of the
-    national specification (step 10 d5), or a comprehensive plan's layers; returns how many of each."""
+    national specification (step 10 d5), or a comprehensive plan's layers and what it breaks; returns how many of each."""
     document = geojson.load(source)
     if detaljplan.recognised(document):
         return read_detaljplan(document, out, max_features)
@@ -104,10 +104,13 @@ def read_detaljplan(document: dict[str, Any], out: IO[str], max_features: int) -
 
 
 def read_oversiktsplan(document: dict[str, Any], out: IO[str], max_features: int) -> dict[str, int]:
-    """A comprehensive plan's plan, decisions and contents as layers, the contents in their projection."""
+    """A comprehensive plan's plan, decisions and contents as layers, the contents in their projection, after the
+    record ``natspec`` with what its attributes break."""
     _within(document, max_features)
+    plan = oversiktsplan.read(document)
+    out.write(json.dumps({"natspec": plan.natspec()}, ensure_ascii=False) + "\n")
     counted = {"layers": 0, "features": 0}
-    for name, srid, rows in oversiktsplan.read(document):
+    for name, srid, rows in plan.layers:
         counted["layers"] += 1
         _layer(out, _plan_layer(name, srid, rows), rows, counted, max_features)
     return counted

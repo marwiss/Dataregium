@@ -20,7 +20,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from opencde.geo import catalogue, detaljplan
+from opencde.geo import catalogue, detaljplan, oversiktsplan, oversiktsplan_rules
 from opencde.ids import new_id
 from opencde.logging import get_logger
 from opencde.timeutil import now_iso
@@ -260,8 +260,16 @@ async def _load(tx: Tx, version: dict[str, Any], records: Path) -> tuple[int, in
 
 
 async def _geometries_judged(tx: Tx, natspec: dict[str, Any], named: dict[str, str]) -> list[dict[str, str]]:
-    """A detailed plan's findings with those PostGIS makes of its geometries (``detaljplan.NATSPEC_SQL``)."""
+    """A plan's findings with those PostGIS makes of its geometries (``NATSPEC_SQL`` of its specification)."""
     findings = [f for f in natspec.get("findings") or [] if isinstance(f, dict)]
+    if natspec.get("specification") == oversiktsplan.SPECIFICATION:
+        contents = [i for name, i in named.items() if name.startswith(oversiktsplan.CONTENT_LAYER)]
+        kinds = (oversiktsplan_rules.BOUNDARY, oversiktsplan_rules.LAND_USE)
+        for row in await tx.run(oversiktsplan_rules.NATSPEC_SQL, contents, int(natspec["srid"]), *kinds):
+            found = oversiktsplan_rules.finding(str(row["requirement"]), detaljplan.subject_of(row["id"]))
+            if found not in findings and len(findings) < oversiktsplan_rules.MAX_FINDINGS:
+                findings.append(found)
+        return findings
     plans, provisions = named.get(detaljplan.PLAN_LAYER), named.get(detaljplan.PROVISION_LAYER)
     if plans is None or provisions is None:
         return findings

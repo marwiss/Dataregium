@@ -680,6 +680,7 @@ uppladdningen; dessförinnan är de `not_checked`:
 | `{"kind": "geodata_crs", "crs": "EPSG:3006"}` | Varje lagers eget referenssystem, filens före serverns omräkning, är det angivna; `failed` listar de andra, `namn (EPSG:3010)`. `crs` kan anges som `EPSG:3006`, `3006`, OGC:s URN eller OGC:s URI och sparas som `EPSG:3006` |
 | `{"kind": "geodata_layers", "layers": [{"name": "plangrans", "fields": ["id"]}]}` | Filen har vart och ett av de 1–50 lagren med minst sina 0–100 fält, namnen som de skrivs; `failed` listar det som saknas, `layer plangrans; field id in egenskapsgrans` |
 | `{"kind": "detaljplan_natspec", "version": "4.1"}` | En `.geojson`-fil som är en detaljplan enligt Lantmäteriets nationella specifikation Detaljplan 4.1 (dess `FeatureCollection` har `"feature:mediatyp": "application/vnd.lm.detaljplan.v4+json"`) bryter inte mot något av de krav som stoppar en leverans till Nationella geodataplattformen; `failed` listar dem, `stop: DP-0003 (<objektidentitet>)`. Bara varningar godkänns och listas som `warning: DP-Krav-0013 (…)` (F249 a). En fil som inte är en detaljplan underkänns |
+| `{"kind": "oversiktsplan_natspec", "version": "1.0"}` | Detsamma för en översiktsplan enligt Lantmäteriets nationella specifikation Översiktsplan 1.0 (`"feature:mediatyp": "application/vnd.lm.oversiktsplan.v2+json"`): `stop: OP-JSON-042 (<objektidentitet>)` för det som utbytesmodellen eller dess schema kräver, `warning: OP-055 (…)` för resten. En fil som modulen inte kunde läsa underkänns med skälet |
 
 `geodata_crs` och `geodata_layers` är `not_checked` med `the file could not be read` när modulen inte kunde läsa
 filen. Alternativen ingår i `check` i ett krav, i en containers rad och i en fryst rad; en `PATCH` med en ny `check`
@@ -700,7 +701,10 @@ En översiktsplan enligt den nationella specifikationen Översiktsplan (`"featur
 "application/vnd.lm.oversiktsplan.v2+json"`) blir lagren `oversiktsplan`, `beslut` och `innehall`: planen och dess
 beslut utan geometri, innehållet med sin. Innehåll i en andra projektion får ett eget lager, `innehall_3006`. Ett
 katalogvärde anges som sitt ord. En geometri som inte följer specifikationen gör att `geodata_readable` underkänns med
-objektets plats i filen. Servern prövar inte specifikationens krav på en översiktsplan.
+objektets plats i filen. `innehallsgrupp` är katalogens grupp för innehållets typ. Kraven i
+`oversiktsplan_natspec` står i
+[`opencde/geo/natspec-oversiktsplan-1.0.json`](../../opencde/geo/natspec-oversiktsplan-1.0.json), i samma form; det
+som kräver Boverkets ÖP-katalog, tidigare versioner eller kommunens andra planer prövas inte.
 
 Med `organisations` i `parts` kommer kraven också från organisationen som projektet görs för (OIR) och från dess
 förvaltningsobjekt (AIR). Serverns administratör håller organisationerna och deras förvaltningsobjekt, gör användare

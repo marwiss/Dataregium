@@ -24,7 +24,23 @@
     "digitaltUrsprung": true,
     "underlag": [
      {
-      "namn": "Grundkarta"
+      "underlagstyp": {
+       "varde": "Länsstyrelsens granskningsyttrande",
+       "vardereferens": "00000110-0000-4000-8000-00000000005a",
+       "grupp": "Underlag",
+       "gruppreferens": "00000110-0000-4000-8000-00000000005b"
+      },
+      "underlag": [
+       {
+        "namn": "Yttrande",
+        "externReferens": {
+         "identitet": "KS 2026-1",
+         "producentensIdentitet": "KS 2026-1",
+         "tidsstampel": "2026-12-01T00:00:00Z",
+         "avser": "Granskningsyttrande"
+        }
+       }
+      ]
      }
     ]
    }
@@ -37,17 +53,19 @@
     "versionGiltigFran": "2026-12-01T00:00:00Z",
     "feature:typ": "beslutOP",
     "beslutandeOrganisation": {
-     "namn": "Provkommunen"
+     "organisationsnamn": "Provkommunen"
     },
     "diarienummer": "KS 2026-1",
     "handelse": [
      {
-      "typ": "samråd"
+      "handelsetyp": "fattat",
+      "datum": "2026-12-01"
      }
     ],
     "paverkar": [
      {
-      "objekt": "00000110-0000-4000-8000-000000000001"
+      "identitet": "00000110-0000-4000-8000-000000000001",
+      "objekttyp": "oversiktsplan"
      }
     ]
    }
@@ -63,7 +81,7 @@
     "innehallstyp": {
      "varde": "Mångfunktionell bebyggelse",
      "vardereferens": "00000110-0000-4000-8000-00000000005a",
-     "grupp": "Användning",
+     "grupp": "Mark- och vattenanvändning",
      "gruppreferens": "00000110-0000-4000-8000-00000000005b"
     },
     "planhandelse": {
@@ -121,7 +139,7 @@
     "innehallstyp": {
      "varde": "Mångfunktionell bebyggelse",
      "vardereferens": "00000110-0000-4000-8000-00000000005a",
-     "grupp": "Användning",
+     "grupp": "Mark- och vattenanvändning",
      "gruppreferens": "00000110-0000-4000-8000-00000000005b"
     },
     "planhandelse": {
@@ -181,7 +199,7 @@
     "innehallstyp": {
      "varde": "Mångfunktionell bebyggelse",
      "vardereferens": "00000110-0000-4000-8000-00000000005a",
-     "grupp": "Användning",
+     "grupp": "Mark- och vattenanvändning",
      "gruppreferens": "00000110-0000-4000-8000-00000000005b"
     },
     "planhandelse": {
@@ -194,6 +212,63 @@
     "underErsattning": false,
     "illustrativaGranser": true,
     "namn": "Hela kommunen"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": null,
+   "properties": {
+    "objektidentitet": "00000110-0000-4000-8000-000000000006",
+    "versionGiltigFran": "2026-12-01T00:00:00Z",
+    "feature:typ": "innehallOP",
+    "oversiktsplan": "00000110-0000-4000-8000-000000000001",
+    "innehallstyp": {
+     "varde": "Plangeometri",
+     "vardereferens": "00000110-0000-4000-8000-00000000005a",
+     "grupp": "Plangeometri",
+     "gruppreferens": "00000110-0000-4000-8000-00000000005b"
+    },
+    "planhandelse": {
+     "varde": "Samråd",
+     "vardereferens": "00000110-0000-4000-8000-00000000005a",
+     "grupp": "Planhändelse",
+     "gruppreferens": "00000110-0000-4000-8000-00000000005b"
+    },
+    "datumPlanhandelse": "2026-12-01",
+    "underErsattning": false,
+    "illustrativaGranser": true,
+    "geometri": {
+     "typ": "yta",
+     "position": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         149000.0,
+         6399000.0
+        ],
+        [
+         153000.0,
+         6399000.0
+        ],
+        [
+         153000.0,
+         6403000.0
+        ],
+        [
+         149000.0,
+         6403000.0
+        ],
+        [
+         149000.0,
+         6399000.0
+        ]
+       ]
+      ]
+     },
+     "koordinatsystemPlan": "EPSG:3010",
+     "dimension": 2
+    }
    }
   }
  ]
