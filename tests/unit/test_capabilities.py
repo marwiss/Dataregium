@@ -186,6 +186,14 @@ def test_capabilities_document_has_the_agreed_shape_and_no_secrets(client: TestC
         "create_work_calendar",
         "edit_work_calendar",
         "assign_work_calendar",
+        "move_opening",
+        "flip_fill",
+        "update_coverings",
+        "set_constituents",
+        "set_shape_aspect",
+        "set_surface_texture",
+        "create_plan_symbols",
+        "edit_array",
     ]
     assert extensions["project_administration"] == {
         "enabled": True,

@@ -856,7 +856,7 @@ def _with_catalogue(tools: tuple[dict[str, Any], ...]) -> tuple[dict[str, Any], 
 
 
 #: The fields the catalogue added to the copy's tools since the copy was made (catalogue 1.17.0, ifc-model-ops
-#: 1.21.0) up to ifc-model-ops 1.59.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
+#: 1.21.0) up to ifc-model-ops 1.60.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
 SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
     "create_storeys_and_grid": ("building",),
     "define_type": ("transom_width", "transom_depth"),
@@ -870,10 +870,14 @@ SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
         "stair.end",
         "stair.max_riser",
         "stair.rise",
+        "stair.tread_thickness",
+        "stair.riser_thickness",
+        "stair.stringers",
         "shape.path",
+        "nested_in",
     ),
     "create_spaces": ("rooms.external", "rooms.outline"),
-    "set_classification": ("profiles",),
+    "set_classification": ("profiles", "system_description", "description"),
     "remove_classification": ("profiles",),
     "assign": ("container",),
     "edit_element": (
@@ -2331,6 +2335,8 @@ def _element_class(value: Any) -> str:
 
 def _create_element(cs: dict[str, Any], name: str, a: dict[str, Any]) -> dict[str, Any]:
     cls = _element_class(a.get("ifc_class"))
+    if _flight_or_whole(cls, a):
+        return _flight_op(cs, name, cls, a)
     predefined = _predefined(a)
     if predefined and not _ENUM_VALUE.fullmatch(predefined):
         raise WriteToolError(
@@ -2474,6 +2480,38 @@ def _create_element(cs: dict[str, Any], name: str, a: dict[str, Any]) -> dict[st
     return op
 
 
+#: A flight made as a part of its own (catalogue 1.51.0), and the whole it may be a part of.
+FLIGHTS = {"IfcStairFlight": "IfcStair", "IfcRampFlight": "IfcRamp"}
+
+
+def _flight_or_whole(cls: str, a: dict[str, Any]) -> bool:
+    """Whether the call makes a flight by its measures, or the stair or ramp that flights are made parts of: one with
+    its predefined_type and no form."""
+    formed = [key for key in ("shape", "stair", "ramp", "curtain", "railing") if _given(a.get(key))]
+    if cls in FLIGHTS:
+        return bool(formed) and formed != ["shape"]
+    return cls in FLIGHTS.values() and not formed and _given(a.get("predefined_type"))
+
+
+def _flight_op(cs: dict[str, Any], name: str, cls: str, a: dict[str, Any]) -> dict[str, Any]:
+    """The step as the catalogue takes it, with its place and, for a flight, its whole checked."""
+    a = {**a, "ifc_class": cls, "predefined_type": _predefined(a)}
+    if _given(a.get("host")) or (cls not in FLIGHTS and _given(a.get("part_of"))):
+        raise WriteToolError(
+            f"{cls} covers nothing and is, but for a flight, no part of another: host and part_of null"
+        )
+    if cls in FLIGHTS:
+        field = "stair" if cls == "IfcStairFlight" else "ramp"
+        if not _given(a.get(field)) or any(_given(a.get(key)) for key in ("shape", "stair", "ramp") if key != field):
+            raise WriteToolError(f"an {cls} takes {field}, not another form")
+        a["at"] = _point(a.get("at"), "at")
+        whole = _step_of(cs, a.get("part_of"))
+        if whole and whole.get("ifc_class") != FLIGHTS[cls]:
+            raise _WholeRefused(f"part_of {a['part_of']} is no {FLIGHTS[cls]}; an {cls} is a part of one")
+    _element_type(cs, a, cls)
+    return catalogue_op(cs, name, a)
+
+
 def _along_a_stair(cs: dict[str, Any], whole: Any, railing: Any) -> bool:
     """Whether a railing's part_of may be its whole: a railing given without railing.path runs along an IfcStair step
     (the app's wholeRef); one with a path, one that is not an object (refused as such) and an id of the model pass."""
@@ -2503,6 +2541,8 @@ def _steps_named_rightly(cs: dict[str, Any], name: str, a: dict[str, Any]) -> bo
         elif name == "create_element" and _given(a.get("ifc_class")):
             cls = _element_class(a["ifc_class"])
             _element_type(cs, a, cls)
+            if _flight_or_whole(cls, a):
+                return False  # the catalogue has taken it already, or refused it
             part_of, host = _given(a.get("part_of")), _given(a.get("host"))
             if (cls in WHOLE_CLASSES and (part_of or host)) or (host and cls != "IfcCovering"):
                 return False

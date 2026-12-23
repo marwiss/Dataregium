@@ -25,6 +25,7 @@ MAX_NAMED = 5  # of the elements a step is done to; the number of them is always
 _WHOLE_MODEL = frozenset(
     {
         "compute_quantities",
+        "create_plan_symbols",
         "normalize_georeference",
         "purge_unused",
         "rebase_coordinates",
@@ -131,6 +132,8 @@ def _outcome(tool: str, op: dict[str, Any]) -> str | None:
             if op["convert"]
             else "the numbers stay, so everything measured in a changed unit gets another size"
         )
+    if tool == "edit_array" and op.get("confirm"):
+        return "elements beyond the new count are deleted"
     if tool == "create_elements":
         return _of_items(op)
     if tool == "remove_cost_item" and op.get("nested") == "delete":

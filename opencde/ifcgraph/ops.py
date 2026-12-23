@@ -180,6 +180,12 @@ def _reached(model: Any, ops: list[dict[str, Any]], named: set[str]) -> set[str]
         reached |= {str(one.GlobalId) for one in model.by_type("IfcProduct")}
     if "edit_element" in tools:
         reached |= _sharing(model, named)
+    if tools & _MOVES or any(op.get("tool") == "edit_element" and _MOVING & _given(op) for op in ops):
+        reached |= _carried(model, named)
+    if tools & _ON_TYPES:
+        for kind in model.by_type("IfcTypeObject"):
+            if kind.GlobalId in named:
+                reached |= {str(one.GlobalId) for one in ifcopenshell.util.element.get_types(kind)}
     if not tools & _SHAPING:
         return reached
     for root in _roots(model):
@@ -188,6 +194,25 @@ def _reached(model: Any, ops: list[dict[str, Any]], named: set[str]) -> set[str]
         kind = root if root.is_a("IfcTypeObject") else ifcopenshell.util.element.get_type(root)
         if kind is not None:
             reached |= {str(one.GlobalId) for one in ifcopenshell.util.element.get_types(kind) if one.GlobalId}
+    return reached
+
+
+#: The operations that say what a type is of, which then holds for every object of it.
+_ON_TYPES = frozenset({"assign", "set_constituents", "set_shape_aspect", "set_surface_texture"})
+_MOVES = frozenset({"transform_elements", "rotate_elements", "mirror_elements", "align_walls"})
+#: The fields of edit_element that move an element, and with it what stands in its openings.
+_MOVING = frozenset({"start", "end", "through", "straight", "base"})
+
+
+def _carried(model: Any, named: set[str]) -> set[str]:
+    """The openings of the named elements, and the doors and windows in them."""
+    reached: set[str] = set()
+    for voids in model.by_type("IfcRelVoidsElement"):
+        if voids.RelatingBuildingElement.GlobalId in named:
+            opening = voids.RelatedOpeningElement
+            reached.add(str(opening.GlobalId))
+            for filling in getattr(opening, "HasFillings", None) or ():
+                reached.add(str(filling.RelatedBuildingElement.GlobalId))
     return reached
 
 

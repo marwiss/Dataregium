@@ -21,6 +21,13 @@ are in the commit history.
 - A browser client on another origin reaches `/model-ops/1.0` as it reaches the rest of the API, and `/mcp` when
   `OPENCDE_CORS_ORIGINS` names its origin; `*` and `null` still do not open `/mcp`. The `GET`s of `/model-ops/1.0`
   answer with an `ETag`.
+- **Security:** a team whose door or window moves with the wall it stands in is asked for its approval, and so is one
+  whose objects get another material through their type.
+- ifc-model-ops 1.60.0, catalogue 1.51.0, with eight operations more than 1.59.0: `move_opening`, `flip_fill`,
+  `update_coverings`, `set_constituents`, `set_shape_aspect`, `set_surface_texture`, `create_plan_symbols` and
+  `edit_array`. `create_element` also makes a single flight of a stair or a ramp and one of boards, and nests an
+  element in another; `set_classification` takes descriptions, `create_slab_opening` a stair's clear height, and
+  `cut_terrain` writes its volumes.
 - ifc-model-ops 1.59.0, catalogue 1.50.0, with nineteen operations more than 1.57.0: `create_elements`, which makes up
   to 500 walls, openings, columns or the like in one step; schedules with tasks and calendars, cost schedules with
   items, `set_units`, `create_context`, `set_true_north`, `assign_actor`, `create_geographic_element` and

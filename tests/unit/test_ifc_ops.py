@@ -1519,3 +1519,30 @@ def test_elements_whose_costs_actors_or_solid_change_are_reached() -> None:
                proposer="anna")  # fmt: skip
     assert kind["failed"] is None, kind
     assert kind["created"]["new-1"] in reached({"tool": "set_units", "length": "mm", "convert": True}), "types too"
+
+
+def test_what_moves_with_a_wall_and_what_a_type_holds_for_is_reached() -> None:
+    """A door follows the wall it stands in, and a type's material holds for its doors: the core names the wall and the
+    type alone, and the doors' team is asked too."""
+    model = new_model()
+    door = {"tool": "create_opening", "wall_id": "new-1", "offset": 1, "width": 0.9, "height": 2.1, "sill": 0,
+            "fill": "door", "name": None, "type": "new-2"}  # fmt: skip
+    kind = {"tool": "define_type", "kind": "door", "name": "D1", "layers": None, "predefined_type": None,
+            "operation": "SINGLE_SWING_LEFT", "width": 0.9, "height": 2.1}  # fmt: skip
+    first = run(model, [STOREYS, WALL, kind, door], proposer="anna")
+    assert first["failed"] is None, first
+    wall, typed, hung = (made(model, first, f"new-{n}").GlobalId for n in (1, 2, 3))
+    for op in (
+        {"tool": "transform_elements", "ids": [wall], "dx": 1, "dy": 0, "dz": 0},
+        {"tool": "rotate_elements", "ids": [wall], "angle": 10, "about": [0, 0]},
+        {"tool": "edit_element", "id": wall, "base": -0.1},
+        {"tool": "set_constituents", "name": "K", "constituents": [{"material": "Oak"}], "ids": [typed]},
+        {"tool": "assign", "ids": [typed], "material": "Oak", "storey": None, "category": None},
+        {"tool": "flip_fill", "ids": [hung], "flip": "side"},
+        {"tool": "create_plan_symbols"},
+    ):
+        assert ops_problem([op]) is None, op
+        answer = run(model, [op], proposer="anna")
+        assert answer["failed"] is None and hung in {*answer["objects"], *answer["reached"]}, (op, answer)
+    higher = run(model, [{"tool": "edit_element", "id": wall, "height": 3.2}], proposer="anna")
+    assert hung not in {*higher["objects"], *higher["reached"]}, "the door stays as it was"

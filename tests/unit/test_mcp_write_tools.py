@@ -964,7 +964,7 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
         *sorted(write_tools.FROM_CATALOGUE, key=[op["name"] for op in write_tools.CATALOGUE["operations"]].index),
         "manage_changeset",
     ], "the copy's tools, then those the catalogue alone builds (F280 a), in its order"
-    assert len(write_tools.FROM_CATALOGUE) == 84, "with the nineteen of catalogue 1.49.0 and 1.50.0"
+    assert len(write_tools.FROM_CATALOGUE) == 92, "with the eight of catalogue 1.51.0"
     assert write_tools.CREATES[:3] == ("create_wall", "create_slab", "create_roof") and "array_elements" in (
         write_tools.CREATES
     )
@@ -979,7 +979,7 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
     ]  # fmt: skip
     assert list(write_tools.tool("create_element")["properties"]) == [
         "storey", "ifc_class", "predefined_type", "object_type", "type", "name", "at", "z", "rotation", "shape",
-        "stair", "curtain", "ramp", "railing", "part_of", "host"
+        "stair", "curtain", "ramp", "railing", "part_of", "host", "nested_in"
     ]  # fmt: skip
     assert list(write_tools.tool("edit_element")["properties"]) == [
         "id", "name", "start", "end", "thickness", "height", "type", "outline", "offset", "width", "sill", "pitch",
@@ -990,7 +990,7 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
     assert list(write_tools.tool("set_site")["properties"])[-1] == "vertical_datum"
     assert list(write_tools.tool("set_classification")["properties"]) == [
         "ids", "materials", "system", "name", "code", "uri", "edition", "source", "dictionary_uri", "parents",
-        "profiles"
+        "profiles", "system_description", "description"
     ]  # fmt: skip
     assert list(write_tools.tool("remove_classification")["properties"]) == [
         "ids",
@@ -1778,3 +1778,29 @@ def test_no_value_of_an_item_passes_that_its_own_call_would_drop() -> None:
         item = {key: value for key, value in single.items() if key not in ("tool", "part_names") and value is not None}
         given = {"tool": "create_elements", "operation": "create_element", "items": [{**item, **named}]}
         assert ops_problem([given]) is None and ops_problem([{**single, **named}]) is None
+
+
+def test_a_flight_is_a_part_of_a_stair_of_the_same_kind() -> None:
+    """Catalogue 1.51.0: a stair or a ramp by its predefined_type alone, and its flights one by one."""
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+    stair = {"ifc_class": "IfcStair", "predefined_type": "TWO_QUARTER_TURN_STAIR", "name": "T1"}
+    assert write_tools.call(cs, "create_element", stair)["ref"] == "new-1"
+    assert write_tools.call(cs, "create_element", {"ifc_class": "IfcRamp", "predefined_type": "SPIRAL_RAMP"})["ok"]
+    boards = {"risers": 8, "riser_height": 0.17, "tread_length": 0.28, "width": 1, "thickness": 0.2, "landing": None,
+              "tread_thickness": 0.04}  # fmt: skip
+    flight = {"ifc_class": "IfcStairFlight", "at": [0, 0], "stair": boards, "part_of": "new-1"}
+    assert write_tools.call(cs, "create_element", flight)["ref"] == "new-3"
+    slope = {"length": 6, "rise": 0.5, "width": 1.3, "thickness": 0.2, "landing": None}
+    assert write_tools.call(cs, "create_element", {"ifc_class": "IfcRampFlight", "at": [0, 0], "ramp": slope})["ok"]
+    assert ops_problem(write_tools.to_wheel(cs["ops"])) is None
+    for wrong in (
+        {"part_of": "new-2"},
+        {"at": None},
+        {"host": "new-1"},
+        {"ramp": slope},
+        {"stair": None, "ramp": slope},
+    ):
+        assert "error" in write_tools.call(cs, "create_element", {**flight, **wrong}), wrong
+    assert "error" in write_tools.call(cs, "create_element", {**stair, "predefined_type": None}), (
+        "nothing says its form"
+    )

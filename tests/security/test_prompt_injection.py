@@ -1328,6 +1328,7 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "railing": None,
         "part_of": None,
         "host": None,
+        "nested_in": None,
     },
     "create_spaces": {
         "storey": "Plan 1",
@@ -1364,6 +1365,8 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "dictionary_uri": None,
         "parents": None,
         "profiles": None,
+        "system_description": None,
+        "description": None,
     },
     "remove_classification": {
         "ids": [WALL_A],
@@ -1506,10 +1509,13 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
     "list_proposals": {"document_id": DOCUMENT, "limit": None},
 }
 STAIR = {"risers": 16, "riser_height": 0.175, "tread_length": 0.27, "width": 1, "thickness": 0.2, "landing": None,
-         "turn": None, "first": None, "angle": None, "rise": None, "max_riser": None, "end": None}  # fmt: skip
+         "turn": None, "first": None, "angle": None, "rise": None, "max_riser": None, "end": None,
+         "tread_thickness": None, "riser_thickness": None, "stringers": None}  # fmt: skip
 TURNING = {**STAIR, "turn": "left", "first": 8, "angle": 180}
 #: A stair from its rise to an end on the plan (catalogue 1.34.0).
 RISING = {**STAIR, "risers": None, "riser_height": None, "tread_length": None, "max_riser": 0.18, "end": [2, 6]}
+BOARDS = {**STAIR, "landing": None, "turn": None, "first": None, "angle": None, "tread_thickness": 0.04,
+          "riser_thickness": 0.02, "stringers": {"thickness": 0.05, "depth": 0.3, "sides": "both"}}  # fmt: skip
 RAILING = {"path": OUTLINE, "height": 1.1, "rail": 0.05, "spacing": 1.2, "panel": 0.04, "sides": None, "inset": None}
 PROFILE = {"profile": "rectangle_hollow", "x": 0.1, "y": 0.1, "radius": None, "wall": 0.005, "flange": None,
            "fillet": None, "section": "VKR 100x100x5"}  # fmt: skip
@@ -1549,6 +1555,7 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
         ON_A_DRAFT["set_classification"] | {"parents": [{"code": "2", "name": "Building elements", "uri": None}]},
         ON_A_DRAFT["set_classification"] | {"ids": None, "materials": ["Concrete"]},
         ON_A_DRAFT["set_classification"] | {"ids": None, "profiles": ["VKR 100x100x5"]},
+        ON_A_DRAFT["set_classification"] | {"system_description": "Under licence", "description": "An outer wall"},
     ],
     "remove_classification": [
         ON_A_DRAFT["remove_classification"] | {"materials": ["Concrete"]},
@@ -1573,6 +1580,15 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
         | {"ifc_class": "IfcStair", "predefined_type": None, "shape": None, "stair": RISING},
         ON_A_DRAFT["create_element"]
         | {"ifc_class": "IfcStair", "predefined_type": None, "shape": None, "stair": STAIR},
+        ON_A_DRAFT["create_element"]
+        | {"ifc_class": "IfcStair", "predefined_type": None, "shape": None, "stair": BOARDS},
+        ON_A_DRAFT["create_element"]
+        | {"ifc_class": "IfcStairFlight", "predefined_type": None, "shape": None, "stair": BOARDS},
+        ON_A_DRAFT["create_element"]
+        | {"ifc_class": "IfcRampFlight", "predefined_type": None, "shape": None, "ramp": RAMP},
+        ON_A_DRAFT["create_element"]
+        | {"ifc_class": "IfcRamp", "predefined_type": "SPIRAL_RAMP", "at": None, "shape": None},
+        ON_A_DRAFT["create_element"] | {"nested_in": WALL_A},
         ON_A_DRAFT["create_element"]
         | {"ifc_class": "IfcStair", "predefined_type": None, "shape": None, "stair": TURNING},
         ON_A_DRAFT["create_element"]
@@ -1631,6 +1647,11 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
         UNMEASURED | {"heights": [[0, 0, 1.5]]},
         UNMEASURED | {"pitches": [30, 30, 30, 30]},
         UNMEASURED | {"stair": dict.fromkeys(EDITED_STAIR) | {"risers": 16}},
+        UNMEASURED
+        | {
+            "stair": dict.fromkeys(EDITED_STAIR)
+            | {"tread_thickness": 0.04, "stringers": {"thickness": 0.05, "depth": 0.3, "sides": "both"}}
+        },
         UNMEASURED | {"straight": True},
         UNMEASURED | {"falls": {"drains": [[2, 2]], "fall": 0.02, "depth": None, "underside": "level"}},
         UNMEASURED | {"level": True},

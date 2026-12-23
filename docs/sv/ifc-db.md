@@ -661,7 +661,7 @@ krets, som modellens schema har dem), `create_port` (en anslutning på ett distr
 (två anslutningar kopplas ihop, flödet från källan) och `normalize_georeference` (platsens vridning och förskjutning
 flyttas in i kartomvandlingen, som buildingSMART råder, eller en omvandling görs ur origos kartkoordinater):
 operationerna i
-katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.50.0, ifc-model-ops 1.59.0), som kapabiliteterna listar som
+katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.51.0, ifc-model-ops 1.60.0), som kapabiliteterna listar som
 `ifc_changes.ops_tools`. Katalogens operationer på ett typbibliotek (`append_type`, `update_type` och `lift_type`)
 namnger biblioteket med dess `id` ur `GET …/type-libraries`; servern öppnar bara de som den som föreslår når
 från ändringssetets container, och vägrar alla andra med 400 på `library`, sagt likadant för varje orsak (ADR
@@ -767,7 +767,8 @@ fält de delar och `items` ett objekt var med sina egna. Varje del kontrolleras 
 ref i sin ordning och får hänvisa till en tidigare dels; en del som inte går att göra gör att steget vägras.
 `create_element` gör vilken klass som helst av `IfcElement`, och med `shape` null får elementet sin typs form eller bara
 en plats. Katalogen skriver också tidplaner, kostnader och kalendrar. `set_units` ändrar projektets enheter: då berörs
-varje objekt, så varje team vars del har något av dem får frågan om godkännande.
+varje objekt, så varje team vars del har något av dem får frågan om godkännande. Från katalogen 1.51.0 görs en trappas eller en ramps lopp också ett
+i taget, som delar av en `IfcStair` eller `IfcRamp` med sin `predefined_type` och utan egen form.
 
 Rummen får rumsgränser av första nivån med sina ytor, som
 görs om när en vägg, ett bjälklag eller en dörr nära dem ändras.

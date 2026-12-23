@@ -246,7 +246,7 @@ def test_a_type_an_element_and_an_edit_go_through_the_apps_schemas(client: TestC
              "flange": None, "fillet": None, "section": None, "depth": 3, "along": None, "path": None}  # fmt: skip
     column = {"storey": None, "ifc_class": "IfcColumn", "predefined_type": None, "object_type": None, "type": None,
               "name": "P1", "at": [2, 0], "z": None, "rotation": None, "shape": shape, "stair": None, "curtain": None,
-              "ramp": None, "railing": None, "part_of": None, "host": None}  # fmt: skip
+              "ramp": None, "railing": None, "part_of": None, "host": None, "nested_in": None}  # fmt: skip
     assert ok(call(client, "create_element", {"changeset_id": handle, **column}))["ref"] == "new-3"
     partial = {**column, "shape": {"profile": "circle", "radius": 0.2}}
     assert "shape" in refused(call(client, "create_element", {"changeset_id": handle, **partial}))
