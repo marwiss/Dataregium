@@ -51,6 +51,9 @@ _LEADS_TO = {
     "rebuild_as_extrusion": "a shape that a type owns changes for every object of the type",
     "rebase_coordinates": "every object moves to the new origin",
     "create_fitting": "the segments' ends are moved to it, and a tee cuts the first segment in two",
+    "edit_objective": "it changes for every object it holds for",
+    "edit_structural_item": "the ends of the members at a moved node, and their loads, follow",
+    "remove_objective": "the objects it holds for are then without it",
     "edit_alignment": "what is placed or swept along it follows",
     "set_stationing": "the stations it has that are not given here are taken away",
 }
@@ -62,6 +65,7 @@ _TAKES_OUT = {
     "clip_elements": ("by", "null: their clipping is taken off"),
     "set_true_north": ("angle", "null: true north is taken off"),
     "assign_layer": ("name", "no name: taken off every layer"),
+    "create_objective": ("ids", "no objects: it holds for the whole project"),
     "compute_space_boundaries": ("spaces", "null: every space of the model"),
 }
 #: Fields that say nothing of their own: a removal is only taken with confirm, and the refs are the server's.

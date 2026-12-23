@@ -146,3 +146,10 @@ def test_what_a_line_and_its_spaces_lead_to_is_said() -> None:
     assert "every space" not in step_lines.operation({"tool": "compute_space_boundaries", "spaces": ["new-1"]})
     assert "taken away" in step_lines.operation({"tool": "set_stationing", "id": "T1", "referents": []})
     assert "follows" in step_lines.operation({"tool": "edit_alignment", "id": "T1", "direction": 10})
+
+
+def test_what_an_objective_holds_for_is_said() -> None:
+    made = {"tool": "create_objective", "name": "Quiet rooms"}
+    assert "the whole project" in step_lines.operation(made)
+    assert "the whole project" not in step_lines.operation({**made, "ids": ["new-1"]})
+    assert "every object it holds for" in step_lines.operation({"tool": "edit_objective", "objective": "Quiet rooms"})

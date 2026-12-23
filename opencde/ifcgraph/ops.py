@@ -184,6 +184,10 @@ def _reached(model: Any, ops: list[dict[str, Any]], named: set[str]) -> set[str]
         reached |= _carried(model, named)
     if tools & _ON_LINES:
         reached |= _along(model, named)
+    if "edit_structural_item" in tools:  # a load that is changed, for the member or the node it is on
+        for relation in model.by_type("IfcRelConnectsStructuralActivity"):
+            if relation.RelatedStructuralActivity.GlobalId in named:
+                reached.add(str(relation.RelatingElement.GlobalId))
     if tools & _JOINS_RUNS:
         reached |= _ports(model, named)
     if tools & _ON_TYPES:
@@ -303,6 +307,21 @@ def _shown_by(model: Any, parts: list[Any]) -> set[str]:
     return reached
 
 
+def _measured(model: Any, ops: list[dict[str, Any]]) -> set[str]:
+    """What the objectives that the operations change hold for, by the names, ids or refs they give; read before and
+    after them, since an objective may get another name."""
+    given = {str(op.get("objective")).strip().casefold() for op in ops if op.get("tool") == "edit_objective"}
+    if not given:
+        return set()
+    return {
+        str(one.GlobalId)
+        for relation in model.by_type("IfcRelAssociatesConstraint")
+        if {str(relation.RelatingConstraint.id()), str(relation.RelatingConstraint.Name).strip().casefold()} & given
+        or any(name.startswith("new-") for name in given)  # a ref of the change set's own, which may hold for any
+        for one in relation.RelatedObjects
+    }
+
+
 def _on_layers(model: Any, ops: list[dict[str, Any]]) -> set[str]:
     """What lies on the presentation layers that the operations rename, merge or remove, which name no element."""
     names = {str(op.get("layer")).strip().casefold() for op in ops if op.get("tool") in ("edit_layer", "remove_layer")}
@@ -371,7 +390,7 @@ def run(
     failed: dict[str, Any] | None = None
     # An object keeps its STEP id when it is given another GlobalId, so what had which is told by it afterwards.
     before = {root.id(): root.GlobalId for root in _roots(model)} if _renames(ops) else {}
-    layered = _on_layers(model, ops)
+    layered = _on_layers(model, ops) | _measured(model, ops)
     assigned = _assigned(model) if _ASSIGNING & {op.get("tool") for op in ops} else {}
     try:
         changeset.apply(ops)
@@ -406,7 +425,9 @@ def run(
             if record.get("ref") and record.get("guid")
         },
         "objects": sorted({guid for guid in named if guid not in removed or guid in now.values()}),
-        "reached": sorted((_reached(model, ops, named) | reassigned | layered) - named - removed),
+        "reached": sorted(
+            (_reached(model, ops, named) | reassigned | layered | _measured(model, ops)) - named - removed
+        ),
         "removed": sorted(removed),
         "renamed": renamed,
         "notes": [str(note)[:MAX_MESSAGE] for note in changeset.notes[:MAX_NOTES]],

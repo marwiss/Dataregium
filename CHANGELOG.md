@@ -30,6 +30,9 @@ are in the commit history.
   were not reported before, so a check that is run again may show more clashes.
 - A refused publication says why in `reason` (`already_published`, `checking`, `issues`, `unknown`), and an upload that
   did not merge keeps its sender's message, which the document's history gives in `message`.
+- ifc-model-ops 1.63.0, catalogue 1.54.0, with thirteen operations more than 1.62.0: structural analysis models with
+  their nodes, members, load groups and loads, the resources of the work, and objectives with their metrics. The teams
+  of the objects an objective holds for are asked for their approval when it changes.
 - ifc-model-ops 1.62.0, catalogue 1.53.0, with eleven operations more than 1.61.0: `split_segment` and
   `create_fitting` for pipes, ducts and cables, `create_alignment`, `edit_alignment`, `set_stationing` and
   `place_along` (IFC 4.3), `create_wall_framing`, `create_reinforcing_bar`, `create_stirrups`,

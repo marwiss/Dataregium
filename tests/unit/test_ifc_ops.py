@@ -1654,3 +1654,37 @@ def test_an_element_is_copied_out_of_a_library_with_its_type() -> None:
     assert copy.GlobalId != made(library, source, "new-1").GlobalId
     refused = run(new_model(), ops, proposer="anna", libraries={})
     assert refused["failed"]["tool"] == "append_element", "a library the server did not open"
+
+
+def test_what_an_objective_holds_for_is_reached_when_it_changes() -> None:
+    """Catalogue 1.54.0: edit_objective names the objective alone, and the core names no object it holds for."""
+    model = new_model()
+    objective = {"tool": "create_objective", "name": "Quiet", "ids": ["new-1"]}
+    first = run(model, [STOREYS, WALL, {**WALL, "start": [0, 5], "end": [10, 5]}, objective], proposer="anna")
+    assert first["failed"] is None, first
+    on, off = (made(model, first, ref).GlobalId for ref in ("new-1", "new-2"))
+    for op in (
+        {"tool": "edit_objective", "objective": "Quiet", "grade": "SOFT"},
+        {"tool": "edit_objective", "objective": "quiet", "name": "Calm"},
+        {"tool": "remove_objective", "objective": "Calm", "confirm": True},
+    ):
+        assert ops_problem([op]) is None
+        answer = run(model, [op], proposer="anna")
+        told = {*answer["objects"], *answer["reached"]}
+        assert answer["failed"] is None and on in told and off not in told, answer
+
+
+def test_a_load_that_changes_reaches_its_member() -> None:
+    model = new_model()
+    ops = [
+        {"tool": "create_structural_model", "name": "Frame"},
+        {"tool": "create_structural_member", "name": "Beam", "start": [0, 0, 3], "end": [5, 0, 3]},
+        {"tool": "create_load_group", "name": "Snow"},
+        {"tool": "create_structural_load", "on": "new-2", "group": "new-3", "force": [0, 0, -4]},
+    ]
+    assert ops_problem(ops) is None
+    first = run(model, ops, proposer="anna")
+    assert first["failed"] is None, first
+    beam, load = (made(model, first, ref).GlobalId for ref in ("new-2", "new-4"))
+    answer = run(model, [{"tool": "edit_structural_item", "id": load, "force": [0, 0, -5]}], proposer="anna")
+    assert answer["failed"] is None and beam in {*answer["objects"], *answer["reached"]}, answer
