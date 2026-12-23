@@ -1266,6 +1266,7 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "base": None,
         "slant": None,
         "through": None,
+        "like": None,
     },
     "create_slab": {
         "storey": "Plan 1",
@@ -1443,6 +1444,7 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "falls": None,
         "level": None,
         "shape": None,
+        "railing": None,
         "follow": None,
     },
     "transform_elements": {"ids": [WALL_A], "dx": 1, "dy": 0, "dz": 0, "follow": None},
@@ -1491,6 +1493,8 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "date": "2026-12-07",
         "ids": [WALL_A],
         "remove": None,
+        "requested_by": None,
+        "given_by": None,
     },
     "append_type": {"library": LIBRARY, "type": "YV-01"},
     "update_type": {"id": "2O2Fr$t4X7Zf8NOew3FLOH", "library": LIBRARY},
@@ -1539,7 +1543,9 @@ SPIRAL = {**STAIR, "tread_length": None, "width": None,
 RISING = {**STAIR, "risers": None, "riser_height": None, "tread_length": None, "max_riser": 0.18, "end": [2, 6]}
 BOARDS = {**STAIR, "landing": None, "turn": None, "first": None, "angle": None, "tread_thickness": 0.04,
           "riser_thickness": 0.02, "stringers": {"thickness": 0.05, "depth": 0.3, "sides": "both"}}  # fmt: skip
-RAILING = {"path": OUTLINE, "height": 1.1, "rail": 0.05, "spacing": 1.2, "panel": 0.04, "sides": None, "inset": None}
+RAILING = {"path": OUTLINE, "height": 1.1, "rail": 0.05, "spacing": 1.2, "panel": 0.04, "sides": None, "inset": None,
+           "wall": None}  # fmt: skip
+HANDRAIL = {"side": "left", "distance": 0.05, "start": "wall", "end": "floor", "rise": 0}
 PROFILE = {"profile": "rectangle_hollow", "x": 0.1, "y": 0.1, "radius": None, "wall": 0.005, "flange": None,
            "fillet": None, "outer_fillet": 0.0075, "edge_radius": None, "section": "VKR 100x100x5"}  # fmt: skip
 POLYGON = {"profile": "polygon", "x": None, "y": None, "radius": None, "outline": OUTLINE, "wall": None,
@@ -1588,7 +1594,11 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
     ],
     "copy_elements": [ON_A_DRAFT["copy_elements"] | {"angle": 90, "about": [6, 0], "storeys": ["Plan 1"]}],
     "delete_elements": [ON_A_DRAFT["delete_elements"] | {"contents": "move", "container": "Plan 1"}],
-    "create_wall": [ON_A_DRAFT["create_wall"] | {"through": [2, 1]}, ON_A_DRAFT["create_wall"] | {"slant": 5}],
+    "create_wall": [
+        ON_A_DRAFT["create_wall"] | {"through": [2, 1]},
+        ON_A_DRAFT["create_wall"] | {"slant": 5},
+        ON_A_DRAFT["create_wall"] | {"like": WALL_A, "type": None},
+    ],
     "assign": [ON_A_DRAFT["assign"] | {"storey": None, "material": None, "category": None, "container": "Building"}],
     "create_spaces": [
         ON_A_DRAFT["create_spaces"] | {"rooms": [{**ON_A_DRAFT["create_spaces"]["rooms"][0], "external": True}]},
@@ -1634,6 +1644,13 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
         },
         ON_A_DRAFT["create_element"]
         | {"ifc_class": "IfcRailing", "predefined_type": "GUARDRAIL", "shape": None, "railing": RAILING},
+        ON_A_DRAFT["create_element"]
+        | {
+            "ifc_class": "IfcRailing",
+            "predefined_type": None,
+            "shape": None,
+            "railing": {**RAILING, "panel": None, "wall": HANDRAIL},
+        },
         ON_A_DRAFT["create_element"] | {"shape": POLYGON},
         ON_A_DRAFT["create_element"]
         | {"shape": {**SECTION, "depth": None, "along": None, "path": [[0, 0, 0], [3, 0, 0], [3, 3, 0]]}},
@@ -1698,7 +1715,10 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
         ON_A_DRAFT["set_group"] | {"kind": "zone", "predefined_type": None, "remove": True},
         ON_A_DRAFT["set_group"] | {"id": GROUP, "kind": None, "name": None, "predefined_type": None, "long_name": None},
     ],
-    "set_approval": [ON_A_DRAFT["set_approval"] | {"remove": True, "description": "Concrete works", "date": None}],
+    "set_approval": [
+        ON_A_DRAFT["set_approval"] | {"remove": True, "description": "Concrete works", "date": None},
+        ON_A_DRAFT["set_approval"] | {"requested_by": "The builder", "given_by": "The client"},
+    ],
     "edit_fill_type": [
         ON_A_DRAFT["edit_fill_type"] | {"operation": None, "partitioning": "DOUBLE_PANEL_VERTICAL"},
         ON_A_DRAFT["edit_fill_type"]
@@ -1727,6 +1747,7 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
         UNMEASURED | {"stair": dict.fromkeys(EDITED_STAIR) | {"spiral": SPIRAL["spiral"]}},
         UNMEASURED | {"shape": dict.fromkeys(EDITED_SHAPE) | {"outer_fillet": 0.01, "edge_radius": 0.002}},
         UNMEASURED | {"straight": True},
+        UNMEASURED | {"railing": {"path": OUTLINE, "height": 0.9, "rail": 0.04, "spacing": 1, "wall": HANDRAIL}},
         UNMEASURED | {"falls": {"drains": [[2, 2]], "fall": 0.02, "depth": None, "underside": "level"}},
         UNMEASURED | {"level": True},
         UNMEASURED | {"shape": dict.fromkeys(EDITED_SHAPE) | {"depth": 4}},

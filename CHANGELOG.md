@@ -11,15 +11,23 @@ are in the commit history.
 
 - The clash check no longer reports a covering against what it covers, such as a pipe against its insulation, nor a
   whole against its part.
-- ifc-model-ops 1.82.0, catalogue 1.72.0, with `move_task`, which moves a task with what is nested in it to another
+- ifc-model-ops 1.86.1, catalogue 1.75.0, with `move_task`, which moves a task with what is nested in it to another
   place in its plan. `transform_elements` with `follow` also takes along the fittings and segments connected to a moved
   pipe, duct or cable. `create_roof` makes hip and mansard roofs over any outline, and gable and gambrel roofs over one
   with inner corners at right angles. `create_property_line` and `edit_property_line` take `further_outlines`, and the
   latter `boundary` and `distances`; `set_service_life` takes `source`, where the years come from; and `line` goes with
   a beam's `path`. What is nested in a roof, a ceiling or a cladding follows the face it sits on,
   `create_wall_framing` frames leaning and curved walls, and assemblies are mirrored part by part.
-  A new wall's axis lies in the context Plan/Axis, so a georeferenced model may have a map conversion for each of its
-  two contexts.
+  A new wall's axis lies in the context Plan/Axis when the model has it.
+- `edit_port` changes a port and with it the one it is connected to,
+  `change_group_class` gives a system another class, `relate_interference` says that two elements meet or cross, and
+  `set_library` refers to an entry of a library outside the model. `set_approval` takes `requested_by` and `given_by`;
+  in `set_document` a field left out stays and an empty text takes it off; and `follow` goes on through the network of
+  pipes. `create_wall` takes `like`, which makes the new wall as another is;
+  `create_element` makes a handrail along a wall with `railing.wall`, which `edit_element` changes with `railing`; and
+  the outlines of slabs, of flat and shed roofs and of openings in slabs take arcs, as corners `[x, y, tx, ty]`.
+  `edit_element` bends a straight wall with `through`, and takes a pipe's ports along with its ends. A port is turned
+  the way the flow goes. Copying or cutting a pipe no longer takes the flow direction from the port it is connected to.
 - The team that answers for an opening, an alignment's segment or a load is asked also when the change set only names
   the wall, the alignment or the member it belongs to.
 

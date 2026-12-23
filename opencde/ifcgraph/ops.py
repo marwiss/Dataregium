@@ -194,7 +194,7 @@ def _reached(model: Any, ops: list[dict[str, Any]], named: set[str]) -> set[str]
         for relation in model.by_type("IfcRelAssignsToProduct"):
             if relation.RelatingProduct.is_a("IfcGrid") and relation.RelatingProduct.GlobalId in named:
                 reached |= {str(one.GlobalId) for one in relation.RelatedObjects}
-    if tools & _JOINS_RUNS:
+    if tools & _JOINS_RUNS or "edit_element" in tools:  # a segment's ports go with its ends
         reached |= _ports(model, named)
     if tools & _ON_TYPES:
         for kind in model.by_type("IfcTypeObject"):

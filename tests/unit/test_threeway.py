@@ -268,3 +268,45 @@ def test_new_ids_start_above_the_documents_history(tmp_path: Path) -> None:
         merged = done.path.read_text(encoding="utf-8") if done.path is not None else ""
     assert not done.conflicts and done.renumbered == [(2, 101)], done
     assert "#101=IFCBUILDINGSTOREY('3eT96F_cnDsOufCEsotwtp'" in merged and "#2=IFCBUILDINGSTOREY('1Xez" in merged
+
+
+@pytest.mark.skipif(not threeway.available(), reason="IFC Three-Way Merge comes with the ifc-db extra")
+@pytest.mark.parametrize("schema", ["IFC2X3", "IFC4", "IFC4X3_ADD2"])
+@pytest.mark.parametrize("on_the_map", [False, True])
+def test_two_change_sets_that_each_build_a_wall_merge(schema: str, on_the_map: bool, tmp_path: Path) -> None:
+    """What one change set builds is new, and changes nothing that another changes too: ifc-model-ops 1.82.0 gave the
+    project a context for the first wall's axis, and two such change sets on one version were a conflict."""
+    import ifcopenshell
+
+    from opencde.ifcgraph.ops import run
+    from tests.unit.test_ifc_ops import STOREYS, WALL, new_model
+
+    if on_the_map and schema == "IFC2X3":
+        pytest.skip("IFC2X3 has no map conversion")
+    model = new_model(schema)
+    site = {"tool": "set_site", "latitude": 60, "longitude": 10, "crs": "EPSG:25832", "eastings": 600000,
+            "northings": 6650000}  # fmt: skip
+    assert run(model, [STOREYS, *([site] if on_the_map else [])], proposer="anna")["failed"] is None
+    base = tmp_path / "base.ifc"
+    model.write(str(base))
+    for name, y in (("ours", 5), ("theirs", 0)):
+        side = ifcopenshell.open(str(base))
+        wall = {**WALL, "name": name, "start": [0, y], "end": [4, y]}
+        assert run(side, [wall], proposer=name, changeset_id=name)["failed"] is None
+        side.write(str(tmp_path / f"{name}.ifc"))
+    with tempfile.TemporaryDirectory() as folder:
+        report = asyncio.run(
+            threeway.merge(
+                base=base,
+                ours=tmp_path / "ours.ifc",
+                theirs=tmp_path / "theirs.ifc",
+                folder=Path(folder),
+                storage=tmp_path,
+                seconds=60,
+                memory_mb=0,
+            )
+        )
+        assert report.path is not None, report.conflicts
+        merged = ifcopenshell.open(str(report.path))
+    assert {wall.Name for wall in merged.by_type("IfcWall")} == {"ours", "theirs"}
+    assert len(merged.by_type("IfcProject")[0].RepresentationContexts) == 1

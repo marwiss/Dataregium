@@ -155,7 +155,8 @@ def _outcome(tool: str, op: dict[str, Any]) -> str | None:
     if tool in ("transform_elements", "edit_element") and op.get("follow"):
         return (
             "the walls joined to one that is moved are drawn out, cut or moved with it, so that corners stay closed, "
-            "and the fittings and segments connected to a moved pipe, duct or cable are moved, lengthened or shortened"
+            "and what is connected to a moved pipe, duct or cable goes along through the network, as far as the first "
+            "segment that can be lengthened or shortened"
         )
     if tool == "update_drawing":
         replaced = {"axes": "the axes given replace the grid lines", "annotations": "the signs given replace the signs"}
@@ -175,6 +176,10 @@ def _outcome(tool: str, op: dict[str, Any]) -> str | None:
         return _of_items(op)
     if tool == "remove_cost_item" and op.get("nested") == "delete":
         return "the cost items nested in it are deleted too, all the way down"
+    if tool == "change_group_class" and op.get("predefined_type") is None:
+        return "the kind they had is taken away"
+    if tool == "edit_port" and op.get("connected"):
+        return "the port it is connected to gets the opposite flow and the same kind and system type"
     if tool == "delete_elements" and any(not isinstance(one, str) for one in op.get("ids") or []):
         return "an id of a material, a document or a class takes everything that refers to it with it"
     return _LEADS_TO.get(tool)

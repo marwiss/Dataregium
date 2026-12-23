@@ -133,7 +133,7 @@ def test_a_wall_carries_its_centre_line_as_its_axis_after_its_body(
 ) -> None:
     """The topology reads a wall's centre line without the geometry kernel: create_wall writes it as the Axis, a
     polyline from (0, 0) to (length, 0) in the wall's own placement and the file's unit, in a sub-context
-    Plan/Axis/GRAPH_VIEW that the file's new walls share (ifc-model-ops 1.82.0; Model/Axis before)."""
+    Model/Axis/GRAPH_VIEW that the file's walls share, when the file has no context for plans."""
     model = new_model(schema, prefix)
     answer = run(model, [STOREYS, WALL, {**WALL, "start": [10, 0], "end": [10, 6]}], proposer="anna")
     assert answer["failed"] is None, answer
@@ -149,9 +149,9 @@ def test_a_wall_carries_its_centre_line_as_its_axis_after_its_body(
     assert [list(p.Coordinates) for p in line.Points] == [[0, 0], pytest.approx([10 * per_metre, 0])]
     (context,) = [c for c in model.by_type("IfcGeometricRepresentationSubContext") if c.ContextIdentifier == "Axis"]
     assert (context.ContextType, context.TargetView, context.ParentContext.ContextType) == (
-        "Plan",
+        "Model",
         "GRAPH_VIEW",
-        "Plan",
+        "Model",
     )
     assert axis.ContextOfItems == context == second.Representation.Representations[1].ContextOfItems, "one shared"
     (other,) = second.Representation.Representations[1].Items
@@ -405,8 +405,7 @@ def test_the_core_s_georeference_of_catalogue_1_46_0_applies_on_the_server() -> 
     assert ops_problem(given) is None, "the server takes it as a client sends it"
     answer = run(model, given, proposer="anna")
     assert answer["failed"] is None, answer
-    conversion, plan = model.by_type("IfcMapConversion")  # one for the model's context and one for the plan's
-    assert plan.Eastings == conversion.Eastings and plan.TargetCRS == conversion.TargetCRS
+    (conversion,) = model.by_type("IfcMapConversion")
     assert (conversion.Eastings, conversion.Northings, conversion.OrthogonalHeight) == (674000, 6580000, 12)
     assert conversion.TargetCRS.Name == "EPSG:3006"
     assert run(model, bare, proposer="anna")["failed"] is None, "a model with a conversion takes no fields"
@@ -729,8 +728,7 @@ def test_lengths_are_metres_in_a_file_of_millimetres() -> None:
     level_2 = next(storey for storey in model.by_type("IfcBuildingStorey") if storey.Name == "Level 2")
     assert level_2.Elevation == pytest.approx(3_500)
     assert model.by_type("IfcSite")[0].RefElevation == pytest.approx(20_000)
-    conversion, plan = model.by_type("IfcMapConversion")  # one for the model's context and one for the plan's
-    assert plan.Eastings == conversion.Eastings and plan.TargetCRS == conversion.TargetCRS
+    (conversion,) = model.by_type("IfcMapConversion")
     assert (conversion.Eastings, conversion.OrthogonalHeight, conversion.Scale) == pytest.approx(
         (600_000, 20, 0.001)
     ), "in the map's metres, with the file's unit as the Scale (bSI rule GRF005)"
@@ -1667,6 +1665,32 @@ def test_what_is_connected_to_a_moved_pipe_is_told() -> None:
     assert answer["failed"] is None, answer
     told = {*answer["objects"], *answer["reached"]}
     assert next_.GlobalId in told and {port.GlobalId for port in model.by_type("IfcDistributionPort")} - told == set()
+
+
+def test_a_handrail_an_arc_and_a_wall_like_another_apply_on_the_server() -> None:
+    """Catalogue 1.73.0, and 1.72.1: a pipe that gets longer takes its port along."""
+    model = new_model()
+    pipe = {"tool": "create_element", "storey": "Level 1", "ifc_class": "IfcPipeSegment", "at": [0, 0], "z": 1,
+            "ports": {"flow": "along"}, "shape": {"profile": "circle", "radius": 0.05, "depth": 2, "along": "x"}}  # fmt: skip
+    rail = {"tool": "create_element", "storey": "Level 1", "ifc_class": "IfcRailing",
+            "railing": {"path": [[0, 0.1], [4, 0.1]], "wall": {"side": "left"}}}  # fmt: skip
+    ops = [
+        STOREYS,
+        {**WALL, "thickness": 0.3},
+        {"tool": "create_wall", "start": [0, 5], "end": [4, 5], "like": "new-1"},
+        {**SLAB, "outline": [[0, 0], [4, 0, 5, 2], [4, 4], [0, 4]]},
+        rail,
+        pipe,
+    ]
+    assert ops_problem(ops) is None
+    first = run(model, ops, proposer="anna")
+    assert first["failed"] is None, first
+    assert extrusion(made(model, first, "new-2")).SweptArea.YDim == pytest.approx(0.3)
+    assert made(model, first, "new-4").PredefinedType == "HANDRAIL"
+    longer = {"tool": "edit_element", "id": made(model, first, "new-5").GlobalId, "shape": {"depth": 3}}
+    ports = {port.GlobalId for port in model.by_type("IfcDistributionPort")}
+    answer = run(model, [longer], proposer="anna")
+    assert answer["failed"] is None and ports <= {*answer["objects"], *answer["reached"]}
 
 
 def test_what_goes_with_a_deleted_element_is_told() -> None:

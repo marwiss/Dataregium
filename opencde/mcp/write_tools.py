@@ -811,6 +811,8 @@ _SERVER_WORDS = (
     (" get_parameters reads an element's current measures.", ""),
     (" as get_parameters gives them", ""),
     ("; get_parameters gives the line it has", ""),
+    (", and get_parameters gives it back so", ""),
+    (" get_parameters reads them and edit_element changes them.", " edit_element changes them."),
 )
 _ADOPT_GUIDS_TEXT = (
     "Repair of a file that a program exported with new GlobalIds: elements get their earlier GlobalIds back, so that "
@@ -884,7 +886,7 @@ _DOOR_PARTS = (
     "casing_thickness",
 )
 #: The fields the catalogue added to the copy's tools since the copy was made (catalogue 1.17.0, ifc-model-ops
-#: 1.21.0) up to ifc-model-ops 1.82.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
+#: 1.21.0) up to ifc-model-ops 1.86.1, as dotted paths: a call that gives one is taken as the catalogue takes it.
 SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
     "create_storeys_and_grid": ("building",),
     "define_type": (
@@ -895,13 +897,14 @@ SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
         "profile.edge_radius",
     ),
     "edit_fill_type": _DOOR_PARTS,
-    "create_wall": ("base", "slant", "through"),
+    "create_wall": ("base", "slant", "through", "like"),
     "create_slab": ("slope", "part_of", "falls", "top"),
     "create_roof": ("direction", "pitches"),
     "create_opening": ("depth",),
     "create_element": (
         "railing.inset",
         "railing.sides",
+        "railing.wall",
         "stair.end",
         "stair.max_riser",
         "stair.rise",
@@ -936,9 +939,11 @@ SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
         "pitches",
         "stair",
         "shape",
+        "railing",
         "follow",
     ),
     "transform_elements": ("follow",),
+    "set_approval": ("requested_by", "given_by"),
     "set_material": ("description", "rename"),
     "set_group": ("id",),
     "copy_elements": ("about", "angle", "storeys"),
@@ -1164,6 +1169,14 @@ def _point(v: Any, key: str) -> list[Any]:
     return [v[0], v[1]]
 
 
+def _corner(v: Any, key: str) -> list[Any]:
+    """A corner of an outline: [x, y], or [x, y, tx, ty] where the side to the next corner is an arc by [tx, ty]
+    (catalogue 1.73.0)."""
+    if isinstance(v, list) and len(v) == 4:
+        return [*_point(v[:2], key), *_point(v[2:], key)]
+    return _point(v, key)
+
+
 def _text(args: dict[str, Any], key: str, *, required: bool = False) -> str | None:
     v = args.get(key)
     if not _given(v):
@@ -1329,7 +1342,7 @@ def _rectangular(points: list[list[Any]]) -> bool:
 def _outline_of(a: dict[str, Any]) -> list[list[Any]] | None:
     if not _given(a.get("outline")):
         return None
-    return _corners([_point(p, "outline") for p in a["outline"]]) if isinstance(a["outline"], list) else None
+    return _corners([_corner(p, "outline") for p in a["outline"]]) if isinstance(a["outline"], list) else None
 
 
 def _is_ref(x: Any) -> bool:
@@ -1470,6 +1483,8 @@ def _vertical_datum(a: dict[str, Any], crs: str | None, op: dict[str, Any]) -> d
 def _edit_kind(made: dict[str, Any] | None) -> str | None:
     """The kind of element a step of this change set made, of those edit_element measures; None for another."""
     if made and made["tool"] == "create_element":
+        if (made.get("railing") or {}).get("wall") is not None:
+            return "handrail"
         return "stair" if made.get("ifc_class") == "IfcStair" else "shape" if made.get("shape") else None
     return EDIT_OF.get(made["tool"]) if made else None
 
@@ -1494,7 +1509,7 @@ def _edit_op(cs: dict[str, Any], a: dict[str, Any]) -> dict[str, Any]:
         if math.hypot(op["end"][0] - op["start"][0], op["end"][1] - op["start"][1]) < 0.01:
             raise WriteToolError("start and end are the same point")
     if _given(a.get("outline")):
-        outline = _corners([_point(p, "outline") for p in a["outline"]]) if isinstance(a["outline"], list) else None
+        outline = _corners([_corner(p, "outline") for p in a["outline"]]) if isinstance(a["outline"], list) else None
         if not outline or len(outline) < 3:
             raise WriteToolError("outline must be at least three [x, y] points, or null to keep it")
         op["outline"] = outline
@@ -2618,6 +2633,8 @@ def build(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[st
     call, such as a stair given by its end instead of its risers, the call as the catalogue takes it."""
     given = copy.deepcopy(args or {})
     later = any(_given_at(given, path.split(".")) for path in SINCE_THE_COPY.get(name, ()))
+    if _other_defaults(name, given) and _steps_named_rightly(cs, name, given):
+        return catalogue_op(cs, name, given)
     try:
         op = _build(cs, name, args)
     except WriteToolError as refused:
@@ -2630,6 +2647,17 @@ def build(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[st
     if later:
         return catalogue_op(cs, name, _overlaid(op, given))
     return op
+
+
+def _other_defaults(name: str, given: dict[str, Any]) -> bool:
+    """Whether what a call leaves out is something else than the copy's own default: a wall like another takes the
+    other's measures, a handrail along a wall has sizes of its own (catalogue 1.73.0), and an empty text takes a
+    document's field off, where the copy reads it as left out (catalogue 1.74.0)."""
+    if name == "set_document":
+        return any(given.get(key) == "" for key in ("name", "identification", "location", "description"))
+    return (name == "create_wall" and _given(given.get("like"))) or (
+        name == "create_element" and _given_at(given, ["railing", "wall"])
+    )
 
 
 def _given_at(value: Any, path: list[str]) -> bool:
@@ -3764,14 +3792,14 @@ def _describe_element(op: dict[str, Any]) -> str:
             rows=_fmt(rows),
         ) + (_t("ai.change.curtain.base", base=_fmt(c["base"])) if c.get("base") else "")
     elif railing:
-        path = railing["path"]
+        path = railing.get("path") or []
         length = sum(math.hypot(q[0] - p[0], q[1] - p[1]) for p, q in itertools.pairwise(path))
         body = _t(
             "ai.change.railing",
             n=str(len(path)),
             length=_fmt(round(length * 1000) / 1000),
-            height=_fmt(railing["height"]),
-            spacing=_fmt(railing["spacing"]),
+            height="–" if railing.get("height") is None else _fmt(railing["height"]),
+            spacing="–" if railing.get("spacing") is None else _fmt(railing["spacing"]),
         ) + (_t("ai.change.railing.panel", panel=_fmt(railing["panel"] * 1000)) if railing.get("panel") else "")
     elif ramp:
         body = _t(
@@ -3928,7 +3956,7 @@ def _describe(op: dict[str, Any]) -> str:
                 x2=_fmt(op["end"][0]),
                 y2=_fmt(op["end"][1]),
                 thickness=_thick(op),
-                height=_fmt(op["height"]),
+                height="–" if op.get("height") is None else _fmt(op["height"]),
             )
             + _typed_text(op)
             + (_t("ai.change.wall.partition") if op.get("partition") else "")

@@ -37,7 +37,7 @@ from tests.mcp_support import CLOUD, DOCUMENT, call, endpoint, principal, rpc
 PROPOSER = principal(scopes=("mcp", "mcp:propose"))
 WALL = {"storey": None, "start": [0, 0], "end": [4, 0], "thickness": None, "height": None, "name": "New wall",
         "type": None, "partition": None, "load_bearing": None, "status": None, "base": None,
-        "slant": None, "through": None}  # fmt: skip
+        "slant": None, "through": None, "like": None}  # fmt: skip
 DOOR = {"wall_id": "new-1", "offset": 1, "width": None, "height": None, "sill": None, "fill": "door", "name": None,
         "type": None, "side": None, "depth": None}  # fmt: skip
 RENAME = {"guid": "1Xezbq735AdBO_4DerG66G", "step_id": None, "path": None, "attribute": "Name", "op": "set",
@@ -262,7 +262,7 @@ def test_a_type_an_element_and_an_edit_go_through_the_apps_schemas(client: TestC
             "overhang": None, "base": None, "through": None, "slant": None,
             "slope": None, "top": None, "depth": None, "heights": None, "pitches": None, "stair": None,
             "straight": None, "falls": None, "level": None, "shape": None,
-            "follow": None}  # fmt: skip
+            "railing": None, "follow": None}  # fmt: skip
     edited = ok(call(client, "edit_element", {"changeset_id": handle, **edit}))
     assert edited == {"ok": True, "step": 4, "description": "Change new-2: end at (5, 0)"}, "an edit has no ref"
     stored = write_tools.to_wheel(json.loads(graph.drafts[handle]["steps"]))

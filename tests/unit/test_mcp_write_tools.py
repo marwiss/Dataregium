@@ -977,13 +977,13 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
         ),
         "manage_changeset",
     ], "the copy's tools, then those the catalogue alone builds (F280 a), in its order"
-    assert len(write_tools.FROM_CATALOGUE) == 135, "with move_task of catalogue 1.71.0"
+    assert len(write_tools.FROM_CATALOGUE) == 139, "with edit_port, set_library and two more of catalogue 1.74.0"
     assert write_tools.CREATES[:3] == ("create_wall", "create_slab", "create_roof") and "array_elements" in (
         write_tools.CREATES
     )
     assert list(write_tools.tool("create_wall")["properties"]) == [
         "storey", "start", "end", "thickness", "height", "name", "type", "partition", "load_bearing", "status", "base",
-        "slant", "through"
+        "slant", "through", "like"
     ]  # fmt: skip
     assert list(write_tools.tool("define_type")["properties"]) == [
         "kind", "name", "layers", "predefined_type", "material", "material_category", "operation", "partitioning",
@@ -998,7 +998,7 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
     assert list(write_tools.tool("edit_element")["properties"]) == [
         "id", "name", "start", "end", "thickness", "height", "type", "outline", "offset", "width", "sill", "pitch",
         "overhang", "base", "through", "slant", "straight", "slope", "falls", "level", "top", "depth", "heights",
-        "pitches", "stair", "shape", "follow"
+        "pitches", "stair", "shape", "railing", "follow"
     ]  # fmt: skip
     assert list(write_tools.tool("assign")["properties"]) == ["ids", "storey", "material", "category", "container"]
     assert list(write_tools.tool("set_site")["properties"])[-1] == "vertical_datum"
@@ -1276,6 +1276,41 @@ def test_the_fields_of_catalogue_1_48_0_reach_the_operation() -> None:
     write_tools.give_refs(cs, cs["ops"][0])
     with pytest.raises(write_tools.WriteToolError, match="made by create_slab"):
         write_tools.build(cs, "edit_element", {"id": "new-1", "slant": 5})
+
+
+def test_a_wall_like_another_a_handrail_and_arcs_are_taken_as_the_catalogue_takes_them() -> None:
+    """Catalogue 1.73.0: what a wall like another leaves out is the other's, a handrail along a wall has sizes of
+    its own, and a corner of an outline may start an arc."""
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+
+    def step(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        built = write_tools.build(cs, name, arguments)
+        assert ops_problem([{k: v for k, v in op.items() if k != "ref"} for op in [*cs["ops"], built]]) is None, built
+        assert "ai.change." not in write_tools.describe(built)
+        return built
+
+    ends = {"start": [0, 0], "end": [4, 0]}
+    like = step("create_wall", {**ends, "like": GUID, "thickness": None, "height": None, "name": None})
+    assert like == {"tool": "create_wall", **ends, "like": GUID}
+    rail = {"ifc_class": "IfcRailing", "railing": {"path": [[0, 0], [2, 0, 3, 1], [4, 0]], "wall": {"side": "left"}}}
+    made = step("create_element", rail)
+    assert made["railing"] == rail["railing"]
+    cs["ops"].append(made)
+    write_tools.give_refs(cs, made)
+    assert step("edit_element", {"id": "new-1", "railing": {"height": 1}})["railing"] == {"height": 1}
+    with pytest.raises(write_tools.WriteToolError, match="made by create_element"):
+        write_tools.build(cs, "edit_element", {"id": "new-1", "thickness": 0.3})
+    emptied = {"ids": [GUID], "name": "Plan", "identification": None, "location": "", "description": None}
+    document = step("set_document", emptied)
+    assert document["location"] == "" and "identification" not in document, "off, and left as it is"
+    approval = {"ids": [GUID], "name": "B2", "requested_by": "The builder", "given_by": ""}
+    assert step("set_approval", approval)["given_by"] == "", "an empty text takes it off"
+    round_ = [[0, 0], [4, 0, 5, 2], [4, 4], [0, 4]]
+    assert step("create_slab", {"outline": round_})["outline"] == round_
+    assert step("create_roof", {"shape": "flat", "outline": round_})["outline"] == round_
+    assert step("edit_element", {"id": GUID, "outline": round_})["outline"] == round_
+    with pytest.raises(write_tools.WriteToolError):
+        write_tools.build(cs, "create_slab", {"outline": [[0, 0], [4, 0, 5], [4, 4]]})
 
 
 def test_a_layers_role_is_kept_taken_away_or_a_text() -> None:

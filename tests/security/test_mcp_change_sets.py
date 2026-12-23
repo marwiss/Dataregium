@@ -26,7 +26,7 @@ READER = principal(scopes=("mcp",))
 METADATA = "http://testserver/.well-known/oauth-protected-resource/mcp"
 WALL = {"storey": None, "start": [0, 0], "end": [4, 0], "thickness": None, "height": None, "name": None,
         "type": None, "partition": None, "load_bearing": None, "status": None, "base": None,
-        "slant": None, "through": None}  # fmt: skip
+        "slant": None, "through": None, "like": None}  # fmt: skip
 ROLE = "does not propose change sets; that takes the role editor or manager"
 
 
