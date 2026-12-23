@@ -81,6 +81,8 @@ def test_capabilities_document_has_the_agreed_shape_and_no_secrets(client: TestC
         "create_opening",
         "create_element",
         "create_spaces",
+        "split_space",
+        "join_spaces",
         "set_properties",
         "set_classification",
         "remove_classification",

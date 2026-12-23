@@ -16,6 +16,7 @@ from __future__ import annotations
 import math
 from collections.abc import Iterator
 from contextlib import contextmanager
+from itertools import pairwise
 from typing import Any
 
 import pytest
@@ -1783,3 +1784,28 @@ def test_the_lines_of_a_grid_axis_on_a_drawing_follow_the_axis_and_are_reached()
     answer = run(model, [rename], proposer="anna")
     assert answer["failed"] is None and line.Name == "B", answer
     assert line.GlobalId in {*answer["objects"], *answer["reached"]}, answer
+
+
+def test_a_space_that_a_wall_divides_is_split_and_joined_again_when_the_wall_is_gone() -> None:
+    """Catalogue 1.60.0: the refs are numbered as the core numbers them, the notes say what the rooms could be, and
+    the space that goes is among the removed."""
+    model = new_model()
+    corners = [[0, 0], [6, 0], [6, 5], [0, 5], [0, 0]]
+    walls = [{**WALL, "start": a, "end": b} for a, b in pairwise(corners)]
+    spaces = {"tool": "create_spaces", "storey": "Level 1", "rooms": [{"at": [3, 2], "name": "R"}]}
+    assert run(model, [STOREYS, *walls, spaces], proposer="anna")["failed"] is None
+    kept = model.by_type("IfcSpace")[0].GlobalId
+    steps = [
+        {**WALL, "start": [4, 0], "end": [4, 5]},
+        {"tool": "split_space", "id": kept, "rooms": [{"number": "9", "name": "Store"}]},
+    ]
+    assert ops_problem(steps) is None
+    divided = run(model, steps, proposer="anna")
+    assert divided["failed"] is None and made(model, divided, "new-2").Name == "9", divided
+    new = made(model, divided, "new-2").GlobalId
+    wall = made(model, divided, "new-1").GlobalId
+    gone = run(model, [{"tool": "delete_elements", "ids": [wall], "confirm": True}], proposer="anna")
+    assert any("join_spaces" in note for note in gone["notes"]), gone
+    joined = run(model, [{"tool": "join_spaces", "ids": [kept, new]}], proposer="anna")
+    assert joined["failed"] is None and new in joined["removed"] and kept in joined["objects"], joined
+    assert [space.GlobalId for space in model.by_type("IfcSpace")] == [kept]

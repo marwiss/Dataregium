@@ -42,6 +42,7 @@ def test_what_an_operation_leads_to_is_said_where_its_fields_do_not() -> None:
     adopted = {"tool": "set_revisions", "document": "A-1", "revisions": [{"revision": "B"}], "adopt": True}
     assert "become issues of one" in step_lines.operation(adopted)
     assert "become issues" not in step_lines.operation({**adopted, "adopt": False})
+    assert "the others are deleted" in step_lines.operation({"tool": "join_spaces", "ids": [1, 2]})
     assert "(the storeys named are deleted)" in step_lines.operation({"tool": "merge_storeys", "ids": [1], "into": 2})
 
 

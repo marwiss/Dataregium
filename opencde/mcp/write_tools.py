@@ -874,7 +874,7 @@ def _with_catalogue(tools: tuple[dict[str, Any], ...]) -> tuple[dict[str, Any], 
 
 
 #: The fields the catalogue added to the copy's tools since the copy was made (catalogue 1.17.0, ifc-model-ops
-#: 1.21.0) up to ifc-model-ops 1.68.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
+#: 1.21.0) up to ifc-model-ops 1.69.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
 SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
     "create_storeys_and_grid": ("building",),
     "define_type": ("transom_width", "transom_depth", "profile.outer_fillet", "profile.edge_radius"),
@@ -2020,7 +2020,7 @@ def _stair_of(s: Any) -> dict[str, Any]:
 SHAPE_WHOLES = ("create_element", "create_roof", "create_assembly", "create_slab", "create_wall")
 SLAB_WHOLES = ("create_element", "create_roof", "create_assembly")
 #: The steps whose ref an IfcCovering takes as host.
-HOSTS = ("create_wall", "create_slab", "create_roof", "create_element", "create_spaces")
+HOSTS = ("create_wall", "create_slab", "create_roof", "create_element", "create_spaces", "split_space")
 
 
 def _whole_ref(cs: dict[str, Any], x: Any, key: str, tools: tuple[str, ...]) -> Any:
@@ -3324,12 +3324,13 @@ def _refs_within(cs: dict[str, Any], schema: Any, value: Any) -> None:
 def give_refs(cs: dict[str, Any], op: dict[str, Any]) -> None:
     """The refs of an operation, counted on from those ``cs`` has given, as the wheel numbers them, by the catalogue's
     ``ref``: one for an operation that makes one thing, and one per item for the others, in their order:
-    create_spaces one per listed room, array_elements one per copy (the first copies of all the elements given first),
+    create_spaces and split_space one per listed room, array_elements one per copy (the first copies of all the
+    elements given first),
     create_elements one per item, copy_elements one per element in every storey named, and the rest one per element
     given (create_footings, create_coverings)."""
     kind = _OPERATIONS[op["tool"]]["ref"] if op["tool"] in _OPERATIONS else "none"
     if kind == "per_item":
-        if op["tool"] == "create_spaces":
+        if op["tool"] in ("create_spaces", "split_space"):
             items = len(op.get("rooms") or [])
         elif op["tool"] == MANY:
             items = len(op["items"])

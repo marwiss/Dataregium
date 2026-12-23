@@ -56,6 +56,8 @@ _LEADS_TO = {
     "remove_objective": "the objects it holds for are then without it",
     "edit_alignment": "what is placed or swept along it follows",
     "set_revisions": "the list replaces the revisions the document had",
+    "split_space": "the largest room keeps the space, and each other room becomes a new one",
+    "join_spaces": "only the largest of the spaces stays, and the others are deleted with their properties",
     "swap_fill": "its opening changes with it, and it leaves out the properties its new class lacks",
     "set_stationing": "the stations it has that are not given here are taken away",
 }

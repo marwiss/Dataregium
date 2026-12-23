@@ -948,6 +948,7 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
         "create_opening",
         "create_element",
         "create_spaces",
+        *(rooms := ("split_space", "join_spaces")),  # the catalogue lists them beside create_spaces
         "set_properties",
         "set_classification",
         "remove_classification",
@@ -970,10 +971,13 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
         "copy_elements",
         "lift_type",
         "edit_fill_type",
-        *sorted(write_tools.FROM_CATALOGUE, key=[op["name"] for op in write_tools.CATALOGUE["operations"]].index),
+        *sorted(
+            set(write_tools.FROM_CATALOGUE) - {*rooms},
+            key=[op["name"] for op in write_tools.CATALOGUE["operations"]].index,
+        ),
         "manage_changeset",
     ], "the copy's tools, then those the catalogue alone builds (F280 a), in its order"
-    assert len(write_tools.FROM_CATALOGUE) == 123, "with set_revisions and swap_fill of catalogue 1.58.0"
+    assert len(write_tools.FROM_CATALOGUE) == 125, "with split_space and join_spaces of catalogue 1.60.0"
     assert write_tools.CREATES[:3] == ("create_wall", "create_slab", "create_roof") and "array_elements" in (
         write_tools.CREATES
     )
@@ -1877,3 +1881,17 @@ def test_copies_to_storeys_get_a_ref_each_and_are_counted_before_they_are_number
     assert "error" in write_tools.call(cs, "array_elements", row) and cs["refs"] == 8, "nor are those of a row"
     unknown = {"kind": "door", "name": "D9", "operation": "NOTDEFINED"}
     assert write_tools.call(cs, "define_type", unknown).get("ok")
+
+
+def test_the_rooms_a_space_is_divided_into_get_a_ref_each_when_they_are_listed() -> None:
+    """Catalogue 1.60.0: split_space gives a ref for each listed room, which later steps may name, and none without."""
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+    guid = "2Wq7Hn0xK4vBc9Ls1Df3gT"
+    rooms = [{"number": "102", "name": "Store"}, {"number": None, "name": "Hall"}]
+    assert write_tools.call(cs, "split_space", {"id": guid, "rooms": rooms})["refs"] == ["new-1", "new-2"]
+    floor = {"ids": ["new-2"], "predefined_type": "FLOORING", "thickness": 0.02}
+    assert write_tools.call(cs, "create_coverings", floor)["refs"] == ["new-3"]
+    assert write_tools.call(cs, "split_space", {"id": guid}).get("ok") and cs["refs"] == 3
+    assert write_tools.call(cs, "join_spaces", {"ids": [guid, "new-1"]}).get("ok") and cs["refs"] == 3
+    assert "new-9 is not a ref" in write_tools.call(cs, "join_spaces", {"ids": [guid, "new-9"]})["error"]
+    assert ops_problem(write_tools.to_wheel(cs["ops"])) is None

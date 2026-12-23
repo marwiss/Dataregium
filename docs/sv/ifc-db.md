@@ -647,7 +647,7 @@ också klassas, bredvid `ids` eller i stället), `remove_classification` (också
 dess `location`), `set_group` (utrymmen i en zon eller element i ett system, som en lägenhet eller ett värmesystem), `set_approval` (objekt under ett godkännande, som ett kontrollområde som släppts för byggnation, med status, nivå och datum; ingen person skrivs, eftersom vem som godkände står i serverns journal och signatur), `change_type` (element som får en annan typ av sin klass), `purge_unused` (typer, material och
 profiler som inget använder tas bort, med `confirm`), `rotate_elements`, `mirror_elements`, `copy_elements` (varje
 kopia får en ref, i den ordning elementen anges) och `edit_fill_type` (en dörr- eller fönstertyps karm och bågar
-ändras på plats), och katalogens senare operationer, som `create_dormer`, `split_wall`, `create_footings`,
+ändras på plats), och katalogens senare operationer, som `create_dormer`, `split_wall`, `split_space`, `create_footings`,
 `create_assembly`, `array_elements`, `create_coverings`, `create_terrain`, `create_drawing`, `set_status`,
 `create_phase`, `edit_type` (en skiktad typs skikt, namn eller fördefinierade typ ändras på plats, och dess element
 anpassas till en ny tjocklek), `remove_properties`, `set_quantities` (mängder efter en egen mätmetod, i en egen
@@ -661,7 +661,7 @@ krets, som modellens schema har dem), `create_port` (en anslutning på ett distr
 (två anslutningar kopplas ihop, flödet från källan) och `normalize_georeference` (platsens vridning och förskjutning
 flyttas in i kartomvandlingen, som buildingSMART råder, eller en omvandling görs ur origos kartkoordinater):
 operationerna i
-katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.59.0, ifc-model-ops 1.68.0), som kapabiliteterna listar som
+katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.60.0, ifc-model-ops 1.69.0), som kapabiliteterna listar som
 `ifc_changes.ops_tools`. Katalogens operationer på ett typbibliotek (`append_type`, `update_type`, `lift_type` och `append_element`)
 namnger biblioteket med dess `id` ur `GET …/type-libraries`; servern öppnar bara de som den som föreslår når
 från ändringssetets container, och vägrar alla andra med 400 på `library`, sagt likadant för varje orsak (ADR
@@ -678,7 +678,7 @@ på servern, i filens enhet. Där filen har ägare får det som operationerna g�
 med servern som applikation och kärnans neutrala användare, aldrig en person; den som föreslog står i serverns
 journal. Det som typ-,
 vägg-, bjälklags-, tak-, öppnings- och elementoperationerna skapar heter `new-1`, `new-2` … i deras ordning, och så
-gör varje rum som `create_spaces` listar och varje kopia som `copy_elements` gör. En operation anger ett element eller en typ med dess GlobalId, med dess
+gör varje rum som `create_spaces` eller `split_space` listar och varje kopia som `copy_elements` gör. En operation anger ett element eller en typ med dess GlobalId, med dess
 STEP-id bara där inget GlobalId når det, eller med en sådan ref, och en våning med dess namn. Ett ändringsset med
 `changeset_id` (högst 200 tecken) får de GlobalId som dess operationer gör härledda ur det, så som ifc-model-ops
 `derived_global_id` ger dem, så att appens förhandsvisning och serverns prövning ger ett element samma GlobalId; ett
