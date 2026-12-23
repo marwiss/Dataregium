@@ -1809,3 +1809,28 @@ def test_a_space_that_a_wall_divides_is_split_and_joined_again_when_the_wall_is_
     joined = run(model, [{"tool": "join_spaces", "ids": [kept, new]}], proposer="anna")
     assert joined["failed"] is None and new in joined["removed"] and kept in joined["objects"], joined
     assert [space.GlobalId for space in model.by_type("IfcSpace")] == [kept]
+
+
+def test_a_door_in_an_assembly_made_like_another_is_reached_with_the_wall_it_stands_in() -> None:
+    """Catalogue 1.62.0: update_alike_assemblies moves the wall of the other assembly, whose door the core does not
+    name, so its team is asked as well."""
+    model = new_model()
+    column = {"tool": "create_element", "storey": "Level 1", "ifc_class": "IfcColumn", "name": "P", "at": [3, 1], "z": 0,
+              "rotation": 0, "shape": {"profile": "rectangle", "x": 0.3, "y": 0.3, "depth": 3}}  # fmt: skip
+    door = {"tool": "create_opening", "wall_id": "new-1", "offset": 1, "width": 0.9, "height": 2.1, "sill": 0,
+            "fill": "door"}  # fmt: skip
+    unit = {"tool": "create_assembly", "ids": ["new-1", "new-3"], "name": "U", "type_name": "U"}
+    copy = {"tool": "copy_elements", "ids": ["new-4"], "dx": 0, "dy": 8, "dz": 0}
+    first = run(model, [STOREYS, WALL, door, column, unit, copy], proposer="anna")
+    assert first["failed"] is None, first
+    wall, unit_id = (made(model, first, ref).GlobalId for ref in ("new-1", "new-4"))
+    (other,) = [one for one in model.by_type("IfcDoor") if one.GlobalId != made(model, first, "new-2").GlobalId]
+    moved = run(model, [{"tool": "transform_elements", "ids": [wall], "dx": 0, "dy": 1, "dz": 0}], proposer="anna")
+    assert moved["failed"] is None and other.GlobalId not in {*moved["objects"], *moved["reached"]}
+    before = ifcopenshell.util.placement.get_local_placement(other.ObjectPlacement)[1][3]
+    alike = {"tool": "update_alike_assemblies", "id": unit_id}
+    assert ops_problem([alike]) is None
+    answer = run(model, [alike], proposer="anna")
+    assert answer["failed"] is None, answer
+    assert ifcopenshell.util.placement.get_local_placement(other.ObjectPlacement)[1][3] == pytest.approx(before + 1)
+    assert other.GlobalId in {*answer["objects"], *answer["reached"]}, answer

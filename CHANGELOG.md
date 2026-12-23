@@ -7,6 +7,14 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
+## Unreleased
+
+- ifc-model-ops 1.71.0, catalogue 1.62.0, with `add_classification`, which puts a classification system into the model
+  before anything is classified, `remove_from_assembly`, `update_alike_assemblies`, which makes the assemblies of one
+  type like the one that was changed, and `release_assemblies`, which leaves one out of that. `add_to_assembly` takes
+  `move`, straight from one whole to another, and `create_assembly` a `storey`. A team whose door stands in a wall that
+  is moved this way is asked for its approval.
+
 ## 0.7.8 — 2026-12-23
 
 - **Fixed:** letters such as å, ä and ö that a program wrote straight into an IFC file, in UTF-8 or Windows-1252, were

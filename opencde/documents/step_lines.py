@@ -58,6 +58,7 @@ _LEADS_TO = {
     "set_revisions": "the list replaces the revisions the document had",
     "split_space": "the largest room keeps the space, and each other room becomes a new one",
     "join_spaces": "only the largest of the spaces stays, and the others are deleted with their properties",
+    "remove_from_assembly": "an assembly left without parts is removed",
     "swap_fill": "its opening changes with it, and it leaves out the properties its new class lacks",
     "set_stationing": "the stations it has that are not given here are taken away",
 }
@@ -150,6 +151,12 @@ def _outcome(tool: str, op: dict[str, Any]) -> str | None:
         return "the axes given replace the grid lines the drawing had"
     if tool == "set_revisions" and op.get("adopt"):
         return f"{_LEADS_TO[tool]}, and its other documents of that identification become issues of one"
+    if tool == "update_alike_assemblies":
+        which = "the assemblies named get" if op.get("ids") else "every other assembly of its type gets"
+        lost = "; parts it does not have are deleted from them" if op.get("confirm") else ""
+        return f"{which} its parts, places and shapes{lost}"
+    if tool == "add_to_assembly" and op.get("move"):
+        return "taken out of the whole they are parts of, which is removed if no part is left"
     if tool == "edit_array" and op.get("confirm"):
         return "elements beyond the new count are deleted"
     if tool == "create_elements":

@@ -42,6 +42,13 @@ def test_what_an_operation_leads_to_is_said_where_its_fields_do_not() -> None:
     adopted = {"tool": "set_revisions", "document": "A-1", "revisions": [{"revision": "B"}], "adopt": True}
     assert "become issues of one" in step_lines.operation(adopted)
     assert "become issues" not in step_lines.operation({**adopted, "adopt": False})
+    alike = {"tool": "update_alike_assemblies", "id": GUID}
+    assert "every other assembly of its type" in step_lines.operation(alike)
+    assert "deleted" not in step_lines.operation(alike)
+    line = step_lines.operation({**alike, "ids": [GUID], "confirm": True})
+    assert "the assemblies named" in line and "are deleted from them" in line
+    moved = {"tool": "add_to_assembly", "whole": GUID, "ids": [GUID]}
+    assert "taken out" in step_lines.operation({**moved, "move": True}) and "taken" not in step_lines.operation(moved)
     assert "the others are deleted" in step_lines.operation({"tool": "join_spaces", "ids": [1, 2]})
     assert "(the storeys named are deleted)" in step_lines.operation({"tool": "merge_storeys", "ids": [1], "into": 2})
 

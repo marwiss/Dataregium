@@ -211,7 +211,16 @@ def _reached(model: Any, ops: list[dict[str, Any]], named: set[str]) -> set[str]
 
 #: The operations that say what a type is of, which then holds for every object of it.
 _ON_TYPES = frozenset({"assign", "set_constituents", "set_shape_aspect", "set_surface_texture", "set_face_style"})
-_MOVES = frozenset({"transform_elements", "rotate_elements", "mirror_elements", "align_walls", "place_along"})
+_MOVES = frozenset(
+    {
+        "transform_elements",
+        "rotate_elements",
+        "mirror_elements",
+        "align_walls",
+        "place_along",
+        "update_alike_assemblies",  # a wall in one of them, with its doors and windows
+    }
+)
 #: The operations that change an alignment, which what is placed or swept along it follows.
 _ON_LINES = frozenset({"create_alignment", "edit_alignment", "set_stationing"})
 #: The operations that cut a pipe, duct or cable segment or move its ends, and its ports with them.
