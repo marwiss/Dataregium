@@ -217,6 +217,32 @@ def test_a_detailed_plan_is_judged_against_the_national_specification(
     assert names == ["detaljplan"] * 3 + ["planbestammelse"] * 3
 
 
+def test_a_comprehensive_plan_shows_its_contents_on_the_map(geodata: tuple[TestClient, World, Settings]) -> None:
+    """Step 8, SA-314: its geometries lie in the national specification's own form, and are served as any layer's."""
+    from tests.conftest import FIXTURES_DIR
+
+    client, world, settings = geodata
+    editor = login_as(client, world, "editor")
+    base = f"/documents/1.0/projects/{world.project_id}"
+    data = (FIXTURES_DIR / "oversiktsplan_2.0.geojson").read_bytes()
+    body = {"title": "ÖP", "file": {"file_name": "op.geojson", "size_in_bytes": len(data)}}
+    container = client.post(f"{base}/containers", json=body, headers=editor.headers).json()
+    _uploaded(client, editor, container["upload"], data)
+    assert asyncio.run(_read_all(settings)) == 1
+
+    address = f"/geo/1.0/projects/{world.project_id}/collections"
+    collections = client.get(address, headers=editor.headers).json()["collections"]
+    ids = {c["id"].split(".", 1)[1]: c["id"] for c in collections}
+    assert set(ids) == {"oversiktsplan", "beslut", "innehall"}
+    contents = client.get(f"{address}/{ids['innehall']}/items", headers=editor.headers).json()["features"]
+    assert [f["geometry"] and f["geometry"]["type"] for f in contents] == ["Polygon", "LineString", None]
+    longitude, latitude = contents[0]["geometry"]["coordinates"][0][0]
+    assert 10 < longitude < 25 and 55 < latitude < 70, "transformed from the plan's projection"
+    assert contents[0]["properties"]["innehallstyp"] == "Mångfunktionell bebyggelse"
+    plan = client.get(f"{address}/{ids['oversiktsplan']}/items", headers=editor.headers).json()["features"]
+    assert [f["geometry"] for f in plan] == [None]
+
+
 async def _catalogue(settings: Settings, provisions: dict[str, str]) -> None:
     from opencde.geo import catalogue
 

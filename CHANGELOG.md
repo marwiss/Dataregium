@@ -7,6 +7,13 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
+## Unreleased
+
+- **Fixed:** a digital comprehensive plan of Lantmäteriet's national specification (Översiktsplan, a `.geojson` file
+  with `"feature:mediatyp": "application/vnd.lm.oversiktsplan.v2+json"`) was read as one layer without geometries. Its
+  plan, decisions and contents are now the layers `oversiktsplan`, `beslut` and `innehall` of the geodata module, the
+  contents with their geometries. A plan uploaded earlier gets them when a new version of it is uploaded.
+
 ## 0.7.10 — 2026-12-23
 
 - ifc-model-ops 1.76.0, catalogue 1.66.0, with `reference_elements`, which lets an element belong to further storeys

@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import IO, Any
 
 from opencde.confine import confine
-from opencde.geo import detaljplan, geojson, gpkg
+from opencde.geo import detaljplan, geojson, gpkg, oversiktsplan
 
 
 def limit_memory(megabytes: int) -> None:
@@ -38,11 +38,13 @@ def limit_memory(megabytes: int) -> None:
 
 
 def read_geojson(source: Path, out: IO[str], max_features: int, name: str) -> dict[str, int]:
-    """Write a GeoJSON file's one layer and its objects to ``out``, or a detailed plan's two and what it breaks of the
-    national specification (step 10 d5); returns how many of each."""
+    """Write a GeoJSON file's one layer and its objects to ``out``, a detailed plan's two and what it breaks of the
+    national specification (step 10 d5), or a comprehensive plan's layers; returns how many of each."""
     document = geojson.load(source)
     if detaljplan.recognised(document):
         return read_detaljplan(document, out, max_features)
+    if oversiktsplan.recognised(document):
+        return read_oversiktsplan(document, out, max_features)
     layer, rows = geojson.read_document(document, name)
     counted = {"layers": 1, "features": 0}
     _layer(out, layer, rows, counted, max_features)
@@ -58,33 +60,56 @@ def _layer(out: IO[str], layer: gpkg.Layer, rows: Any, counted: dict[str, int], 
         out.write(json.dumps({"g": [fid, properties, geometry]}, ensure_ascii=False, default=str) + "\n")
 
 
-def read_detaljplan(document: dict[str, Any], out: IO[str], max_features: int) -> dict[str, int]:
-    """A detailed plan's plans and provisions as two layers in its projection, after the record
-    ``{"natspec": {"version": …, "srid": …, "findings": […]}}`` with what its attributes break."""
+def _within(document: dict[str, Any], max_features: int) -> None:
+    """A plan's features are as many as allowed and hold no NUL, before they are read."""
     if len(document["features"]) > max_features:
         raise gpkg.NotAGeoPackage(f"the file has more than {max_features} objects")
     geojson.no_nul(document["features"])
+
+
+def _plan_layer(name: str, srid: int, rows: list[Any]) -> gpkg.Layer:
+    """A layer of a plan's rows, with the fields they have."""
+    fields: dict[str, str] = {}
+    for _fid, properties, _geometry in rows:
+        for key, value in properties.items():
+            if len(key) > geojson.MAX_NAME:
+                raise gpkg.NotAGeoPackage(f"a property's name is longer than {geojson.MAX_NAME} characters")
+            fields.setdefault(key, geojson.field_type(value))
+        if len(fields) > geojson.MAX_FIELDS:
+            raise gpkg.NotAGeoPackage(f"the file has more than {geojson.MAX_FIELDS} fields")
+    return gpkg.Layer(
+        name=name,
+        title=None,
+        description=None,
+        geometry_column="geometry",
+        geometry_type="GEOMETRY",
+        srid=srid,
+        key="rowid",
+        fields=[{"name": key, "type": kind} for key, kind in fields.items()],
+    )
+
+
+def read_detaljplan(document: dict[str, Any], out: IO[str], max_features: int) -> dict[str, int]:
+    """A detailed plan's plans and provisions as two layers in its projection, after the record
+    ``{"natspec": {"version": …, "srid": …, "findings": […]}}`` with what its attributes break."""
+    _within(document, max_features)
     plan = detaljplan.read(document)
     natspec = {"version": detaljplan.VERSION, "srid": plan.srid, "findings": plan.findings}
     out.write(json.dumps({"natspec": natspec}, ensure_ascii=False) + "\n")
     counted = {"layers": 0, "features": 0}
     for name, rows in ((detaljplan.PLAN_LAYER, plan.plans), (detaljplan.PROVISION_LAYER, plan.provisions)):
-        fields: dict[str, str] = {}
-        for _fid, properties, _geometry in rows:
-            for key, value in properties.items():
-                fields.setdefault(key, geojson.field_type(value))
-        layer = gpkg.Layer(
-            name=name,
-            title=None,
-            description=None,
-            geometry_column="geometry",
-            geometry_type="GEOMETRY",
-            srid=plan.srid,
-            key="rowid",
-            fields=[{"name": key, "type": kind} for key, kind in fields.items()],
-        )
         counted["layers"] += 1
-        _layer(out, layer, rows, counted, max_features)
+        _layer(out, _plan_layer(name, plan.srid, rows), rows, counted, max_features)
+    return counted
+
+
+def read_oversiktsplan(document: dict[str, Any], out: IO[str], max_features: int) -> dict[str, int]:
+    """A comprehensive plan's plan, decisions and contents as layers, the contents in their projection."""
+    _within(document, max_features)
+    counted = {"layers": 0, "features": 0}
+    for name, srid, rows in oversiktsplan.read(document):
+        counted["layers"] += 1
+        _layer(out, _plan_layer(name, srid, rows), rows, counted, max_features)
     return counted
 
 

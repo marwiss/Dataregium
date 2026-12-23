@@ -696,6 +696,12 @@ Planens planer och
 bestämmelser blir geodatamodulens lager `detaljplan` och `planbestammelse`, och ett fynd nämner ett objekt med dess
 identitet, aldrig med dess text.
 
+En översiktsplan enligt den nationella specifikationen Översiktsplan (`"feature:mediatyp":
+"application/vnd.lm.oversiktsplan.v2+json"`) blir lagren `oversiktsplan`, `beslut` och `innehall`: planen och dess
+beslut utan geometri, innehållet med sin. Innehåll i en andra projektion får ett eget lager, `innehall_3006`. Ett
+katalogvärde anges som sitt ord. En geometri som inte följer specifikationen gör att `geodata_readable` underkänns med
+objektets plats i filen. Servern prövar inte specifikationens krav på en översiktsplan.
+
 Med `organisations` i `parts` kommer kraven också från organisationen som projektet görs för (OIR) och från dess
 förvaltningsobjekt (AIR). Serverns administratör håller organisationerna och deras förvaltningsobjekt, gör användare
 till `member` eller `manager` i dem och kopplar ett projekt till en organisation och, om det finns, ett av dess

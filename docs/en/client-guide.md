@@ -686,6 +686,13 @@ checks a plan. The plan's
 plans and provisions become the layers `detaljplan` and `planbestammelse` of the geodata module, and a finding names
 an object by its identity, never by its text.
 
+A comprehensive plan of the national specification Översiktsplan (`"feature:mediatyp":
+"application/vnd.lm.oversiktsplan.v2+json"`) becomes the layers `oversiktsplan`, `beslut` and `innehall`: the plan and
+its decisions without geometry, the contents with theirs. Contents in a second projection get a layer of their own,
+`innehall_3006`. A catalogue value is given as its word. A geometry that is not the specification's makes
+`geodata_readable` fail with the object's place in the file. The server does not check the specification's requirements
+on a comprehensive plan.
+
 With `organisations` in `parts`, requirements also come from the organisation a project is for (OIR) and from its
 asset (AIR). The server's administrator keeps the organisations and their assets, makes users `member` or `manager`
 of them, and links a project to an organisation and, optionally, one of its assets (section 7). An organisation's

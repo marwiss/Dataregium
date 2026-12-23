@@ -189,7 +189,7 @@ def _geometries(
                 not (isinstance(when, str) and _DATE_TIME.match(when)) or not metadata.get("lagesbestamningsmetodIPlan")
             ):
                 out.add("DP-0010", subject)
-        flat = _flat(position)
+        flat = flattened(position)
         if flat is None:
             out.add("DP-Krav-0004", subject)
             continue
@@ -197,7 +197,7 @@ def _geometries(
     return made
 
 
-def _flat(geometry: dict[str, Any], depth: int = 0) -> dict[str, Any] | None:
+def flattened(geometry: dict[str, Any], depth: int = 0) -> dict[str, Any] | None:
     """The GeoJSON geometry in two dimensions, or None when its coordinates are no nested lists of numbers."""
     if depth > 4:
         return None
@@ -205,7 +205,7 @@ def _flat(geometry: dict[str, Any], depth: int = 0) -> dict[str, Any] | None:
         members = geometry.get("geometries")
         if not isinstance(members, list):
             return None
-        flat = [_flat(member, depth + 1) if isinstance(member, dict) else None for member in members]
+        flat = [flattened(member, depth + 1) if isinstance(member, dict) else None for member in members]
         return None if any(m is None for m in flat) else {"type": "GeometryCollection", "geometries": flat}
 
     def strip(value: Any, level: int) -> Any:
