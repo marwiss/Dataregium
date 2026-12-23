@@ -14,6 +14,7 @@ drafts, and a draft at most 200 steps in 2 MB.
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -195,7 +196,7 @@ class ChangeSetDraftRepository:
             if row is None:
                 return None
             found = _draft(row["draft"])
-            saved = kept(found, change(found))
+            saved = kept(found, await asyncio.to_thread(change, found))  # many steps take a while to check
             await tx.run(
                 SAVE,
                 user_id=user_id,

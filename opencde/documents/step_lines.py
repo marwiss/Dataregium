@@ -31,6 +31,8 @@ _WHOLE_MODEL = frozenset(
         "remove_psets",
         "renew_guids",
         "repair_geometry",
+        "set_true_north",
+        "set_units",
         "tidy_owner_history",
         "tidy_relations",
     }
@@ -53,6 +55,7 @@ _TAKES_OUT = {
     "nest_elements": ("host", "null: taken out of what holds them"),
     "move_spatial": ("parent", "null: put directly under the project"),
     "clip_elements": ("by", "null: their clipping is taken off"),
+    "set_true_north": ("angle", "null: true north is taken off"),
 }
 #: Fields that say nothing of their own: a removal is only taken with confirm, and the refs are the server's.
 _SILENT = frozenset({"tool", "ids", "confirm", "ref", "refs"})
@@ -122,9 +125,45 @@ def _outcome(tool: str, op: dict[str, Any]) -> str | None:
         return f"{which} gets a new GlobalId; {_OLD_GUIDS}"
     if tool == "rebase_coordinates" and op.get("conversion") == "keep":
         return "the map conversion stays, so the model lands elsewhere on the map"
+    if tool == "set_units" and op.get("convert") is not None:
+        return (
+            "every number in the old units is recalculated, so everything keeps its size"
+            if op["convert"]
+            else "the numbers stay, so everything measured in a changed unit gets another size"
+        )
+    if tool == "create_elements":
+        return _of_items(op)
+    if tool == "remove_cost_item" and op.get("nested") == "delete":
+        return "the cost items nested in it are deleted too, all the way down"
     if tool == "delete_elements" and any(not isinstance(one, str) for one in op.get("ids") or []):
         return "an id of a material, a document or a class takes everything that refers to it with it"
     return _LEADS_TO.get(tool)
+
+
+#: The fields of a repeated create operation that name an element beside the new one.
+_NAMES_ANOTHER = ("wall_id", "slab_id", "part_of", "host", "type")
+
+
+def _of_items(op: dict[str, Any]) -> str | None:
+    """What the items' own values, of which only the first have room in the line, do to elements that exist already,
+    and where they go against ``common``."""
+    common, items = op.get("common") or {}, [item for item in op.get("items") or [] if isinstance(item, dict)]
+    others: dict[str, Any] = {}
+    for item in [common, *items]:
+        for key in _NAMES_ANOTHER:
+            value = item.get(key)
+            if value is not None and not str(value).startswith("new-"):
+                others.setdefault(f"{key} {_text(value)}", value)
+    against = {key: sum(key in item for item in items) for key in common}
+    said = []
+    if others:
+        named = ", ".join(_cut(one, 60) for one in list(others)[:MAX_NAMED])
+        more = f" and {len(others) - MAX_NAMED} more" if len(others) > MAX_NAMED else ""
+        said.append(f"names elements of the model: {named}{more}")
+    own = [f"{seen(key)} in {count}" for key, count in against.items() if count]
+    if own:
+        said.append("items with a value of their own instead of common's: " + ", ".join(own))
+    return "; ".join(said) or None
 
 
 def edit(change: dict[str, Any]) -> str:

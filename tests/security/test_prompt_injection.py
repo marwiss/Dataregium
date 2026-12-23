@@ -1340,6 +1340,7 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
                 "number": "101",
                 "room_type": None,
                 "external": None,
+                "outline": None,
             }
         ],
         "height": None,
@@ -1418,6 +1419,10 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "heights": None,
         "pitches": None,
         "stair": None,
+        "straight": None,
+        "falls": None,
+        "level": None,
+        "shape": None,
     },
     "transform_elements": {"ids": [WALL_A], "dx": 1, "dy": 0, "dz": 0},
     "delete_elements": {"ids": [WALL_A], "confirm": True, "contents": None, "container": None},
@@ -1518,6 +1523,7 @@ RAMP = {"length": 6, "rise": 0.5, "width": 1.2, "thickness": 0.2, "landing": 1.5
 CURTAIN = {"start": [0, 0], "end": [6, 0], "height": 3, "base": None, "bays": 4, "bay_width": None, "rows": None,
            "row_height": 1.5}  # fmt: skip
 UNMEASURED = ON_A_DRAFT["edit_element"] | {"start": None, "end": None}
+EDITED_SHAPE = write_tools.tool("edit_element")["properties"]["shape"]["properties"]
 EDITED_STAIR = write_tools.tool("edit_element")["properties"]["stair"]["properties"]
 GROUP = "2X4tPa9Hj0VvKm1QzR7cLd"
 OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
@@ -1553,7 +1559,9 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
     "create_wall": [ON_A_DRAFT["create_wall"] | {"through": [2, 1]}, ON_A_DRAFT["create_wall"] | {"slant": 5}],
     "assign": [ON_A_DRAFT["assign"] | {"storey": None, "material": None, "category": None, "container": "Building"}],
     "create_spaces": [
-        ON_A_DRAFT["create_spaces"] | {"rooms": [{**ON_A_DRAFT["create_spaces"]["rooms"][0], "external": True}]}
+        ON_A_DRAFT["create_spaces"] | {"rooms": [{**ON_A_DRAFT["create_spaces"]["rooms"][0], "external": True}]},
+        ON_A_DRAFT["create_spaces"]
+        | {"rooms": [{**ON_A_DRAFT["create_spaces"]["rooms"][0], "at": None, "index": None, "outline": OUTLINE}]},
     ],
     "create_slab": [
         ON_A_DRAFT["create_slab"] | {"falls": {"drains": [[1, 1]], "fall": 1, "depth": None, "underside": None}},
@@ -1623,6 +1631,12 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
         UNMEASURED | {"heights": [[0, 0, 1.5]]},
         UNMEASURED | {"pitches": [30, 30, 30, 30]},
         UNMEASURED | {"stair": dict.fromkeys(EDITED_STAIR) | {"risers": 16}},
+        UNMEASURED | {"straight": True},
+        UNMEASURED | {"falls": {"drains": [[2, 2]], "fall": 0.02, "depth": None, "underside": "level"}},
+        UNMEASURED | {"level": True},
+        UNMEASURED | {"shape": dict.fromkeys(EDITED_SHAPE) | {"depth": 4}},
+        UNMEASURED
+        | {"shape": dict.fromkeys(EDITED_SHAPE) | {"profile": "i", "x": 0.2, "y": 0.2, "section": "HEA 200"}},
     ],
 }
 
@@ -1754,6 +1768,34 @@ def test_a_catalogue_tool_refusal_never_quotes_its_arguments_and_keeps_nothing(n
             assert cs == {"ops": [], "refs": 5}, ("a refusal keeps nothing", path)
             refused[path] = refused.get(path, 0) + 1
     assert all(refused.get(path) for path, _arguments in calls), "each argument was refused something"
+
+
+#: A call of each operation create_elements repeats, whose fields the tool's schema leaves open.
+REPEATED = {
+    name: ON_A_DRAFT.get(name) or ON_THE_CATALOGUE[name]
+    for name in write_tools.tool("create_elements")["properties"]["operation"]["enum"]
+}
+
+
+@pytest.mark.parametrize("name", list(REPEATED))
+def test_an_item_of_create_elements_is_refused_without_a_word_of_it(name: str) -> None:
+    """Each argument of the repeated operation, at any depth, is given each hostile value in an item and in common:
+    what is refused is said by the item's place and the schema's own names, and keeps nothing."""
+    schema = {"type": "object", "properties": write_tools.tool(name)["properties"]}
+    given = {key: value for key, value in REPEATED[name].items() if value is not None}
+    calls = [_given(given, path, value) for path in _argument_paths(schema, given) for value in HOSTILE_VALUES]
+    calls += [given | {text: text} for text in INJECTIONS]
+    refused = 0
+    for item in calls:
+        for common, items in ((None, [item]), (item, [{"name": None}])):
+            cs: dict[str, Any] = {"ops": [], "refs": 5}
+            arguments = {"operation": name, "common": common, "items": copy.deepcopy(items)}
+            answer = write_tools.call(cs, "create_elements", arguments)
+            if "error" in answer:
+                untraced(str(answer["error"]))
+                assert cs == {"ops": [], "refs": 5}, "a refusal keeps nothing"
+                refused += 1
+    assert refused
 
 
 async def _library_reached(database: Any, user_id: str, project_id: str, container_id: str, ops: Any) -> None:

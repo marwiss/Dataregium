@@ -104,3 +104,32 @@ def test_what_is_left_out_is_said_and_the_whole_is_bounded() -> None:
     lines = step_lines.told({"ops": [long] * 10_000, "changes": [{"step_id": 1, "op": "delete"}] * 10_000})
     assert lines[-1] == f"NOT LISTED HERE: {10_000 - len(lines) + 1} more operations and 10000 more edits"
     assert len(json.dumps(lines, ensure_ascii=False).encode("utf-8")) < 160_000, "room for it in an MCP answer"
+
+
+def test_units_and_true_north_are_told_as_changes_of_the_whole_model() -> None:
+    kept = step_lines.operation({"tool": "set_units", "length": "mm", "convert": True})
+    assert kept.startswith("set_units on the WHOLE MODEL") and "everything keeps its size" in kept
+    assert "gets another size" in step_lines.operation({"tool": "set_units", "length": "mm", "convert": False})
+    assert "true north is taken off" in step_lines.operation({"tool": "set_true_north", "angle": None})
+    many = {
+        "tool": "create_elements",
+        "operation": "create_wall",
+        "items": [{"start": [n, 0], "end": [n, 5]} for n in range(40)],
+    }
+    assert "(40 in all)" in step_lines.operation(many)
+    gone = {"tool": "remove_cost_item", "item": "new-1", "nested": "delete", "confirm": True}
+    assert "nested in it are deleted too" in step_lines.operation(gone)
+
+
+def test_what_a_hidden_item_does_beside_common_is_said() -> None:
+    items = [{"offset": n} for n in range(30)] + [{"offset": 1, "wall_id": 99, "width": 7}]
+    line = step_lines.operation(
+        {
+            "tool": "create_elements",
+            "operation": "create_opening",
+            "common": {"wall_id": 7, "width": 0.5},
+            "items": items,
+        }
+    )
+    assert "names elements of the model: wall_id 7, wall_id 99" in line
+    assert "a value of their own instead of common's: wall_id in 1, width in 1" in line

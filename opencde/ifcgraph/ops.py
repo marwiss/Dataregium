@@ -151,17 +151,37 @@ def _renames(ops: list[dict[str, Any]]) -> bool:
 _SHAPING = frozenset({"rebuild_as_extrusion", "repair_geometry", "remove_representation", "clip_elements"})
 
 
+#: The operations that say who answers for an object, what it costs or when it is made, which its team is asked about.
+_ASSIGNING = frozenset({"assign_actor", "assign_cost", "create_cost_item", "edit_cost_item", "remove_cost_item",
+                        "create_task", "assign_work_calendar", "delete_elements"})  # fmt: skip
+
+#: The units that say how large everything is; a currency does not.
+_MEASURING = frozenset({"length", "area", "volume", "angle"})
+
+
+def _given(op: dict[str, Any]) -> set[str]:
+    return {key for key, value in op.items() if value is not None}
+
+
 def _reached(model: Any, ops: list[dict[str, Any]], named: set[str]) -> set[str]:
     """The objects that the operations change without the core naming them, whose teams are asked as well: all of them
-    where the origin moves, and every object of a type whose shape was changed through one of its objects."""
+    where the origin moves or a unit changes, every object of a type whose shape was changed through one of its
+    objects, and every object that shares the solid of one that was edited in place."""
     import ifcopenshell.util.element  # here, since a server without the ifc-db extra imports this module too
 
     tools = {op.get("tool") for op in ops}
-    if "rebase_coordinates" in tools:
-        return {str(product.GlobalId) for product in model.by_type("IfcProduct") if product.GlobalId}
-    if not tools & _SHAPING:
-        return set()
+    units = set().union(*(_given(op) for op in ops if op.get("tool") == "set_units"))
     reached: set[str] = set()
+    if units & _MEASURING:
+        reached |= {str(one.GlobalId) for kind in ("IfcObject", "IfcTypeObject") for one in model.by_type(kind)}
+    elif "currency" in units:
+        reached |= {str(one.GlobalId) for one in model.by_type("IfcCostItem")}
+    if "rebase_coordinates" in tools:
+        reached |= {str(one.GlobalId) for one in model.by_type("IfcProduct")}
+    if "edit_element" in tools:
+        reached |= _sharing(model, named)
+    if not tools & _SHAPING:
+        return reached
     for root in _roots(model):
         if root.GlobalId not in named:
             continue
@@ -169,6 +189,45 @@ def _reached(model: Any, ops: list[dict[str, Any]], named: set[str]) -> set[str]
         if kind is not None:
             reached |= {str(one.GlobalId) for one in ifcopenshell.util.element.get_types(kind) if one.GlobalId}
     return reached
+
+
+def _sharing(model: Any, named: set[str]) -> set[str]:
+    """The products and types whose shapes hold a solid that a named product's shape holds too."""
+    reached: set[str] = set()
+    for product in model.by_type("IfcProduct"):
+        if product.GlobalId not in named or product.Representation is None:
+            continue
+        waiting = [part for part in model.traverse(product.Representation) if part.is_a("IfcSolidModel")]
+        seen = {part.id() for part in waiting}
+        while waiting:
+            for user in model.get_inverse(waiting.pop()):
+                if user.id() in seen:
+                    continue
+                seen.add(user.id())
+                if user.is_a("IfcProduct") or user.is_a("IfcTypeProduct"):
+                    reached.add(str(user.GlobalId))
+                elif any(user.is_a(kind) for kind in _HOLDS_SHAPES):
+                    waiting.append(user)
+    return reached
+
+
+#: What stands between a solid and the product or type it is the shape of.
+_HOLDS_SHAPES = ("IfcRepresentationItem", "IfcRepresentation", "IfcRepresentationMap", "IfcProductRepresentation")
+
+
+def _assigned(model: Any) -> dict[int, set[int]]:
+    """What each object is assigned to (an organisation, a cost item, a task), by STEP ids."""
+    held: dict[int, set[int]] = {}
+    for relation in model.by_type("IfcRelAssigns"):
+        to = next((getattr(relation, name) for name in _ASSIGNS_TO if getattr(relation, name, None) is not None), None)
+        if to is None:
+            continue
+        for one in relation.RelatedObjects or ():
+            held.setdefault(one.id(), set()).add(to.id())
+    return held
+
+
+_ASSIGNS_TO = ("RelatingActor", "RelatingControl", "RelatingProcess", "RelatingProduct", "RelatingResource")
 
 
 def _roots(model: Any) -> list[Any]:
@@ -207,6 +266,7 @@ def run(
     failed: dict[str, Any] | None = None
     # An object keeps its STEP id when it is given another GlobalId, so what had which is told by it afterwards.
     before = {root.id(): root.GlobalId for root in _roots(model)} if _renames(ops) else {}
+    assigned = _assigned(model) if _ASSIGNING & {op.get("tool") for op in ops} else {}
     try:
         changeset.apply(ops)
     except DataspatiumError as exc:
@@ -226,6 +286,11 @@ def run(
     }  # under the GlobalId the base has
     made = [*changeset.created, *changeset.changed.values()]
     named = {str(record["guid"]) for record in made if record.get("guid")}
+    reassigned: set[str] = set()
+    if _ASSIGNING & {op.get("tool") for op in ops}:  # the core names the cost item or the organisation, not these
+        after = _assigned(model)
+        moved = {step_id for step_id in {*assigned, *after} if assigned.get(step_id) != after.get(step_id)}
+        reassigned = {str(root.GlobalId) for root in _roots(model) if root.id() in moved}
     return {
         "count": len(ops),
         "applied": len(ops) if failed is None else int(failed["op"] or 0),
@@ -235,7 +300,7 @@ def run(
             if record.get("ref") and record.get("guid")
         },
         "objects": sorted({guid for guid in named if guid not in removed or guid in now.values()}),
-        "reached": sorted(_reached(model, ops, named) - named),
+        "reached": sorted((_reached(model, ops, named) | reassigned) - named),
         "removed": sorted(removed),
         "renamed": renamed,
         "notes": [str(note)[:MAX_MESSAGE] for note in changeset.notes[:MAX_NOTES]],

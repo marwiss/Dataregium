@@ -189,7 +189,7 @@ UNITS = frozenset(
 #: to 3018).
 RH2000_CODES = (5845, 5857)
 #: The fields edit_element takes per kind of element besides name, as the core has them, and the kind a create step
-#: makes; a create_element step makes one only where it is a stair (:func:`_edit_kind`).
+#: makes; a create_element step makes a stair or, where it was given a shape, one of kind shape (:func:`_edit_kind`).
 EDITS: dict[str, tuple[str, ...]] = {kind: tuple(fields) for kind, fields in ifc_model_ops._ChangeSet.EDITS.items()}
 EDIT_OF = {
     "create_wall": "wall",
@@ -198,6 +198,8 @@ EDIT_OF = {
     "create_slab_opening": "opening",
     "create_roof": "roof",
     "create_terrain": "terrain",
+    "create_footings": "shape",
+    "create_coverings": "shape",
 }
 COPIES = ("copy_elements", "array_elements", "split_wall")
 EDIT_KINDS = (
@@ -553,8 +555,9 @@ TOOLS: tuple[dict[str, Any], ...] = (
                         "number": _str(),
                         "room_type": _str(),
                         "external": {"type": ["boolean", "null"]},  # catalogue 1.48.0
+                        "outline": _outline(),  # catalogue 1.50.0
                     },
-                    "required": ["at", "index", "name", "long_name", "number", "room_type", "external"],
+                    "required": ["at", "index", "name", "long_name", "number", "room_type", "external", "outline"],
                     "additionalProperties": False,
                 },
             },
@@ -788,6 +791,7 @@ _SERVER_WORDS = (
         "For a class in a bSDD dictionary take its dictionary as system",
     ),
     (" get_parameters reads an element's current measures.", ""),
+    (" as get_parameters gives them", ""),
 )
 _ADOPT_GUIDS_TEXT = (
     "Repair of a file that a program exported with new GlobalIds: elements get their earlier GlobalIds back, so that "
@@ -852,7 +856,7 @@ def _with_catalogue(tools: tuple[dict[str, Any], ...]) -> tuple[dict[str, Any], 
 
 
 #: The fields the catalogue added to the copy's tools since the copy was made (catalogue 1.17.0, ifc-model-ops
-#: 1.21.0) up to ifc-model-ops 1.57.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
+#: 1.21.0) up to ifc-model-ops 1.59.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
 SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
     "create_storeys_and_grid": ("building",),
     "define_type": ("transom_width", "transom_depth"),
@@ -868,11 +872,24 @@ SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
         "stair.rise",
         "shape.path",
     ),
-    "create_spaces": ("rooms.external",),
+    "create_spaces": ("rooms.external", "rooms.outline"),
     "set_classification": ("profiles",),
     "remove_classification": ("profiles",),
     "assign": ("container",),
-    "edit_element": ("through", "slant", "slope", "top", "depth", "heights", "pitches", "stair"),
+    "edit_element": (
+        "through",
+        "slant",
+        "straight",
+        "slope",
+        "falls",
+        "level",
+        "top",
+        "depth",
+        "heights",
+        "pitches",
+        "stair",
+        "shape",
+    ),
     "set_material": ("description", "rename"),
     "set_group": ("id",),
     "copy_elements": ("about", "angle"),
@@ -1401,7 +1418,7 @@ def _vertical_datum(a: dict[str, Any], crs: str | None, op: dict[str, Any]) -> d
 def _edit_kind(made: dict[str, Any] | None) -> str | None:
     """The kind of element a step of this change set made, of those edit_element measures; None for another."""
     if made and made["tool"] == "create_element":
-        return "stair" if made.get("ifc_class") == "IfcStair" else None
+        return "stair" if made.get("ifc_class") == "IfcStair" else "shape" if made.get("shape") else None
     return EDIT_OF.get(made["tool"]) if made else None
 
 
@@ -1494,11 +1511,15 @@ def _either(words: tuple[str, ...] | list[str]) -> str:
 
 
 def _step_of(cs: dict[str, Any], ref: Any) -> dict[str, Any] | None:
-    """A ref of this change set and the step that made it (a space of create_spaces by its refs), or null for an id
-    or GlobalId."""
+    """A ref of this change set and the step that made it (a space of create_spaces by its refs, an item of
+    create_elements as the step it stands for), or null for an id or GlobalId."""
     if not _is_ref(ref):
         return None
-    return next((op for op in cs["ops"] if op.get("ref") == ref or ref in (op.get("refs") or [])), None)
+    found = next((op for op in cs["ops"] if op.get("ref") == ref or ref in (op.get("refs") or [])), None)
+    if found and found["tool"] == MANY:
+        item = found["items"][found["refs"].index(ref)]
+        return {**(found.get("common") or {}), **item, "tool": found["operation"], "ref": ref}
+    return found
 
 
 def _fill_type(cs: dict[str, Any], a: dict[str, Any], fill: str | None) -> dict[str, Any] | None:
@@ -2276,14 +2297,40 @@ def _define_type(cs: dict[str, Any], name: str, a: dict[str, Any]) -> dict[str, 
     return {"tool": name, "kind": kind, "name": type_name, "layers": layers, "predefined_type": predefined or None}
 
 
-def _create_element(cs: dict[str, Any], name: str, a: dict[str, Any]) -> dict[str, Any]:
-    wanted = _trim(_string(a["ifc_class"])).lower() if _given(a.get("ifc_class")) else None
-    cls = next((c for c in ELEMENT_CLASSES if c.lower() == wanted), None) if wanted is not None else None
-    if not cls:
+#: The classes create_element never makes, as the app names them: the spatial structure, features and types.
+_NOT_ELEMENTS = re.compile(
+    r"Ifc(?:Project|Site|Building|BuildingStorey|Space|SpatialZone|ExternalSpatialElement|Facility|FacilityPart|Bridge|"
+    r"Road|Railway|MarineFacility|OpeningElement|OpeningStandardCase|VoidingFeature|ProjectionElement|EarthworksCut|"
+    r"[A-Za-z]*Type)",
+    re.ASCII,
+)
+_ANY_CLASS = re.compile(r"ifc[a-z0-9]{1,57}", re.ASCII | re.IGNORECASE)
+
+
+def _element_class(value: Any) -> str:
+    """create_element's class: one of :data:`ELEMENT_CLASSES` in any case, or since catalogue 1.49.0 any other class of
+    IfcElement as IFC spells it (the app's elementClass); whether the file's schema has it is the core's to say."""
+    raw = _trim(_string(value)) if _given(value) else ""
+    own = next((c for c in ELEMENT_CLASSES if c.lower() == raw.lower()), None)
+    if own:
+        return own
+    if not _ANY_CLASS.fullmatch(raw):
         raise WriteToolError(
-            f"ifc_class must be {_either(ELEMENT_CLASSES)}; walls, slabs, roofs, openings with their doors and "
-            "windows, and spaces have tools of their own, and IfcBuildingElementProxy is never used"
+            f"ifc_class must be a class of IfcElement as IFC spells it, such as {', '.join(ELEMENT_CLASSES[:4])}"
         )
+    cls = "Ifc" + raw[3].upper() + raw[4:]
+    if _NOT_ELEMENTS.fullmatch(cls):
+        raise WriteToolError(
+            "ifc_class must be a building element's class (IfcElement): openings, spaces, storeys, buildings and types "
+            "have tools of their own"
+        )
+    if cls.endswith(("StandardCase", "ElementedCase")):
+        raise WriteToolError("the StandardCase and ElementedCase classes are deprecated; give the plain class")
+    return cls
+
+
+def _create_element(cs: dict[str, Any], name: str, a: dict[str, Any]) -> dict[str, Any]:
+    cls = _element_class(a.get("ifc_class"))
     predefined = _predefined(a)
     if predefined and not _ENUM_VALUE.fullmatch(predefined):
         raise WriteToolError(
@@ -2376,10 +2423,10 @@ def _create_element(cs: dict[str, Any], name: str, a: dict[str, Any]) -> dict[st
             )
         op.update({"z": None, "rotation": None, "curtain": _curtain_of(a.get("curtain"), typed)})
         # The parts' names in the person's language, as create_spaces names its rooms (the wheel falls back on English).
+        named = a["part_names"] if isinstance(a.get("part_names"), dict) else {}  # a client's own language
         op["part_names"] = {
-            "panel": _t("ai.change.curtain.panel"),
-            "mullion": _t("ai.change.curtain.mullion"),
-            "transom": _t("ai.change.curtain.transom"),
+            part: _slice(_string(named[part]), 200) if _given(named.get(part)) else _t(f"ai.change.curtain.{part}")
+            for part in ("panel", "mullion", "transom")
         }
         return op
     if _given(a.get("curtain")):
@@ -2407,9 +2454,15 @@ def _create_element(cs: dict[str, Any], name: str, a: dict[str, Any]) -> dict[st
                 )
         op["railing"] = _railing_of(a.get("railing"))
         return op
-    op["shape"] = _shape_of(a.get("shape"), typed)
-    if op["shape"]["profile"] != "polygon":
-        op["at"] = _point(a.get("at"), "at")
+    if _given(a.get("shape")):
+        op["shape"] = _shape_of(a["shape"], typed)
+        if op["shape"]["profile"] != "polygon":
+            op["at"] = _point(a.get("at"), "at")
+    else:  # its type's shape, or a place alone (catalogue 1.49.0); at null is then the storey's origin
+        if _given(a.get("at")):
+            op["at"] = _point(a["at"], "at")
+        if not _given(a.get("rotation")):
+            op["rotation"] = None
     if _given(a.get("part_of")):  # a layer of a wall, a bolt of a frame (the app's wholeRef, ifc-model-ops 1.53.1)
         op["part_of"] = _whole_ref(cs, a["part_of"], "part_of", SHAPE_WHOLES)
     if _given(a.get("host")):
@@ -2448,10 +2501,7 @@ def _steps_named_rightly(cs: dict[str, Any], name: str, a: dict[str, Any]) -> bo
             if _given(a.get("part_of")):
                 _whole_ref(cs, a["part_of"], "part_of", SLAB_WHOLES)
         elif name == "create_element" and _given(a.get("ifc_class")):
-            wanted = _trim(_string(a["ifc_class"])).lower()
-            cls = next((c for c in ELEMENT_CLASSES if c.lower() == wanted), None)
-            if cls is None:
-                return True  # the catalogue's schema names the classes
+            cls = _element_class(a["ifc_class"])
             _element_type(cs, a, cls)
             part_of, host = _given(a.get("part_of")), _given(a.get("host"))
             if (cls in WHOLE_CLASSES and (part_of or host)) or (host and cls != "IfcCovering"):
@@ -2689,7 +2739,9 @@ def _build(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[s
         rooms = None
         if _given(a.get("rooms")):
             if not isinstance(a["rooms"], list) or not a["rooms"]:
-                raise WriteToolError("rooms must be a list of {at or index, name, long_name}, or null for every room")
+                raise WriteToolError(
+                    "rooms must be a list of {at, index or outline, name, long_name}, or null for every room"
+                )
             if len(a["rooms"]) > MAX_ROOMS:
                 raise WriteToolError(f"at most {MAX_ROOMS} rooms in one step")
             if not storey:
@@ -2701,11 +2753,19 @@ def _build(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[s
             for i, r in enumerate(a["rooms"]):
                 which = f"room {i + 1}"
                 if not isinstance(r, dict):
-                    raise WriteToolError(f"{which} must be {{at or index, name, long_name}}")
-                if _given(r.get("at")) == _given(r.get("index")):
+                    raise WriteToolError(f"{which} must be {{at, index or outline, name, long_name}}")
+                drawn = _given(r.get("outline"))  # the room's own edge (catalogue 1.50.0)
+                if drawn and (_given(r.get("at")) or _given(r.get("index"))):
+                    raise WriteToolError(f"{which} has an outline, so at and index must be null")
+                if drawn:
+                    edge = r["outline"]
+                    edge = _corners([_point(p, f"{which}: outline") for p in edge]) if isinstance(edge, list) else []
+                    if not 3 <= len(edge) <= MAX_OUTLINE:
+                        raise WriteToolError(f"{which}: outline must be 3 to {MAX_OUTLINE} different [x, y] corners")
+                elif _given(r.get("at")) == _given(r.get("index")):
                     raise WriteToolError(
-                        f"{which} needs either at, an [x, y] point inside it in metres, or index, its index among the "
-                        "storey's rooms in a report"
+                        f"{which} needs one of at, an [x, y] point inside it in metres, or index, its index among the "
+                        "storey's rooms in a report, or outline, the room's own corners"
                     )
                 if not _given(r.get("name")):
                     raise WriteToolError(f"{which} needs a name")
@@ -2723,6 +2783,7 @@ def _build(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[s
                             "index": r["index"] if _given(r.get("index")) else None,
                             "name": _slice(_string(r["name"]), 200),
                             "long_name": _text(r, "long_name"),
+                            **({"outline": edge} if drawn else {}),
                         },
                     )
                 )
@@ -2949,6 +3010,8 @@ def catalogue_op(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> 
     if name == "adopt_guids" and given.get("library") is not None:
         raise WriteToolError(_GUIDS_FROM_LIBRARY)
     op = {"tool": name, **_nulls_taken(schema, given)}
+    if name == MANY and op.get("common") is None:
+        op.pop("common", None)
     if name == "edit_type":  # a layer's role: left out it stays, null takes it away (catalogue 1.48.0)
         for layer, asked in zip(op.get("layers") or [], given.get("layers") or [], strict=False):
             if isinstance(layer, dict) and isinstance(asked, dict) and "role" in asked:
@@ -2958,7 +3021,76 @@ def catalogue_op(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> 
         path, keyword, limit, _message = found[0]  # the core's message may quote the value: never repeated
         raise WriteToolError(_problem(schema, str(path), str(keyword), limit))
     _refs_within(cs, schema, op)
-    return op
+    return _many(cs, op) if name == MANY else op
+
+
+#: One step of many elements (catalogue 1.50.0): ``operation`` repeated, each item's fields laid over ``common``'s.
+MANY = "create_elements"
+
+
+#: The most values ``common`` gives all the items together: each is checked for every item, so that a small call must
+#: not ask for much work.
+MAX_REPEATED = 25_000
+
+
+def _values(value: Any) -> int:
+    """How many single values a value holds."""
+    if isinstance(value, dict | list):
+        return 1 + sum(map(_values, value.values() if isinstance(value, dict) else value))
+    return 1
+
+
+def _says(value: Any) -> bool:
+    """Whether a value left out would change what was asked for: null, an empty text, false and zero do not."""
+    return value is not None and value != "" and value is not False and not (_is_number(value) and value == 0)
+
+
+def _many(cs: dict[str, Any], op: dict[str, Any]) -> dict[str, Any]:
+    """create_elements with each item checked as a call of its operation, on a change set that holds the items before
+    it, so that an item may name the ref of an earlier one, and with the values as those checks leave them (the app's
+    write-many)."""
+    name, common = op["operation"], op.get("common") or {}
+    fields = fields_of(name) - {"tool"}
+    if _values(common) * len(op["items"]) > MAX_REPEATED:
+        raise WriteToolError(
+            f"common holds too much for {len(op['items'])} items (at most {MAX_REPEATED} values together): give fewer "
+            "items in a step"
+        )
+    trial = {"ops": list(cs["ops"]), "refs": cs["refs"]}
+    built: list[dict[str, Any]] = []
+    for index, item in enumerate(op["items"]):
+        merged = {**common, **item}
+        if set(merged) - fields:  # its name is the call's own word, which is never repeated
+            raise WriteToolError(f"items[{index}]: holds a field {name} does not take")
+        try:
+            made = build(trial, name, merged)
+        except _WholeRefused as refused:
+            raise _WholeRefused(f"items[{index}]: {refused}") from None
+        except WriteToolError as refused:
+            raise WriteToolError(f"items[{index}]: {refused}") from None
+        give_refs(trial, made)
+        trial["ops"].append(made)
+        built.append(made)
+
+    items = []
+    for index, (made, item) in enumerate(zip(built, op["items"], strict=True)):
+        own = {}
+        for key, value in {**common, **item}.items():
+            kept = made.get(key)
+            if kept is None and _says(value):  # never passed on unchecked: the core would take it, or draw otherwise
+                raise WriteToolError(f"items[{index}]: {key} does not go with the rest of the item")
+            if key in item and (kept is not None or common.get(key) is not None):
+                own[key] = kept if value is not None else None  # null goes before common's
+        items.append(own or {"name": None})
+    shared = {}
+    for key, value in common.items():
+        heirs = [made.get(key) for made, item in zip(built, op["items"], strict=True) if key not in item]
+        if value is None or not heirs or heirs[0] is None:
+            continue
+        if any(heir != heirs[0] for heir in heirs):
+            raise WriteToolError(f"common.{key} is not the same for every item: give it in each of them")
+        shared[key] = heirs[0]
+    return {"tool": MANY, "operation": name, **({"common": shared} if shared else {}), "items": items}
 
 
 #: What a problem of the catalogue's schema check is, in the server's own words, which never repeat the value.
@@ -3033,7 +3165,13 @@ def _nulls_taken(schema: Any, value: Any) -> Any:
 
 
 #: Fields where null is no default but says something: that what is named is taken out of what holds it.
-SAID_NULL = {"set_group_parent": "parent", "nest_elements": "host", "move_spatial": "parent", "clip_elements": "by"}
+SAID_NULL = {
+    "set_group_parent": "parent",
+    "nest_elements": "host",
+    "move_spatial": "parent",
+    "clip_elements": "by",
+    "set_true_north": "angle",
+}
 _GUIDS_FROM_LIBRARY = (
     "library: this server opens no earlier version of a model for adopt_guids; give pairs of an element and the "
     "GlobalId it is to have"
@@ -3104,11 +3242,14 @@ def give_refs(cs: dict[str, Any], op: dict[str, Any]) -> None:
     """The refs of an operation, counted on from those ``cs`` has given, as the wheel numbers them, by the catalogue's
     ``ref``: one for an operation that makes one thing, and one per item for the others, in their order:
     create_spaces one per listed room, array_elements one per copy (the first copies of all the elements given first),
-    and the rest one per element given (copy_elements, create_footings, create_coverings)."""
+    create_elements one per item, and the rest one per element given (copy_elements, create_footings,
+    create_coverings)."""
     kind = _OPERATIONS[op["tool"]]["ref"] if op["tool"] in _OPERATIONS else "none"
     if kind == "per_item":
         if op["tool"] == "create_spaces":
             items = len(op.get("rooms") or [])
+        elif op["tool"] == MANY:
+            items = len(op["items"])
         elif op["tool"] == "array_elements":
             items = len(op.get("ids") or []) * (int(op.get("count") or 1) - 1)
         else:
@@ -3557,6 +3698,8 @@ def _describe_element(op: dict[str, Any]) -> str:
             )
             + (_t("ai.change.stair.landing", landing=_fmt(stair["landing"])) if stair.get("landing") else "")
         )
+    elif s is None:  # catalogue 1.49.0
+        body = "the shape of its type" if op.get("type") is not None else "a place without a shape"
     else:
         body = (_t("ai.change.shape.type") if s["profile"] == "type" else _profile_text(s)) + (
             _t("ai.change.shape.along", depth=depth, rotation=_fmt(op["rotation"]))
@@ -3627,6 +3770,8 @@ def _later_words(op: dict[str, Any]) -> str:
 
 def _words(value: Any) -> str:
     """A value in a step's line, a text of the call as it came."""
+    if isinstance(value, dict):
+        return "{" + ", ".join(f"{key}: {_words(item)}" for key, item in value.items()) + "}"
     if isinstance(value, list) and all(isinstance(item, str) for item in value):
         return ", ".join(value)
     return _value_text(value)
@@ -3746,6 +3891,8 @@ def _describe(op: dict[str, Any]) -> str:
             rooms = ", ".join(
                 _t("ai.change.spaces.at", name=named(r), x=_fmt(r["at"][0]), y=_fmt(r["at"][1]))
                 if r.get("at")
+                else f"{named(r)} (drawn with {len(r['outline'])} corners)"
+                if r.get("outline")
                 else _t("ai.change.spaces.index", name=named(r), index=_fmt(r["index"]))
                 for r in op["rooms"]
             )
@@ -3934,6 +4081,11 @@ def _describe(op: dict[str, Any]) -> str:
             else f"#{change['step_id']}"
         )
         return f"{change['op'].capitalize()} {change['attribute']} of {where}"
+    if tool == MANY:
+        refs, items = op.get("refs") or [], op["items"]
+        named = f"{refs[0]}–{refs[-1]}: " if len(refs) > 1 else f"{refs[0]}: " if refs else ""
+        first = {**(op.get("common") or {}), **items[0], "tool": op["operation"]}
+        return f"{named}{len(items)} × {op['operation']}, the first: {describe(first)}"
     if tool in FROM_CATALOGUE:  # the catalogue alone builds it: its summary (describe)
         raise KeyError(tool)
     return _string(tool)

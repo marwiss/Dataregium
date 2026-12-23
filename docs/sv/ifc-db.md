@@ -661,7 +661,7 @@ krets, som modellens schema har dem), `create_port` (en anslutning på ett distr
 (två anslutningar kopplas ihop, flödet från källan) och `normalize_georeference` (platsens vridning och förskjutning
 flyttas in i kartomvandlingen, som buildingSMART råder, eller en omvandling görs ur origos kartkoordinater):
 operationerna i
-katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.48.0, ifc-model-ops 1.57.0), som kapabiliteterna listar som
+katalogen i [ifc-model-ops](https://github.com/marwiss/ifc-model-ops) (1.50.0, ifc-model-ops 1.59.0), som kapabiliteterna listar som
 `ifc_changes.ops_tools`. Katalogens operationer på ett typbibliotek (`append_type`, `update_type` och `lift_type`)
 namnger biblioteket med dess `id` ur `GET …/type-libraries`; servern öppnar bara de som den som föreslår når
 från ändringssetets container, och vägrar alla andra med 400 på `library`, sagt likadant för varje orsak (ADR
@@ -760,7 +760,16 @@ filer som andra program skrivit och flyttar det en modell innehåller (`merge_st
 `adopt_guids` och `renew_guids` ger objekt andra GlobalId, och ärenden, elementens status och tidigare versioner
 behåller dem de hade: prövningen listar dem i `renamed` (`step_id`, `old`, `new`), så att en klient kan flytta det som
 går efter det gamla. Den här servern tar `adopt_guids` bara med `pairs`, eftersom den inte öppnar någon tidigare
-version som `library`. Ett fält som en operation inte har vägras, också när det är null. Rummen får rumsgränser av första nivån med sina ytor, som
+version som `library`. Ett fält som en operation inte har vägras, också när det är null.
+
+Från katalogen 1.50.0 gör `create_elements` upp till 500 element av en och samma operation i ett steg: `common` har de
+fält de delar och `items` ett objekt var med sina egna. Varje del kontrolleras som ett steg av den operationen, ger en
+ref i sin ordning och får hänvisa till en tidigare dels; en del som inte går att göra gör att steget vägras.
+`create_element` gör vilken klass som helst av `IfcElement`, och med `shape` null får elementet sin typs form eller bara
+en plats. Katalogen skriver också tidplaner, kostnader och kalendrar. `set_units` ändrar projektets enheter: då berörs
+varje objekt, så varje team vars del har något av dem får frågan om godkännande.
+
+Rummen får rumsgränser av första nivån med sina ytor, som
 görs om när en vägg, ett bjälklag eller en dörr nära dem ändras.
 
 Prövningen tillämpar först operationerna och sedan ändringarna, och räknar båda i `change_count`. En operation som

@@ -50,8 +50,8 @@ SERVER_WORDS = (
         write_tools.EDIT_KINDS,
     ),
     ("so it takes start, end, thickness, height, type or", "so it takes start, end, through, thickness, height, slant, "
-     "type or"),
-    ("so it takes outline, thickness, type or", "so it takes outline, thickness, slope, top, type or"),
+     "base, straight, type or"),
+    ("so it takes outline, thickness, type or", "so it takes outline, thickness, slope, falls, level, top, type or"),
     ("so it takes offset, width, height, sill or", "so it takes offset, width, height, sill, outline, depth or"),
     ("so it takes pitch, overhang, base or", "so it takes outline, pitch, pitches, overhang, base or"),
     ("IfcStair or IfcCurtainWall;", "IfcStair, IfcCurtainWall or IfcRamp;"),  # catalogue 1.9.0
@@ -826,6 +826,15 @@ SINCE_9DC4F9F = {
         {"error": "part_of new-1 is the define_type step; part_of takes create_element, create_roof, create_assembly, "
                   "create_slab or create_wall"},
     ),
+    ("refused", 34): (  # any class of IfcElement (catalogue 1.49.0), a proxy too, but never a type
+        {"ifc_class": "IfcDoorType"},
+        {"error": "ifc_class must be a building element's class (IfcElement): openings, spaces, storeys, buildings and "
+                  "types have tools of their own"},
+    ),
+    ("refused", 40): (  # without a shape it is a place alone (catalogue 1.49.0)
+        {"shape": "rectangle"},
+        {"error": "shape must be {profile, x, y, radius, outline, depth, along}"},
+    ),
 }  # fmt: skip
 
 
@@ -955,7 +964,7 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
         *sorted(write_tools.FROM_CATALOGUE, key=[op["name"] for op in write_tools.CATALOGUE["operations"]].index),
         "manage_changeset",
     ], "the copy's tools, then those the catalogue alone builds (F280 a), in its order"
-    assert len(write_tools.FROM_CATALOGUE) == 65, "the sixteen of catalogue 1.48.0"
+    assert len(write_tools.FROM_CATALOGUE) == 84, "with the nineteen of catalogue 1.49.0 and 1.50.0"
     assert write_tools.CREATES[:3] == ("create_wall", "create_slab", "create_roof") and "array_elements" in (
         write_tools.CREATES
     )
@@ -974,7 +983,8 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
     ]  # fmt: skip
     assert list(write_tools.tool("edit_element")["properties"]) == [
         "id", "name", "start", "end", "thickness", "height", "type", "outline", "offset", "width", "sill", "pitch",
-        "overhang", "base", "through", "slant", "slope", "top", "depth", "heights", "pitches", "stair"
+        "overhang", "base", "through", "slant", "straight", "slope", "falls", "level", "top", "depth", "heights",
+        "pitches", "stair", "shape"
     ]  # fmt: skip
     assert list(write_tools.tool("assign")["properties"]) == ["ids", "storey", "material", "category", "container"]
     assert list(write_tools.tool("set_site")["properties"])[-1] == "vertical_datum"
@@ -1646,3 +1656,125 @@ def test_set_approval_is_built_and_described_as_the_apps() -> None:
     ):
         with pytest.raises(write_tools.WriteToolError, match=said):
             write_tools.build(cs, "set_approval", {**approval, **wrong})
+
+
+def test_many_elements_in_one_step_are_checked_as_calls_of_their_operation() -> None:
+    """create_elements (catalogue 1.50.0): each item is held to its operation's own checks, gives a ref that later items
+    and steps name, and counts as the step it stands for."""
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+    walls = {
+        "operation": "create_wall",
+        "common": {"storey": "Plan 1", "thickness": 0.12, "height": 3, "name": None},
+        "items": [{"start": [0, 0], "end": [6, 0], "name": "North"}, {"start": [6, 0], "end": [6, 5], "height": None}],
+    }
+    answer = write_tools.call(cs, "create_elements", walls)
+    assert answer["refs"] == ["new-1", "new-2"], answer
+    assert answer["description"].startswith("new-1–new-2: 2 × create_wall, the first: ")
+    assert cs["ops"][0]["common"] == {"storey": "Plan 1", "thickness": 0.12, "height": 3}
+    assert cs["ops"][0]["items"][1] == {"start": [6, 0], "end": [6, 5], "height": None}, "its null goes before common's"
+    doors = {
+        "operation": "create_opening",
+        "common": {"width": 0.9, "height": 2.1, "fill": "DOOR"},
+        "items": [{"wall_id": "new-1", "offset": 1}, {"wall_id": "new-2", "offset": 1}],
+    }
+    assert write_tools.call(cs, "create_elements", doors)["refs"] == ["new-3", "new-4"]
+    assert cs["ops"][1]["common"]["fill"] == "door", "as a call of its own is written"
+    frame = {"ifc_class": "IfcColumn", "shape": {"profile": "circle", "radius": 0.1, "depth": 3}, "at": [0, 0]}
+    parts = [{"name": "Post"}, {"ifc_class": "IfcMechanicalFastener", "part_of": "new-5"}]
+    answer = write_tools.call(cs, "create_elements", {"operation": "create_element", "common": frame, "items": parts})
+    assert answer["refs"] == ["new-5", "new-6"], "an item names an earlier one"
+    assert write_tools.call(cs, "edit_element", {"id": "new-1", "height": 2.6})["ok"]
+    assert write_tools.call(cs, "edit_element", {"id": "new-5", "shape": {"depth": 4}})["ok"]
+    assert (
+        "new-3 is made by create_opening" in write_tools.call(cs, "edit_element", {"id": "new-3", "pitch": 3})["error"]
+    )
+    assert ops_problem(write_tools.to_wheel(cs["ops"])) is None, "the server takes each as a client sends it"
+    secret = "hemligt-ord"
+    steps = len(cs["ops"])
+    for wrong, said in (
+        (
+            {**doors, "items": [{"wall_id": "new-1", "offset": 1}, {"wall_id": "new-99", "offset": 1}]},
+            "items[1]: new-99",
+        ),
+        ({**walls, "items": [{"start": [0, 0], "end": [0, 0]}]}, "items[0]: start and end are the same point"),
+        ({**walls, "items": [{"start": [0, 0], "end": [1, 0], secret: 1}]}, "items[0]: holds a field create_wall does"),
+        ({**walls, "common": {"tool": "delete_elements"}}, "items[0]: holds a field create_wall does not take"),
+        ({**walls, "operation": "delete_elements"}, "operation is not one of the values it takes"),
+        ({**walls, "operation": "create_elements"}, "operation is not one of the values it takes"),
+        ({**walls, "items": []}, "items has fewer items than it takes"),
+        ({**walls, "items": walls["items"] * 251}, "items has more items than it takes (at most 500)"),
+    ):
+        error = write_tools.call(cs, "create_elements", wrong)["error"]
+        assert error.startswith(said) and secret not in error, error
+    assert (len(cs["ops"]), cs["refs"]) == (steps, 6), "what is refused leaves nothing"
+
+
+def test_an_element_is_of_any_class_and_may_be_without_a_shape() -> None:
+    """Catalogue 1.49.0: any class of IfcElement, with its type's shape or a place alone, never a type or a space."""
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+    valve = write_tools.build(cs, "create_element", {"ifc_class": "ifcValve", "name": "V1", "type": 12})
+    assert (valve["ifc_class"], valve["shape"], valve["at"], valve["rotation"]) == ("IfcValve", None, None, None)
+    assert "the shape of its type" in write_tools.describe({**valve, "ref": "new-1"})
+    assert ops_problem([valve]) is None
+    for cls in ("IfcSpace", "IfcWallType", "IfcOpeningElement", "IfcWallStandardCase", "IfcSlabElementedCase", "Valve",
+                "Ifc" + "X" * 60, "IfcVälve", None):  # fmt: skip
+        with pytest.raises(write_tools.WriteToolError):
+            write_tools.build(cs, "create_element", {"ifc_class": cls})
+    for cls in ("IfcStair", "IfcRamp", "IfcCurtainWall"):
+        with pytest.raises(write_tools.WriteToolError):
+            write_tools.build(cs, "create_element", {"ifc_class": cls, "at": [0, 0]})
+
+
+def test_a_room_is_drawn_by_its_outline() -> None:
+    """Catalogue 1.50.0: a listed room by its own corners instead of a point in it or its index."""
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+    room = {"at": None, "index": None, "name": "Kitchen", "outline": [[0, 0], [4, 0], [4, 3], [0, 3], [0, 0]]}
+    op = write_tools.build(cs, "create_spaces", {"storey": "Plan 1", "rooms": [room]})
+    assert op["rooms"][0]["outline"] == [[0, 0], [4, 0], [4, 3], [0, 3]]
+    assert "Kitchen (drawn with 4 corners)" in write_tools.describe({**op, "refs": ["new-1"]})
+    for wrong, said in (
+        ({"at": [1, 1]}, "at and index must be null"),
+        ({"outline": [[0, 0], [1, 1]]}, "outline must be 3 to 500"),
+        ({"outline": None}, "needs one of at"),
+    ):
+        with pytest.raises(write_tools.WriteToolError, match=said):
+            write_tools.build(cs, "create_spaces", {"storey": "Plan 1", "rooms": [{**room, **wrong}]})
+
+
+def test_true_north_is_taken_off_only_when_null_is_given() -> None:
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+    with pytest.raises(write_tools.WriteToolError, match="angle is required"):
+        write_tools.build(cs, "set_true_north", {})
+    assert write_tools.build(cs, "set_true_north", {"angle": None}) == {"tool": "set_true_north", "angle": None}
+
+
+def test_no_value_of_an_item_passes_that_its_own_call_would_drop() -> None:
+    """create_elements: what the operation's checks leave out is refused, not passed on to the core, which would take it
+    or draw otherwise than the approver reads; and a small call never asks for much work."""
+    wall = {"start": [0, 0], "end": [5, 0]}
+    polygon = {"profile": "polygon", "outline": [[0, 0], [1, 0], [1, 1]], "depth": 3}
+
+    def many(operation: str, common: Any, *items: dict[str, Any]) -> dict[str, Any]:
+        cs: dict[str, Any] = {"ops": [], "refs": 0}
+        answer = write_tools.call(cs, "create_elements", {"operation": operation, "common": common, "items": [*items]})
+        return answer if "error" in answer else cs["ops"][0]
+
+    for operation, item, field in (
+        ("create_element", {"ifc_class": "IfcColumn", "at": [50, 50], "shape": polygon}, "at"),
+        ("create_wall", {**wall, "partition": "yes"}, "partition"),
+        ("create_wall", {**wall, "slant": []}, "slant"),
+    ):
+        assert many(operation, None, item)["error"] == f"items[0]: {field} does not go with the rest of the item"
+    column = {"ifc_class": " ifccolumn ", "at": [0, 0], "shape": {"profile": "circle", "radius": 1, "depth": 2}}
+    op = many("create_element", column, {"name": "a"}, {"ifc_class": "IfcPile"})
+    assert op["common"]["ifc_class"] == "IfcColumn", "in the form the checks leave it, though one item has its own"
+    outline = [[x, x * x] for x in range(500)]
+    assert "common holds too much" in many("create_slab", {"outline": outline}, *[{"top": 0}] * 500)["error"]
+
+    curtain = {"ifc_class": "IfcCurtainWall", "curtain": {"start": [0, 0], "end": [6, 0], "height": 3}}
+    single = write_tools.build({"ops": [], "refs": 0}, "create_element", curtain)
+    names = {"panel": "Glas", "mullion": "Post", "transom": "Spröjs"}
+    for named in ({}, {"part_names": names}):  # a client's own language stays
+        item = {key: value for key, value in single.items() if key not in ("tool", "part_names") and value is not None}
+        given = {"tool": "create_elements", "operation": "create_element", "items": [{**item, **named}]}
+        assert ops_problem([given]) is None and ops_problem([{**single, **named}]) is None

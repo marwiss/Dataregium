@@ -21,6 +21,16 @@ are in the commit history.
 - A browser client on another origin reaches `/model-ops/1.0` as it reaches the rest of the API, and `/mcp` when
   `OPENCDE_CORS_ORIGINS` names its origin; `*` and `null` still do not open `/mcp`. The `GET`s of `/model-ops/1.0`
   answer with an `ETag`.
+- ifc-model-ops 1.59.0, catalogue 1.50.0, with nineteen operations more than 1.57.0: `create_elements`, which makes up
+  to 500 walls, openings, columns or the like in one step; schedules with tasks and calendars, cost schedules with
+  items, `set_units`, `create_context`, `set_true_north`, `assign_actor`, `create_geographic_element` and
+  `edit_curtain_wall`. `create_element` makes any class of `IfcElement`, also without a shape, `create_spaces` a room
+  drawn by its outline, and `edit_element` changes the sizes of columns, beams, plates and footings, a wall's foot and
+  a slab's falls. Where a step changes a unit, the teams of every object are asked for their approval; so are the teams
+  of elements whose organisation or cost changes, or whose solid is shared with an element that is edited.
+- **Changed** with catalogue 1.49.0 and 1.50.0: `create_element` takes `IfcBuildingElementProxy`; `copy_elements`
+  copies dimensions but no other annotations; `tidy_owner_history` also empties the author, organisation and
+  authorisation of the file header; `remove_phase` removes the tasks of a phase in IFC2X3 too.
 - ifc-model-ops 1.57.0, catalogue 1.48.0, with sixteen new operations: `attach_fill`, `rebase_coordinates`,
   `merge_storeys`, `edit_storey`, `adopt_guids`, `renew_guids`, `remove_representation`, `rebuild_as_extrusion`,
   `merge_stacked`, `repair_geometry`, `set_group_parent`, `set_asset`, `nest_elements`, `move_spatial`, `join_walls`

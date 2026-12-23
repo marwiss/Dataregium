@@ -646,7 +646,7 @@ class), `purge_unused` (types, materials and profiles that nothing uses removed,
 given) and `edit_fill_type` (a door or window type's lining and panels changed in place), and the catalogue's later
 operations, such as `create_dormer`, `split_wall`, `create_footings`, `create_assembly`, `array_elements`,
 `create_coverings`, `create_terrain`, `create_drawing`, `set_status`, `create_phase`, `edit_type` (a layered type's layers, name or predefined type changed in place, and its elements fitted to a new thickness), `remove_properties`, `set_quantities` (quantities of a method of measurement of one's own, in a quantity set of one's own), `compute_quantities` (the base quantities measured on the geometry with IfcOpenShell's ifc5d), `create_site`, `create_grid`, `edit_grid`, `create_dimension` (a measurement written as an IfcAnnotation DIMENSION), `create_spatial` (any spatial element IFC allows, under the parents the standards allow), `set_entity_attributes` (explicit attributes of any instance after the file's schema, refused when the step breaks a rule of the schema that held before it, and never the GlobalId, a class or the STEP id guard), `add_to_assembly` (existing elements made parts of an assembly or another whole), `create_group` (a group, system, zone, distribution system or circuit, as the model's schema has them), `create_port` (a port on a distribution element), `connect_ports` (two ports connected, the flow from the source) and `normalize_georeference` (the site's turn and offset moved into the map conversion, as buildingSMART advises, or a conversion made from the map coordinates of the origin): the operations of the catalogue of [ifc-model-ops](https://github.com/marwiss/ifc-model-ops)
-(1.48.0, ifc-model-ops 1.57.0), which the capabilities list as `ifc_changes.ops_tools`. The catalogue's operations on a library of types
+(1.50.0, ifc-model-ops 1.59.0), which the capabilities list as `ifc_changes.ops_tools`. The catalogue's operations on a library of types
 (`append_type`, `update_type` and `lift_type`) name the library by its `id` from `GET …/type-libraries`; the server opens only those the proposer reaches from the change set's container, and refuses any other with 400 on `library`, said alike for every cause (ADR 0038). They are MCP write tools too, beside `list_type_libraries`. The server first checks each operation as the write tools check a call, in order:
 the tool must make it, within its limits (ids, rooms, lengths, corners, texts), and each field must hold the value
 the tool gives it, or null for its default; otherwise the change set is refused with 400, naming the step. An
@@ -739,8 +739,16 @@ programs wrote and moves what a model holds (`merge_storeys`, `move_spatial`, `r
 give objects other GlobalIds, and issues, element statuses and earlier versions keep the ones they had: the trial
 lists them in `renamed` (`step_id`, `old`, `new`), so that a client can move what goes by the old one. This server
 takes `adopt_guids` with `pairs` only, since it opens no earlier version as a `library`. A field an operation does not
-have is refused, also when it is null. The spaces get first-level space
-boundaries with their faces, made anew when a wall, slab or door near them changes.
+have is refused, also when it is null.
+
+Since catalogue 1.50.0 `create_elements` makes up to 500 elements of one create operation in one step: `common` holds
+the fields they share and `items` one object each with its own. Every item is checked as a step of that operation, gives
+a ref in its order, and may name an earlier item's; one that cannot be made refuses the step. `create_element` makes any
+class of `IfcElement`, and with `shape` null it has its type's shape or a place alone. The catalogue also writes
+schedules, costs and calendars. `set_units` changes the project's units: every object is then reached, so every team
+whose part holds one is asked for its approval.
+
+The spaces get first-level space boundaries with their faces, made anew when a wall, slab or door near them changes.
 
 The trial applies the operations first, then the changes, and counts both in `change_count`. An operation that
 cannot be applied is a finding of kind `op` with its index (`op`) and `tool`, in the words of the app's code, which

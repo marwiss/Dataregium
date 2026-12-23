@@ -470,7 +470,7 @@ def test_every_object_an_operation_changes_is_reached_so_that_its_team_is_asked(
     ifcopenshell.api.run("type.assign_type", model, related_objects=[first, other], relating_type=kind)
     named = {first.GlobalId}
     assert _reached(model, [{"tool": "rebuild_as_extrusion"}], named) == {first.GlobalId, other.GlobalId}
-    assert _reached(model, [{"tool": "edit_element"}], named) == set()
+    assert _reached(model, [{"tool": "edit_element"}], named) == named, "no other shares its solid"
 
 
 def test_a_storey_that_holds_something_goes_only_with_a_word_on_its_contents() -> None:
@@ -1227,7 +1227,7 @@ def test_edit_element_changes_elements_in_place_and_keeps_their_globalids(schema
     assert len(roof_slabs(roof)) == 2
     wrong = run(model, [{"tool": "edit_element", "id": guids["new-1"], "pitch": 20}], proposer="anna")
     assert wrong["failed"]["error"].endswith(
-        "takes start, end, through, thickness, height, slant, type or name, not pitch"
+        "takes start, end, through, thickness, height, slant, base, straight, type or name, not pitch"
     )
     beyond = run(model, [{"tool": "edit_element", "id": guids["new-5"], "offset": 9.5}], proposer="anna")
     assert "would reach beyond wall" in beyond["failed"]["error"]
@@ -1440,3 +1440,82 @@ def test_the_operations_since_the_copy_are_taken_as_the_catalogue_takes_them() -
     assert answer["failed"] is None, answer
     assert len(model.by_type("IfcWall")) == 7, "four, one more, and two copies of it"
     assert [covering.PredefinedType for covering in model.by_type("IfcCovering")] == ["FLOORING"]
+
+
+def test_the_core_s_new_steps_of_catalogue_1_50_0_apply_on_the_server() -> None:
+    """Catalogue 1.49.0 and 1.50.0 (ifc-model-ops 1.59.0): many elements in one step, an element of any class, a room
+    drawn by its outline, and other units, which reach every object: their teams are asked."""
+    model = new_model()
+    items = [{"start": [0, 0], "end": [6, 0]}, {"start": [6, 0], "end": [6, 5], "name": "East"}]
+    common = {"storey": "Level 1", "thickness": 0.2, "height": 3}
+    column = {"profile": "rectangle", "x": 0.3, "y": 0.3, "depth": 3, "along": "z", "radius": None, "outline": None}
+    ops = [
+        STOREYS,
+        {"tool": "create_elements", "operation": "create_wall", "common": common, "items": items},
+        {"tool": "create_elements", "operation": "create_opening", "common": None,
+         "items": [{"wall_id": "new-2", "offset": 1, "width": 0.9, "height": 2.1, "sill": 0, "fill": "door",
+                    "name": None}]},
+        {"tool": "create_element", "storey": "Level 1", "ifc_class": "IfcValve", "predefined_type": None,
+         "object_type": None, "name": "V1", "at": [1, 1], "z": 0, "rotation": None, "shape": None, "stair": None,
+         "part_of": None, "host": None},
+        {"tool": "create_element", "storey": "Level 1", "ifc_class": "IfcColumn", "predefined_type": None,
+         "object_type": None, "name": "C1", "at": [2, 2], "z": 0, "rotation": 0, "shape": column, "stair": None,
+         "part_of": None, "host": None},
+        {"tool": "create_spaces", "storey": "Level 1", "height": None, "default_name": None,
+         "rooms": [{"at": None, "index": None, "name": "Kitchen", "long_name": None,
+                    "outline": [[10, 0], [14, 0], [14, 3], [10, 3]]}]},
+    ]  # fmt: skip
+    assert ops_problem(ops) is None, "the server takes each as a client sends it"
+    answer = run(model, ops, proposer="anna")
+    assert answer["failed"] is None, answer
+    assert [made(model, answer, f"new-{n}").is_a() for n in range(1, 7)] == [
+        "IfcWall", "IfcWall", "IfcDoor", "IfcValve", "IfcColumn", "IfcSpace"
+    ]  # fmt: skip
+    edit = {"tool": "edit_element", "id": answer["created"]["new-5"], "shape": {"depth": 4}}
+    assert ops_problem([edit]) is None and run(model, [edit], proposer="anna")["failed"] is None
+
+    units = run(model, [{"tool": "set_units", "length": "mm", "convert": True}], proposer="anna")
+    assert units["failed"] is None, units
+    everything = {product.GlobalId for product in model.by_type("IfcProduct")}
+    assert everything == {*units["reached"], *units["objects"]} & everything, "every object, whose teams are asked"
+    money = run(model, [{"tool": "set_units", "currency": "SEK"}], proposer="anna")
+    assert money["failed"] is None and money["reached"] == [], "a currency changes no object"
+
+
+def test_elements_whose_costs_actors_or_solid_change_are_reached() -> None:
+    """The core names the cost item, the organisation or the element edited; the elements covered, and those that share
+    the solid, are reached as well, so that their teams are asked."""
+    model = new_model()
+    column = {"tool": "create_element", "storey": "Level 1", "ifc_class": "IfcColumn", "predefined_type": None,
+              "object_type": None, "name": "C1", "at": [2, 2], "z": 0, "rotation": 0, "stair": None, "part_of": None,
+              "host": None, "shape": {"profile": "rectangle", "x": 0.3, "y": 0.3, "depth": 3, "along": "z",
+                                      "radius": None, "outline": None}}  # fmt: skip
+    ops = [STOREYS, WALL, column, {**column, "name": "C2", "at": [5, 5]}]
+    first = run(model, ops, proposer="anna")
+    assert first["failed"] is None, first
+    wall, one, two = (made(model, first, f"new-{n}") for n in (1, 2, 3))
+
+    def reached(*ops: dict[str, Any]) -> set[str]:
+        assert ops_problem(list(ops)) is None
+        answer = run(model, list(ops), proposer="anna")
+        assert answer["failed"] is None, answer
+        return {*answer["reached"], *answer["objects"]}
+
+    actor = {"tool": "assign_actor", "ids": [wall.GlobalId], "organization": "Bygg AB", "role": "CONTRACTOR"}
+    assert wall.GlobalId in reached(actor)
+    assert wall.GlobalId in reached({**actor, "remove": True})
+    reached({"tool": "create_cost_schedule", "name": "Budget"}, {"tool": "create_cost_item", "name": "Walls"})
+    assert wall.GlobalId in reached({"tool": "assign_cost", "item": "Walls", "ids": [wall.GlobalId]})
+    assert wall.GlobalId in reached({"tool": "remove_cost_item", "item": "Walls", "confirm": True})
+
+    edit = {"tool": "edit_element", "id": one.GlobalId, "shape": {"depth": 4}}
+    assert two.GlobalId not in reached(edit), "with a solid of its own"
+    body = [rep for product in (one, two) for rep in product.Representation.Representations]
+    body[-1].Items = body[0].Items
+    assert two.GlobalId in reached({**edit, "shape": {"depth": 6}}), "it changed with the first"
+
+    kind = run(model, [{"tool": "define_type", "kind": "wall", "name": "YV1", "predefined_type": None,
+                        "layers": [{"material": "Brick", "thickness": 0.12, "category": None, "role": None}]}],
+               proposer="anna")  # fmt: skip
+    assert kind["failed"] is None, kind
+    assert kind["created"]["new-1"] in reached({"tool": "set_units", "length": "mm", "convert": True}), "types too"

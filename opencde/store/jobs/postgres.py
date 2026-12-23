@@ -19,6 +19,7 @@ code point (``COLLATE "C"``), as the graphs order it.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
@@ -775,7 +776,7 @@ class PostgresChangeSetDraftRepository:
                 return None
             expires_at = later_iso(LIFETIME_SECONDS)
             found = replace(_draft(row), expires_at=expires_at)
-            saved = kept(found, change(found))
+            saved = kept(found, await asyncio.to_thread(change, found))  # many steps take a while to check
             await tx.execute(
                 DRAFT_SAVE, changeset_id, _steps(saved), saved.refs, saved.topic_guid, expires_at, _trial(saved)
             )
