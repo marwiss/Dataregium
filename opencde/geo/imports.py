@@ -24,6 +24,7 @@ from opencde.geo import catalogue, detaljplan
 from opencde.ids import new_id
 from opencde.logging import get_logger
 from opencde.timeutil import now_iso
+from opencde.visible import line
 
 if TYPE_CHECKING:
     from opencde.postgres.database import Postgres, Tx
@@ -130,7 +131,8 @@ async def read_version(postgres: Postgres, storage: LocalStorage, settings: Sett
             await _worker(path, records, settings, version["file_name"])
             layers, features, natspec = await postgres.write(lambda tx: _load(tx, version, records))
         except (RuntimeError, ValueError, OSError) as exc:
-            await postgres.execute(FAILED, version["id"], str(exc)[:500], now_iso())
+            said = "the file could not be read" if isinstance(exc, OSError) else line(str(exc))  # never a path
+            await postgres.execute(FAILED, version["id"], said[:500], now_iso())
             log.warning("geo_import_failed", version_id=version["id"], error_type=type(exc).__name__)
             return False
         except Exception as exc:  # the database refused the file's content: its code alone, never its words

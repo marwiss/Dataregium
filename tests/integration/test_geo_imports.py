@@ -103,7 +103,7 @@ async def test_a_file_that_is_no_geopackage_fails_once_with_its_reason(postgis: 
     _project_id, version_id = await _version(postgis, storage, b"not a database" * 50, "broken.gpkg")
     assert await imports.each_round(postgis, storage, settings) == 0
     failed = await postgis.one("SELECT state, error FROM geo.imports WHERE version_id = $1", version_id)
-    assert failed is not None and failed["state"] == "failed" and "not a database" in failed["error"]
+    assert failed is not None and failed["state"] == "failed" and "not a GeoPackage" in failed["error"]
     assert await imports.each_round(postgis, storage, settings) == 0
     assert (await postgis.one("SELECT count(*) AS n FROM geo.layers"))["n"] == 0  # type: ignore[index]
 

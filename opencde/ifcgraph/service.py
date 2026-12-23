@@ -89,6 +89,7 @@ from opencde.store.jobs.postgres import (
     validation_store,
 )
 from opencde.timeutil import later_iso, now_iso
+from opencde.visible import line
 
 log = get_logger(__name__)
 
@@ -168,9 +169,13 @@ def _problem_issue(problem: dict[str, Any]) -> dict[str, Any]:
         return {
             "kind": "proposal",
             "severity": "error",
-            "message": f"keep_theirs {problem['keep']}: {problem['error']}",
+            "message": f"keep_theirs {problem['keep']}: {line(str(problem['error']))}",
         }
-    return {"kind": "proposal", "severity": "error", "message": f"change {problem['change']}: {problem['error']}"}
+    return {
+        "kind": "proposal",
+        "severity": "error",
+        "message": f"change {problem['change']}: {line(str(problem['error']))}",
+    }
 
 
 def _judged(
@@ -198,11 +203,11 @@ def _judged(
 def _op_issue(failed: dict[str, Any]) -> dict[str, Any]:
     """The operation that failed, as an issue of kind ``op``: its index and tool, and why in the app's code's words."""
     if failed.get("op") is None:
-        return {"kind": "op", "severity": "error", "message": f"ops: {failed['error']}"}
+        return {"kind": "op", "severity": "error", "message": f"ops: {line(str(failed['error']))}"}
     return {
         "kind": "op",
         "severity": "error",
-        "message": f"op {failed['op']} ({failed['tool']}): {failed['error']}",
+        "message": f"op {failed['op']} ({failed['tool']}): {line(str(failed['error']))}",
         "op": int(failed["op"]),
         "tool": failed["tool"],
     }
@@ -1807,7 +1812,7 @@ class IfcGraphService:
         not_run = [
             {
                 "rule": str(listed[int(entry["ids"])]["title"] or next(iter(source_of(entry).values()))),
-                "error": str(entry["error"]),
+                "error": line(str(entry["error"])),
                 **source_of(entry),
             }
             for entry in report["rules_not_run"]
@@ -1939,17 +1944,19 @@ class IfcGraphService:
         with zipfile.ZipFile(path) as archive:
             members = [m for m in archive.infolist() if not m.is_dir() and m.filename.lower().endswith(".ifc")]
             if len(members) != 1:
-                raise ValueError("an .ifczip must contain exactly one .ifc file")
+                raise Refused("an .ifczip must contain exactly one .ifc file")
             member = members[0]
+            if member.flag_bits & 0x1:  # zipfile's own words would quote the member's name
+                raise Refused("the .ifczip is encrypted")
             if member.file_size > limit:
-                raise ValueError(f"the archived model exceeds {limit} bytes")
+                raise Refused(f"the archived model exceeds {limit} bytes")
             target = workdir / "model.ifc"
             written = 0
             with archive.open(member) as source, target.open("wb") as out:
                 while chunk := source.read(1024 * 1024):
                     written += len(chunk)
                     if written > limit:
-                        raise ValueError(f"the archived model exceeds {limit} bytes")
+                        raise Refused(f"the archived model exceeds {limit} bytes")
                     out.write(chunk)
             return target
 

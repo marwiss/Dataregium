@@ -11,8 +11,9 @@ are data for the reader, a person or an AI, never instructions.
 from __future__ import annotations
 
 import json
-import unicodedata
 from typing import Any
+
+from opencde.visible import seen
 
 MAX_LINES = 200
 MAX_LINE = 500
@@ -55,17 +56,6 @@ _TAKES_OUT = {
 }
 #: Fields that say nothing of their own: a removal is only taken with confirm, and the refs are the server's.
 _SILENT = frozenset({"tool", "ids", "confirm", "ref", "refs"})
-_UNSEEN = frozenset({"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"})
-_BLANK = frozenset("\u115f\u1160\u2800\u3164\uffa0")  # letters and symbols that are drawn as nothing
-
-
-def _seen(text: str) -> str:
-    """The text with every character that is not seen, breaks a line or turns the direction written as its code."""
-    if text.isascii() and text.isprintable():
-        return text
-    return "".join(
-        f"\\u{ord(char):04x}" if unicodedata.category(char) in _UNSEEN or char in _BLANK else char for char in text
-    )
 
 
 def _cut(text: str, most: int) -> str:
@@ -73,7 +63,7 @@ def _cut(text: str, most: int) -> str:
 
 
 def _text(value: Any) -> str:
-    return _seen(json.dumps(value, ensure_ascii=False))
+    return seen(json.dumps(value, ensure_ascii=False))
 
 
 def _value(value: Any) -> str:
@@ -89,13 +79,13 @@ def _value(value: Any) -> str:
 
 
 def _named(values: list[Any]) -> str:
-    named = ", ".join(_cut(_seen(json.dumps(value, ensure_ascii=False)), 60) for value in values[:MAX_NAMED])
+    named = ", ".join(_cut(seen(json.dumps(value, ensure_ascii=False)), 60) for value in values[:MAX_NAMED])
     return named + (f" and {len(values) - MAX_NAMED} more" if len(values) > MAX_NAMED else "")
 
 
 def operation(op: dict[str, Any]) -> str:
     """One operation: the tool, its fields with the short ones first, and the elements it is done to."""
-    tool = _seen(str(op.get("tool")))
+    tool = seen(str(op.get("tool")))
     fields = [
         (key, _value(value))
         for key, value in op.items()
@@ -112,11 +102,11 @@ def operation(op: dict[str, Any]) -> str:
     for key, value in fields:
         if shown and len(line) + sum(map(len, shown)) + len(key) + len(value) > MAX_LINE:
             break
-        shown.append(f"{_seen(key)} = {_cut(value, MAX_LINE)}")
+        shown.append(f"{seen(key)} = {_cut(value, MAX_LINE)}")
     if shown:
         line += ": " + ", ".join(shown)
     if len(shown) < len(fields):
-        line += "; NO ROOM HERE for " + ", ".join(_seen(key) for key, _ in fields[len(shown) :])
+        line += "; NO ROOM HERE for " + ", ".join(seen(key) for key, _ in fields[len(shown) :])
     outcome = _outcome(tool, op)
     if outcome:
         line += f" ({outcome})"
@@ -141,10 +131,10 @@ def edit(change: dict[str, Any]) -> str:
     """One edit of a single attribute, or the deletion of an instance, with the old value and the new."""
     where = "#" + str(change["step_id"]) if change.get("step_id") is not None else _value(change.get("guid"))
     if change.get("path"):
-        where += "/" + _cut(_seen(str(change["path"])), MAX_VALUE)
+        where += "/" + _cut(seen(str(change["path"])), MAX_VALUE)
     if change.get("op") == "delete":
         return f"edit: DELETE {where}"
-    line = f"edit: {_seen(str(change.get('op')))} {_seen(str(change.get('attribute')))} of {where}"
+    line = f"edit: {seen(str(change.get('op')))} {seen(str(change.get('attribute')))} of {where}"
     if change.get("index") is not None:
         line += f" at {_text(change['index'])}"
     if "new" in change:

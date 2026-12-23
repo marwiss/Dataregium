@@ -129,7 +129,11 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 counted = read(args.source, out, args.max_features)
     except (gpkg.NotAGeoPackage, gpkg.sqlite3.DatabaseError, OSError) as exc:
-        print(json.dumps({"error": str(exc)[:500]}))  # noqa: T201  # the answer to the server
+        # SQLite's words may quote the file and the system's name a path: every reader of the project sees the answer.
+        said = str(exc) if isinstance(exc, gpkg.NotAGeoPackage) else gpkg.UNREADABLE
+        if isinstance(exc, OSError):
+            said = "the file could not be read"
+        print(json.dumps({"error": said[:500]}))  # noqa: T201  # the answer to the server
         return 2
     print(json.dumps({"ok": True, **counted, "confined": confined}))  # noqa: T201
     return 0

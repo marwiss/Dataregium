@@ -26,6 +26,7 @@ from opencde.deps import SettingsDep
 from opencde.documents.routes_history import held_commit
 from opencde.ids import is_uuid, normalize_guid
 from opencde.ifcgraph.service import IfcGraphDep, IfcGraphService
+from opencde.ifcgraph.worker_errors import Refused
 from opencde.repos.deps import GitDep
 from opencde.repos.git import Git
 from opencde.repos.reading import restore_record
@@ -194,7 +195,7 @@ async def ifc_diff(
         report = await ifcgraph.diff(
             a=(a.storage_key, a.file_name), b=(b.storage_key, b.file_name), by_guid=a.document_id != b.document_id
         )
-    except RuntimeError as exc:
+    except (RuntimeError, Refused) as exc:
         raise HTTPException(400, f"The comparison could not be made: {exc}") from None
     return IfcDiff(
         a=IfcDiffSide(document_id=a.document_id, version_index=a.version_index, commit=a.commit),
@@ -263,6 +264,6 @@ async def ifc_diff_of_sides(
             raise HTTPException(400, "A side is compared with another one")
         try:
             report = await ifcgraph.diff(a=input_a, b=input_b)
-        except RuntimeError as exc:
+        except (RuntimeError, Refused) as exc:
             raise HTTPException(400, f"The comparison could not be made: {exc}") from None
     return IfcDiff(a=side_a, b=side_b, **report)

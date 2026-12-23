@@ -31,6 +31,10 @@ ORDER BY c.table_name
 IS_TABLE = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?"
 
 
+#: What a file SQLite cannot read is called, instead of SQLite's own words, which may quote the file.
+UNREADABLE = "not a GeoPackage, or a damaged one"
+
+
 class NotAGeoPackage(ValueError):
     pass
 
@@ -78,8 +82,8 @@ def layers(connection: sqlite3.Connection) -> list[Layer]:
     """The feature tables, by name; a name that is no table of the file is passed over."""
     try:
         rows = connection.execute(LAYERS).fetchall()
-    except sqlite3.DatabaseError as exc:
-        raise NotAGeoPackage(f"not a GeoPackage: {exc}") from None
+    except sqlite3.DatabaseError:
+        raise NotAGeoPackage(UNREADABLE) from None
     found = []
     for name, title, description, column, geometry_type, srs_id, organization, code in rows:
         if not connection.execute(IS_TABLE, (name,)).fetchone():

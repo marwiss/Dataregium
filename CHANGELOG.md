@@ -9,6 +9,10 @@ are in the commit history.
 
 ## Unreleased
 
+- **Security:** the error texts that others than the sender read, of a proposal's trial, a building merge, an IDS file
+  and a geodata import, write out the characters that cannot be seen or that turn the reading direction. A failed
+  geodata import names no path on the server and quotes none of SQLite's words, and an encrypted `.ifczip` is refused
+  without its member's name.
 - **Changed:** while someone else holds a container's lock, a revert, the approval of a change proposal and a new
   version as a STEP patch are 423 `locked`, as the other writes to the container are. An upload through the Documents
   API 1.0 is not held by the lock.

@@ -1,8 +1,16 @@
 # This file was generated with the assistance of an AI coding tool.
 """A worker's failure says the worker's own words, never an exception's text (step 16, Dataspatium's H3)."""
 
+import io
 import json
+import zipfile
+from pathlib import Path
+from types import SimpleNamespace
+from typing import cast
 
+import pytest
+
+from opencde.ifcgraph.service import IfcGraphService
 from opencde.ifcgraph.worker_errors import Refused, error_class, from_stderr, kept, said
 
 
@@ -39,3 +47,28 @@ def test_the_log_gets_the_class_alone() -> None:
     assert error_class([json.dumps({"error": "AttributeError: x"})]) == "AttributeError"
     assert error_class(["killed"]) == "killed"
     assert error_class([]) is None
+
+
+def test_what_cannot_be_seen_is_written_out_in_words_others_read() -> None:
+    assert kept("ModelOpsError: no storey named 'A\u202eB';\nthe storeys are\x07 x") == (
+        "ModelOpsError: no storey named 'A\\u202eB'; the storeys are\\u0007 x"
+    )
+    assert kept("CannotApply: rummet Kök är borta") == "CannotApply: rummet Kök är borta"
+
+
+def test_an_encrypted_ifczip_is_refused_without_its_members_name(tmp_path: Path) -> None:
+    packed = io.BytesIO()
+    with zipfile.ZipFile(packed, "w") as archive:
+        archive.writestr("secret name.ifc", b"ISO-10303-21;")
+    data = bytearray(packed.getvalue())
+    for signature, flags in ((b"PK\x03\x04", 6), (b"PK\x01\x02", 8)):
+        data[data.index(signature) + flags] |= 1  # the bit that says the member is encrypted
+    (tmp_path / "m.ifczip").write_bytes(data)
+    service = cast(
+        "IfcGraphService",
+        SimpleNamespace(
+            storage=SimpleNamespace(path=lambda key: tmp_path / key), settings=SimpleNamespace(max_upload_bytes=1000)
+        ),
+    )
+    with pytest.raises(Refused, match=r"^the \.ifczip is encrypted$"):
+        IfcGraphService._prepare_input(service, "m.ifczip", "m.ifczip", tmp_path)

@@ -13,6 +13,8 @@ import contextlib
 import json
 import re
 
+from opencde.visible import line
+
 #: The refusals whose words are written for the person: the workers' own and their libraries' (ifc-model-ops,
 #: IFC-DB, IfcOpenShell's validator is not one).
 OWN = frozenset(
@@ -55,7 +57,9 @@ class Refused(ValueError):
 
 
 def kept(text: str) -> str:
-    """``text`` as an answer may give it: whole when it names one of :data:`OWN` or no class at all, else the class."""
+    """``text`` as an answer may give it: whole when it names one of :data:`OWN` or no class at all, else the class.
+    What cannot be seen is written as its code, since the words may name what is in a file and others read them."""
+    text = line(text[: 2 * MAX_SAID])
     found = _CLASS.match(text)
     if found is None:
         return text[:MAX_SAID]

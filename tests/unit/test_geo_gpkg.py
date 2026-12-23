@@ -81,6 +81,10 @@ def test_the_worker_writes_the_records_and_answers_on_its_last_line(
     assert "more than 1 objects" in json.loads(capsys.readouterr().out.strip())["error"]
     (tmp_path / "not.gpkg").write_bytes(b"not a database at all" * 20)
     assert worker.main([str(tmp_path / "not.gpkg"), str(target)]) == 2
+    assert json.loads(capsys.readouterr().out.strip())["error"] == gpkg.UNREADABLE, "none of SQLite's words"
+    missing = tmp_path / "no such folder" / "secret.geojson"
+    assert worker.main([str(missing), str(target), "--format", "geojson"]) == 2
+    assert json.loads(capsys.readouterr().out.strip())["error"] == "the file could not be read", "no path"
 
 
 def test_the_worker_gets_none_of_the_servers_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -105,7 +109,7 @@ def test_the_worker_runs_in_its_own_process_with_that_environment(tmp_path: Path
     asyncio.run(imports._worker(source, target, settings))
     assert len(target.read_text(encoding="utf-8").splitlines()) == 3, "a layer and its two objects"
     (tmp_path / "not.gpkg").write_bytes(b"not a database at all" * 20)
-    with pytest.raises(RuntimeError, match="not a database"):
+    with pytest.raises(RuntimeError, match="not a GeoPackage"):
         asyncio.run(imports._worker(tmp_path / "not.gpkg", target, settings))
 
 
