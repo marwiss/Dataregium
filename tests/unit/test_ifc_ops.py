@@ -1761,3 +1761,25 @@ def test_a_door_made_a_window_keeps_its_globalid_and_its_opening_is_reached() ->
     assert copied["failed"] is None, copied
     where = [ifcopenshell.util.element.get_container(made(model, copied, f"new-{n}")).Name for n in range(1, 5)]
     assert where == ["U", "U", "V", "V"]
+
+
+def test_the_lines_of_a_grid_axis_on_a_drawing_follow_the_axis_and_are_reached() -> None:
+    """Catalogue 1.59.0: create_drawing draws the axes of a grid, by its ref too, and edit_grid renames a line with its
+    axis without naming it."""
+    model = new_model()
+    grid = {"tool": "create_grid", "name": "Main", "container": "Level 1",
+            "u_axes": [{"tag": "A", "start": [0, -1], "end": [0, 5]}],
+            "v_axes": [{"tag": "1", "start": [-1, 0], "end": [7, 0]}]}  # fmt: skip
+    plan = {"tool": "create_drawing", "name": "P", "identification": "A-1", "storey": "Level 1",
+            "target_view": "PLAN_VIEW", "target_scale": 100,
+            "camera": {"location": [3, 2, 1.2], "axis": [0, 0, -1], "ref_direction": [1, 0, 0]},
+            "volume": {"width": 8, "height": 6, "near": 0, "far": 1.2},
+            "axes": [{"grid": "new-1", "tag": "A", "points": [[0, -1, 1.2], [0, 5, 1.2]]}]}  # fmt: skip
+    assert ops_problem([STOREYS, grid, plan]) is None
+    first = run(model, [STOREYS, grid, plan], proposer="anna")
+    assert first["failed"] is None, first
+    (line,) = [one for one in model.by_type("IfcAnnotation") if one.ObjectType == "GRID"]
+    rename = {"tool": "edit_grid", "grid": "Main", "changes": [{"tag": "A", "rename": "B"}]}
+    answer = run(model, [rename], proposer="anna")
+    assert answer["failed"] is None and line.Name == "B", answer
+    assert line.GlobalId in {*answer["objects"], *answer["reached"]}, answer

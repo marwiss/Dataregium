@@ -36,6 +36,12 @@ def test_what_an_operation_leads_to_is_said_where_its_fields_do_not() -> None:
     )
     renewed = step_lines.operation({"tool": "renew_guids", "confirm": True})
     assert renewed.startswith("renew_guids on the WHOLE MODEL (") and "statuses" in renewed
+    axes = {"tool": "update_drawing", "id": GUID, "axes": []}
+    assert step_lines.operation(axes).endswith("(the axes given replace the grid lines the drawing had)")
+    assert "replace" not in step_lines.operation({"tool": "update_drawing", "id": GUID, "target_scale": 50})
+    adopted = {"tool": "set_revisions", "document": "A-1", "revisions": [{"revision": "B"}], "adopt": True}
+    assert "become issues of one" in step_lines.operation(adopted)
+    assert "become issues" not in step_lines.operation({**adopted, "adopt": False})
     assert "(the storeys named are deleted)" in step_lines.operation({"tool": "merge_storeys", "ids": [1], "into": 2})
 
 

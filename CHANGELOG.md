@@ -7,21 +7,20 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
-## Unreleased
-
-- The capabilities give `ifc_changes.max_copies`, the most copies one step of `copy_elements` or `array_elements` makes.
-
 ## 0.7.8 — 2026-12-23
 
 - **Fixed:** letters such as å, ä and ö that a program wrote straight into an IFC file, in UTF-8 or Windows-1252, were
   left out of every name when the server read the file, and so were missing in the version an approved change proposal
   made; so were emoji written as two halves of UTF-16. They are now read, and written as ISO 10303-21 writes them. The
   uploaded file is kept as it was, but a version that has lost its letters does not get them back.
-- ifc-model-ops 1.67.0, catalogue 1.58.0, with `swap_fill`, which makes a door a window or a window a door in its
-  opening, and `set_revisions`, which writes the revisions of a sheet's or a drawing's document. `copy_elements` takes
-  `storeys` and then gives a ref for each element in each of them, a storey at a time; a door type's `operation` may be
-  `NOTDEFINED`; `create_dimension` takes a `drawing`; and `delete_elements` a broken record that nothing refers to.
+- ifc-model-ops 1.68.0, catalogue 1.59.0, with `swap_fill`, which makes a door a window or a window a door in its
+  opening, and `set_revisions`, which writes the revisions of a sheet's or a drawing's document, each with its status,
+  and with `adopt` makes several documents of one identification the issues of one. `create_drawing` and
+  `update_drawing` take `axes`, the lines of a grid's axes on the drawing. `copy_elements` takes `storeys` and then
+  gives a ref for each element in each of them, a storey at a time; a door type's `operation` may be `NOTDEFINED`;
+  `create_dimension` takes a `drawing`; and `delete_elements` a broken record that nothing refers to.
   `compute_quantities` measures swept slabs, standing coverings and doors without a size right.
+- The capabilities give `ifc_changes.max_copies`, the most copies one step of `copy_elements` or `array_elements` makes.
 
 ## 0.7.7 — 2026-12-23
 

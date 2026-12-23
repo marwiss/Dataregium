@@ -188,6 +188,10 @@ def _reached(model: Any, ops: list[dict[str, Any]], named: set[str]) -> set[str]
         for relation in model.by_type("IfcRelConnectsStructuralActivity"):
             if relation.RelatedStructuralActivity.GlobalId in named:
                 reached.add(str(relation.RelatingElement.GlobalId))
+    if "edit_grid" in tools:  # an axis that is renamed takes the name of its lines on the drawings with it
+        for relation in model.by_type("IfcRelAssignsToProduct"):
+            if relation.RelatingProduct.is_a("IfcGrid") and relation.RelatingProduct.GlobalId in named:
+                reached |= {str(one.GlobalId) for one in relation.RelatedObjects}
     if tools & _JOINS_RUNS:
         reached |= _ports(model, named)
     if tools & _ON_TYPES:

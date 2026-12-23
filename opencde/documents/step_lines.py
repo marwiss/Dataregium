@@ -144,6 +144,10 @@ def _outcome(tool: str, op: dict[str, Any]) -> str | None:
             if op["convert"]
             else "the numbers stay, so everything measured in a changed unit gets another size"
         )
+    if tool == "update_drawing" and op.get("axes") is not None:
+        return "the axes given replace the grid lines the drawing had"
+    if tool == "set_revisions" and op.get("adopt"):
+        return f"{_LEADS_TO[tool]}, and its other documents of that identification become issues of one"
     if tool == "edit_array" and op.get("confirm"):
         return "elements beyond the new count are deleted"
     if tool == "create_elements":
