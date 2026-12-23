@@ -12,6 +12,7 @@ stderr. The caller sets the memory limit and the time limit.
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import logging
 import sys
@@ -52,6 +53,58 @@ def _side(ifc: Any, guid: str, document: dict[str, Any]) -> dict[str, Any]:
         "name": element.Name,
         "storey": storey.Name if storey is not None and storey.is_a("IfcBuildingStorey") else None,
     }
+
+
+def _sharing_faces(
+    clasher: Any, found: list[Any], in_a: Any, ifc_a: Any, ifc_b: Any, tolerance: float, most: int
+) -> list[dict[str, Any]]:
+    """The pairs in the same place, or that overlap between faces they share, which IfcClash's intersection misses
+    (``opencde.ifcgraph.overlap``): at most ``most``, in IfcClash's form."""
+    import ifcopenshell.geom
+
+    from opencde.ifcgraph.overlap import overlap, triangles
+
+    known = {frozenset((one["a_global_id"], one["b_global_id"])) for one in found}
+    touching = clasher.tree.clash_clearance_many(
+        list(clasher.groups["a"]["elements"].values()),
+        list(clasher.groups["b"]["elements"].values()),
+        clearance=max(tolerance, 1e-6),
+        check_all=False,
+    )
+    settings = ifcopenshell.geom.settings()
+    settings.set("use-world-coords", True)
+    body = functools.lru_cache(maxsize=256)(lambda ifc, guid: triangles(settings, ifc.by_guid(guid)))
+    more: list[dict[str, Any]] = []
+    for near in touching:
+        first, second = near.a.get_argument(0), near.b.get_argument(0)
+        pair = frozenset((first, second))
+        if pair in known:
+            continue
+        known.add(pair)
+        if not in_a(first):
+            first, second = second, first
+        one, other = ifc_a.by_guid(first), ifc_b.by_guid(second)
+        if one.is_a() in EXCLUDED or other.is_a() in EXCLUDED:
+            continue
+        a, b = body(ifc_a, first), body(ifc_b, second)
+        deep = overlap(a, b, tolerance) if a is not None and b is not None else None
+        if deep is None:
+            continue
+        more.append(
+            {
+                "a_global_id": first,
+                "b_global_id": second,
+                "a_ifc_class": one.is_a(),
+                "b_ifc_class": other.is_a(),
+                "type": "collision",
+                "p1": deep[1],
+                "p2": deep[1],
+                "distance": deep[0],
+            }
+        )
+        if len(more) >= most:
+            break
+    return more
 
 
 def check(
@@ -95,7 +148,6 @@ def check(
     started = time.monotonic()
     clasher.clash_sets = [clash_set]
     clasher.clash()
-    seconds = round(time.monotonic() - started, 3)
 
     ifc_a, ifc_b = clasher.ifcs[str(a)], clasher.ifcs[str(b)]
     selected_a, selected_b = _selected(ifc_a, types_a), _selected(ifc_b, types_b)
@@ -110,9 +162,14 @@ def check(
             return False
         return True
 
+    results: list[Any] = list(clash_set.get("clashes", {}).values())
+    if mode == "intersection" and len(results) <= max_clashes:
+        results += _sharing_faces(clasher, results, in_a, ifc_a, ifc_b, tolerance, max_clashes + 1 - len(results))
+    seconds = round(time.monotonic() - started, 3)
+
     clashes: list[dict[str, Any]] = []
     truncated = False
-    for result in clash_set.get("clashes", {}).values():
+    for result in results:
         if result["a_ifc_class"] in EXCLUDED or result["b_ifc_class"] in EXCLUDED:
             continue
         if len(clashes) >= max_clashes:

@@ -124,3 +124,61 @@ def test_the_worker_runs_as_a_process_and_answers_on_stdout(shifted_walls: tuple
         timeout=300,
     )
     assert missing.returncode == 2 and "error" in json.loads(missing.stderr.strip().splitlines()[-1])
+
+
+def _box(low: tuple[float, float, float], high: tuple[float, float, float], turn: float = 0.0) -> Any:
+    """A box as twelve triangles, turned about the z axis and far from the origin."""
+    import math
+
+    np = pytest.importorskip("numpy", reason="the ifc-db extra is not installed")
+    x, y, z = zip(low, high, strict=True)
+    corners = np.array([[x[i & 1], y[i >> 1 & 1], z[i >> 2]] for i in range(8)])
+    quads = ((0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5))
+    faces = np.array([three for a, b, c, d in quads for three in ((a, b, c), (a, c, d))])
+    cos, sin = math.cos(turn), math.sin(turn)
+    return (corners @ np.array([[cos, sin, 0], [-sin, cos, 0], [0, 0, 1]]) + [1500, 800, 10])[faces]
+
+
+@pytest.mark.parametrize("turn", [0.0, 0.5])
+@pytest.mark.parametrize(
+    ("low", "high", "depth"),
+    [
+        ((0, 0, 0), (4, 0.2, 3), 0.2),  # the same place
+        ((1, 0, 0), (5, 0.2, 3), 0.2),
+        ((0, 0.1, 0), (4, 0.3, 3), 0.1),  # half the thickness, with the ends and the height shared
+        ((0, 0.197, 0), (4, 0.397, 3), 0.003),
+        ((0, 0.2, 0), (4, 0.4, 3), None),  # side by side
+        ((4, 0, 0), (8, 0.2, 3), None),  # end to end
+        ((0, 0.1995, 0), (4, 0.4, 3), None),  # less than the tolerance
+    ],
+)
+def test_bodies_that_share_faces_overlap(low: Any, high: Any, depth: float | None, turn: float) -> None:
+    wall = _box((0, 0, 0), (4, 0.2, 3), turn)
+    from opencde.ifcgraph.overlap import overlap
+
+    for one, other in ((wall, _box(low, high, turn)), (_box(low, high, turn), wall)):
+        found = overlap(one, other, 0.001)
+        assert (found is None) if depth is None else (found and found[0] == pytest.approx(depth, abs=1e-6)), found
+
+
+def test_the_worker_finds_walls_in_the_same_place(shifted_walls: tuple[Path, Path], tmp_path: Path) -> None:
+    """IfcClash's intersection finds none of them: every edge lies in a face of the other."""
+    pytest.importorskip("ifcclash", reason="the ifc-db extra is not installed")
+    import ifcopenshell
+    import ifcopenshell.guid
+
+    from opencde.ifcgraph.clash import check
+
+    a = shifted_walls[0]
+    model = ifcopenshell.open(str(a))
+    for wall in model.by_type("IfcWall"):
+        wall.GlobalId = ifcopenshell.guid.new()
+    b = tmp_path / "same.ifc"
+    model.write(str(b))
+    settings: dict[str, Any] = {"mode": "intersection", "tolerance": 0.001, "clearance": 0.05}
+    report = check(a, b, **settings, types_a=["IfcWall"], types_b=["IfcWall"], max_clashes=10)
+    placed = [(one["a"]["name"], one["b"]["name"]) for one in report["clashes"]]
+    assert all((name, name) in placed for name in {wall.Name for wall in model.by_type("IfcWall")}), report
+    assert all(one["kind"] == "intersection" and one["depth"] > 0.001 for one in report["clashes"])
+    few = check(a, b, **settings, types_a=[], types_b=[], max_clashes=1)
+    assert few["count"] == 1 and few["truncated"] is True
