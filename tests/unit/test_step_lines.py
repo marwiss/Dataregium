@@ -198,3 +198,12 @@ def test_what_a_turned_pipe_takes_along_is_said() -> None:
     turn = {"tool": "rotate_elements", "ids": [GUID], "angle": 10, "about": [0, 0]}
     assert "another angle" in step_lines.operation({**turn, "follow": True})
     assert "another angle" not in step_lines.operation(turn)
+
+
+def test_what_the_steps_on_a_run_of_pipes_lead_to_is_said() -> None:
+    shape = {"profile": "circle", "radius": 0.1}
+    resized = {"tool": "resize_run", "ids": [GUID], "shape": shape}
+    assert "the segments named" in step_lines.operation(resized)
+    assert "every segment they are connected to" in step_lines.operation({**resized, "extent": "system"})
+    assert "the outlet stays" in step_lines.operation({"tool": "set_run_fall", "per_mille": 10})
+    assert "taken off" in step_lines.operation({"tool": "set_clearance", "id": GUID, "box": None})

@@ -56,6 +56,8 @@ _LEADS_TO = {
     "remove_objective": "the objects it holds for are then without it",
     "edit_alignment": "what is placed or swept along it follows",
     "set_revisions": "the list replaces the revisions the document had",
+    "insert_in_segment": "the segment is cut in two, and the element is moved into the gap",
+    "set_run_fall": "the pipes and fittings are moved in height with what is in them, and the outlet stays",
     "move_task": "the tasks nested in it go with it, and no day changes",
     "split_slab": "the larger part keeps the slab, and the openings and coverings in the other go to the new one",
     "split_space": "the largest room keeps the space, and each other room becomes a new one",
@@ -74,6 +76,7 @@ _TAKES_OUT = {
     "set_service_life": ("years", "null: the service life they were given is taken off"),
     "clip_elements": ("by", "null: their clipping is taken off"),
     "set_true_north": ("angle", "null: true north is taken off"),
+    "set_clearance": ("box", "null: the free space it needs is taken off"),
     "assign_layer": ("name", "no name: taken off every layer"),
     "create_objective": ("ids", "no objects: it holds for the whole project"),
     "compute_space_boundaries": ("spaces", "null: every space of the model"),
@@ -158,6 +161,10 @@ def _outcome(tool: str, op: dict[str, Any]) -> str | None:
             "and what is connected to a moved pipe, duct or cable goes along through the network, as far as the first "
             "segment that can be lengthened or shortened"
         )
+    if tool == "resize_run":
+        reach = {"run": "every segment of the run on from them", "system": "every segment they are connected to"}
+        far = reach.get(str(op.get("extent")), "the segments named")
+        return f"{far} and the fittings between get the new section"
     if tool == "rotate_elements" and op.get("follow"):
         return (
             "what is connected to a pipe, duct or cable that turns goes along or is lengthened or shortened, and the "

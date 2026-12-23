@@ -1447,6 +1447,8 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "shape": None,
         "railing": None,
         "diameter": None,
+        "lower_pitch": None,
+        "break": None,
         "follow": None,
     },
     "transform_elements": {"ids": [WALL_A], "dx": 1, "dy": 0, "dz": 0, "follow": None},
@@ -1546,7 +1548,7 @@ RISING = {**STAIR, "risers": None, "riser_height": None, "tread_length": None, "
 BOARDS = {**STAIR, "landing": None, "turn": None, "first": None, "angle": None, "tread_thickness": 0.04,
           "riser_thickness": 0.02, "stringers": {"thickness": 0.05, "depth": 0.3, "sides": "both"}}  # fmt: skip
 RAILING = {"path": OUTLINE, "height": 1.1, "rail": 0.05, "spacing": 1.2, "panel": 0.04, "sides": None, "inset": None,
-           "wall": None}  # fmt: skip
+           "start": None, "end": None, "wall": None}  # fmt: skip
 HANDRAIL = {"side": "left", "distance": 0.05, "start": "wall", "end": "floor", "rise": 0}
 PROFILE = {"profile": "rectangle_hollow", "x": 0.1, "y": 0.1, "radius": None, "wall": 0.005, "flange": None,
            "fillet": None, "outer_fillet": 0.0075, "edge_radius": None, "section": "VKR 100x100x5"}  # fmt: skip
@@ -1749,7 +1751,11 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
         UNMEASURED | {"stair": dict.fromkeys(EDITED_STAIR) | {"spiral": SPIRAL["spiral"]}},
         UNMEASURED | {"shape": dict.fromkeys(EDITED_SHAPE) | {"outer_fillet": 0.01, "edge_radius": 0.002}},
         UNMEASURED | {"straight": True},
-        UNMEASURED | {"railing": {"path": OUTLINE, "height": 0.9, "rail": 0.04, "spacing": 1, "wall": HANDRAIL}},
+        UNMEASURED
+        | {
+            "railing": dict.fromkeys(RAILING)
+            | {"path": OUTLINE, "height": 0.9, "rail": 0.04, "spacing": 1, "wall": HANDRAIL}
+        },
         UNMEASURED | {"falls": {"drains": [[2, 2]], "fall": 0.02, "depth": None, "underside": "level"}},
         UNMEASURED | {"level": True},
         UNMEASURED | {"shape": dict.fromkeys(EDITED_SHAPE) | {"depth": 4}},

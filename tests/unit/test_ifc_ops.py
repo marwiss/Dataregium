@@ -1645,6 +1645,35 @@ def test_a_pipe_is_cut_and_its_ports_are_reached() -> None:
     assert ports <= {*answer["objects"], *answer["reached"]}
 
 
+def test_what_stands_in_a_cut_pipe_is_told() -> None:
+    model = new_model()
+    pipe = {"tool": "create_element", "storey": "Level 1", "ifc_class": "IfcPipeSegment",
+            "shape": {"profile": "circle", "radius": 0.05, "path": [[0, 0, 1], [5, 0, 1]]}}  # fmt: skip
+    valve = {"tool": "create_element", "storey": "Level 1", "ifc_class": "IfcValve",
+             "shape": {"profile": "circle", "radius": 0.08, "path": [[3.9, 0, 1], [4.1, 0, 1]]}}  # fmt: skip
+    first = run(model, [STOREYS, pipe, valve], proposer="anna")
+    whole, held = (made(model, first, ref).GlobalId for ref in ("new-1", "new-2"))
+    assert run(model, [{"tool": "nest_elements", "ids": [held], "host": whole}], proposer="anna")["failed"] is None
+    answer = run(model, [{"tool": "split_segment", "id": whole, "at": 2}], proposer="anna")
+    assert answer["failed"] is None, answer
+    assert held in {*answer["objects"], *answer["reached"]}
+
+
+def test_the_dormers_of_a_roof_with_another_pitch_are_told() -> None:
+    model = new_model()
+    roof = {"tool": "create_roof", "storey": "Level 1", "outline": [[0, 0], [12, 0], [12, 10], [0, 10]], "base": 3,
+            "shape": "gable", "pitch": 40, "thickness": 0.2}  # fmt: skip
+    first = run(model, [STOREYS, roof], proposer="anna")
+    whole = made(model, first, "new-1").GlobalId
+    dormer = {"tool": "create_dormer", "roof_id": whole, "side": "-y", "shape": "gable", "width": 2, "height": 1.2,
+              "window_width": 1.0}  # fmt: skip
+    assert run(model, [dormer], proposer="anna")["failed"] is None
+    windows = {one.GlobalId for one in model.by_type("IfcWindow")}
+    answer = run(model, [{"tool": "edit_element", "id": whole, "pitch": 33}], proposer="anna")
+    assert answer["failed"] is None and windows
+    assert windows <= {*answer["objects"], *answer["reached"]}
+
+
 def test_what_is_connected_to_a_moved_pipe_is_told() -> None:
     """Catalogue 1.72.0: with follow the next segment gets longer, and it and its ports are changed too."""
     model = new_model()

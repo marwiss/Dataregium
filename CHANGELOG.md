@@ -7,6 +7,18 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
+## Unreleased
+
+- ifc-model-ops 1.95.0, catalogue 1.83.0. `insert_in_segment` puts a valve, a damper or a pump in a pipe, duct or
+  cable, `resize_run` gives a run another section with its fittings, `set_run_fall` gives pipes a fall toward an
+  outlet, and `set_clearance` says how much free space an element needs. `create_fitting` makes crosses and caps,
+  `create_coverings` lays insulation round pipes, ducts and fittings, `create_elements` makes and connects many ports,
+  `create_drawing` and `update_drawing` draw symbols of elements, and alignments may have corners (`turn`).
+  `edit_element` changes gambrel and mansard roofs with `lower_pitch` and `break`, roofs with their dormers, and
+  railings along stairs, whose ends are `start` and `end`.
+- The server takes no person's name in `set_approval` (`requested_by_person`, `given_by_person`), as in
+  `set_responsible_party`.
+
 ## 0.7.13 — 2026-12-23
 
 - ifc-model-ops 1.88.0, catalogue 1.76.0. `create_opening`, `create_slab_opening` and `edit_element` take `diameter`,

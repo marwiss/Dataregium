@@ -180,7 +180,7 @@ def _reached(model: Any, ops: list[dict[str, Any]], named: set[str]) -> set[str]
         reached |= {str(one.GlobalId) for one in model.by_type("IfcProduct")}
     if "edit_element" in tools:
         reached |= _sharing(model, named)
-    if tools & _MOVES or any(map(_moves, ops)):
+    if tools & (_MOVES | _JOINS_RUNS) or any(map(_moves, ops)):  # what stands in a pipe goes with it
         reached |= _carried(model, named)
     if tools & _ON_LINES:
         reached |= _along(model, named)
@@ -235,15 +235,17 @@ _MOVES = frozenset(
 #: The operations that change an alignment, which what is placed or swept along it follows.
 _ON_LINES = frozenset({"create_alignment", "edit_alignment", "set_stationing"})
 #: The operations that cut a pipe, duct or cable segment or move its ends, and its ports with them.
-_JOINS_RUNS = frozenset({"split_segment", "create_fitting"})
+_JOINS_RUNS = frozenset({"split_segment", "create_fitting", "insert_in_segment", "resize_run", "set_run_fall"})
 #: The fields of edit_element that move an element, and with it what stands in its openings.
 _MOVING = frozenset({"start", "end", "through", "straight", "base", "slant", "slope", "top"})
+#: The fields of edit_element that shape a roof anew, and with it its dormers and the windows in them.
+_ROOFING = frozenset({"pitch", "pitches", "lower_pitch", "break", "overhang", "outline"})
 
 
 def _moves(op: dict[str, Any]) -> bool:
     """Whether an operation moves what it names, and with it what stands in it."""
     return (
-        (op.get("tool") == "edit_element" and bool(_MOVING & _given(op)))
+        (op.get("tool") == "edit_element" and bool((_MOVING | _ROOFING) & _given(op)))
         or (op.get("tool") == "edit_storey" and op.get("contents") == "move")
         or (op.get("tool") == "move_spatial" and op.get("keep_place") is False)
     )

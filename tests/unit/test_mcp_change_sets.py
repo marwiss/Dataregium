@@ -262,7 +262,8 @@ def test_a_type_an_element_and_an_edit_go_through_the_apps_schemas(client: TestC
             "overhang": None, "base": None, "through": None, "slant": None,
             "slope": None, "top": None, "depth": None, "heights": None, "pitches": None, "stair": None,
             "straight": None, "falls": None, "level": None, "shape": None,
-            "railing": None, "diameter": None, "follow": None}  # fmt: skip
+            "railing": None, "diameter": None, "lower_pitch": None,
+            "break": None, "follow": None}  # fmt: skip
     edited = ok(call(client, "edit_element", {"changeset_id": handle, **edit}))
     assert edited == {"ok": True, "step": 4, "description": "Change new-2: end at (5, 0)"}, "an edit has no ref"
     stored = write_tools.to_wheel(json.loads(graph.drafts[handle]["steps"]))

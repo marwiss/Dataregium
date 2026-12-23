@@ -812,6 +812,8 @@ _SERVER_WORDS = (
     (" as get_parameters gives them", ""),
     ("; get_parameters gives the line it has", ""),
     (", and get_parameters gives it back so", ""),
+    ("; get_parameters gives them, with the kind stair_railing", ""),
+    (" get_parameters gives the space back as clearance.", ""),
     (" get_parameters reads them and edit_element changes them.", " edit_element changes them."),
 )
 _ADOPT_GUIDS_TEXT = (
@@ -886,7 +888,7 @@ _DOOR_PARTS = (
     "casing_thickness",
 )
 #: The fields the catalogue added to the copy's tools since the copy was made (catalogue 1.17.0, ifc-model-ops
-#: 1.21.0) up to ifc-model-ops 1.88.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
+#: 1.21.0) up to ifc-model-ops 1.95.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
 SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
     "create_storeys_and_grid": ("building",),
     "define_type": (
@@ -905,6 +907,8 @@ SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
         "railing.inset",
         "railing.sides",
         "railing.wall",
+        "railing.start",
+        "railing.end",
         "stair.end",
         "stair.max_riser",
         "stair.rise",
@@ -941,6 +945,8 @@ SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
         "shape",
         "railing",
         "diameter",
+        "lower_pitch",
+        "break",
         "follow",
     ),
     "transform_elements": ("follow",),
@@ -2635,6 +2641,13 @@ def build(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[st
     call, such as a stair given by its end instead of its risers, the call as the catalogue takes it."""
     given = copy.deepcopy(args or {})
     later = any(_given_at(given, path.split(".")) for path in SINCE_THE_COPY.get(name, ()))
+    if name == "set_approval" and any(
+        given.get(key) is not None for key in ("requested_by_person", "given_by_person")
+    ):  # as contact_person is
+        raise WriteToolError(
+            "requested_by_person and given_by_person are not taken here: a person's name is personal data that only the "
+            "person enters, in the model's form"
+        )
     if _other_defaults(name, given) and _steps_named_rightly(cs, name, given):
         return catalogue_op(cs, name, given)
     try:
@@ -3311,6 +3324,7 @@ SAID_NULL = {
     "clip_elements": "by",
     "set_service_life": "years",
     "set_true_north": "angle",
+    "set_clearance": "box",
 }
 _GUIDS_FROM_LIBRARY = (
     "library: this server opens no earlier version of a model for adopt_guids; give pairs of an element and the "
@@ -3390,7 +3404,7 @@ def give_refs(cs: dict[str, Any], op: dict[str, Any]) -> None:
         if op["tool"] in ("create_spaces", "split_space"):
             items = len(op.get("rooms") or [])
         elif op["tool"] == MANY:
-            items = len(op["items"])
+            items = len(op["items"]) if _OPERATIONS[op["operation"]]["ref"] != "none" else 0  # connect_ports: none
         elif op["tool"] in ("copy_elements", "array_elements"):
             items = _copies(op)
         else:

@@ -977,7 +977,9 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
         ),
         "manage_changeset",
     ], "the copy's tools, then those the catalogue alone builds (F280 a), in its order"
-    assert len(write_tools.FROM_CATALOGUE) == 139, "with edit_port, set_library and two more of catalogue 1.74.0"
+    assert len(write_tools.FROM_CATALOGUE) == 143, (
+        "with insert_in_segment, resize_run, set_run_fall and set_clearance of catalogue 1.80.0"
+    )
     assert write_tools.CREATES[:3] == ("create_wall", "create_slab", "create_roof") and "array_elements" in (
         write_tools.CREATES
     )
@@ -998,7 +1000,7 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
     assert list(write_tools.tool("edit_element")["properties"]) == [
         "id", "name", "start", "end", "thickness", "height", "type", "outline", "offset", "width", "sill", "pitch",
         "overhang", "base", "through", "slant", "straight", "slope", "falls", "level", "top", "depth", "heights",
-        "pitches", "stair", "shape", "railing", "diameter", "follow"
+        "pitches", "stair", "shape", "railing", "diameter", "lower_pitch", "break", "follow"
     ]  # fmt: skip
     assert list(write_tools.tool("assign")["properties"]) == ["ids", "storey", "material", "category", "container"]
     assert list(write_tools.tool("set_site")["properties"])[-1] == "vertical_datum"
@@ -1308,6 +1310,15 @@ def test_a_wall_like_another_a_handrail_and_arcs_are_taken_as_the_catalogue_take
     hole = {"wall_id": GUID, "offset": 1, "sill": 2, "diameter": 0.2, "width": None, "fill": None}
     hole_made = step("create_opening", hole)
     assert hole_made["diameter"] == 0.2 and hole_made.get("width") is None and hole_made.get("height") is None
+    for person in ({"given_name": "Anna"}, {}):  # a name is written in the person's own form alone, never here
+        with pytest.raises(write_tools.WriteToolError, match="personal data"):
+            write_tools.build(cs, "set_approval", {**approval, "given_by_person": person})
+        assert ops_problem([{"tool": "set_approval", **approval, "given_by_person": person}]) is not None
+    joined = {"operation": "connect_ports", "items": [{"port": GUID, "other": "3Jg0uDwqT2Nwz4YYjv7f0x"}]}
+    many = write_tools.build({"ops": [], "refs": 0}, "create_elements", joined)
+    counted: dict[str, Any] = {"ops": [], "refs": 0}
+    write_tools.give_refs(counted, many)
+    assert counted["refs"] == 0 and many["refs"] == [], "a connection has no ref"
     round_ = [[0, 0], [4, 0, 5, 2], [4, 4], [0, 4]]
     assert step("create_slab", {"outline": round_})["outline"] == round_
     assert step("create_roof", {"shape": "flat", "outline": round_})["outline"] == round_
