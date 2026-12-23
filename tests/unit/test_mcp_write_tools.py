@@ -1842,3 +1842,20 @@ def test_a_type_of_a_pipe_or_a_member_is_taken_and_goes_with_its_class() -> None
     assert write_tools.call(cs, "create_element", {**flow, "type": "new-4"}).get("ok")
     assert "type" in str(write_tools.call(cs, "create_element", {**flow, "type": "new-3"}).get("error"))
     assert ops_problem(write_tools.to_wheel(cs["ops"])) is None
+
+
+def test_a_profile_of_ones_own_follows_a_path_and_corners_are_joined_as_told() -> None:
+    """Catalogue 1.55.0: a polygon across shape.path for any class with a body, and single corners of join_walls."""
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+    shape = {"profile": "polygon", "outline": [[0, 0], [0.2, 0], [0.2, 0.4]], "path": [[0, 0, 0], [4, 0, 0], [4, 3, 0]]}
+    for cls in ("IfcFooting", "IfcRailing", "IfcGeographicElement"):
+        assert write_tools.call(cs, "create_element", {"ifc_class": cls, "shape": shape}).get("ok"), cls
+    for start, end in (([0, 0], [4, 0]), ([4, 0], [4, 3])):
+        wall = {"start": start, "end": end, "thickness": 0.2, "height": 3}
+        assert write_tools.call(cs, "create_wall", wall).get("ok")
+    joined = {"ids": ["new-4", "new-5"], "join": "mitre"}
+    corner = {"walls": ["new-4", "new-5"], "through": "new-5"}
+    assert write_tools.call(cs, "join_walls", {**joined, "corners": [corner]}).get("ok")
+    beyond = {**joined, "corners": [{**corner, "through": "new-9"}]}
+    assert "new-9 is not a ref" in write_tools.call(cs, "join_walls", beyond)["error"]
+    assert ops_problem(write_tools.to_wheel(cs["ops"])) is None
