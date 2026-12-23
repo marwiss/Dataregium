@@ -1688,3 +1688,19 @@ def test_a_load_that_changes_reaches_its_member() -> None:
     beam, load = (made(model, first, ref).GlobalId for ref in ("new-2", "new-4"))
     answer = run(model, [{"tool": "edit_structural_item", "id": load, "force": [0, 0, -5]}], proposer="anna")
     assert answer["failed"] is None and beam in {*answer["objects"], *answer["reached"]}, answer
+
+
+def test_a_terrain_is_formed_along_a_path_in_place() -> None:
+    """Catalogue 1.56.0: grade_terrain keeps the terrain's GlobalId, so the terrain is what its team is asked about."""
+    model = new_model()
+    grid = {"origin": [0, 0], "step": 20, "rows": [[0, 0, 0]] * 3}
+    ground = {"tool": "create_terrain", "name": "Ground", "grid": grid}
+    grade = {"tool": "grade_terrain", "path": [[12, 20, 0.5], [28, 20, 0.5]], "section": [[-2, 0], [2, 0]],
+             "slope": 0.667}  # fmt: skip
+    assert ops_problem([ground, {**grade, "id": "new-1"}]) is None
+    first = run(model, [ground], proposer="anna")
+    assert first["failed"] is None, first
+    terrain = made(model, first, "new-1").GlobalId
+    answer = run(model, [{**grade, "id": terrain}], proposer="anna")
+    assert answer["failed"] is None and terrain in answer["objects"], answer
+    assert model.by_guid(terrain).is_a("IfcGeographicElement")

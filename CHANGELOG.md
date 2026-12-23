@@ -30,6 +30,8 @@ are in the commit history.
   were not reported before, so a check that is run again may show more clashes.
 - A refused publication says why in `reason` (`already_published`, `checking`, `issues`, `unknown`), and an upload that
   did not merge keeps its sender's message, which the document's history gives in `message`.
+- ifc-model-ops 1.65.0, catalogue 1.56.0, with `grade_terrain`, which forms the ground under and beside a road along a
+  line. `remove_properties` takes quantities out of a set of any name.
 - ifc-model-ops 1.64.0, catalogue 1.55.0: `create_element` sweeps a profile of one's own along `shape.path`,
   `join_walls` joins single corners as `corners` says, and `append_element` takes the doors and windows along. What only
   a removed object, type, set or relationship had is removed with it.
