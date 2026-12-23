@@ -34,6 +34,7 @@ AT_9DC4F9F = json.loads((FIXTURES_DIR / "write_tools_9dc4f9f.json").read_text(en
 #: The server's words where the app's name a tool the server does not offer, or quote a text of the call (the
 #: module's docstring).
 SERVER_WORDS = (
+    ("SLIDING_TO_RIGHT or DOUBLE_DOOR_SLIDING", "SLIDING_TO_RIGHT, DOUBLE_DOOR_SLIDING or NOTDEFINED"),  # catalogue 1.58.0
     (" (search_ifc_class gives them)", ""),
     (" (search_ifc_class)", ""),
     (" type named YV1 already", " type of the same name already"),
@@ -972,7 +973,7 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
         *sorted(write_tools.FROM_CATALOGUE, key=[op["name"] for op in write_tools.CATALOGUE["operations"]].index),
         "manage_changeset",
     ], "the copy's tools, then those the catalogue alone builds (F280 a), in its order"
-    assert len(write_tools.FROM_CATALOGUE) == 121, "with grade_terrain of catalogue 1.56.0"
+    assert len(write_tools.FROM_CATALOGUE) == 123, "with set_revisions and swap_fill of catalogue 1.58.0"
     assert write_tools.CREATES[:3] == ("create_wall", "create_slab", "create_roof") and "array_elements" in (
         write_tools.CREATES
     )
@@ -1859,3 +1860,20 @@ def test_a_profile_of_ones_own_follows_a_path_and_corners_are_joined_as_told() -
     beyond = {**joined, "corners": [{**corner, "through": "new-9"}]}
     assert "new-9 is not a ref" in write_tools.call(cs, "join_walls", beyond)["error"]
     assert ops_problem(write_tools.to_wheel(cs["ops"])) is None
+
+
+def test_copies_to_storeys_get_a_ref_each_and_are_counted_before_they_are_numbered() -> None:
+    """Catalogue 1.58.0: one copy of each element in every storey named; and a door type may leave its operation open."""
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+    ids = ["2Wq7Hn0xK4vBc9Ls1Df3gT", "3eT96F_cnDsOufCEsotw11"]
+    answer = write_tools.call(cs, "copy_elements", {"ids": ids, "storeys": ["Level 2", "Level 3", "Level 4"]})
+    assert answer.get("ok") and answer["refs"] == [f"new-{n}" for n in range(1, 7)], answer
+    assert "Level 3" in answer["description"], "the storeys are in the step's line"
+    assert write_tools.call(cs, "copy_elements", {"ids": ids, "dx": 1})["refs"] == ["new-7", "new-8"]
+    many = {"ids": [f"{n:022d}" for n in range(400)], "storeys": [f"S{n}" for n in range(400)]}
+    refused = write_tools.call(cs, "copy_elements", many)
+    assert "error" in refused and cs["refs"] == 8, "160 000 copies are refused, not numbered"
+    row = {"ids": many["ids"], "count": 200, "dx": 1}
+    assert "error" in write_tools.call(cs, "array_elements", row) and cs["refs"] == 8, "nor are those of a row"
+    unknown = {"kind": "door", "name": "D9", "operation": "NOTDEFINED"}
+    assert write_tools.call(cs, "define_type", unknown).get("ok")

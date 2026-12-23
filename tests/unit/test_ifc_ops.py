@@ -1736,3 +1736,28 @@ def test_a_door_placed_in_the_storey_goes_with_its_wall_and_is_reached(edit: dic
         "the door moved"
     )
     assert filling.GlobalId in {*answer["objects"], *answer["reached"]}, answer
+
+
+def test_a_door_made_a_window_keeps_its_globalid_and_its_opening_is_reached() -> None:
+    """Catalogue 1.58.0: swap_fill gives the door another class in place, and the copies of copy_elements' storeys come
+    in the order the server numbers them."""
+    model = new_model()
+    door = {"tool": "create_opening", "wall_id": "new-1", "offset": 1, "width": 0.9, "height": 2.1, "sill": 0,
+            "fill": "door", "name": None, "type": None}  # fmt: skip
+    storeys = {"tool": "create_storeys_and_grid", "storeys": [{"name": n, "elevation": e} for n, e in (("U", 6), ("V", 9))],
+               "grid": None}  # fmt: skip
+    first = run(model, [STOREYS, WALL, {**WALL, "start": [0, 5], "end": [6, 5]}, door, storeys], proposer="anna")
+    assert first["failed"] is None, first
+    hung, opening = (model.by_type(cls)[0].GlobalId for cls in ("IfcDoor", "IfcOpeningElement"))
+    swap = {"tool": "swap_fill", "id": hung, "fill": "window", "sill": 0.9}
+    assert ops_problem([swap]) is None
+    answer = run(model, [swap], proposer="anna")
+    assert answer["failed"] is None and {hung, opening} <= {*answer["objects"], *answer["reached"]}, answer
+    assert model.by_guid(hung).is_a("IfcWindow") and hung not in answer["removed"]
+
+    walls = [made(model, first, ref).GlobalId for ref in ("new-1", "new-2")]
+    copied = run(model, [{"tool": "copy_elements", "ids": walls, "dx": 0, "dy": 0, "dz": 0, "storeys": ["U", "V"]}],
+                 proposer="anna")  # fmt: skip
+    assert copied["failed"] is None, copied
+    where = [ifcopenshell.util.element.get_container(made(model, copied, f"new-{n}")).Name for n in range(1, 5)]
+    assert where == ["U", "U", "V", "V"]

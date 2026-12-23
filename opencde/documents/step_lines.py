@@ -55,6 +55,8 @@ _LEADS_TO = {
     "edit_structural_item": "the ends of the members at a moved node, and their loads, follow",
     "remove_objective": "the objects it holds for are then without it",
     "edit_alignment": "what is placed or swept along it follows",
+    "set_revisions": "the list replaces the revisions the document had",
+    "swap_fill": "its opening changes with it, and it leaves out the properties its new class lacks",
     "set_stationing": "the stations it has that are not given here are taken away",
 }
 #: The field whose null says something, and what.

@@ -1485,7 +1485,7 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
     "purge_unused": {"confirm": True},
     "rotate_elements": {"ids": [WALL_A], "angle": 90, "about": [0, 0]},
     "mirror_elements": {"ids": [WALL_A], "start": [0, 5], "end": [12, 5]},
-    "copy_elements": {"ids": [WALL_A], "dx": 3, "dy": None, "dz": None, "angle": None, "about": None},
+    "copy_elements": {"ids": [WALL_A], "dx": 3, "dy": None, "dz": None, "angle": None, "about": None, "storeys": None},
     "lift_type": {"library": LIBRARY, "type": "YV-01"},
     "edit_fill_type": {
         "type": "2O2Fr$t4X7Zf8NOew3FLOH",
@@ -1572,7 +1572,7 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
         ON_A_DRAFT["remove_classification"] | {"materials": ["Concrete"]},
         ON_A_DRAFT["remove_classification"] | {"ids": None, "profiles": ["VKR 100x100x5"]},
     ],
-    "copy_elements": [ON_A_DRAFT["copy_elements"] | {"angle": 90, "about": [6, 0]}],
+    "copy_elements": [ON_A_DRAFT["copy_elements"] | {"angle": 90, "about": [6, 0], "storeys": ["Plan 1"]}],
     "delete_elements": [ON_A_DRAFT["delete_elements"] | {"contents": "move", "container": "Plan 1"}],
     "create_wall": [ON_A_DRAFT["create_wall"] | {"through": [2, 1]}, ON_A_DRAFT["create_wall"] | {"slant": 5}],
     "assign": [ON_A_DRAFT["assign"] | {"storey": None, "material": None, "category": None, "container": "Building"}],

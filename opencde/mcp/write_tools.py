@@ -109,6 +109,7 @@ DOOR_OPERATIONS = (
     "SLIDING_TO_LEFT",
     "SLIDING_TO_RIGHT",
     "DOUBLE_DOOR_SLIDING",
+    "NOTDEFINED",  # when it is not known how the leaf moves (catalogue 1.58.0)
 )
 WINDOW_PARTITIONS = (
     "SINGLE_PANEL",
@@ -873,7 +874,7 @@ def _with_catalogue(tools: tuple[dict[str, Any], ...]) -> tuple[dict[str, Any], 
 
 
 #: The fields the catalogue added to the copy's tools since the copy was made (catalogue 1.17.0, ifc-model-ops
-#: 1.21.0) up to ifc-model-ops 1.66.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
+#: 1.21.0) up to ifc-model-ops 1.67.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
 SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
     "create_storeys_and_grid": ("building",),
     "define_type": ("transom_width", "transom_depth", "profile.outer_fillet", "profile.edge_radius"),
@@ -920,7 +921,7 @@ SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
     ),
     "set_material": ("description", "rename"),
     "set_group": ("id",),
-    "copy_elements": ("about", "angle"),
+    "copy_elements": ("about", "angle", "storeys"),
     "delete_elements": ("contents", "container"),
 }
 
@@ -3089,8 +3090,21 @@ def catalogue_op(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> 
     if found:
         path, keyword, limit, _message = found[0]  # the core's message may quote the value: never repeated
         raise WriteToolError(_problem(schema, str(path), str(keyword), limit))
+    if name in ("copy_elements", "array_elements") and (made := _copies(op)) > MAX_COPIES:
+        raise WriteToolError(f"{made} copies are more than one step makes (at most {MAX_COPIES})")
     _refs_within(cs, schema, op)
     return _many(cs, op) if name == MANY else op
+
+
+#: The most copies one step makes, counted before any is given a ref: a small call must not ask for many.
+MAX_COPIES = int(CATALOGUE["limits"]["max_ids"]["value"])
+
+
+def _copies(op: dict[str, Any]) -> int:
+    """The copies an operation makes: array_elements' further elements in each row, or, of copy_elements, one of each
+    element in every storey named, a storey at a time."""
+    each = int(op.get("count") or 1) - 1 if op["tool"] == "array_elements" else len(op.get("storeys") or [None])
+    return len(op.get("ids") or []) * each
 
 
 #: One step of many elements (catalogue 1.50.0): ``operation`` repeated, each item's fields laid over ``common``'s.
@@ -3311,16 +3325,16 @@ def give_refs(cs: dict[str, Any], op: dict[str, Any]) -> None:
     """The refs of an operation, counted on from those ``cs`` has given, as the wheel numbers them, by the catalogue's
     ``ref``: one for an operation that makes one thing, and one per item for the others, in their order:
     create_spaces one per listed room, array_elements one per copy (the first copies of all the elements given first),
-    create_elements one per item, and the rest one per element given (copy_elements, create_footings,
-    create_coverings)."""
+    create_elements one per item, copy_elements one per element in every storey named, and the rest one per element
+    given (create_footings, create_coverings)."""
     kind = _OPERATIONS[op["tool"]]["ref"] if op["tool"] in _OPERATIONS else "none"
     if kind == "per_item":
         if op["tool"] == "create_spaces":
             items = len(op.get("rooms") or [])
         elif op["tool"] == MANY:
             items = len(op["items"])
-        elif op["tool"] == "array_elements":
-            items = len(op.get("ids") or []) * (int(op.get("count") or 1) - 1)
+        elif op["tool"] in ("copy_elements", "array_elements"):
+            items = _copies(op)
         else:
             items = len(op.get("ids") or [])
         op["refs"] = []
