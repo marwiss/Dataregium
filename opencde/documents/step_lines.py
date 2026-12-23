@@ -69,6 +69,7 @@ _TAKES_OUT = {
     "nest_elements": ("host", "null: taken out of what holds them"),
     "move_spatial": ("parent", "null: put directly under the project"),
     "reference_elements": ("structures", "null: taken out of every further storey they belong to"),
+    "set_service_life": ("years", "null: the service life they were given is taken off"),
     "clip_elements": ("by", "null: their clipping is taken off"),
     "set_true_north": ("angle", "null: true north is taken off"),
     "assign_layer": ("name", "no name: taken off every layer"),

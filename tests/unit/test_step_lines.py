@@ -52,6 +52,9 @@ def test_what_an_operation_leads_to_is_said_where_its_fields_do_not() -> None:
     further = {"tool": "reference_elements", "ids": [GUID], "structures": None, "remove": True}
     assert "(null: taken out of every further storey they belong to)" in step_lines.operation(further)
     assert "taken out" not in step_lines.operation({**further, "structures": ["Plan 2"], "remove": False})
+    life = {"tool": "set_service_life", "ids": [GUID], "years": None}
+    assert "(null: the service life they were given is taken off)" in step_lines.operation(life)
+    assert "taken off" not in step_lines.operation({**life, "years": 50})
     assert "the others are deleted" in step_lines.operation({"tool": "join_spaces", "ids": [1, 2]})
     assert "(the storeys named are deleted)" in step_lines.operation({"tool": "merge_storeys", "ids": [1], "into": 2})
 

@@ -1854,3 +1854,18 @@ def test_an_element_belongs_to_a_further_storey_and_is_taken_out_of_it() -> None
     out = {**step, "structures": None, "remove": True}
     assert ops_problem([out]) is None and run(model, [out], proposer="anna")["failed"] is None
     assert not wall.ReferencedInStructures
+
+
+def test_a_service_life_given_to_a_type_reaches_its_elements() -> None:
+    """Catalogue 1.65.0: what the type says holds for every element of it, whose teams are asked as well."""
+    model = new_model()
+    kind = {"tool": "define_type", "kind": "door", "name": "D1", "width": 0.9, "height": 2.1}
+    door = {"tool": "create_opening", "wall_id": "new-1", "offset": 1, "width": 0.9, "height": 2.1, "sill": 0,
+            "fill": "door", "type": "new-2"}  # fmt: skip
+    first = run(model, [STOREYS, WALL, kind, door], proposer="anna")
+    assert first["failed"] is None, first
+    step = {"tool": "set_service_life", "ids": [made(model, first, "new-2").GlobalId], "years": 40}
+    assert ops_problem([step]) is None
+    answer = run(model, [step], proposer="anna")
+    assert answer["failed"] is None, answer
+    assert model.by_type("IfcDoor")[0].GlobalId in {*answer["objects"], *answer["reached"]}, answer

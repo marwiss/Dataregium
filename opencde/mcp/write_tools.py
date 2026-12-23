@@ -883,7 +883,7 @@ _DOOR_PARTS = (
     "casing_thickness",
 )
 #: The fields the catalogue added to the copy's tools since the copy was made (catalogue 1.17.0, ifc-model-ops
-#: 1.21.0) up to ifc-model-ops 1.74.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
+#: 1.21.0) up to ifc-model-ops 1.76.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
 SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
     "create_storeys_and_grid": ("building",),
     "define_type": (
@@ -3270,6 +3270,7 @@ SAID_NULL = {
     "nest_elements": "host",
     "move_spatial": "parent",
     "clip_elements": "by",
+    "set_service_life": "years",
     "set_true_north": "angle",
 }
 _GUIDS_FROM_LIBRARY = (

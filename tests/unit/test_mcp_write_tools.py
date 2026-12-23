@@ -977,7 +977,7 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
         ),
         "manage_changeset",
     ], "the copy's tools, then those the catalogue alone builds (F280 a), in its order"
-    assert len(write_tools.FROM_CATALOGUE) == 131, "with reference_elements of catalogue 1.64.0"
+    assert len(write_tools.FROM_CATALOGUE) == 132, "with set_service_life of catalogue 1.65.0"
     assert write_tools.CREATES[:3] == ("create_wall", "create_slab", "create_roof") and "array_elements" in (
         write_tools.CREATES
     )
@@ -1914,3 +1914,14 @@ def test_a_door_types_transom_threshold_and_casings_are_taken_and_a_slab_is_spli
         write_tools.call(cs, "split_slab", {"id": "2Wq7Hn0xK4vBc9Ls1Df3gT", "line": [[6, 0], [6, 5]]})["ref"] == "new-2"
     )
     assert ops_problem(write_tools.to_wheel(cs["ops"])) is None
+
+
+def test_a_service_life_is_only_taken_off_when_null_is_said() -> None:
+    """Catalogue 1.65.0: years left out is asked for, since null takes the life off."""
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+    ids = ["2Wq7Hn0xK4vBc9Ls1Df3gT"]
+    assert "years is required" in write_tools.call(cs, "set_service_life", {"ids": ids})["error"]
+    assert write_tools.call(cs, "set_service_life", {"ids": ids, "years": 50}).get("ok")
+    assert write_tools.call(cs, "set_service_life", {"ids": ids, "years": None}).get("ok")
+    assert "error" in write_tools.call(cs, "set_service_life", {"ids": ids, "years": 0})
+    assert [op["years"] for op in cs["ops"]] == [50, None] and ops_problem(write_tools.to_wheel(cs["ops"])) is None

@@ -210,7 +210,16 @@ def _reached(model: Any, ops: list[dict[str, Any]], named: set[str]) -> set[str]
 
 
 #: The operations that say what a type is of, which then holds for every object of it.
-_ON_TYPES = frozenset({"assign", "set_constituents", "set_shape_aspect", "set_surface_texture", "set_face_style"})
+_ON_TYPES = frozenset(
+    {
+        "assign",
+        "set_constituents",
+        "set_shape_aspect",
+        "set_surface_texture",
+        "set_face_style",
+        "set_service_life",
+    }
+)
 _MOVES = frozenset(
     {
         "transform_elements",

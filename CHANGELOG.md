@@ -9,8 +9,9 @@ are in the commit history.
 
 ## Unreleased
 
-- ifc-model-ops 1.74.0, catalogue 1.64.0, with `reference_elements`, which lets an element belong to further storeys
-  beside the one that contains it. A change set's answer names the openings, doors, windows and parts that go with an
+- ifc-model-ops 1.76.0, catalogue 1.66.0, with `reference_elements`, which lets an element belong to further storeys
+  beside the one that contains it, and `set_service_life`, how many years elements or types are expected to last.
+  `update_coverings` also fits a wall's cladding to the wall. A change set's answer names the openings, doors, windows and parts that go with an
   element that is moved or turned, and what goes with a moved storey, among the objects it changed.
 
 ## 0.7.9 — 2026-12-23
