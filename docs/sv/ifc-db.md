@@ -1091,7 +1091,9 @@ konverteringskön; svarets `url` ger rapporten, `done` eller `failed` efter en
 stund. Varje krock namnger båda elementen (dokument, version, STEP-id, GlobalId,
 klass, namn, våning), sitt slag, djupet eller avståndet och punkten där det
 mättes, i den form Dataspatiums egen krockkärna skriver, så att appen visar
-serverns resultat som sitt eget. `POST …/ifc-clash/{id}/topics` gör valda
+serverns resultat som sitt eget. En beklädnad och det den täcker, som ett rör och
+dess isolering, och en helhet och dess del, som endera filen relaterar dem, är ingen
+krock. `POST …/ifc-clash/{id}/topics` gör valda
 krockar till BCF-ärenden med varsin viewpoint, bara på begäran.
 Kapabilitetsdokumentet annonserar testet som `ifc_clash` när operatören har satt
 `OPENCDE_IFC_DB_CLASH_ENABLED=true`; en rapport behåller högst

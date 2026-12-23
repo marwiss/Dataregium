@@ -7,6 +7,11 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
+## Unreleased
+
+- The clash check no longer reports a covering against what it covers, such as a pipe against its insulation, nor a
+  whole against its part.
+
 ## 0.7.11 — 2026-12-23
 
 - ifc-model-ops 1.79.0, catalogue 1.69.0, with `copy_work_schedule`, which copies a whole work schedule, such as to

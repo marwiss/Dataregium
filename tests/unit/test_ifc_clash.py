@@ -182,3 +182,29 @@ def test_the_worker_finds_walls_in_the_same_place(shifted_walls: tuple[Path, Pat
     assert all(one["kind"] == "intersection" and one["depth"] > 0.001 for one in report["clashes"])
     few = check(a, b, **settings, types_a=[], types_b=[], max_clashes=1)
     assert few["count"] == 1 and few["truncated"] is True
+
+
+@pytest.mark.parametrize("related", [None, "IfcRelCoversBldgElements", "IfcRelAggregates"])
+@pytest.mark.parametrize("mode", ["intersection", "clearance"])
+def test_a_covering_does_not_clash_with_what_it_covers(related: str | None, mode: str, tmp_path: Path) -> None:
+    """A pipe's insulation lies on the pipe, in the same file or in the one it is compared with."""
+    pytest.importorskip("ifcclash", reason="the ifc-db extra is not installed")
+    import ifcopenshell
+    import ifcopenshell.guid
+
+    from opencde.ifcgraph.clash import check
+
+    a = FIXTURES_DIR / "three_walls_gtin.ifc"
+    model = ifcopenshell.open(str(a))
+    wall = model.by_type("IfcWall")[0]
+    place = {"ObjectPlacement": wall.ObjectPlacement, "Representation": wall.Representation}
+    covering = model.create_entity("IfcCovering", GlobalId=ifcopenshell.guid.new(), Name="Insulation", **place)
+    if related:
+        model.create_entity(related, ifcopenshell.guid.new(), None, None, None, wall, [covering])
+    b = tmp_path / "insulated.ifc"
+    model.write(str(b))
+    report = check(
+        a, b, mode=mode, tolerance=0.001, clearance=0.05, types_a=[], types_b=["IfcCovering"], max_clashes=100
+    )
+    against = {clash["a"]["guid"] for clash in report["clashes"]}
+    assert (wall.GlobalId in against) is (related is None)

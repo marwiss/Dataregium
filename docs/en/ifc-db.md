@@ -1072,7 +1072,8 @@ gives the report, `done` or `failed` after a while. Each clash names both
 elements (document, version, STEP id, GlobalId, class, name, storey), its kind,
 the depth or distance and the point where it was measured, in the form
 Dataspatium's own clash core writes, so the app shows the server's result as it
-shows its own. `POST …/ifc-clash/{id}/topics` turns chosen clashes into BCF
+shows its own. A covering and what it covers, such as a pipe and its insulation, and
+a whole and its part, as either file relates them, are no clash. `POST …/ifc-clash/{id}/topics` turns chosen clashes into BCF
 topics with a viewpoint each, on request only. The capabilities document
 announces the check as `ifc_clash` once the operator has set
 `OPENCDE_IFC_DB_CLASH_ENABLED=true`; a report keeps at most

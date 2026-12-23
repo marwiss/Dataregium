@@ -55,8 +55,31 @@ def _side(ifc: Any, guid: str, document: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _of_one_another(*files: Any) -> set[frozenset[str]]:
+    """The pairs that belong in the same place, by GlobalId in either file: a covering and what it covers, such as a
+    pipe's insulation, and a whole and its part, however the program related them."""
+    pairs: set[frozenset[str]] = set()
+    for ifc in files:
+        for covers in ifc.by_type("IfcRelCoversBldgElements"):
+            covered = covers.RelatingBuildingElement
+            pairs |= {frozenset((covered.GlobalId, one.GlobalId)) for one in covers.RelatedCoverings or () if covered}
+        for kind in ("IfcRelAggregates", "IfcRelNests"):
+            for relation in ifc.by_type(kind):
+                whole = relation.RelatingObject
+                if whole is not None and whole.is_a("IfcElement"):
+                    pairs |= {frozenset((whole.GlobalId, part.GlobalId)) for part in relation.RelatedObjects or ()}
+    return pairs
+
+
 def _sharing_faces(
-    clasher: Any, found: list[Any], in_a: Any, ifc_a: Any, ifc_b: Any, tolerance: float, most: int
+    clasher: Any,
+    found: list[Any],
+    in_a: Any,
+    ifc_a: Any,
+    ifc_b: Any,
+    tolerance: float,
+    most: int,
+    together: set[frozenset[str]],
 ) -> list[dict[str, Any]]:
     """The pairs in the same place, or that overlap between faces they share, which IfcClash's intersection misses
     (``opencde.ifcgraph.overlap``): at most ``most``, in IfcClash's form."""
@@ -64,7 +87,7 @@ def _sharing_faces(
 
     from opencde.ifcgraph.overlap import overlap, triangles
 
-    known = {frozenset((one["a_global_id"], one["b_global_id"])) for one in found}
+    known = together | {frozenset((one["a_global_id"], one["b_global_id"])) for one in found}
     touching = clasher.tree.clash_clearance_many(
         list(clasher.groups["a"]["elements"].values()),
         list(clasher.groups["b"]["elements"].values()),
@@ -162,9 +185,15 @@ def check(
             return False
         return True
 
-    results: list[Any] = list(clash_set.get("clashes", {}).values())
+    together = _of_one_another(ifc_a, ifc_b)
+    results: list[Any] = [
+        one
+        for one in clash_set.get("clashes", {}).values()
+        if frozenset((one["a_global_id"], one["b_global_id"])) not in together
+    ]
     if mode == "intersection" and len(results) <= max_clashes:
-        results += _sharing_faces(clasher, results, in_a, ifc_a, ifc_b, tolerance, max_clashes + 1 - len(results))
+        most = max_clashes + 1 - len(results)
+        results += _sharing_faces(clasher, results, in_a, ifc_a, ifc_b, tolerance, most, together)
     seconds = round(time.monotonic() - started, 3)
 
     clashes: list[dict[str, Any]] = []
