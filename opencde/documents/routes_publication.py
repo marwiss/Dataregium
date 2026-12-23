@@ -30,6 +30,7 @@ from opencde.bcf.binary import file_response
 from opencde.deps import PostgresDep, SettingsDep, StorageDep, UsersDep, client_ip
 from opencde.documents import revisions
 from opencde.documents.links import api_base, publication_url
+from opencde.errors import CODE_CONFLICT, ApiError
 from opencde.ids import is_uuid, new_id, normalize_guid
 from opencde.repos.deps import GitDep
 from opencde.repos.reading import restore_record
@@ -123,6 +124,11 @@ async def _version(documents: DocumentsDep, user_id: str, document_id: str, vers
     return record
 
 
+def _refused(message: str, reason: str) -> ApiError:
+    """409 with why beside the message, so that a client need not read its words."""
+    return ApiError(409, message, code=CODE_CONFLICT, details={"reason": reason})
+
+
 @router.post(
     "/documents/{document_id}/versions/{version_index}/publication",
     summary="Publish a document version",
@@ -145,7 +151,8 @@ async def publish_version(
 ) -> Publication:
     """A `manager` publishes the version: the server keeps its file as one archive, `.ifczip` for an IFC file and
     `.zip` for another, and the version's metadata names it. 403 for other roles; 409 when the version is published
-    already, or when its check against the IFC schema is still running or found errors. An optional body names the
+    already, or when its check against the IFC schema is still running or found errors, with the `reason` beside the
+    message: `already_published`, `checking`, `issues`, or `unknown` for a check that could not be made. An optional body names the
     committee's decision, `decision_case` and `decision_date`, which the publication and the metadata carry."""
     record = await _version(documents, principal.user_id, document_id, version_index)
     if not at_least(await users.project_role(principal.user_id, record.project_id), Role.MANAGER):
@@ -153,14 +160,14 @@ async def publish_version(
     if await documents.publication(
         user_id=principal.user_id, document_id=record.document_id, version_index=record.version_index
     ):
-        raise HTTPException(409, "This version is published already")
+        raise _refused("This version is published already", "already_published")
     validation = await documents.validation(
         user_id=principal.user_id, document_id=record.document_id, version_index=record.version_index
     )
     if validation is not None and validation.status not in PUBLISHABLE:
         if validation.status == "pending":
-            raise HTTPException(409, "The version is still being checked; publish it when the check is done")
-        raise HTTPException(409, f"The version's check is {validation.status}; mend it in a new version first")
+            raise _refused("The version is still being checked; publish it when the check is done", "checking")
+        raise _refused(f"The version's check is {validation.status}; mend it in a new version first", validation.status)
     publication_id = new_id()
     inner, file_name = archive_names(record.file_name)
     key = make_key("published", publication_id, "ifczip" if file_name.endswith(".ifczip") else "zip")
@@ -194,7 +201,7 @@ async def publish_version(
         tags=tags,
     ):
         storage.delete(key)  # another request published it meanwhile
-        raise HTTPException(409, "This version is published already")
+        raise _refused("This version is published already", "already_published")
     if tags and postgres is not None:  # the container's revision is published with it (ADR 0035, F238 a)
         await revisions.tag(git, postgres, tags, principal.username, principal.user_id)
     return _answer(published, publication_url(api_base(settings), record.document_id, record.version_index))

@@ -25,6 +25,11 @@ are in the commit history.
   whose objects get another material through their type.
 - `POST …/information-models/{model_id}/element-status/batch` records the statuses of up to 500 elements in one call
   and answers for each: `recorded`, `present` or `refused`; announced as `element_status_batch`.
+- **Fixed:** the clash check's `intersection` finds elements in the same place, and those that overlap between faces
+  they share, such as two walls of the same height and length that go into each other by half their thickness. They
+  were not reported before, so a check that is run again may show more clashes.
+- A refused publication says why in `reason` (`already_published`, `checking`, `issues`, `unknown`), and an upload that
+  did not merge keeps its sender's message, which the document's history gives in `message`.
 - ifc-model-ops 1.61.0, catalogue 1.52.0, with four operations more than 1.60.0: `assign_layer`, `edit_layer`,
   `remove_layer` and `set_face_style`. Stairs may be spirals or wind through their turn, and profiles take their outer
   round corners. The teams of the elements on a layer that is renamed, merged or removed are asked for their approval.

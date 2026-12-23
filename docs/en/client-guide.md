@@ -378,7 +378,8 @@ server never keeps a merge that could empty one. A change set
 approved on an older base is merged the same way ([ifc-db.md](ifc-db.md)). An
 upload that did not merge is kept a day as a commit of its own: the 412 gives it
 as `conflict_commit` with `conflict_expires_at`, for the client to compare it
-with the latest version before it uploads again.
+with the latest version before it uploads again; the history gives its commit's
+whole `message`, with the uploader's own in it.
 
 A completion (`POST …/upload-sessions/{id}/files/{n}/complete`, or a new version sent as a STEP patch to
 `POST …/upload-sessions/{id}/patches/{session_file_id}`, an extension described in [ifc-db.md](ifc-db.md)) that takes more than 15 seconds, as a large file or a
@@ -485,7 +486,8 @@ and every product has its box in the graph. See [ifc-db.md](ifc-db.md#where-the-
 A `manager` publishes a version with `publication`: `POST …/versions/{index}/publication` keeps the file as one
 archive, `.ifczip` for an IFC file and `.zip` for another, and the version's metadata gets `published_at`,
 `published_by` and `publication`. A version is published once, and not while it is being checked or after the check
-found errors. `GET …/publication` tells every member who published it and when, and `…/publication/download` gives
+found errors: the 409 says which in `reason`, `already_published`, `checking`, `issues` or `unknown` (the check could
+not be made). `GET …/publication` tells every member who published it and when, and `…/publication/download` gives
 the archive.
 
 A building of another model comes into a model of the project as its next version with `ifc_merge`, with a

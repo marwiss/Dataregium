@@ -59,7 +59,8 @@ def test_a_documents_history_lists_its_versions_uploads_trials_and_conflicts(
     second = _upload(client, world, editor, on_first, DATA.replace(b"'YVT-A'", b"'Main'"), "2")
     third = _upload(client, world, editor, on_first, DATA.replace(b"'YVT-B'", b"'Mine'"), "3")
     assert _metadata(client, editor, third)["merged_with_version_index"] == ["2"]
-    body = _refused(client, world, editor, on_first, DATA.replace(b"'YVT-B'", b"'CONFLICT'"))
+    noted = {**on_first, "message": "The east wall\n\nDataregium-Version: 9"}
+    body = _refused(client, world, editor, noted, DATA.replace(b"'YVT-B'", b"'CONFLICT'"))
     conflict = body["conflict_commit"]
     assert len(conflict) == 40 and body["conflict_expires_at"].endswith("Z")
     rename = {"guid": WALLS[2] if len(WALLS) > 2 else WALLS[0], "attribute": "Description", "op": "set", "new": "D"}
@@ -82,6 +83,7 @@ def test_a_documents_history_lists_its_versions_uploads_trials_and_conflicts(
     assert trial["proposal_url"] == f"http://testserver{proposal}" and trial["base_version_index"] == 1
     kept = by_kind["conflict"]
     assert kept["commit"] == conflict and kept["expires_at"] == body["conflict_expires_at"]
+    assert "The east wall" in kept["message"] and "version_index" not in kept, "a message is never a trailer"
     assert kept["merged_with_version_index"] == 3 and kept["base_version_index"] == 1
     assert entries[0]["date"] >= entries[-1]["date"] and all(entry["date"].endswith("Z") for entry in entries)
     page = client.get(history + "?$top=2", headers=editor.headers)

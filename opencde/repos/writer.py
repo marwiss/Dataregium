@@ -348,6 +348,7 @@ async def keep_conflict(
     author_id: str | None,
     created: str,
     expires_at: str,
+    message: str | None = None,
 ) -> str | None:
     """An upload that did not merge, as a commit on a conflict's branch (``conflict_ref``, F96 b, fas 5.5) on its
     base's commit, so that it can be compared with the latest version until ``expires_at``, when the upkeep takes
@@ -364,7 +365,7 @@ async def keep_conflict(
         message_of(
             title=title,
             version_number="",
-            message=None,
+            message=message,
             document_id=document_id,
             version_index=None,
             base=base,

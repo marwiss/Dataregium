@@ -387,7 +387,8 @@ eftersom servern aldrig behåller en sammanfogning som kan tömma en sådan. Ett
 ändringsset som godkänns på en äldre bas sammanfogas på samma sätt
 ([ifc-db.md](ifc-db.md)). En uppladdning som inte gick ihop sparas ett dygn som
 en egen commit: 412 ger den som `conflict_commit` med `conflict_expires_at`, så
-att klienten kan jämföra den med den senaste versionen innan den laddar upp igen.
+att klienten kan jämföra den med den senaste versionen innan den laddar upp igen;
+historiken ger commitens hela `message`, med uppladdarens eget i.
 
 En slutförd uppladdning (`POST …/upload-sessions/{id}/files/{n}/complete`, eller en ny version skickad som STEP-patch
 till `POST …/upload-sessions/{id}/patches/{session_file_id}`, ett tillägg som beskrivs i [ifc-db.md](ifc-db.md)) som tar mer än 15 sekunder, som en stor fil
@@ -496,7 +497,8 @@ och varje byggdel har sin låda i grafen. Se [ifc-db.md](ifc-db.md#var-byggdelar
 En `manager` publicerar en version med `publication`: `POST …/versions/{index}/publication` sparar filen som ett
 arkiv, `.ifczip` för en IFC-fil och `.zip` för en annan fil, och versionens metadata får `published_at`,
 `published_by` och `publication`. En version publiceras en gång, och inte medan den kontrolleras eller när
-kontrollen har hittat fel. `GET …/publication` visar varje medlem vem som publicerade den och när, och
+kontrollen har hittat fel: 409 säger vilket i `reason`, `already_published`, `checking`, `issues` eller `unknown`
+(kontrollen gick inte att göra). `GET …/publication` visar varje medlem vem som publicerade den och när, och
 `…/publication/download` ger arkivet.
 
 En byggnad ur en annan modell kommer in i en modell i projektet som dess nästa version med `ifc_merge`, med

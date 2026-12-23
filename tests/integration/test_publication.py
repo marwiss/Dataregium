@@ -75,6 +75,7 @@ def test_a_manager_publishes_a_checked_version_once(ifc_client: tuple[TestClient
 
     again = client.post(url, headers=manager.headers)
     assert again.status_code == 409, "a version is published once"
+    assert (again.json()["code"], again.json()["reason"]) == ("conflict", "already_published")
     assert client.get(url, headers=outsider.headers).status_code == 404
     assert client.get(published["download_url"], headers=outsider.headers).status_code == 404
     missing = version["links"]["document_versions"]["url"] + "/9/publication"
@@ -93,6 +94,7 @@ def test_a_version_with_errors_is_not_published_and_another_file_becomes_a_zip(
     assert checked(client, editor, flawed)["ifc_validation_status"] == ["issues"]
     refused = client.post(flawed["links"]["document_version"]["url"] + "/publication", headers=manager.headers)
     assert refused.status_code == 409 and "mend it in a new version" in refused.text
+    assert refused.json()["reason"] == "issues"
 
     notes = upload(client, world, editor, "notes.txt", b"minutes of the meeting")
     published = client.post(notes["links"]["document_version"]["url"] + "/publication", headers=manager.headers)

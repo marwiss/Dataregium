@@ -463,6 +463,7 @@ async def _merge_upload(
                 author_id=session.user_id,
                 created=now_iso(),
                 expires_at=expires_at,
+                message=item.get("message"),
             )
             if commit is not None and exc.details is not None:
                 exc.details.update(conflict_commit=commit, conflict_expires_at=expires_at)
