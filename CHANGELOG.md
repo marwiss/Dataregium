@@ -7,6 +7,11 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
+## Unreleased
+
+- ifc-model-ops 1.73.0: a change set's answer names the openings, doors, windows and parts that go with an element that
+  is moved or turned among the objects it changed.
+
 ## 0.7.9 — 2026-12-23
 
 - ifc-model-ops 1.72.0, catalogue 1.63.0, with `split_slab`, which parts a slab along a line, `add_classification`,

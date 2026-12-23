@@ -644,7 +644,8 @@ def test_a_move_and_a_deletion_that_takes_the_door_along() -> None:
     wall_guid, door_guid = built["created"]["new-1"], built["created"]["new-2"]
     wall = model.by_guid(wall_guid)
     moved = run(model, [{"tool": "transform_elements", "ids": [wall.id()], "dx": 1, "dy": 2, "dz": 0.5}], proposer="a")
-    assert moved["failed"] is None and moved["objects"] == [wall_guid] and moved["created"] == {}
+    assert moved["failed"] is None and moved["created"] == {}
+    assert {wall_guid, door_guid} <= {*moved["objects"]}, "the door goes with its wall (ifc-model-ops 1.73.0)"
     assert placed_at(wall) == pytest.approx([1, 2, 0.5])
 
     refused = run(model, [{"tool": "delete_elements", "ids": [wall.id()]}], proposer="anna")
