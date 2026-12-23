@@ -816,7 +816,7 @@ _LAYER = {"material": "Betong", "thickness": 0.2, "category": None, "role": None
 SINCE_9DC4F9F = {
     ("refused", 4): (  # the kinds of catalogue 1.53.0
         {},
-        {"error": f"kind must be {', '.join(write_tools.TYPE_KINDS[:-1])} or cable_fitting"},
+        {"error": f"kind must be {', '.join(write_tools.TYPE_KINDS[:-1])} or junction_box"},
     ),
     ("refused", 37): (
         {},
@@ -1323,6 +1323,9 @@ def test_a_wall_like_another_a_handrail_and_arcs_are_taken_as_the_catalogue_take
     bench = {"profile": "polygon", "outline": [[0, 0], [2, 0, 3, 1], [2, 2], [0, 2]], "depth": 0.4, "along": "z"}
     seat = step("create_element", {"ifc_class": "IfcFurniture", "shape": bench, "position": [0, 0]})
     assert seat["shape"]["outline"] == bench["outline"], "a side may be an arc (catalogue 1.84.0)"
+    room = {"at": None, "index": None, "name": "Hall", "outline": bench["outline"]}
+    drawn = step("create_spaces", {"storey": "Level 1", "rooms": [room]})
+    assert drawn["rooms"][0]["outline"] == bench["outline"], "catalogue 1.86.0"
     joined = {"operation": "connect_ports", "items": [{"port": GUID, "other": "3Jg0uDwqT2Nwz4YYjv7f0x"}]}
     many = write_tools.build({"ops": [], "refs": 0}, "create_elements", joined)
     counted: dict[str, Any] = {"ops": [], "refs": 0}
@@ -1905,6 +1908,11 @@ def test_a_type_of_a_pipe_or_a_member_is_taken_and_goes_with_its_class() -> None
     flow = {**pipe, "ifc_class": "IfcFlowSegment"}  # IFC2X3 has one class for all of them
     assert write_tools.call(cs, "create_element", {**flow, "type": "new-4"}).get("ok")
     assert "type" in str(write_tools.call(cs, "create_element", {**flow, "type": "new-3"}).get("error"))
+    box = write_tools.call(cs, "define_type", {"kind": "junction_box", "name": "Box"})  # catalogue 1.86.0
+    assert "Junction box type" in box["description"], box
+    solid = {"at": [1, 1], "shape": {"profile": "rectangle", "x": 0.1, "y": 0.1, "depth": 0.05}}
+    for cls in ("IfcJunctionBox", "IfcFlowFitting"):  # IFC2X3 has no class for a box
+        assert write_tools.call(cs, "create_element", {**solid, "ifc_class": cls, "type": box["ref"]}).get("ok"), cls
     assert ops_problem(write_tools.to_wheel(cs["ops"])) is None
 
 

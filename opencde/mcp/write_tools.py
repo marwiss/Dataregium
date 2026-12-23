@@ -80,8 +80,18 @@ RUN_CLASS = {
 }
 PROFILED_KINDS = ("column", "beam", *RUN_CLASS)
 #: The classes that stand for all of them in IFC2X3, by how their kinds end.
-FLOW_CLASS = {"IfcFlowSegment": "_segment", "IfcFlowFitting": "_fitting"}
-ELEMENT_KINDS = ("column", "beam", "footing", "railing", "door", "window", "curtain_wall", *RUN_CLASS)
+FLOW_CLASS = {"IfcFlowSegment": ("_segment",), "IfcFlowFitting": ("_fitting", "junction_box")}
+ELEMENT_KINDS = (
+    "column",
+    "beam",
+    "footing",
+    "railing",
+    "door",
+    "window",
+    "curtain_wall",
+    *RUN_CLASS,
+    "junction_box",  # catalogue 1.86.0
+)
 TYPE_KINDS = LAYERED_KINDS + ELEMENT_KINDS
 #: The type class of each kind (IFC4 and later); slab and roof types are both IfcSlabType, so their names must differ.
 TYPE_CLASS = {
@@ -97,6 +107,7 @@ TYPE_CLASS = {
     "window": "IfcWindowType",
     "curtain_wall": "IfcCurtainWallType",
     **{kind: f"{cls}Type" for kind, cls in RUN_CLASS.items()},
+    "junction_box": "IfcJunctionBoxType",
 }
 #: The door OperationTypes and window PartitioningTypes whose geometry IfcOpenShell draws; the first is the default.
 DOOR_OPERATIONS = (
@@ -152,6 +163,7 @@ CLASS_KIND = {
     "IfcRailing": "railing",
     "IfcCurtainWall": "curtain_wall",
     **{cls: kind for kind, cls in RUN_CLASS.items()},
+    "IfcJunctionBox": "junction_box",
 }
 MAX_RISERS = 60
 #: A curtain wall's members' width and depth and its panels' thickness in metres without a type, as the wheel's
@@ -888,7 +900,7 @@ _DOOR_PARTS = (
     "casing_thickness",
 )
 #: The fields the catalogue added to the copy's tools since the copy was made (catalogue 1.17.0, ifc-model-ops
-#: 1.21.0) up to ifc-model-ops 1.99.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
+#: 1.21.0) up to ifc-model-ops 1.101.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
 SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
     "create_storeys_and_grid": ("building",),
     "define_type": (
@@ -2903,7 +2915,7 @@ def _build(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[s
                     raise WriteToolError(f"{which} has an outline, so at and index must be null")
                 if drawn:
                     edge = r["outline"]
-                    edge = _corners([_point(p, f"{which}: outline") for p in edge]) if isinstance(edge, list) else []
+                    edge = _corners([_corner(p, f"{which}: outline") for p in edge]) if isinstance(edge, list) else []
                     if not 3 <= len(edge) <= MAX_OUTLINE:
                         raise WriteToolError(f"{which}: outline must be 3 to {MAX_OUTLINE} different [x, y] corners")
                 elif _given(r.get("at")) == _given(r.get("index")):
@@ -3659,7 +3671,9 @@ _TEXTS = {
     "ai.change.party.person": ", with a contact person",
     "ai.change.party.noperson": ", without a contact person",
     "ai.change.type.curtain_wall": "Curtain wall type",
-    **{f"ai.change.type.{kind}": f"{kind.capitalize().replace('_', ' ')} type" for kind in RUN_CLASS},
+    **{
+        f"ai.change.type.{kind}": f"{kind.capitalize().replace('_', ' ')} type" for kind in (*RUN_CLASS, "junction_box")
+    },
     "ai.change.define_type.curtain": ": mullions and transoms {width} × {depth} m, glass {thickness} m",
     "ai.change.define_type.panel": ", glass {material}",
     "ai.change.curtain": "curtain wall from ({x1}, {y1}) to ({x2}, {y2}), {height} m high, {bays} × {rows} panels",

@@ -271,6 +271,52 @@ def test_new_ids_start_above_the_documents_history(tmp_path: Path) -> None:
 
 
 @pytest.mark.skipif(not threeway.available(), reason="IFC Three-Way Merge comes with the ifc-db extra")
+@pytest.mark.parametrize("already", [False, True])
+def test_two_change_sets_that_each_place_along_one_alignment_merge(already: bool, tmp_path: Path) -> None:
+    """ifc-model-ops 1.101.0 relates what stands along an alignment to it by one IfcRelPositions."""
+    import ifcopenshell
+
+    from opencde.ifcgraph.ops import run
+    from tests.unit.test_ifc_ops import STOREYS, _column, made, new_model
+
+    model = new_model("IFC4X3_ADD2")
+    line = {"tool": "create_alignment", "name": "T1", "start": [0, 0], "horizontal": [{"type": "line", "length": 90}],
+            "start_height": 5, "vertical": [{"type": "gradient", "start_gradient": 0.01}]}  # fmt: skip
+    first = run(model, [STOREYS, line, _column([0, 0]), _column([5, 5]), _column([9, 9])], proposer="anna")
+    assert first["failed"] is None, first
+    columns = [made(model, first, ref).GlobalId for ref in ("new-2", "new-3", "new-4")]
+
+    def along(file: ifcopenshell.file, guid: str, distance: int) -> None:
+        step = {"tool": "place_along", "ids": [guid], "alignment": "T1", "distance": distance}
+        assert run(file, [step], proposer="anna", changeset_id=guid)["failed"] is None
+
+    if already:
+        along(model, columns[2], 60)
+    base = tmp_path / "base.ifc"
+    model.write(str(base))
+    for name, guid, distance in (("ours", columns[0], 20), ("theirs", columns[1], 40)):
+        side = ifcopenshell.open(str(base))
+        along(side, guid, distance)
+        side.write(str(tmp_path / f"{name}.ifc"))
+    with tempfile.TemporaryDirectory() as folder:
+        report = asyncio.run(
+            threeway.merge(
+                base=base,
+                ours=tmp_path / "ours.ifc",
+                theirs=tmp_path / "theirs.ifc",
+                folder=Path(folder),
+                storage=tmp_path,
+                seconds=60,
+                memory_mb=0,
+            )
+        )
+        assert report.path is not None, report.conflicts
+        merged = ifcopenshell.open(str(report.path))
+    related = {one.GlobalId for relation in merged.by_type("IfcRelPositions") for one in relation.RelatedProducts}
+    assert set(columns[: 3 if already else 2]) <= related
+
+
+@pytest.mark.skipif(not threeway.available(), reason="IFC Three-Way Merge comes with the ifc-db extra")
 @pytest.mark.parametrize("schema", ["IFC2X3", "IFC4", "IFC4X3_ADD2"])
 @pytest.mark.parametrize("on_the_map", [False, True])
 def test_two_change_sets_that_each_build_a_wall_merge(schema: str, on_the_map: bool, tmp_path: Path) -> None:
