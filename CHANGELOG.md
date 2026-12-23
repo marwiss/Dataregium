@@ -7,7 +7,7 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
-## Unreleased
+## 0.7.14 — 2026-12-23
 
 - ifc-model-ops 1.95.0, catalogue 1.83.0. `insert_in_segment` puts a valve, a damper or a pump in a pipe, duct or
   cable, `resize_run` gives a run another section with its fittings, `set_run_fall` gives pipes a fall toward an
