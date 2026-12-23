@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import IO, Any
 
 from opencde.confine import confine
-from opencde.geo import detaljplan, geojson, gpkg, oversiktsplan
+from opencde.geo import detaljplan, geojson, gpkg, oversiktsplan, oversiktsplan_rules
 
 
 def limit_memory(megabytes: int) -> None:
@@ -151,6 +151,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         with args.target.open("w", encoding="utf-8") as out:
             if args.confine:
+                for specification in (detaljplan, oversiktsplan_rules):
+                    specification.requirements()  # read from the server's own files, which are out of reach after this
                 confined = confine(read=[args.source])  # before a byte of it is read (review M3)
             if args.format == "geojson":
                 counted = read_geojson(args.source, out, args.max_features, args.name)

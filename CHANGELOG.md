@@ -12,10 +12,13 @@ are in the commit history.
 - **Fixed:** a digital comprehensive plan of Lantmäteriet's national specification (Översiktsplan, a `.geojson` file
   with `"feature:mediatyp": "application/vnd.lm.oversiktsplan.v2+json"`) was read as one layer without geometries. Its
   plan, decisions and contents are now the layers `oversiktsplan`, `beslut` and `innehall` of the geodata module, the
-  contents with their geometries. A plan uploaded earlier gets them when a new version of it is uploaded.
+  contents with their geometries. Plans uploaded earlier are read again when the server is updated.
+- **Fixed:** a detailed plan (`.geojson`) that broke a requirement in its attributes could not be read at all on a
+  Linux server, so it had no layers and its check said only that the file could not be read. Such files are read again
+  when the server is updated.
 - The geodata module has the requirement check `oversiktsplan_natspec` (`version` 1.0): a comprehensive plan breaks none
-  of the national specification's requirements that stop a delivery; the others are warnings in its words. Migration
-  0037 lets a requirement name it: take a backup first, which is the way back to an earlier release.
+  of the national specification's requirements that stop a delivery; the others are warnings in its words. Migrations
+  0037 and geo 0007 come with this: take a backup first, which is the way back to an earlier release.
 
 ## 0.7.10 — 2026-12-23
 

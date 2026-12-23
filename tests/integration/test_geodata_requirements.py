@@ -217,6 +217,33 @@ def test_a_detailed_plan_is_judged_against_the_national_specification(
     assert names == ["detaljplan"] * 3 + ["planbestammelse"] * 3
 
 
+AS_ONE_LAYER = (
+    "DELETE FROM geo.layers WHERE name <> 'innehall'",
+    """UPDATE geo.layers SET name = 'op', fields = '[{"name": "feature:typ"}, {"name": "innehallstyp"}]'""",
+    "UPDATE geo.imports SET layers = 1, natspec = NULL",
+)
+AS_UNREAD = (
+    "DELETE FROM geo.layers",
+    "UPDATE geo.imports SET state = 'failed', layers = 0, error = 'the file could not be read'",
+)
+
+
+async def _left_by_an_earlier_release(settings: Settings, statements: tuple[str, ...]) -> None:
+    """The database as an earlier release left it, and then the migration that has its plans read again."""
+    from opencde.geo import schema
+
+    postgres = Postgres(
+        settings.store_url or "", settings.store_password.get_secret_value(), connect_timeout_seconds=10
+    )
+    script = (schema.MIGRATIONS_DIR / "0007_plans_read_again.sql").read_text(encoding="utf-8")
+    try:
+        for statement in statements:
+            await postgres.execute(statement)
+        await postgres.write(lambda tx: tx.script(script))
+    finally:
+        await postgres.close()
+
+
 def test_a_comprehensive_plan_shows_its_contents_on_the_map(geodata: tuple[TestClient, World, Settings]) -> None:
     """Step 8, SA-314: its geometries lie in the national specification's own form, and are served as any layer's."""
     from tests.conftest import FIXTURES_DIR
@@ -241,6 +268,15 @@ def test_a_comprehensive_plan_shows_its_contents_on_the_map(geodata: tuple[TestC
     assert contents[0]["properties"]["innehallstyp"] == "Mångfunktionell bebyggelse"
     plan = client.get(f"{address}/{ids['oversiktsplan']}/items", headers=editor.headers).json()["features"]
     assert [f["geometry"] for f in plan] == [None]
+
+    # As an earlier release left it, one layer without geometries, and one it could not read: migration 0007.
+    for left in (AS_ONE_LAYER, AS_UNREAD):
+        asyncio.run(_left_by_an_earlier_release(settings, left))
+        assert asyncio.run(_read_all(settings)) == 1, "read again"
+        collections = client.get(address, headers=editor.headers).json()["collections"]
+        assert {c["id"].split(".", 1)[1] for c in collections} == {"oversiktsplan", "beslut", "innehall"}
+        asyncio.run(_left_by_an_earlier_release(settings, ()))
+        assert asyncio.run(_read_all(settings)) == 0, "once"
 
 
 def test_a_comprehensive_plan_is_checked_against_the_national_specification(

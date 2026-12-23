@@ -260,3 +260,28 @@ def test_the_store_takes_every_check_the_server_offers() -> None:
              for text in (m.read_text(encoding="utf-8") for m in migrations)]  # fmt: skip
     last = [found for each in lists for found in each][-1]
     assert set(re.findall(r"'([a-z_]+)'", last)) == set(FILE_TYPES) | {check.kind for check in requirements.CHECKS}
+
+
+@pytest.mark.parametrize("specification", ["detaljplan_4.1", "oversiktsplan_2.0"])
+def test_a_plan_with_a_finding_is_read_by_a_worker_that_is_shut_in(
+    specification: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Landlock leaves the worker the user's file alone, so what else it needs is read before; on every system here."""
+
+    def shut_in(read: list[Path]) -> int:
+        def refused(*_args: Any, **_kwargs: Any) -> str:
+            raise PermissionError
+
+        monkeypatch.setattr(Path, "read_text", refused)
+        return 1
+
+    document = json.loads((FIXTURES_DIR / f"{specification}.geojson").read_text(encoding="utf-8"))
+    document["features"][0]["properties"]["objektidentitet"] = "none"
+    source, target = tmp_path / "plan.geojson", tmp_path / "records.jsonl"
+    source.write_text(json.dumps(document), encoding="utf-8")
+    detaljplan.requirements.cache_clear()
+    oversiktsplan_rules.requirements.cache_clear()
+    monkeypatch.setattr(worker, "confine", shut_in)
+    assert worker.main([str(source), str(target), "--format", "geojson", "--confine"]) == 0
+    records = target.read_bytes().splitlines()
+    assert json.loads(records[0])["natspec"]["findings"]
