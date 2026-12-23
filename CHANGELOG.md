@@ -7,7 +7,7 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
-## Unreleased
+## 0.7.12 — 2026-12-23
 
 - The clash check no longer reports a covering against what it covers, such as a pipe against its insulation, nor a
   whole against its part.
