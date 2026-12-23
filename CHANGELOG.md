@@ -7,13 +7,13 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
-## Unreleased
+## 0.7.15 — 2026-12-24
 
 - ifc-model-ops 1.101.0, catalogue 1.86.0. `edit_port` takes `along`, which carries the flow on through a whole run,
   stairs take `nosing`, the sides of polygons, rooms, plots and zones may be arcs, `define_type` makes junction boxes,
-  what stands along an alignment is related to it (`IfcRelPositions`), `set_document` takes `revision`, `created` and `revised`, and a
-  move with `follow` gives the last pipe before equipment an offset instead of being refused. Steps in large models are
-  faster.
+  what stands along an alignment is related to it (`IfcRelPositions`), `set_document` takes `revision`, `created` and
+  `revised`, and a move with `follow` gives the last pipe before equipment an offset instead of being refused. Steps in
+  large models are faster.
 - **Behaviour:** `compute_quantities` gives the right volume of a slab, a wall, a proxy or a geotechnical stratum that is
   swept along an alignment. Earlier versions wrote one that is slightly wrong near the origin and far too large at map
   coordinates. Values already in a file stay as they are, so compute them again; courses, pavements, beams and members
