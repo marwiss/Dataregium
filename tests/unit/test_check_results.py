@@ -85,7 +85,9 @@ async def test_the_key_follows_what_checks_the_file(tmp_path: Path, monkeypatch:
     keys.append(await service._check_key("p1", path, []))
     service.storage.write_bytes("documents/c.ifc", b"another")
     keys.append(await service._check_key("p1", path, [ids]))
-    assert len(set(keys)) == len(keys)
+    assert len(set(keys)) == len(keys) and None not in keys
+    gone = ids | {"storage_key": "documents/gone.ids"}
+    assert await service._check_key("p1", path, [gone]) is None, "the IDS check says it, and nothing is kept"
 
 
 async def test_a_check_that_could_not_run_is_not_kept(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

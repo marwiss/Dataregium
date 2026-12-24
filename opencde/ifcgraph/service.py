@@ -857,15 +857,19 @@ class IfcGraphService:
             await check_results.keep(self.postgres, project_id, key, fields, seconds)
         return fields
 
-    async def _check_key(self, project_id: str, source: Path, documents: list[dict[str, Any]]) -> str:
-        """What the result of the checks on ``source`` depends on: its bytes, what checks it, and the IDS files."""
+    async def _check_key(self, project_id: str, source: Path, documents: list[dict[str, Any]]) -> str | None:
+        """What the result of the checks on ``source`` depends on: its bytes, what checks it, and the IDS files. None
+        when one of the files cannot be read: the check that wants it says so, and nothing is kept."""
 
         def sums() -> list[str]:
             with source.open("rb") as handle:
                 own = hashlib.file_digest(handle, "sha256").hexdigest()
             return [own, *(self.storage.sha256(str(document["storage_key"])) for document in documents)]
 
-        own, *of_ids = await asyncio.to_thread(sums)
+        try:
+            own, *of_ids = await asyncio.to_thread(sums)
+        except OSError:
+            return None
         env = self._gherkin_env()
         settings = self.settings
         return check_results.content_key(
