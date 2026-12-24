@@ -15,7 +15,7 @@ import re
 import shutil
 import signal
 import socket
-import subprocess
+import subprocess  # nosec B404  # PostgreSQL's programs and our own, with fixed arguments
 import sys
 import tarfile
 import time
@@ -90,7 +90,7 @@ def postgresql(folder: Path) -> Path:
     part.mkdir()
     archive = part / f"{name}.tar.gz"
     with (
-        urllib.request.urlopen(f"{BINARIES}/{RELEASE}/{archive.name}", timeout=60) as answer,
+        urllib.request.urlopen(f"{BINARIES}/{RELEASE}/{archive.name}", timeout=60) as answer,  # nosec B310
         archive.open("wb") as out,
     ):
         shutil.copyfileobj(answer, out, 1024 * 1024)
@@ -116,7 +116,7 @@ def new_database(binaries: Path, data: Path, password: str, port: int) -> None:
     try:
         command = [binaries / f"initdb{EXE}", "-D", part, "-U", "opencde", "--auth=scram-sha-256"]
         command += [f"--pwfile={secret}", "--encoding=UTF8", "--locale=C"]
-        done = subprocess.run(command, capture_output=True, timeout=SECONDS, check=False)
+        done = subprocess.run(command, capture_output=True, timeout=SECONDS, check=False)  # nosec B603
     finally:
         secret.unlink()
     if done.returncode:
@@ -130,7 +130,7 @@ def _pg_ctl(binaries: Path, data: Path, *command: str) -> int:
     """PostgreSQL's own way to start and stop. It inherits nothing of ours, as on Windows the server would hold a pipe
     open for ever, and is in a group of its own there, so that Ctrl+C stops the engine before its database."""
     group = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-    return subprocess.run(
+    return subprocess.run(  # nosec B603
         [binaries / f"pg_ctl{EXE}", "-D", data, *command],
         timeout=SECONDS,
         stdin=subprocess.DEVNULL,
@@ -178,7 +178,7 @@ def _free_port() -> int:
 def answers() -> str | None:
     """The version of the Dataregium that answers on the engine's address, or None."""
     try:
-        with urllib.request.urlopen(f"{ADDRESS}/healthz", timeout=5) as answer:
+        with urllib.request.urlopen(f"{ADDRESS}/healthz", timeout=5) as answer:  # nosec B310
             found = json.loads(answer.read(4096))
     except (OSError, ValueError):
         return None
@@ -254,11 +254,11 @@ def run(folder: Path, *, write_env: Callable[[Path, int], None], say: Callable[[
                 new_database(binaries, data, password, port)
             start_database(binaries, data)
             asyncio.run(_own_database(port, password))
-            server = subprocess.Popen([*opencde, "serve"], cwd=folder, env=ours)
+            server = subprocess.Popen([*opencde, "serve"], cwd=folder, env=ours)  # nosec B603
             _wait_for(server)
             welcomed = folder / "administrator-made"
             if not welcomed.exists():
-                made = subprocess.run(
+                made = subprocess.run(  # nosec B603
                     [*opencde, "user", "create", "admin", "--admin"], cwd=folder, env=ours, check=False
                 )
                 if made.returncode == 0:
