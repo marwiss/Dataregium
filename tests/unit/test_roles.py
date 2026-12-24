@@ -74,6 +74,15 @@ def test_the_geodata_module_is_off_until_installed_and_wants_postgresql(tmp_path
     assert found(tmp_path, modules=["cde", "geo"], roles=["geo"], store_url=STORE) == {HEALTH}
 
 
+@pytest.mark.parametrize(("roles", "uses"), [(None, True), (["core"], True), (["cde"], True), (["geo"], False)])
+def test_in_tier_3_the_geodata_process_alone_waits_for_no_graph(
+    tmp_path: Path, roles: list[str] | None, uses: bool
+) -> None:
+    """compose.geo.yaml runs it on a network without the graph."""
+    settings = make_settings(tmp_path, modules=["cde", "geo"], roles=roles, store_url=STORE, ifcgraph_enabled=True)
+    assert settings.uses_graph is uses
+
+
 def test_the_tiles_have_a_rate_limit_of_their_own(tmp_path: Path) -> None:
     """SA-145: a map asks for tens of tiles a view, so the geodata module's tiles count in a bucket of their own."""
     from opencde.ratelimit import PathRateLimitMiddleware

@@ -204,7 +204,7 @@ docker compose up -d
 ## Geodatamodulen
 
 Geodatamodulen är av tills `OPENCDE_MODULES` namnger den. För att slå på den, i
-nivå 1 och 2, lägg till `docker/compose.geo.yaml` efter
+vilken nivå som helst med serverns egna data i PostgreSQL, lägg till `docker/compose.geo.yaml` efter
 `docker/compose.prod.yaml`, och före `docker/compose.roles.yaml` om den också
 finns, och sätt `OPENCDE_MODULES=["cde","geo"]` i `.env`. Överlagringen ger
 PostgreSQL PostGIS-avbilden av samma huvudversion och kör modulen i tjänsten

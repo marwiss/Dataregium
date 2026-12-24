@@ -946,8 +946,9 @@ class Settings(BaseSettings):
     @property
     def uses_graph(self) -> bool:
         """Whether the server keeps anything in a graph: not when PostgreSQL holds its own data and IFC-DB is off
-        (tiers 1 and 2, F58 a), the IFC graph's being the models' alone (ADR 0029)."""
-        return self.store_url is None or self.ifcgraph_enabled
+        (tiers 1 and 2, F58 a), the IFC graph's being the models' alone (ADR 0029). Nor does a process that serves the
+        geodata module alone, which in tier 3 has no way to the graph (compose.geo.yaml)."""
+        return self.store_url is None or (self.ifcgraph_enabled and (self.serves("core") or self.serves("cde")))
 
     @property
     def has_workcopy(self) -> bool:

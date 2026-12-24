@@ -30,6 +30,8 @@ are in the commit history.
 - Each release has start files that run the server on a person's own computer, in tier 2 and for that computer alone:
   `dataregium.cmd` and `dataregium.sh` without containers and without git, and `dataregium-containers.cmd` and
   `dataregium-containers.sh` in Docker or Podman. `opencde local` is the command behind the first two.
+- The geodata module runs in tier 3 too: its own process (`docker/compose.geo.yaml`) waited there for a graph it could
+  not reach, and never started.
 - The checks of a model run on macOS, which refuses the limit of a worker's memory; they run without it there.
 - The versions of a model take much less room in a project's git repository: what is new is packed in each cleaning
   round, and once a day, when nothing was written for an hour, the packs become one. Files over 200 MB still lie whole.

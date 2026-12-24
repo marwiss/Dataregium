@@ -29,7 +29,7 @@ from opencde.store.documents.postgres import PostgresDocumentRepository
 from opencde.store.documents.versions import default_metadata
 from tests.conftest import test_settings
 from tests.geo_support import LAYER, POINTS, make_gpkg
-from tests.integration.conftest import EMPTY_POSTGRES, NO_GRAPH, PostgresTarget
+from tests.integration.conftest import EMPTY_POSTGRES, NO_GRAPH, GraphTarget, PostgresTarget
 from tests.integration.conftest_accounts import World, build_world, login_as, login_with_scope
 
 pytestmark = pytest.mark.integration
@@ -279,3 +279,36 @@ def test_a_filter_in_cql2_text_names_the_queryables_alone(geodata: tuple[TestCli
     )
     conforms = client.get(f"/geo/1.0/projects/{world.project_id}/conformance", headers=headers).json()["conformsTo"]
     assert "http://www.opengis.net/spec/cql2/1.0/conf/basic-cql2" in conforms
+
+
+def test_in_tier_3_the_module_runs_beside_the_graph(
+    postgis_target: PostgresTarget, graph_target: GraphTarget, tmp_path: Path
+) -> None:
+    """In one process with IFC-DB's graph, and in a process of its own, which has no way to the graph and asks it
+    nothing (compose.geo.yaml)."""
+    asyncio.run(_emptied(postgis_target))
+    settings = test_settings(
+        tmp_path,
+        graph_dialect=graph_target.dialect,
+        graph_uri=graph_target.uri,
+        graph_user=graph_target.user,
+        graph_password=graph_target.password,
+        store_url=postgis_target.url,
+        store_password=SecretStr(postgis_target.password),
+        ifcgraph_enabled=True,
+        modules=["cde", "geo"],
+        cleanup_interval_seconds=3600,
+    )
+    world = build_world(settings)
+    with TestClient(create_app(settings, startup_wait_seconds=30)) as client:
+        document_id = asyncio.run(_read(settings, world, make_gpkg(tmp_path / "plankarta.gpkg").read_bytes()))
+        assert client.get("/readyz").json()["graph"] == "ok"
+        headers = login_as(client, world, "viewer").headers
+        collections = f"/geo/1.0/projects/{world.project_id}/collections"
+        assert [each["id"] for each in client.get(collections, headers=headers).json()["collections"]] == [
+            f"{document_id}.{LAYER}"
+        ]
+    apart = settings.model_copy(update={"roles": ["geo"], "graph_uri": NO_GRAPH})
+    with TestClient(create_app(apart, startup_wait_seconds=5)) as client:
+        assert client.get("/readyz").json()["graph"] == "none"
+        assert client.get(collections, headers=headers).status_code == 200

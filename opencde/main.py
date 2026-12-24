@@ -204,7 +204,7 @@ def create_app(settings: Settings | None = None, *, startup_wait_seconds: float 
             if app.state.store is not app.state.graph:
                 await wait_for_graph(app.state.store, startup_wait_seconds)
                 await apply_schema(app.state.store)
-            if app.state.workcopy is not None:
+            if app.state.workcopy is not None and app.state.uses_graph:
                 await wait_for_graph(app.state.workcopy, startup_wait_seconds)
                 await apply_schema(app.state.workcopy)
             if app.state.postgres is not None:

@@ -198,7 +198,7 @@ docker compose up -d
 ## The geodata module
 
 The geodata module is off until `OPENCDE_MODULES` names it. To turn it on, in
-tiers 1 and 2, add `docker/compose.geo.yaml` after `docker/compose.prod.yaml`,
+any tier with the server's own data in PostgreSQL, add `docker/compose.geo.yaml` after `docker/compose.prod.yaml`,
 and before `docker/compose.roles.yaml` if that is there too, and set
 `OPENCDE_MODULES=["cde","geo"]` in `.env`. The overlay gives PostgreSQL the
 PostGIS image of the same major version, and runs the module in the service

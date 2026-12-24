@@ -7,7 +7,8 @@
 # PostgreSQL gets PostGIS: the image of the same major version, on Alpine as before, so that an existing database
 # starts in it as it is; the module's first start makes the extension and its schema geo. Without this file the
 # module is not installed and the database never gets them; `opencde geo drop --with-postgis` takes them out before
-# the image goes back. With the server's own data in PostgreSQL only: tiers 1 and 2.
+# the image goes back. It needs the server's own data in PostgreSQL, as every tier has it from
+# `opencde init`; in tier 3 the graph runs beside it, and this module never asks it.
 services:
   store:
     image: docker.io/postgis/postgis:17-3.5-alpine@sha256:894f570c0cf0664ed5576a8fd5d5bfb8fb1b19d592885b686c3a88c8bd90c41f
