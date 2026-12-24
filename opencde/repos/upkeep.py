@@ -2,10 +2,13 @@
 """The repositories' upkeep in the cleaner's round (ADR 0030, UL-48, fas 5.2).
 
 The server keeps its repositories itself (``gc.auto=0``): each round it takes away what a deletion or an
-interrupted making left (``.trash-*``, and ``.new-*`` and ``index-*`` older than an hour), and repacks, one project
-at a time, a repository whose loose objects have grown past ``LOOSE``, with a memory window and a time limit of its
-own, pruning then the objects that no ref reaches and that are older than a day, such as those of a write whose
-transaction rolled back. A proposal's branch goes when its trial is no longer open (``open_among``): approved, or
+interrupted making left (``.trash-*``, and ``.new-*`` and ``index-*`` older than an hour), and packs, one project at
+a time, with a memory window and a time limit of its own (F293 a). What was written since the last round goes into a
+pack at once (``--geometric``), which alone keeps the versions of a large model from lying whole beside each other. Once
+a day, when nothing was written for an hour, the packs become one, where each version lies as its difference from the
+next; what no ref reaches, such as the objects of a write whose transaction rolled back, goes then, being older than
+that hour. Deltas are reused (no ``-f``): made anew, they take five times the room for whole files. A file larger than
+``COMPARED`` lies whole, since the comparison holds four to five times the file in memory. A proposal's branch goes when its trial is no longer open (``open_among``): approved, or
 replaced by a new trial, or gone with its topic; a conflict's branch when its ``Dataregium-Expires-At`` has passed.
 What fails is logged and tried again in a later round.
 """
@@ -28,9 +31,12 @@ if TYPE_CHECKING:
 
 log = get_logger(__name__)
 
-LOOSE = 1000  # the loose objects past which a repository is repacked
 REPACK_SECONDS = 1800.0
 WINDOW_MEMORY = "256m"  # what a repack may hold for its delta window, per thread (one thread)
+COMPARED = "200m"  # the largest file whose versions are compared (core.bigFileThreshold)
+FULL_SECONDS = 20 * 3600.0  # between two full packings of a repository: once a day
+QUIET_SECONDS = 3600.0  # how long since the last write a full packing waits, so that no write is under way
+PACKED = "dataregium-packed"  # the file in the repository whose time is that of its last full packing
 LEFT_SECONDS = 3600.0  # how old a half-made repository is before it is taken away
 _COUNT = re.compile(rb"^count: ([0-9]+)$", re.MULTILINE)
 
@@ -38,7 +44,8 @@ _COUNT = re.compile(rb"^count: ([0-9]+)$", re.MULTILINE)
 @dataclass
 class Upkept:
     removed: int = 0  # folders a deletion or an interrupted making left
-    repacked: int = 0
+    repacked: int = 0  # what was new, into a pack
+    packed_whole: int = 0  # the packs into one
     branches: int = 0  # the proposals' branches taken away
     conflicts: int = 0  # the conflicts' branches that expired
 
@@ -69,15 +76,33 @@ async def upkeep(git: Git, open_among: Callable[[list[str]], Awaitable[set[str]]
                     done.conflicts += 1
             counted = await git.run(repository, "count-objects", "-v")
             loose = _COUNT.search(counted)
-            if loose is None or int(loose.group(1)) <= LOOSE:
-                continue
-            long = Git(git.root, git.executable, REPACK_SECONDS)
-            await long.run(repository, "-c", f"pack.windowMemory={WINDOW_MEMORY}", "repack", "-d", "-q")
-            await git.run(repository, "prune", "--expire=1.day.ago")
-            done.repacked += 1
+            if loose is not None and int(loose.group(1)):
+                await _repack(git, repository, "-d", "--geometric=2")
+                done.repacked += 1
+            elif _full_due(repository):
+                await _repack(git, repository, "-A", "-d", "--unpack-unreachable=1.hour.ago")
+                (repository / PACKED).touch()
+                done.packed_whole += 1
         except GitError as exc:
             log.warning("project_repo_upkeep_failed", project_id=project_id, error=str(exc)[:200])
     return done
+
+
+async def _repack(git: Git, repository: Path, *how: str) -> None:
+    long = Git(git.root, git.executable, REPACK_SECONDS)
+    limits = ("-c", f"pack.windowMemory={WINDOW_MEMORY}", "-c", f"core.bigFileThreshold={COMPARED}")
+    await long.run(repository, *limits, "repack", "-q", *how)
+
+
+def _full_due(repository: Path) -> bool:
+    """Whether something was packed since the last full packing, a day ago or more, and nothing for an hour."""
+    packs = [pack.stat().st_mtime for pack in (repository / "objects" / "pack").glob("*.pack")]
+    if not packs:
+        return False
+    now = datetime.now(UTC).timestamp()
+    marker = repository / PACKED
+    last = marker.stat().st_mtime if marker.exists() else 0.0
+    return max(packs) > last and now - last >= FULL_SECONDS and now - max(packs) >= QUIET_SECONDS
 
 
 def _leftovers(root: Path) -> list[Path]:

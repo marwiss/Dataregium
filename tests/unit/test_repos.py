@@ -255,9 +255,7 @@ def test_a_repository_goes_into_a_bundle_and_comes_back_whole(tmp_path: Path) ->
 
 
 @needs_git
-def test_the_upkeep_takes_the_leftovers_and_repacks_a_grown_repository(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_the_upkeep_takes_the_leftovers_and_packs_what_is_new(tmp_path: Path) -> None:
     import os
     import time
 
@@ -289,10 +287,28 @@ def test_the_upkeep_takes_the_leftovers_and_repacks_a_grown_repository(
         stale.mkdir()
         old = time.time() - 2 * upkeep.LEFT_SECONDS
         os.utime(stale, (old, old))
-        monkeypatch.setattr(upkeep, "LOOSE", 1)
         done = await upkeep.upkeep(git)
         counted = (await git.run(git.repository(project), "count-objects", "-v")).decode()
         assert "count: 0" in counted and await git.head(git.repository(project)) == head
+        repository = git.repository(project)
+        again = await upkeep.upkeep(git)
+        assert (again.repacked, again.packed_whole) == (0, 0), "nothing is new, and the last write is too near"
+        stray = tmp_path / "stray.txt"  # as a write whose transaction rolled back leaves
+        stray.write_bytes(b"no ref reaches this\n")
+        lost = (await git.run(repository, "hash-object", "-w", "--no-filters", str(stray))).decode().strip()
+        assert (await upkeep.upkeep(git)).repacked == 1
+        assert (await git.run(repository, "cat-file", "-t", lost)).strip() == b"blob", "a write under way keeps it"
+        packs = list((repository / "objects" / "pack").glob("*.pack"))
+        assert len(packs) > 1
+        for pack in packs:
+            os.utime(pack, (old, old))
+        whole = await upkeep.upkeep(git)
+        assert (whole.repacked, whole.packed_whole) == (0, 1)
+        assert len(list((repository / "objects" / "pack").glob("*.pack"))) == 1
+        await git.run(repository, "cat-file", "-e", lost, answers=(1, 128))
+        assert await git.head(repository) == head
+        await git.run(repository, "fsck", "--strict")
+        assert (await upkeep.upkeep(git)).packed_whole == 0, "once a day, and only after a write"
         return done
 
     done = asyncio.run(run())
