@@ -185,6 +185,9 @@ def _outcome(tool: str, op: dict[str, Any]) -> str | None:
         return "taken out of the whole they are parts of, which is removed if no part is left"
     if tool == "set_performance_history" and op.get("consumption"):
         return "the years given replace what the history had for them"
+    if tool == "set_line_events":
+        lists = [seen(key) for key in ("superelevation", "width", "edges") if op.get(key) is not None]
+        return f"each list given replaces the line's own: {', '.join(lists)}" if lists else None
     if tool == "edit_array" and op.get("confirm"):
         return "elements beyond the new count are deleted"
     if tool == "create_elements":

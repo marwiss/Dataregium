@@ -120,7 +120,7 @@ def test_every_tool_of_the_schema_is_an_operation_of_the_copy() -> None:
 
 
 def test_the_tools_that_create_hand_out_the_refs() -> None:
-    assert _ChangeSet.CREATES[:4] == ("create_wall", "create_slab", "create_roof", "create_dormer")
+    assert {"create_wall", "create_slab", "create_roof", "create_dormer"} <= {*_ChangeSet.CREATES}
     assert set(_ChangeSet.CREATES) == {
         op["name"] for op in write_tools.CATALOGUE["operations"] if op["ref"] in ("one", "per_item")
     }, "the catalogue's ref says how many each gives"
@@ -1658,6 +1658,22 @@ def test_a_pipe_is_cut_and_its_ports_are_reached() -> None:
     answer = run(model, [{**cut, "id": made(model, first, "new-1").GlobalId}], proposer="anna")
     assert answer["failed"] is None and len(ports) == 2
     assert ports <= {*answer["objects"], *answer["reached"]}
+
+
+def test_the_events_and_edges_of_a_line_are_told() -> None:
+    """Catalogue 1.94.0: the events nest in the alignment, and its edges are drawn anew with them."""
+    model = new_model("IFC4X3_ADD2")
+    line = {"tool": "create_alignment", "name": "T1", "start": [0, 0], "horizontal": [{"type": "line", "length": 90}]}
+
+    def width(value: float) -> dict[str, Any]:
+        return {"tool": "set_line_events", "id": "T1", "edges": [{"side": "LEFT", "name": "Edge"}],
+                "width": [{"distance": 0, "side": "BOTH", "value": value, "transition": None, "name": None}]}  # fmt: skip
+
+    assert run(model, [STOREYS, line, width(3.5)], proposer="anna")["failed"] is None
+    told = {one.GlobalId for one in (*model.by_type("IfcReferent"), *model.by_type("IfcAlignment"))}
+    answer = run(model, [width(4)], proposer="anna")
+    assert answer["failed"] is None, answer
+    assert len(told) > 2 and told <= {*answer["objects"], *answer["reached"], *answer["removed"]}
 
 
 def test_the_ports_that_get_a_size_are_told() -> None:

@@ -238,7 +238,7 @@ _MOVES = frozenset(
     }
 )
 #: The operations that change an alignment, which what is placed or swept along it follows.
-_ON_LINES = frozenset({"create_alignment", "edit_alignment", "set_stationing"})
+_ON_LINES = frozenset({"create_alignment", "edit_alignment", "set_stationing", "set_line_events"})
 #: The operations that cut a pipe, duct or cable segment or move its ends, and its ports with them.
 _JOINS_RUNS = frozenset({"split_segment", "create_fitting", "insert_in_segment", "resize_run", "set_run_fall"})
 #: The operations that write the sizes on the ports of a segment or a fitting, itself or through its type (catalogue
