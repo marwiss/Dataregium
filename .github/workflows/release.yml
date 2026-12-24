@@ -185,6 +185,14 @@ jobs:
             docker run --rm --network none --entrypoint python -v "$PWD/.github/release:/release:ro" "${pair#*=}" /release/facts.py > "facts-${pair%%=*}.json"
           done
 
+      # For a computer without git: the bundle and the start files with its sum in them (ADR 0042), which
+      # local-engine.yml tries on five systems.
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: false
+          python-version: "3.13"
+      - run: uv run --no-project --with pip python .github/release/local.py --out "$RUNNER_TEMP/start"
+
       # The runner's own gh CLI creates the release (zizmor: no third-party action needed for this), with the notes
       # of the release's section of CHANGELOG.md (F86 a) and the paragraph on going back; a tag without a section is
       # refused rather than released bare.
@@ -201,4 +209,4 @@ jobs:
           python3 .github/release/manifest.py --current facts-now.json --previous facts-before.json \
             --tag "$TAG" --previous-tag "$PREVIOUS_TAG" --commit "$COMMIT" --image "$IMAGE" \
             --digest "$DIGEST" --gherkin-digest "$GHERKIN_DIGEST" --out release.json --notes notes.md
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --notes-file notes.md release.json sbom.spdx.json trivy.sarif
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --notes-file notes.md release.json sbom.spdx.json trivy.sarif "$RUNNER_TEMP"/start/*

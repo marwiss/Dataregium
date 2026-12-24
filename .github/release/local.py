@@ -80,6 +80,9 @@ def main(out: Path) -> None:
             packed.add(work / "requirements.txt", "requirements.txt")
             packed.add(wheels, "wheels")
             packed.add(ROOT / "LICENSE", "LICENSE")
+            # For the start files that use Docker or Podman instead.
+            for name in ("compose.yaml", "compose.local.yaml"):
+                packed.add(ROOT / "docker" / name, f"docker/{name}")
     values = {"@VERSION@": version, "@SHA256@": hashlib.sha256(bundle.read_bytes()).hexdigest()}
     for template in sorted(START.iterdir()):
         text = template.read_text(encoding="utf-8")

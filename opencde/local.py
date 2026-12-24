@@ -21,7 +21,7 @@ import tarfile
 import time
 import urllib.request
 import webbrowser
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from pathlib import Path
 from typing import Any
 
@@ -199,7 +199,7 @@ def _wait_for(server: subprocess.Popen[bytes]) -> None:
 
 
 @contextlib.contextmanager
-def _stopped_in_order() -> Iterator[None]:
+def _stopped_in_order() -> Generator[None]:
     """A closed terminal and a polite stop end the engine as Ctrl+C does, so that the database is stopped too."""
 
     def stop(*_: Any) -> None:
@@ -245,7 +245,7 @@ def run(folder: Path, *, write_env: Callable[[Path, int], None], say: Callable[[
         say("Fetching PostgreSQL, the first time only ...")
     binaries = postgresql(folder)
     data = folder / "database"
-    opencde = [sys.executable, "-m", "opencde.cli"]
+    opencde = [str(Path(sys.executable).with_name(f"opencde{EXE}"))]
     ours = {**os.environ, "OPENCDE_ENV_FILE": str(env), "OPENCDE_DATA_DIR": str(folder / "files")}
     server = None
     with _stopped_in_order():

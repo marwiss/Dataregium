@@ -48,4 +48,4 @@ if [ ! -f "$app/ready" ]; then
   # The releases before this one; the data lies beside them and stays.
   for old in "$home"/app-*; do [ "$old" = "$app" ] || rm -rf "$old"; done
 fi
-exec "$app/venv/bin/python" -m opencde.cli local --folder "$home" "$@"
+exec "$app/venv/bin/opencde" local --folder "$home" "$@"

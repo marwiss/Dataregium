@@ -2,11 +2,15 @@
 """The local engine without containers (F294 a, ADR 0042): what ``opencde local`` refuses, and the bundle the start
 files fetch. The engine itself is started in ``local-engine.yml``, on the systems a person has."""
 
+# ruff: noqa: S603, S607  -- Windows' own shell, on a file of the test's
 from __future__ import annotations
 
 import hashlib
 import importlib.util
 import io
+import os
+import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -67,8 +71,73 @@ def test_the_bundle_fetches_only_what_has_a_hash(bundle, tmp_path: Path) -> None
 
 
 def test_the_start_files_hold_all_they_fetch_to_a_sum(bundle) -> None:
-    for name in ("dataregium.sh", "dataregium.cmd"):
-        text = (bundle.START / name).read_text(encoding="utf-8")
+    files = {path.name: path.read_text(encoding="utf-8") for path in bundle.START.iterdir()}
+    assert sorted(files) == [f"dataregium{kind}.{end}" for kind in ("-containers", "") for end in ("cmd", "sh")]
+    for name, text in files.items():
         assert "@VERSION@" in text and "@SHA256@" in text
-        assert "--require-hashes --only-binary :all:" in text
-        assert text.count("http") == text.count("https://github.com/")
+        assert set(re.findall(r"https?://[^/\s\"]+", text)) <= {"https://github.com", "http://127.0.0.1:8000"}
+        if "-containers" not in name:
+            assert "--require-hashes --only-binary :all:" in text
+
+
+@pytest.mark.skipif(os.name != "nt", reason="the command file is Windows' own")
+def test_the_container_start_file_starts_and_stops_on_windows(bundle, tmp_path: Path) -> None:
+    """With a program that stands in for Docker and writes down what it is asked."""
+    import http.server
+    import tarfile
+    import threading
+
+    class Healthy(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, *_args: object) -> None:
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Healthy)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    packed = tmp_path / "bundle.tar.gz"
+    with tarfile.open(packed, "w:gz") as archive:
+        archive.add(bundle.ROOT / "docker" / "compose.yaml", "docker/compose.yaml")
+    (tmp_path / "docker.cmd").write_text(
+        f'@echo off\r\n(echo %*)>>"{tmp_path / "asked.txt"}"\r\nif "%1"=="run" echo OPENCDE_TIER=bim-gis\r\n',
+        newline="",
+    )
+    text = (bundle.START / "dataregium-containers.cmd").read_text(encoding="utf-8")
+    text = text.replace("@VERSION@", "9.9.9").replace("@SHA256@", hashlib.sha256(packed.read_bytes()).hexdigest())
+    text = text.replace("127.0.0.1:8000", f"127.0.0.1:{server.server_port}")
+    start = tmp_path / "start here.cmd"
+    start.write_text(text, newline="\r\n")
+    home = tmp_path / "the engine"
+    env = {**os.environ, "PATH": f"{tmp_path};{os.environ['PATH']}", "DATAREGIUM_HOME": str(home)}
+    env |= {"DATAREGIUM_BUNDLE": packed.as_uri(), "DATAREGIUM_NO_BROWSER": "1", "DATAREGIUM_NO_PAUSE": "1"}
+
+    def run(*arguments: str) -> str:
+        done = subprocess.run(
+            ["cmd.exe", "/d", "/c", str(start), *arguments],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        assert done.returncode == 0, done.stdout + done.stderr
+        return done.stdout
+
+    try:
+        assert "Write the password down" in run()
+        assert "Write the password down" not in run()
+        run("stop")
+    finally:
+        server.shutdown()
+    kept = home / "containers"
+    assert (kept / ".env").read_text().split() == ["OPENCDE_TIER=bim-gis", "COMPOSE_PROJECT_NAME=dataregium-local"]
+    assert (kept / "docker" / "compose.yaml").is_file() and not (kept / "bundle.tar.gz").exists()
+    asked = (tmp_path / "asked.txt").read_text().splitlines()
+    assert asked.count("compose up -d --no-build") == 2 and asked[-1] == "compose stop"
+    assert sum(line.startswith("run --rm --network none") for line in asked) == 1
+    packed.write_bytes(b"something else")
+    (kept / "version").unlink()
+    with pytest.raises(AssertionError, match="not the file this start file knows"):
+        run()

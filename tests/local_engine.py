@@ -78,7 +78,7 @@ def main(folder: Path, file: Path) -> None:
         venv = next(folder.glob("app-*")) / "venv"
         python = str(venv / "Scripts" / "python.exe" if WINDOWS else venv / "bin" / "python")
         env = {**os.environ, "OPENCDE_ENV_FILE": str(folder / ".env"), "OPENCDE_DATA_DIR": str(folder / "files")}
-        opencde = [python, "-m", "opencde.cli"]
+        opencde = [str(Path(python).with_name("opencde.exe" if WINDOWS else "opencde"))]
         subprocess.run([*opencde, "doctor"], check=True, timeout=SECONDS, cwd=folder, env=env)
         said("the doctor finds nothing wrong", started)
         check = [python, "-m", "opencde.ifcgraph.confined", f"--read={MODEL}", f"--write={folder}", "--"]
