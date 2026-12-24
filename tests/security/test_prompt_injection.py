@@ -1310,6 +1310,7 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "side": None,
         "depth": None,
         "diameter": None,
+        "operation": "SINGLE_SWING_LEFT",
     },
     "create_element": {
         "storey": "Plan 1",

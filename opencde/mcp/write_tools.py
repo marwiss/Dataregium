@@ -900,7 +900,7 @@ _DOOR_PARTS = (
     "casing_thickness",
 )
 #: The fields the catalogue added to the copy's tools since the copy was made (catalogue 1.17.0, ifc-model-ops
-#: 1.21.0) up to ifc-model-ops 1.102.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
+#: 1.21.0) up to ifc-model-ops 1.103.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
 SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
     "create_storeys_and_grid": ("building",),
     "define_type": (
@@ -914,7 +914,7 @@ SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
     "create_wall": ("base", "slant", "through", "like"),
     "create_slab": ("slope", "part_of", "falls", "top"),
     "create_roof": ("direction", "pitches"),
-    "create_opening": ("depth", "diameter"),
+    "create_opening": ("depth", "diameter", "operation"),
     "create_element": (
         "railing.inset",
         "railing.sides",

@@ -1326,6 +1326,9 @@ def test_a_wall_like_another_a_handrail_and_arcs_are_taken_as_the_catalogue_take
     room = {"at": None, "index": None, "name": "Hall", "outline": bench["outline"]}
     drawn = step("create_spaces", {"storey": "Level 1", "rooms": [room]})
     assert drawn["rooms"][0]["outline"] == bench["outline"], "catalogue 1.86.0"
+    door = {"wall_id": GUID, "offset": 1, "width": 0.9, "height": 2.1, "sill": 0, "fill": "door", "side": "left"}
+    hung = step("create_opening", {**door, "type": None, "operation": "DOUBLE_DOOR_SINGLE_SWING"})
+    assert (hung["operation"], hung["side"]) == ("DOUBLE_DOOR_SINGLE_SWING", "left"), "catalogue 1.88.0, without a type"
     joined = {"operation": "connect_ports", "items": [{"port": GUID, "other": "3Jg0uDwqT2Nwz4YYjv7f0x"}]}
     many = write_tools.build({"ops": [], "refs": 0}, "create_elements", joined)
     counted: dict[str, Any] = {"ops": [], "refs": 0}

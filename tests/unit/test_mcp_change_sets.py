@@ -39,7 +39,7 @@ WALL = {"storey": None, "start": [0, 0], "end": [4, 0], "thickness": None, "heig
         "type": None, "partition": None, "load_bearing": None, "status": None, "base": None,
         "slant": None, "through": None, "like": None}  # fmt: skip
 DOOR = {"wall_id": "new-1", "offset": 1, "width": None, "height": None, "sill": None, "fill": "door", "name": None,
-        "type": None, "side": None, "depth": None, "diameter": None}  # fmt: skip
+        "type": None, "side": None, "depth": None, "diameter": None, "operation": None}  # fmt: skip
 RENAME = {"guid": "1Xezbq735AdBO_4DerG66G", "step_id": None, "path": None, "attribute": "Name", "op": "set",
           "index": None, "old": "Wall 1", "new": "Wall 1b", "copy": None}  # fmt: skip
 
@@ -210,7 +210,7 @@ def test_the_steps_are_the_apps_operations_with_their_refs(client: TestClient, g
         ("change_attribute", None),
     ]
     stored = json.loads(graph.drafts[handle]["steps"])
-    door = {key: value for key, value in DOOR.items() if key not in ("type", "side", "depth", "diameter")}
+    door = {key: value for key, value in DOOR.items() if key not in ("type", "side", "depth", "diameter", "operation")}
     assert write_tools.to_wheel(stored) == [
         {"tool": "create_wall", "storey": None, "start": [0, 0], "end": [4, 0], "thickness": 0.2, "height": 3,
          "name": "New wall"},

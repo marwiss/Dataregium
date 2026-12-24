@@ -9,9 +9,10 @@ are in the commit history.
 
 ## Unreleased
 
-- ifc-model-ops 1.102.0, catalogue 1.87.0. `create_dormer` takes `part_names` and `create_structural_member`
-  `node_names`, `edit_grid` takes `extend`, which keeps the axes that cross a moved one crossing it, and elements from a
-  library, reinforcing bars and stirrups can stand in a facility or a part of one.
+- ifc-model-ops 1.103.0, catalogue 1.88.0. `create_opening` and `swap_fill` take `operation`, how a door opens.
+  `create_dormer` takes `part_names` and `create_structural_member` `node_names`, `edit_grid` takes `extend`, which
+  keeps the axes that cross a moved one crossing it, and elements from a library, reinforcing bars and stirrups can
+  stand in a facility or a part of one.
 
 ## 0.7.15 — 2026-12-24
 
