@@ -7,6 +7,12 @@ Dataspatium first. The releases 1.0.0, 2.0.0 and 3.0.0 are withdrawn; their
 notes stay below. Every release lists what a client can see; internal changes
 are in the commit history.
 
+## Unreleased
+
+- ifc-model-ops 1.102.0, catalogue 1.87.0. `create_dormer` takes `part_names` and `create_structural_member`
+  `node_names`, `edit_grid` takes `extend`, which keeps the axes that cross a moved one crossing it, and elements from a
+  library, reinforcing bars and stirrups can stand in a facility or a part of one.
+
 ## 0.7.15 — 2026-12-24
 
 - ifc-model-ops 1.101.0, catalogue 1.86.0. `edit_port` takes `along`, which carries the flow on through a whole run,

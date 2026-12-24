@@ -1127,8 +1127,8 @@ ifcopenshell = [
 
 [[package]]
 name = "ifc-model-ops"
-version = "1.101.0"
-source = { git = "https://github.com/marwiss/ifc-model-ops?rev=v1.101.0#db762aa585ee5d99c83e7058f26ed8af9c7cbd4f" }
+version = "1.102.0"
+source = { git = "https://github.com/marwiss/ifc-model-ops?rev=v1.102.0#851c7a748b5aef7329ce80e0df2351ef90b8133b" }
 
 [[package]]
 name = "ifc-three-way-merge"
@@ -2180,7 +2180,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.28" },
     { name = "ifc-db", git = "https://github.com/marwiss/IFC-DB?rev=c8d2d67" },
     { name = "ifc-db", extras = ["ifcopenshell"], marker = "extra == 'ifc-db'", git = "https://github.com/marwiss/IFC-DB?rev=c8d2d67" },
-    { name = "ifc-model-ops", git = "https://github.com/marwiss/ifc-model-ops?rev=v1.101.0" },
+    { name = "ifc-model-ops", git = "https://github.com/marwiss/ifc-model-ops?rev=v1.102.0" },
     { name = "ifc-three-way-merge", marker = "extra == 'ifc-db'", git = "https://github.com/marwiss/ifc-three-way-merge?subdirectory=python&rev=54fc4296d8e818c2fb0f0a85f90195aaafd0cc9c" },
     { name = "ifc-three-way-merge-speedups", marker = "sys_platform == 'darwin' and extra == 'ifc-db'", url = "https://github.com/marwiss/ifc-three-way-merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-macosx_10_12_universal2.macosx_10_12_x86_64.macosx_11_0_arm64.whl" },
     { name = "ifc-three-way-merge-speedups", marker = "platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'ifc-db'", url = "https://github.com/marwiss/ifc-three-way-merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl" },
