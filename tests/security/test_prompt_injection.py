@@ -1481,6 +1481,9 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "revision": None,
         "created": None,
         "revised": None,
+        "valid_from": None,
+        "valid_until": None,
+        "purpose": None,
         "remove": None,
     },
     "set_group": {
@@ -1720,7 +1723,9 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
     ],
     "set_document": [
         ON_A_DRAFT["set_document"] | {"remove": True, "description": "The plan the site lies in"},
-        ON_A_DRAFT["set_document"] | {"revision": "B", "created": "2026-01-15", "revised": "2026-12-01"},
+        ON_A_DRAFT["set_document"]
+        | {"revision": "B", "created": "2026-01-15", "revised": "2026-12-01"}
+        | {"valid_from": "2026-12-01", "valid_until": "2027-12-01", "purpose": "The inspection"},
     ],
     "set_group": [
         ON_A_DRAFT["set_group"] | {"kind": "zone", "predefined_type": None, "remove": True},

@@ -9,10 +9,13 @@ are in the commit history.
 
 ## Unreleased
 
-- ifc-model-ops 1.103.0, catalogue 1.88.0. `create_opening` and `swap_fill` take `operation`, how a door opens.
-  `create_dormer` takes `part_names` and `create_structural_member` `node_names`, `edit_grid` takes `extend`, which
-  keeps the axes that cross a moved one crossing it, and elements from a library, reinforcing bars and stirrups can
-  stand in a facility or a part of one.
+- ifc-model-ops 1.107.0, catalogue 1.92.0. `set_port_sizes` writes the sizes of pipes and ducts on their ports, which
+  new ports get by themselves; `set_performance_history` writes what a building or a meter used each year; walls, slabs
+  and roofs can stand in a road, a railway or a bridge; `set_task_time` takes `recurrence`, `set_document` takes
+  `valid_from`, `valid_until` and `purpose`, and `assign_phase` takes groups. `create_opening` and `swap_fill` take
+  `operation`, how a door opens. `create_dormer` takes `part_names` and `create_structural_member` `node_names`,
+  `edit_grid` takes `extend`, which keeps the axes that cross a moved one crossing it, and elements from a library,
+  reinforcing bars and stirrups can stand in a facility or a part of one.
 
 ## 0.7.15 — 2026-12-24
 

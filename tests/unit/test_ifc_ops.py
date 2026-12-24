@@ -1660,6 +1660,30 @@ def test_a_pipe_is_cut_and_its_ports_are_reached() -> None:
     assert ports <= {*answer["objects"], *answer["reached"]}
 
 
+def test_the_ports_that_get_a_size_are_told() -> None:
+    """Catalogue 1.89.0 and 1.90.0: the ports say the section, also when it is the type's that changes."""
+    model = new_model()
+
+    def section(radius: float) -> dict[str, Any]:
+        return {"profile": "circle_hollow", "radius": radius, "wall": 0.005}
+
+    kind = {"tool": "define_type", "kind": "pipe_segment", "name": "P1", "material": "Steel", "profile": section(0.05)}
+    pipe = {"tool": "create_element", "storey": "Level 1", "ifc_class": "IfcPipeSegment", "type": "new-1",
+            "ports": {"flow": "along"}, "shape": {"profile": "type", "path": [[0, 0, 1], [5, 0, 1]]}}  # fmt: skip
+    first = run(model, [STOREYS, kind, pipe], proposer="anna")
+    assert first["failed"] is None, first
+    ports = {port.GlobalId for port in model.by_type("IfcDistributionPort")}
+    edit = {"tool": "edit_type", "id": made(model, first, "new-1").GlobalId, "profile": section(0.08)}
+    answer = run(model, [edit], proposer="anna")
+    assert answer["failed"] is None and len(ports) == 2, answer
+    assert ports <= {*answer["objects"], *answer["reached"]}
+    for port in model.by_type("IfcDistributionPort"):
+        for relation in port.IsDefinedBy:
+            model.remove(relation)
+    answer = run(model, [{"tool": "set_port_sizes", "ids": None}], proposer="anna")
+    assert answer["failed"] is None and ports <= {*answer["objects"], *answer["reached"]}, answer
+
+
 def test_what_stands_in_a_cut_pipe_is_told() -> None:
     model = new_model()
     pipe = {"tool": "create_element", "storey": "Level 1", "ifc_class": "IfcPipeSegment",

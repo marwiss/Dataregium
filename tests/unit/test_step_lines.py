@@ -208,5 +208,9 @@ def test_what_the_steps_on_a_run_of_pipes_lead_to_is_said() -> None:
     assert "through the whole run" in step_lines.operation(
         {"tool": "edit_port", "port": GUID, "flow_direction": "SOURCE", "along": True}
     )
+    assert "every segment and fitting" in step_lines.operation({"tool": "set_port_sizes"})
+    used = {"tool": "set_performance_history", "name": "Use", "consumption": [
+        {"kind": "Heat", "unit": "kWh", "values": [{"year": 2025, "value": 90000}]}]}  # fmt: skip
+    assert "replace what the history had" in step_lines.operation(used)
     assert "the outlet stays" in step_lines.operation({"tool": "set_run_fall", "per_mille": 10})
     assert "taken off" in step_lines.operation({"tool": "set_clearance", "id": GUID, "box": None})

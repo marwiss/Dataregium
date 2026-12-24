@@ -80,6 +80,7 @@ _TAKES_OUT = {
     "assign_layer": ("name", "no name: taken off every layer"),
     "create_objective": ("ids", "no objects: it holds for the whole project"),
     "compute_space_boundaries": ("spaces", "null: every space of the model"),
+    "set_port_sizes": ("ids", "null: every segment and fitting of the model"),
 }
 #: Fields that say nothing of their own: a removal is only taken with confirm, and the refs are the server's.
 _SILENT = frozenset({"tool", "ids", "confirm", "ref", "refs"})
@@ -182,6 +183,8 @@ def _outcome(tool: str, op: dict[str, Any]) -> str | None:
         return f"{which} its parts, places and shapes{lost}"
     if tool == "add_to_assembly" and op.get("move"):
         return "taken out of the whole they are parts of, which is removed if no part is left"
+    if tool == "set_performance_history" and op.get("consumption"):
+        return "the years given replace what the history had for them"
     if tool == "edit_array" and op.get("confirm"):
         return "elements beyond the new count are deleted"
     if tool == "create_elements":

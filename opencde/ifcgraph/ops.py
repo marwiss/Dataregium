@@ -194,8 +194,13 @@ def _reached(model: Any, ops: list[dict[str, Any]], named: set[str]) -> set[str]
         for relation in model.by_type("IfcRelAssignsToProduct"):
             if relation.RelatingProduct.is_a("IfcGrid") and relation.RelatingProduct.GlobalId in named:
                 reached |= {str(one.GlobalId) for one in relation.RelatedObjects}
-    if tools & _JOINS_RUNS or "edit_element" in tools:  # a segment's ports go with its ends
+    if tools & (_JOINS_RUNS | _SIZES_PORTS) or "edit_element" in tools:  # a segment's ports go with its ends
         reached |= _ports(model, named)
+    if tools & _SIZES_PORTS:  # of a type too, whose objects' ports say its section
+        for kind in model.by_type("IfcTypeObject"):
+            if kind.GlobalId in named:
+                objects = {str(one.GlobalId) for one in ifcopenshell.util.element.get_types(kind)}
+                reached |= objects | _ports(model, objects)
     if tools & _ON_TYPES:
         for kind in model.by_type("IfcTypeObject"):
             if kind.GlobalId in named:
@@ -236,6 +241,9 @@ _MOVES = frozenset(
 _ON_LINES = frozenset({"create_alignment", "edit_alignment", "set_stationing"})
 #: The operations that cut a pipe, duct or cable segment or move its ends, and its ports with them.
 _JOINS_RUNS = frozenset({"split_segment", "create_fitting", "insert_in_segment", "resize_run", "set_run_fall"})
+#: The operations that write the sizes on the ports of a segment or a fitting, itself or through its type (catalogue
+#: 1.89.0).
+_SIZES_PORTS = frozenset({"set_port_sizes", "edit_type", "update_type", "change_type"})
 #: The fields of edit_element that move an element, and with it what stands in its openings.
 _MOVING = frozenset({"start", "end", "through", "straight", "base", "slant", "slope", "top"})
 #: The fields of edit_element that shape a roof anew, and with it its dormers and the windows in them.

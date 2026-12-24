@@ -977,8 +977,8 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
         ),
         "manage_changeset",
     ], "the copy's tools, then those the catalogue alone builds (F280 a), in its order"
-    assert len(write_tools.FROM_CATALOGUE) == 143, (
-        "with insert_in_segment, resize_run, set_run_fall and set_clearance of catalogue 1.80.0"
+    assert len(write_tools.FROM_CATALOGUE) == 145, (
+        "with set_port_sizes of catalogue 1.90.0 and set_performance_history of 1.92.0"
     )
     assert write_tools.CREATES[:3] == ("create_wall", "create_slab", "create_roof") and "array_elements" in (
         write_tools.CREATES
