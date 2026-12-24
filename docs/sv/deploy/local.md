@@ -115,6 +115,43 @@ visa serversidan av appens anrop.
 [Snabbstarten](../quickstart.md) har alla steg, i nivå 3, och en
 felsökningstabell.
 
+## Den lokala motorn från en fil
+
+Varje [utgåva](https://github.com/marwiss/Dataregium/releases) från 0.7.16 har startfiler som varken behöver git, uv
+eller den här utcheckningen. De kör den [lokala motorn](#den-lokala-motorn) i nivå 2, bara för den egna datorn:
+
+| Din dator | Utan containrar | Med Docker eller Podman |
+|---|---|---|
+| Windows 10 eller 11, x64 eller ARM | `dataregium.cmd` | `dataregium-containers.cmd` |
+| Mac med Apple-processor | `dataregium.sh` | `dataregium-containers.sh` |
+| Mac med Intel-processor | nej: några delar finns inte färdigbyggda | `dataregium-containers.sh` |
+| Linux, x64 eller ARM, med glibc 2.31 eller senare | `dataregium.sh` | `dataregium-containers.sh` |
+
+På Windows laddar du ner filen och dubbelklickar på den. Windows kan varna för att filen inte är signerad. På Mac och
+Linux laddar du ner den och kör den i en terminal:
+
+```sh
+sh ~/Downloads/dataregium.sh
+```
+
+Den första starten hämtar det som behövs, skapar en administratör som heter `admin`, visar lösenordet en gång och
+öppnar <http://127.0.0.1:8000>. I Dataspatium är det den adressen du lägger till som källa. Ctrl+C stoppar motorn; i
+Docker eller Podman gör `dataregium-containers.cmd stop` eller `sh dataregium-containers.sh stop` det.
+
+- **Var den ligger.** Allt ligger i en mapp: `%LOCALAPPDATA%\Dataregium` på Windows,
+  `~/Library/Application Support/Dataregium` på Mac och `~/.local/share/dataregium` på Linux. `DATAREGIUM_HOME`
+  anger en annan. I Docker eller Podman ligger data i volymerna i projektet `dataregium-local`.
+- **En ny utgåva.** Kör dess startfil. Data ligger kvar, och den förra utgåvan tas bort.
+- **Säkerhetskopia.** Stoppa motorn och kopiera mappen.
+- **Ta bort den.** Stoppa motorn och radera mappen. I Docker eller Podman kör du först `docker compose down -v` i
+  dess mapp `containers`.
+- **Det som hämtas** kommer från GitHub och PyPI, och varje del jämförs med den SHA-256 som utgåvan känner till: uv,
+  Python-paketen och PostgreSQL. uv hämtar Python.
+- **Skydd.** På Windows och Mac körs programmen som läser modeller utan den inneslutning (Landlock) och den
+  minnesgräns de har på Linux. Öppna där bara modeller från personer du litar på, eller använd Docker eller Podman.
+
+`opencde local` är kommandot bakom filerna utan containrar; `--folder` anger dess mapp.
+
 ## Den lokala motorn
 
 Dataregium kan köras på den egna datorn som motorn bakom Dataspatium för

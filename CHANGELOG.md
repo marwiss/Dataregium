@@ -27,8 +27,10 @@ are in the commit history.
   stand directly on an IfcSite.
 - `opencde init --local --tier bim-gis` writes the local engine's `.env` for tier 2, with PostgreSQL as its only
   database. Without `--tier` it is still tier 3, with Neo4j beside it.
-- The checks of a model run on macOS, which refuses the limit of a worker's memory; they run without it there, as on
-  Windows. A workflow run by hand tries the server without containers on Linux, Windows and macOS.
+- Each release has start files that run the server on a person's own computer, in tier 2 and for that computer alone:
+  `dataregium.cmd` and `dataregium.sh` without containers and without git, and `dataregium-containers.cmd` and
+  `dataregium-containers.sh` in Docker or Podman. `opencde local` is the command behind the first two.
+- The checks of a model run on macOS, which refuses the limit of a worker's memory; they run without it there.
 - The versions of a model take much less room in a project's git repository: what is new is packed in each cleaning
   round, and once a day, when nothing was written for an hour, the packs become one. Files over 200 MB still lie whole.
   Packing holds about 1.1 GB of memory for a model close to that size. Existing repositories are packed by themselves.

@@ -115,6 +115,43 @@ server side of the app's calls.
 The [quick start](../quickstart.md) has the complete steps, in tier 3, and a
 troubleshooting table.
 
+## The local engine from one file
+
+Each [release](https://github.com/marwiss/Dataregium/releases) from 0.7.16 has start files that need neither git, uv nor this
+checkout. They run the [local engine](#the-local-engine) in tier 2, for this computer alone:
+
+| Your computer | Without containers | With Docker or Podman |
+|---|---|---|
+| Windows 10 or 11, x64 or ARM | `dataregium.cmd` | `dataregium-containers.cmd` |
+| Mac with an Apple processor | `dataregium.sh` | `dataregium-containers.sh` |
+| Mac with an Intel processor | no: some parts are not ready-built for it | `dataregium-containers.sh` |
+| Linux, x64 or ARM, with glibc 2.31 or later | `dataregium.sh` | `dataregium-containers.sh` |
+
+On Windows, download the file and double-click it. Windows may warn that the file is not signed. On a Mac and on
+Linux, download it and run it in a terminal:
+
+```sh
+sh ~/Downloads/dataregium.sh
+```
+
+The first start fetches what it needs, makes an administrator named `admin`, shows the password once and opens
+<http://127.0.0.1:8000>. In Dataspatium that address is the source to add. Ctrl+C stops the engine; in Docker or
+Podman, `dataregium-containers.cmd stop` does, or `sh dataregium-containers.sh stop`.
+
+- **Where it is.** Everything lies in one folder: `%LOCALAPPDATA%\Dataregium` on Windows,
+  `~/Library/Application Support/Dataregium` on a Mac and `~/.local/share/dataregium` on Linux. `DATAREGIUM_HOME`
+  names another. In Docker or Podman the data lies in the volumes of the project `dataregium-local`.
+- **A new release.** Run its start file. The data stays, and the release before it is removed.
+- **A backup.** Stop the engine and copy the folder.
+- **Remove it.** Stop the engine and delete the folder. In Docker or Podman, first run `docker compose down -v` in
+  its `containers` folder.
+- **What is fetched** comes from GitHub and PyPI, and each part is held to the SHA-256 the release knows: uv, the Python
+  packages and PostgreSQL. uv fetches Python.
+- **Protection.** On Windows and on a Mac the programs that read models run without the confinement (Landlock) and
+  the limit of memory they have on Linux. Open only models from people you trust there, or use Docker or Podman.
+
+`opencde local` is the command behind the files without containers; `--folder` names its folder.
+
 ## The local engine
 
 Dataregium can run on a person's own computer as the engine behind Dataspatium
