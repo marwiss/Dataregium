@@ -977,8 +977,8 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
         ),
         "manage_changeset",
     ], "the copy's tools, then those the catalogue alone builds (F280 a), in its order"
-    assert len(write_tools.FROM_CATALOGUE) == 150, (
-        "with create_line, set_line_events, create_surface_feature, create_pavement and split_along of 1.93.0 to 1.97.0"
+    assert len(write_tools.FROM_CATALOGUE) == 151, (
+        "with create_line, set_line_events, create_surface_feature, create_pavement, split_along and array_along of 1.93.0 to 1.99.0"
     )
     assert {"create_wall", "create_slab", "create_roof", "create_line", "array_elements"} <= {*write_tools.CREATES}
     assert list(write_tools.tool("create_wall")["properties"]) == [
@@ -1332,6 +1332,13 @@ def test_a_wall_like_another_a_handrail_and_arcs_are_taken_as_the_catalogue_take
         counted_on, parted := write_tools.build(counted_on, "split_along", {"id": GUID, "at": [4, 9]})
     )
     assert parted["refs"] == ["new-1", "new-2"], "one per distance (catalogue 1.97.0)"
+    row = {"id": GUID, "alignment": "T1", "count": 4, "spacing": 0.6, "distance": 0}
+    write_tools.give_refs(counted_on, sleepers := write_tools.build(counted_on, "array_along", row))
+    assert sleepers["refs"] == ["new-3", "new-4", "new-5"], "one per copy (catalogue 1.99.0)"
+    wide = [{"distance": at, "outline": [[-w, 0], [w, 0], [w, -0.3], [-w, -0.3]]} for at, w in ((0, 3), (40, 4))]
+    varying = {"profile": "polygon", "alignment": {"id": "T1", "sections": wide}}
+    road = step("create_element", {"ifc_class": "IfcCourse", "shape": varying})
+    assert road["shape"]["alignment"]["sections"] == wide, "catalogue 1.98.0"
     joined = {"operation": "connect_ports", "items": [{"port": GUID, "other": "3Jg0uDwqT2Nwz4YYjv7f0x"}]}
     many = write_tools.build({"ops": [], "refs": 0}, "create_elements", joined)
     counted: dict[str, Any] = {"ops": [], "refs": 0}

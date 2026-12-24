@@ -9,16 +9,17 @@ are in the commit history.
 
 ## Unreleased
 
-- ifc-model-ops 1.112.0, catalogue 1.97.0. `split_along` cuts what is swept along a line into stretches.
-  `create_pavement` makes a road's courses one pavement. `create_line` draws a line in space, `set_line_events` says
-  where a road's crossfall and width change and draws its edges, and `create_surface_feature` puts a road marking on an
-  element. `set_port_sizes` writes the sizes of pipes and ducts on their ports, which new ports get by themselves;
-  `set_performance_history` writes what a building or a meter used each year; walls, slabs and roofs can stand in a
-  road, a railway or a bridge; `set_task_time` takes `recurrence`, `set_document` takes `valid_from`, `valid_until` and
-  `purpose`, and `assign_phase` takes groups. `create_opening` and `swap_fill` take `operation`, how a door opens.
-  `create_dormer` takes `part_names` and `create_structural_member` `node_names`, `edit_grid` takes `extend`, which
-  keeps the axes that cross a moved one crossing it, and elements from a library, reinforcing bars and stirrups can
-  stand in a facility or a part of one.
+- ifc-model-ops 1.115.0, catalogue 1.99.0. `array_along` repeats an element along a line, such as sleepers, and
+  `shape.alignment.sections` of `create_element` sweeps a shape that changes along the line. Deleting many parts of a
+  large model is much faster. `split_along` cuts what is swept along a line into stretches. `create_pavement` makes a
+  road's courses one pavement. `create_line` draws a line in space, `set_line_events` says where a road's crossfall and
+  width change and draws its edges, and `create_surface_feature` puts a road marking on an element. `set_port_sizes`
+  writes the sizes of pipes and ducts on their ports, which new ports get by themselves; `set_performance_history`
+  writes what a building or a meter used each year; walls, slabs and roofs can stand in a road, a railway or a bridge;
+  `set_task_time` takes `recurrence`, `set_document` takes `valid_from`, `valid_until` and `purpose`, and `assign_phase`
+  takes groups. `create_opening` and `swap_fill` take `operation`, how a door opens. `create_dormer` takes `part_names`
+  and `create_structural_member` `node_names`, `edit_grid` takes `extend`, which keeps the axes that cross a moved one
+  crossing it, and elements from a library, reinforcing bars and stirrups can stand in a facility or a part of one.
 
 ## 0.7.15 — 2026-12-24
 

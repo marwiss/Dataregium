@@ -1688,7 +1688,29 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
                     "offset_lateral": 0.7,
                     "offset_vertical": 0.1,
                     "follow": "cant",
+                    "sections": None,
                 }
+            },
+        },
+        ON_A_DRAFT["create_element"]
+        | {
+            "ifc_class": "IfcCourse",
+            "predefined_type": None,
+            "at": None,
+            "shape": POLYGON
+            | {
+                "outline": None,
+                "depth": None,
+                "along": None,
+                "alignment": {
+                    "id": "Road 1",
+                    "from": None,
+                    "to": None,
+                    "offset_lateral": None,
+                    "offset_vertical": None,
+                    "follow": None,
+                    "sections": [{"distance": 0, "outline": OUTLINE}, {"distance": 40, "outline": OUTLINE}],
+                },
             },
         },
         ON_A_DRAFT["create_element"] | {"ifc_class": "IfcRamp", "predefined_type": None, "shape": None, "ramp": RAMP},

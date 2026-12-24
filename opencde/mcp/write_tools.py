@@ -900,7 +900,7 @@ _DOOR_PARTS = (
     "casing_thickness",
 )
 #: The fields the catalogue added to the copy's tools since the copy was made (catalogue 1.17.0, ifc-model-ops
-#: 1.21.0) up to ifc-model-ops 1.112.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
+#: 1.21.0) up to ifc-model-ops 1.115.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
 SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
     "create_storeys_and_grid": ("building",),
     "define_type": (
@@ -3423,7 +3423,7 @@ def give_refs(cs: dict[str, Any], op: dict[str, Any]) -> None:
     ``ref``: one for an operation that makes one thing, and one per item for the others, in their order:
     create_spaces and split_space one per listed room, array_elements one per copy (the first copies of all the
     elements given first),
-    create_elements one per item, split_along one per distance, copy_elements one per element in every storey named, and the rest one per element
+    create_elements one per item, split_along one per distance, array_along one per copy, copy_elements one per element in every storey named, and the rest one per element
     given (create_footings, create_coverings)."""
     kind = _OPERATIONS[op["tool"]]["ref"] if op["tool"] in _OPERATIONS else "none"
     if kind == "per_item":
@@ -3435,6 +3435,8 @@ def give_refs(cs: dict[str, Any], op: dict[str, Any]) -> None:
             items = _copies(op)
         elif op["tool"] == "split_along":
             items = len(op.get("at") or [])
+        elif op["tool"] == "array_along":
+            items = int(op["count"]) - 1
         else:
             items = len(op.get("ids") or [])
         op["refs"] = []
