@@ -277,7 +277,7 @@ def init(
         Tier | None,
         typer.Option(
             help="What the server offers: documents (1), bim-gis (2) or experimental (3, IFC-DB's graph beside "
-            "PostgreSQL). bim-gis, unless the guide's answers ask for the graph; --local is experimental."
+            "PostgreSQL). bim-gis, unless the guide's answers ask for the graph; with --local, experimental unless bim-gis is given."
         ),
     ] = None,
     no_container: Annotated[
@@ -298,9 +298,9 @@ def init(
     if no_container and not local:
         raise _fail("--no-container is for the local engine: give --local too")
     if local:
-        if tier not in (None, Tier.EXPERIMENTAL):
-            raise _fail("--local is tier 3 (experimental): the local engine keeps the models in its graph")
-        _write_local_env(path, container=not no_container)
+        if tier is Tier.DOCUMENTS:
+            raise _fail("--local is tier 2 (bim-gis) or 3 (experimental): the local engine works on the models")
+        _write_local_env(path, container=not no_container, graph=tier is not Tier.BIM_GIS)
         return
     extra: list[str] = []
     guided = not dev and not public_url
@@ -370,22 +370,34 @@ def _write_private(path: Path, text: str) -> None:
     path.chmod(0o600)
 
 
-def _write_local_env(path: Path, *, container: bool = True) -> None:
+def _write_local_env(path: Path, *, container: bool = True, graph: bool = True) -> None:
     """The local engine's .env (ADR 0023): loopback only, random passwords, the origins Dataspatium comes from. The
     databases' addresses are the computer's loopback, for the engine run on the computer itself (F78 a); inside
-    Compose the stack's own addresses replace them, so that the same file serves the engine in its container."""
+    Compose the stack's own addresses replace them, so that the same file serves the engine in its container.
+    Without ``graph`` it is tier 2, whose only database is PostgreSQL (F294 a)."""
     lines = [
         "# Written by `opencde init --local`: the local engine on this computer. Keep this file private.",
         "OPENCDE_ENVIRONMENT=local",
         "OPENCDE_PUBLIC_URL=http://127.0.0.1:8000",
-        "OPENCDE_TIER=experimental",  # the models in the graph, beside PostgreSQL (F58 a)
+        # The models in the graph beside PostgreSQL (F58 a), or the BIM functions on the files (F59).
+        f"OPENCDE_TIER={(Tier.EXPERIMENTAL if graph else Tier.BIM_GIS).value}",
         f"OPENCDE_SECRET_KEY={secrets.token_urlsafe(48)}",
         "OPENCDE_STORE_URL=postgresql://opencde@127.0.0.1:5442/opencde",
         f"OPENCDE_STORE_PASSWORD={secrets.token_urlsafe(24)}",
-        "OPENCDE_GRAPH_DIALECT=neo4j",
-        "OPENCDE_GRAPH_URI=bolt://127.0.0.1:7697",
-        "OPENCDE_GRAPH_USER=neo4j",
-        f"OPENCDE_GRAPH_PASSWORD={secrets.token_urlsafe(24)}",
+        *(
+            (
+                "OPENCDE_GRAPH_DIALECT=neo4j",
+                "OPENCDE_GRAPH_URI=bolt://127.0.0.1:7697",
+                "OPENCDE_GRAPH_USER=neo4j",
+                f"OPENCDE_GRAPH_PASSWORD={secrets.token_urlsafe(24)}",
+                "OPENCDE_IFC_DB_ENABLED=true",
+                "NEO4J_HEAP=1g",
+                "NEO4J_PAGECACHE=512m",
+                "COMPOSE_PROFILES=graph",
+            )
+            if graph
+            else ("OPENCDE_BIM_ENABLED=true",)
+        ),
         "OPENCDE_LOG_LEVEL=INFO",
         "OPENCDE_LOG_JSON=false",
         # Where Dataspatium runs: from a file (origin null), from a local http server, or from GitHub Pages.
@@ -393,19 +405,16 @@ def _write_local_env(path: Path, *, container: bool = True) -> None:
         'OPENCDE_TRUSTED_PROXIES=["127.0.0.1"]',
         "OPENCDE_ALLOW_LOCALHOST_REDIRECTS=true",
         "OPENCDE_DYNAMIC_CLIENT_REGISTRATION=true",
-        "OPENCDE_IFC_DB_ENABLED=true",
         "OPENCDE_TWO_STEP_FOR_ALL=false",  # a server on this computer alone; its accounts sign in with a password
         # AI programs on this computer reach the projects' models through MCP (ADR 0028); every project is served here.
         "OPENCDE_MCP_ENABLED=true",
-        "NEO4J_HEAP=1g",
-        "NEO4J_PAGECACHE=512m",
         "OPENCDE_LOCAL_PORT=8000",
         "COMPOSE_PATH_SEPARATOR=:",
         "COMPOSE_FILE=docker/compose.yaml:docker/compose.local.yaml"
         if container
         else "COMPOSE_FILE=docker/compose.yaml:docker/compose.local-databases.yaml",
-        *(() if container else ("OPENCDE_LOCAL_POSTGRES_PORT=5442", "OPENCDE_LOCAL_BOLT_PORT=7697")),
-        "COMPOSE_PROFILES=graph",
+        *(() if container else ("OPENCDE_LOCAL_POSTGRES_PORT=5442",)),
+        *(("OPENCDE_LOCAL_BOLT_PORT=7697",) if graph and not container else ()),
     ]
     _write_private(path, "\n".join(lines) + "\n")
     typer.secho(f"OK      wrote {path}", fg=typer.colors.GREEN)
@@ -415,7 +424,8 @@ def _write_local_env(path: Path, *, container: bool = True) -> None:
         )
         return
     typer.echo(
-        "        next: uv sync --extra postgres --extra ifc-db, docker compose up -d (the databases), then "
+        "        next: uv sync --extra postgres --extra ifc-db, docker compose up -d ("
+        f"{'the databases' if graph else 'PostgreSQL'}), then "
         "uv run opencde serve, and add http://127.0.0.1:8000 as a source in Dataspatium"
     )
 

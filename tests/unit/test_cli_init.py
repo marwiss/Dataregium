@@ -66,8 +66,8 @@ def test_postgresql_holds_the_servers_own_data_and_the_graph_comes_with_tier_3(t
     documents = tmp_path / "documents.env"
     assert CliRunner().invoke(app, ["init", "--dev", "--tier", "documents", "--path", str(documents)]).exit_code == 0
     assert Settings(_env_file=documents).apis == ["documents"]  # type: ignore[call-arg]
-    refused = CliRunner().invoke(app, ["init", "--local", "--tier", "bim-gis", "--path", str(tmp_path / "l.env")])
-    assert refused.exit_code != 0 and "tier 3" in refused.output
+    refused = CliRunner().invoke(app, ["init", "--local", "--tier", "documents", "--path", str(tmp_path / "l.env")])
+    assert refused.exit_code != 0 and "tier 2" in refused.output
 
 
 def test_the_local_engine_gets_random_passwords_and_named_origins(tmp_path: Path) -> None:
@@ -85,6 +85,23 @@ def test_the_local_engine_gets_random_passwords_and_named_origins(tmp_path: Path
     assert env["OPENCDE_GRAPH_URI"] == "bolt://127.0.0.1:7697"
     assert len(env["OPENCDE_STORE_PASSWORD"]) >= 24 and env["OPENCDE_STORE_PASSWORD"] != env["OPENCDE_GRAPH_PASSWORD"]
     assert "Dataspatium" in done.output
+
+
+@pytest.mark.parametrize("container", [True, False])
+def test_the_local_engine_in_tier_2_needs_postgresql_alone(tmp_path: Path, container: bool) -> None:
+    """F294 a: with --tier bim-gis the local engine works on the files, and Compose starts no graph."""
+    from opencde.settings import Settings, Tier
+
+    local = tmp_path / "local.env"
+    where = [] if container else ["--no-container"]
+    done = CliRunner().invoke(app, ["init", "--local", "--tier", "bim-gis", *where, "--path", str(local)])
+    assert done.exit_code == 0, done.output
+    env = _env(local)
+    assert not [name for name in env if "GRAPH" in name or "NEO4J" in name or "BOLT" in name]
+    assert "COMPOSE_PROFILES" not in env and "OPENCDE_IFC_DB_ENABLED" not in env
+    settings = Settings(_env_file=local)  # type: ignore[call-arg]
+    assert settings.is_local and settings.tier is Tier.BIM_GIS and settings.bim_on and not settings.uses_graph
+    assert settings.mcp_enabled
 
 
 def test_the_local_engine_runs_on_the_computer_with_its_databases_in_compose(tmp_path: Path) -> None:

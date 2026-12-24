@@ -119,8 +119,10 @@ troubleshooting table.
 
 Dataregium can run on a person's own computer as the engine behind Dataspatium
 for models larger than a browser tab holds (ADR 0023). `opencde init --local`
-writes a `.env` for that, always in tier 3: PostgreSQL for the server's own data,
+writes a `.env` for that, in tier 3: PostgreSQL for the server's own data,
 the graph beside it for the models, and IFC-DB and the MCP endpoint on.
+With `--tier bim-gis` it is tier 2: PostgreSQL alone, no Neo4j, and the BIM
+functions work on the files.
 `OPENCDE_ENVIRONMENT=local` makes the server keep to it: the public URL must be
 the loopback, the databases' passwords and a secret key are required, the CORS
 origins must be named (`*` is refused), no database address may be announced
@@ -164,6 +166,8 @@ uv run opencde init --local --no-container   # COMPOSE_FILE names compose.local-
 docker compose up -d                         # PostgreSQL and Neo4j only, on 127.0.0.1:5442 and 127.0.0.1:7697
 uv run opencde serve                         # the engine on http://127.0.0.1:8000, the loopback only
 ```
+
+With `--tier bim-gis` Compose runs PostgreSQL only.
 
 `compose.local-databases.yaml` publishes the databases on the computer's
 loopback alone and starts no API container; programs on the same computer reach

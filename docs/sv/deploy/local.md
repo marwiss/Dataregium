@@ -119,8 +119,10 @@ felsökningstabell.
 
 Dataregium kan köras på den egna datorn som motorn bakom Dataspatium för
 modeller större än vad en webbläsarflik rymmer (ADR 0023). `opencde init --local`
-skriver en `.env` för det, alltid i nivå 3: PostgreSQL för serverns egna data,
+skriver en `.env` för det, i nivå 3: PostgreSQL för serverns egna data,
 grafen bredvid för modellerna, och IFC-DB och MCP-ändpunkten påslagna.
+Med `--tier bim-gis` blir det nivå 2: bara PostgreSQL, ingen Neo4j, och
+BIM-funktionerna arbetar på filerna.
 `OPENCDE_ENVIRONMENT=local` får servern att hålla sig till det: den publika
 adressen måste vara loopback, databasernas lösenord och hemlig nyckel krävs,
 CORS-ursprungen måste namnges (`*` avvisas), ingen databasadress får annonseras
@@ -163,6 +165,8 @@ uv run opencde init --local --no-container   # COMPOSE_FILE names compose.local-
 docker compose up -d                         # PostgreSQL and Neo4j only, on 127.0.0.1:5442 and 127.0.0.1:7697
 uv run opencde serve                         # the engine on http://127.0.0.1:8000, the loopback only
 ```
+
+Med `--tier bim-gis` kör Compose bara PostgreSQL.
 
 `compose.local-databases.yaml` publicerar databaserna bara på datorns loopback
 och startar ingen API-container; program på samma dator når databaserna, med
