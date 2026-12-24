@@ -1,0 +1,279 @@
+# This file was generated with the assistance of an AI coding tool.
+# ruff: noqa: S310, S603  -- fixed addresses and commands of our own
+"""The local engine without any container (F294 a, ADR 0042): PostgreSQL from built binaries, its data in the user's own
+folder, and Dataregium in tier 2 beside it. ``opencde local`` runs it, and the start files run that."""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import hashlib
+import json
+import os
+import platform
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tarfile
+import time
+import urllib.request
+import webbrowser
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from typing import Any
+
+RELEASE = "17.12.0"
+BINARIES = "https://github.com/theseus-rs/postgresql-binaries/releases/download"
+#: The archive of each system and its SHA-256, as the release's page gave them on 2026-12-24.
+ARCHIVES = {
+    ("Linux", "x86_64"): (
+        "x86_64-unknown-linux-gnu",
+        "af316b6e42266ec0a153bdc9194e0b1b5f12c9ce4f0b13d9a96dfca77d9aaecc",
+    ),
+    ("Linux", "aarch64"): (
+        "aarch64-unknown-linux-gnu",
+        "9b3ca376cbdecb297711f9b09bfe834ae0f7c231042de58b7cb4bb2c0a526301",
+    ),
+    ("Windows", "AMD64"): (
+        "x86_64-pc-windows-msvc",
+        "11c843939c303aceb70ad79d4c3c27da4b7dec2ffb2d5022ec8edd501517b21b",
+    ),
+    ("Windows", "ARM64"): (
+        "aarch64-pc-windows-msvc",
+        "65de60f8b27d64266483f1f34d49ea69d207984f7485210f110a3f75abdbfda1",
+    ),
+    ("Darwin", "arm64"): (
+        "aarch64-apple-darwin",
+        "2f752033b208f9a6a12ef64a9ee23bf19149cff160841980db1e221bf7d24809",
+    ),
+    ("Darwin", "x86_64"): (
+        "x86_64-apple-darwin",
+        "34ba0eca0f15776b4ab9a07b2decc6fb0b1910a57870ad7d7dacb7399b43c9bd",
+    ),
+}
+EXE = ".exe" if os.name == "nt" else ""
+ADDRESS = "http://127.0.0.1:8000"
+PORT = 8000
+STORE_PORT = 5442
+SECONDS = 180
+
+
+class LocalError(Exception):
+    """What stops the local engine, in words for the person who started it."""
+
+
+def user_folder() -> Path:
+    """Where the engine lives unless a folder is given: the system's own place for a program's data."""
+    home = Path.home()
+    if os.name == "nt":
+        return Path(os.environ.get("LOCALAPPDATA") or home / "AppData" / "Local") / "Dataregium"
+    if sys.platform == "darwin":
+        return home / "Library" / "Application Support" / "Dataregium"
+    return Path(os.environ.get("XDG_DATA_HOME") or home / ".local" / "share") / "dataregium"
+
+
+def postgresql(folder: Path) -> Path:
+    """The folder with PostgreSQL's programs, fetched the first time. The archive's sum is held to before anything is
+    unpacked, and the folder gets its name when it is whole."""
+    known = ARCHIVES.get((platform.system(), platform.machine()))
+    if known is None:
+        raise LocalError(f"there is no PostgreSQL for {platform.system()} on {platform.machine()} here")
+    triple, sha256 = known
+    name = f"postgresql-{RELEASE}-{triple}"
+    if (folder / name).is_dir():
+        return folder / name / "bin"
+    part = folder / "postgresql.part"
+    shutil.rmtree(part, ignore_errors=True)
+    part.mkdir()
+    archive = part / f"{name}.tar.gz"
+    with (
+        urllib.request.urlopen(f"{BINARIES}/{RELEASE}/{archive.name}", timeout=60) as answer,
+        archive.open("wb") as out,
+    ):
+        shutil.copyfileobj(answer, out, 1024 * 1024)
+    with archive.open("rb") as handle:
+        if hashlib.file_digest(handle, "sha256").hexdigest() != sha256:
+            raise LocalError(f"{archive.name} is not the archive this release knows; nothing of it was unpacked")
+    with tarfile.open(archive) as packed:
+        packed.extractall(part, filter="data")
+    (part / name).rename(folder / name)
+    shutil.rmtree(part, ignore_errors=True)
+    return folder / name / "bin"
+
+
+def new_database(binaries: Path, data: Path, password: str, port: int) -> None:
+    """An empty cluster that answers on the loopback alone, with a password. It gets its name when it is whole, so that
+    an interrupted start begins again."""
+    part = data.with_name("database.part")
+    shutil.rmtree(part, ignore_errors=True)
+    secret = data.with_name("password.part")
+    secret.unlink(missing_ok=True)
+    with os.fdopen(os.open(secret, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as file:
+        file.write(password)
+    try:
+        command = [binaries / f"initdb{EXE}", "-D", part, "-U", "opencde", "--auth=scram-sha-256"]
+        command += [f"--pwfile={secret}", "--encoding=UTF8", "--locale=C"]
+        done = subprocess.run(command, capture_output=True, timeout=SECONDS, check=False)
+    finally:
+        secret.unlink()
+    if done.returncode:
+        raise LocalError(f"PostgreSQL could not make its database: {done.stderr.decode('utf-8', 'replace')[-1000:]}")
+    with (part / "postgresql.conf").open("a", encoding="utf-8") as settings:
+        settings.write(f"listen_addresses = '127.0.0.1'\nport = {port}\nunix_socket_directories = ''\n")
+    part.rename(data)
+
+
+def _pg_ctl(binaries: Path, data: Path, *command: str) -> int:
+    """PostgreSQL's own way to start and stop. It inherits nothing of ours, as on Windows the server would hold a pipe
+    open for ever, and is in a group of its own there, so that Ctrl+C stops the engine before its database."""
+    group = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    return subprocess.run(
+        [binaries / f"pg_ctl{EXE}", "-D", data, *command],
+        timeout=SECONDS,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        creationflags=group,
+        check=False,
+    ).returncode
+
+
+def start_database(binaries: Path, data: Path) -> None:
+    if _pg_ctl(binaries, data, "status") == 0:  # left from a start whose window was closed
+        return
+    log = data.with_name("postgresql.log")
+    if _pg_ctl(binaries, data, "-l", str(log), "-w", "start"):
+        raise LocalError(f"PostgreSQL did not start; {log} says why")
+
+
+async def _own_database(port: int, password: str) -> None:
+    import asyncpg
+
+    server = await asyncpg.connect(host="127.0.0.1", port=port, user="opencde", password=password, database="postgres")
+    try:
+        if not await server.fetchval("SELECT 1 FROM pg_database WHERE datname = 'opencde'"):
+            await server.execute("CREATE DATABASE opencde")
+    finally:
+        await server.close()
+
+
+def _taken(port: int) -> bool:
+    with socket.socket() as probe:
+        probe.settimeout(2)
+        return probe.connect_ex(("127.0.0.1", port)) == 0
+
+
+def _free_port() -> int:
+    """PostgreSQL's port: the local engine's usual one, or any that is free when another program has it."""
+    if not _taken(STORE_PORT):
+        return STORE_PORT
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+def answers() -> str | None:
+    """The version of the Dataregium that answers on the engine's address, or None."""
+    try:
+        with urllib.request.urlopen(f"{ADDRESS}/healthz", timeout=5) as answer:
+            found = json.loads(answer.read(4096))
+    except (OSError, ValueError):
+        return None
+    return (
+        str(found["version"])
+        if isinstance(found, dict) and found.get("status") == "ok" and "version" in found
+        else None
+    )
+
+
+def _wait_for(server: subprocess.Popen[bytes]) -> None:
+    deadline = time.monotonic() + SECONDS
+    while time.monotonic() < deadline and server.poll() is None:
+        if answers():
+            return
+        time.sleep(0.5)
+    raise LocalError("the server did not start; what it wrote above says why")
+
+
+@contextlib.contextmanager
+def _stopped_in_order() -> Iterator[None]:
+    """A closed terminal and a polite stop end the engine as Ctrl+C does, so that the database is stopped too."""
+
+    def stop(*_: Any) -> None:
+        raise KeyboardInterrupt
+
+    names = [name for name in ("SIGTERM", "SIGHUP", "SIGBREAK") if hasattr(signal, name)]
+    before = {name: signal.signal(getattr(signal, name), stop) for name in names}
+    try:
+        yield
+    finally:
+        for name, handler in before.items():
+            signal.signal(getattr(signal, name), handler)
+
+
+def _value(env: Path, pattern: str) -> str:
+    found = re.search(pattern, env.read_text(encoding="utf-8"), re.MULTILINE)
+    if found is None:
+        raise LocalError(f"{env} lacks a line the local engine needs; it was written by the first start")
+    return found[1]
+
+
+def run(folder: Path, *, write_env: Callable[[Path, int], None], say: Callable[[str], None], browser: bool) -> None:
+    """Start the engine in ``folder`` and stay until it is stopped. The first start fetches PostgreSQL, makes the
+    database, the settings and an administrator, whose password is said once."""
+    if hasattr(os, "geteuid") and os.geteuid() == 0:
+        raise LocalError("do not start this as root: PostgreSQL refuses it, and the engine needs no such rights")
+    if _taken(PORT):
+        if (version := answers()) is None:
+            raise LocalError(f"another program already uses port {PORT}; stop it and start again")
+        say(f"Dataregium {version} already runs on {ADDRESS}")
+        if browser:
+            webbrowser.open(ADDRESS)
+        return
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    env = folder / ".env"
+    if not env.exists():
+        write_env(env, _free_port())
+    port = int(_value(env, r"^OPENCDE_STORE_URL=postgresql://opencde@127\.0\.0\.1:(\d+)/opencde\s*$"))
+    password = _value(env, r"^OPENCDE_STORE_PASSWORD=(\S+)\s*$")
+    if not (
+        folder / f"postgresql-{RELEASE}-{ARCHIVES.get((platform.system(), platform.machine()), ('',))[0]}"
+    ).is_dir():
+        say("Fetching PostgreSQL, the first time only ...")
+    binaries = postgresql(folder)
+    data = folder / "database"
+    opencde = [sys.executable, "-m", "opencde.cli"]
+    ours = {**os.environ, "OPENCDE_ENV_FILE": str(env), "OPENCDE_DATA_DIR": str(folder / "files")}
+    server = None
+    with _stopped_in_order():
+        try:
+            if not data.is_dir():
+                new_database(binaries, data, password, port)
+            start_database(binaries, data)
+            asyncio.run(_own_database(port, password))
+            server = subprocess.Popen([*opencde, "serve"], cwd=folder, env=ours)
+            _wait_for(server)
+            welcomed = folder / "administrator-made"
+            if not welcomed.exists():
+                made = subprocess.run(
+                    [*opencde, "user", "create", "admin", "--admin"], cwd=folder, env=ours, check=False
+                )
+                if made.returncode == 0:
+                    say("Write the password down: the user is admin, and the password is not shown again.")
+                welcomed.touch()
+            say(f"Dataregium runs on {ADDRESS} for this computer alone. Close it with Ctrl+C.")
+            if browser:
+                webbrowser.open(ADDRESS)
+            server.wait()
+        except KeyboardInterrupt:
+            say("Stopping ...")
+        finally:
+            if server is not None and server.poll() is None:
+                server.terminate()
+                with contextlib.suppress(subprocess.TimeoutExpired):
+                    server.wait(timeout=60)
+            if data.is_dir():
+                _pg_ctl(binaries, data, "-m", "fast", "-w", "stop")

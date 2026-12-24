@@ -3,6 +3,7 @@
 
 opencde init [--dev]            write .env with fresh secrets
 opencde serve                   start the HTTP server
+opencde local                   the local engine with its own PostgreSQL, no container
 opencde doctor                  check configuration and the database
 opencde migrate                 apply the migrations, then stop
 opencde upgrade-check           before a restart on a new release: is the upgrade safe?
@@ -171,6 +172,26 @@ def serve(
         server_header=False,
         log_config=None,
     )
+
+
+@app.command()
+def local(
+    folder: Annotated[
+        Path | None, typer.Option(help="Where the engine and its data live; the system's place for a program's data.")
+    ] = None,
+    browser: Annotated[bool, typer.Option(help="Open the engine in the browser when it answers.")] = True,
+) -> None:
+    """Run the local engine in tier 2 on this computer without any container: the first start fetches PostgreSQL and
+    makes the database, the settings and an administrator (ADR 0042). Ctrl+C stops it."""
+    from opencde import local as engine
+
+    def write_env(path: Path, port: int) -> None:
+        _write_private(path, "\n".join(_local_lines(graph=False, port=port)) + "\n")
+
+    try:
+        engine.run((folder or engine.user_folder()).resolve(), write_env=write_env, say=typer.echo, browser=browser)
+    except engine.LocalError as exc:
+        raise _fail(str(exc)) from None
 
 
 def _not_dumpable() -> None:
@@ -370,19 +391,17 @@ def _write_private(path: Path, text: str) -> None:
     path.chmod(0o600)
 
 
-def _write_local_env(path: Path, *, container: bool = True, graph: bool = True) -> None:
-    """The local engine's .env (ADR 0023): loopback only, random passwords, the origins Dataspatium comes from. The
-    databases' addresses are the computer's loopback, for the engine run on the computer itself (F78 a); inside
-    Compose the stack's own addresses replace them, so that the same file serves the engine in its container.
-    Without ``graph`` it is tier 2, whose only database is PostgreSQL (F294 a)."""
-    lines = [
-        "# Written by `opencde init --local`: the local engine on this computer. Keep this file private.",
+def _local_lines(*, graph: bool, port: int = 5442) -> list[str]:
+    """The local engine's settings (ADR 0023): loopback only, random passwords, the origins Dataspatium comes from.
+    Without ``graph`` it is tier 2, whose only database is PostgreSQL (F294 a), on ``port``."""
+    return [
+        "# The local engine on this computer, written by `opencde`. Keep this file private.",
         "OPENCDE_ENVIRONMENT=local",
         "OPENCDE_PUBLIC_URL=http://127.0.0.1:8000",
         # The models in the graph beside PostgreSQL (F58 a), or the BIM functions on the files (F59).
         f"OPENCDE_TIER={(Tier.EXPERIMENTAL if graph else Tier.BIM_GIS).value}",
         f"OPENCDE_SECRET_KEY={secrets.token_urlsafe(48)}",
-        "OPENCDE_STORE_URL=postgresql://opencde@127.0.0.1:5442/opencde",
+        f"OPENCDE_STORE_URL=postgresql://opencde@127.0.0.1:{port}/opencde",
         f"OPENCDE_STORE_PASSWORD={secrets.token_urlsafe(24)}",
         *(
             (
@@ -408,6 +427,15 @@ def _write_local_env(path: Path, *, container: bool = True, graph: bool = True) 
         "OPENCDE_TWO_STEP_FOR_ALL=false",  # a server on this computer alone; its accounts sign in with a password
         # AI programs on this computer reach the projects' models through MCP (ADR 0028); every project is served here.
         "OPENCDE_MCP_ENABLED=true",
+    ]
+
+
+def _write_local_env(path: Path, *, container: bool = True, graph: bool = True) -> None:
+    """The local engine's .env with its databases in Compose. Their addresses are the computer's loopback, for the
+    engine run on the computer itself (F78 a); inside Compose the stack's own addresses replace them, so that the same
+    file serves the engine in its container."""
+    lines = [
+        *_local_lines(graph=graph),
         "OPENCDE_LOCAL_PORT=8000",
         "COMPOSE_PATH_SEPARATOR=:",
         "COMPOSE_FILE=docker/compose.yaml:docker/compose.local.yaml"
