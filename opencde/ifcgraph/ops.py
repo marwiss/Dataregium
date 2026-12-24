@@ -155,8 +155,8 @@ _SHAPING = frozenset({"rebuild_as_extrusion", "repair_geometry", "remove_represe
 _ASSIGNING = frozenset({"assign_actor", "assign_cost", "create_cost_item", "edit_cost_item", "remove_cost_item",
                         "create_task", "assign_work_calendar", "delete_elements"})  # fmt: skip
 
-#: The units that say how large everything is; a currency does not.
-_MEASURING = frozenset({"length", "area", "volume", "angle"})
+#: The units that the values of the model are in, shapes and properties alike; a currency is not one of them.
+_MEASURING = frozenset({"length", "area", "volume", "angle", "pressure"})
 
 
 def _given(op: dict[str, Any]) -> set[str]:

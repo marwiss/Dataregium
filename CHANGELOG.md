@@ -9,17 +9,22 @@ are in the commit history.
 
 ## Unreleased
 
-- ifc-model-ops 1.115.0, catalogue 1.99.0. `array_along` repeats an element along a line, such as sleepers, and
+- ifc-model-ops 1.122.0, catalogue 1.106.0. `array_along` repeats an element along a line, such as sleepers, and
   `shape.alignment.sections` of `create_element` sweeps a shape that changes along the line. `split_along` cuts what is
   swept along a line into stretches. `create_pavement` makes a road's courses one pavement. `create_line` draws a line
   in space, `set_line_events` says where a road's crossfall and width change and draws its edges, and
   `create_surface_feature` puts a road marking on an element. `set_port_sizes` writes the sizes of pipes and ducts on
   their ports, which new ports get by themselves; `set_performance_history` writes what a building or a meter used each
-  year; walls, slabs and roofs can stand in a road, a railway or a bridge; `set_task_time` takes `recurrence`,
-  `set_document` takes `valid_from`, `valid_until` and `purpose`, and `assign_phase` takes groups. `create_opening` and
-  `swap_fill` take `operation`, how a door opens. `create_dormer` takes `part_names` and `create_structural_member`
-  `node_names`, `edit_grid` takes `extend`, which keeps the axes that cross a moved one crossing it, and elements from a
-  library, reinforcing bars and stirrups can stand in a facility or a part of one.
+  year or month; walls, slabs and roofs can stand in a road, a railway or a bridge; `set_task_time` takes `recurrence`,
+  by the day, the week, the month or the year, `set_document` takes `valid_from`, `valid_until` and `purpose`, and
+  `assign_phase` takes groups. `create_opening` and `swap_fill` take `operation`, how a door opens. `create_dormer`
+  takes `part_names` and `create_structural_member` `node_names`, `edit_grid` takes `extend`, which keeps the axes that
+  cross a moved one crossing it, and elements from a library, reinforcing bars and stirrups can stand in a facility or a
+  part of one. `create_surface_layer` lays a course, a kerb or an island in a junction, and `mark_junction` marks where
+  the junction lies on the roads that meet in it. `edit_surface_feature` and `edit_sections` draw a marking, or what is
+  swept along a road, anew in place, so that it keeps its GlobalId. A wall that a roof cuts keeps the cut when it is
+  changed, unless `uncut` is given. `grade_terrain` takes `sections`, `set_units` a unit of pressure, and elements can
+  stand directly on an IfcSite.
 - `opencde init --local --tier bim-gis` writes the local engine's `.env` for tier 2, with PostgreSQL as its only
   database. Without `--tier` it is still tier 3, with Neo4j beside it.
 - The versions of a model take much less room in a project's git repository: what is new is packed in each cleaning

@@ -977,8 +977,8 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
         ),
         "manage_changeset",
     ], "the copy's tools, then those the catalogue alone builds (F280 a), in its order"
-    assert len(write_tools.FROM_CATALOGUE) == 151, (
-        "with create_line, set_line_events, create_surface_feature, create_pavement, split_along and array_along of 1.93.0 to 1.99.0"
+    assert len(write_tools.FROM_CATALOGUE) == 155, (
+        "with create_surface_layer, mark_junction, edit_surface_feature and edit_sections of 1.100.0 to 1.106.0"
     )
     assert {"create_wall", "create_slab", "create_roof", "create_line", "array_elements"} <= {*write_tools.CREATES}
     assert list(write_tools.tool("create_wall")["properties"]) == [
@@ -998,7 +998,7 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
     assert list(write_tools.tool("edit_element")["properties"]) == [
         "id", "name", "start", "end", "thickness", "height", "type", "outline", "offset", "width", "sill", "pitch",
         "overhang", "base", "through", "slant", "straight", "slope", "falls", "level", "top", "depth", "heights",
-        "pitches", "stair", "shape", "railing", "diameter", "lower_pitch", "break", "follow"
+        "pitches", "stair", "shape", "railing", "diameter", "lower_pitch", "break", "follow", "uncut"
     ]  # fmt: skip
     assert list(write_tools.tool("assign")["properties"]) == ["ids", "storey", "material", "category", "container"]
     assert list(write_tools.tool("set_site")["properties"])[-1] == "vertical_datum"
@@ -1339,6 +1339,11 @@ def test_a_wall_like_another_a_handrail_and_arcs_are_taken_as_the_catalogue_take
     varying = {"profile": "polygon", "alignment": {"id": "T1", "sections": wide}}
     road = step("create_element", {"ifc_class": "IfcCourse", "shape": varying})
     assert road["shape"]["alignment"]["sections"] == wide, "catalogue 1.98.0"
+    surface = {"points": [[0, 0, 1], [6, 0, 1], [6, 4, 1]], "triangles": [[0, 1, 2]]}
+    layer = {"ifc_class": "IfcCourse", "name": "Wearing course", "surface": surface, "thickness": 0.04}
+    write_tools.give_refs(counted_on, laid := write_tools.build(counted_on, "create_surface_layer", layer))
+    assert laid["ref"] == "new-6", "one element"
+    assert step("edit_element", {"id": GUID, "uncut": True})["uncut"] is True, "catalogue 1.102.0"
     joined = {"operation": "connect_ports", "items": [{"port": GUID, "other": "3Jg0uDwqT2Nwz4YYjv7f0x"}]}
     many = write_tools.build({"ops": [], "refs": 0}, "create_elements", joined)
     counted: dict[str, Any] = {"ops": [], "refs": 0}

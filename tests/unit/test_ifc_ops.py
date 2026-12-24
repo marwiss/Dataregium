@@ -1231,7 +1231,7 @@ def test_edit_element_changes_elements_in_place_and_keeps_their_globalids(schema
     assert len(roof_slabs(roof)) == 2
     wrong = run(model, [{"tool": "edit_element", "id": guids["new-1"], "pitch": 20}], proposer="anna")
     assert wrong["failed"]["error"].endswith(
-        "takes start, end, through, thickness, height, slant, base, straight, type or name, not pitch"
+        "takes start, end, through, thickness, height, slant, base, straight, uncut, type or name, not pitch"
     )
     beyond = run(model, [{"tool": "edit_element", "id": guids["new-5"], "offset": 9.5}], proposer="anna")
     assert "would reach beyond wall" in beyond["failed"]["error"]

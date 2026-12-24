@@ -65,6 +65,7 @@ _LEADS_TO = {
     "join_spaces": "only the largest of the spaces stays, and the others are deleted with their properties",
     "remove_from_assembly": "an assembly left without parts is removed",
     "swap_fill": "its opening changes with it, and it leaves out the properties its new class lacks",
+    "edit_sections": "the quantities its new shape does not give are taken away, and markings on it stay where they lie",
     "edit_property_line": "the setback lines that name the boundary are worked out anew, each at the distances it had",
     "set_stationing": "the stations it has that are not given here are taken away",
 }
@@ -189,6 +190,12 @@ def _outcome(tool: str, op: dict[str, Any]) -> str | None:
     if tool == "set_line_events":
         lists = [seen(key) for key in ("superelevation", "width", "edges") if op.get(key) is not None]
         return f"each list given replaces the line's own: {', '.join(lists)}" if lists else None
+    if tool == "mark_junction":
+        return (
+            "the marks on these lines replace those the junction had" if op.get("lines") else "every mark is taken away"
+        )
+    if tool == "edit_surface_feature" and op.get("length") is None:
+        return "its old length is taken away"
     if tool == "edit_array" and op.get("confirm"):
         return "elements beyond the new count are deleted"
     if tool == "create_elements":

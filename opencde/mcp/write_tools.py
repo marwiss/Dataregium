@@ -826,6 +826,7 @@ _SERVER_WORDS = (
     (", and get_parameters gives it back so", ""),
     ("; get_parameters gives them, with the kind stair_railing", ""),
     (" get_parameters gives the space back as clearance.", ""),
+    (" get_parameters gives the most height as cut.", ""),
     (" get_parameters reads them and edit_element changes them.", " edit_element changes them."),
 )
 _ADOPT_GUIDS_TEXT = (
@@ -900,7 +901,7 @@ _DOOR_PARTS = (
     "casing_thickness",
 )
 #: The fields the catalogue added to the copy's tools since the copy was made (catalogue 1.17.0, ifc-model-ops
-#: 1.21.0) up to ifc-model-ops 1.115.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
+#: 1.21.0) up to ifc-model-ops 1.122.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
 SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
     "create_storeys_and_grid": ("building",),
     "define_type": (
@@ -961,6 +962,7 @@ SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
         "lower_pitch",
         "break",
         "follow",
+        "uncut",
     ),
     "transform_elements": ("follow",),
     "rotate_elements": ("follow",),

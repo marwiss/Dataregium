@@ -1451,6 +1451,7 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "lower_pitch": None,
         "break": None,
         "follow": None,
+        "uncut": None,
     },
     "transform_elements": {"ids": [WALL_A], "dx": 1, "dy": 0, "dz": 0, "follow": None},
     "delete_elements": {"ids": [WALL_A], "confirm": True, "contents": None, "container": None},
@@ -1709,7 +1710,9 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
                     "offset_lateral": None,
                     "offset_vertical": None,
                     "follow": None,
-                    "sections": [{"distance": 0, "outline": OUTLINE}, {"distance": 40, "outline": OUTLINE}],
+                    "sections": [
+                        {"distance": at, "outline": OUTLINE, "holes": [[[1, 1], [2, 1], [2, 2]]]} for at in (0, 40)
+                    ],
                 },
             },
         },

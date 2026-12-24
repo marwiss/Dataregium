@@ -214,6 +214,13 @@ def test_what_the_steps_on_a_run_of_pipes_lead_to_is_said() -> None:
     assert "replace what the history had" in step_lines.operation(used)
     events = {"tool": "set_line_events", "id": "T1", "width": []}
     assert "replaces the line's own: width" in step_lines.operation(events)
+    marks = {"tool": "mark_junction", "part": "Crossing", "lines": [{"alignment": "Road 1", "distance": 120}]}
+    assert "replace those the junction had" in step_lines.operation(marks)
+    assert "every mark is taken away" in step_lines.operation({**marks, "lines": []})
+    drawn = {"tool": "edit_surface_feature", "id": GUID, "faces": [[[0, 0, 0], [1, 0, 0], [1, 1, 0]]]}
+    assert "old length is taken away" in step_lines.operation(drawn)
+    assert "old length" not in step_lines.operation({**drawn, "length": 6})
+    assert "markings on it stay" in step_lines.operation({"tool": "edit_sections", "id": GUID, "sections": []})
     assert "keeps the first stretch" in step_lines.operation({"tool": "split_along", "id": GUID, "at": [4]})
     assert "the outlet stays" in step_lines.operation({"tool": "set_run_fall", "per_mille": 10})
     assert "taken off" in step_lines.operation({"tool": "set_clearance", "id": GUID, "box": None})

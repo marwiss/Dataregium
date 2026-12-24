@@ -254,6 +254,10 @@ def test_capabilities_document_has_the_agreed_shape_and_no_secrets(client: TestC
         "create_pavement",
         "split_along",
         "array_along",
+        "create_surface_layer",
+        "mark_junction",
+        "edit_surface_feature",
+        "edit_sections",
     ]
     assert extensions["project_administration"] == {
         "enabled": True,
