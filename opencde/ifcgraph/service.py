@@ -45,6 +45,7 @@ from ifc_db.queries import MAX_GLOBAL_IDS, property_values
 from ifc_db.spatial import geometry_issues, import_spatial
 from ifc_db.validation import MAX_REPORTED, pack_report, unpack_report
 
+from opencde import __version__
 from opencde.admin.graph_query import ReadingGraph
 from opencde.documents import requirements, step_lines, type_libraries
 from opencde.documents.step import protect_stored
@@ -80,6 +81,7 @@ from opencde.store.cde import (
     ViewpointStore,
 )
 from opencde.store.documents.postgres import document_store
+from opencde.store.jobs import check_results
 from opencde.store.jobs.conversions import FACTS, SPATIAL_FACTS, STATE_DONE, STATE_FAILED, STATE_QUEUED, STATE_RUNNING
 from opencde.store.jobs.postgres import (
     clash_store,
@@ -141,6 +143,13 @@ def _made(checks: Any, name: str) -> bool:
         return any(check.get("name") == name and check.get("state") == STATE_DONE for check in made)
     except (ValueError, AttributeError):
         return False
+
+
+def _version_of(name: str) -> str | None:
+    try:
+        return importlib.metadata.version(name)
+    except importlib.metadata.PackageNotFoundError:
+        return None
 
 
 def _ids_ruleset() -> str:
@@ -774,10 +783,21 @@ class IfcGraphService:
 
         The fields of an ``Validation`` node in state ``done``; an exception when the file could not be checked. The
         rooms (``_rooms``) are a section of their own, never issues; ``rooms`` False leaves them out, for a base that
-        a trial checks only for its findings.
+        a trial checks only for its findings. The same content, checked the same way in the same project, is not
+        checked again (F293 a): the approval of a trial takes the trial's result.
         """
         with tempfile.TemporaryDirectory(prefix="ifcvalidation-") as tmp:
             source = await asyncio.to_thread(self._prepare_input, storage_key, file_name, Path(tmp))
+            documents = await self._ids_documents(project_id) if project_id else []
+            key = (
+                await self._check_key(project_id, source, documents)
+                if project_id and self.postgres is not None
+                else None
+            )
+            if key is not None and self.postgres is not None and project_id:
+                kept = await check_results.find(self.postgres, project_id, key)
+                if kept is not None:
+                    return kept
             command = [
                 sys.executable,
                 "-m",
@@ -789,7 +809,6 @@ class IfcGraphService:
             ]
             report = json.loads(await self._in_a_process(command, "the validation", answers=(0, 1)))
             gherkin = await self._gherkin(source)
-            documents = await self._ids_documents(project_id) if project_id else []
             ids = await self._ids(source, documents)
             dictionary = await self._bsdd(source, documents)
             found = await self._rooms(source) if rooms else None
@@ -826,7 +845,43 @@ class IfcGraphService:
         }
         if rooms and self.settings.rooms_enabled:  # None when they could not be found, so that none are kept
             fields["rooms"] = None if found is None else json.dumps(found, separators=(",", ":"))
+        whole = all(check["state"] == STATE_DONE for check in checks) and (rooms or not self.settings.rooms_enabled)
+        if (
+            key is not None
+            and self.postgres is not None
+            and project_id
+            and whole
+            and fields.get("rooms", "") is not None
+        ):
+            seconds = check_results.ASKED_SECONDS if self.settings.bsdd_enabled else check_results.KEPT_SECONDS
+            await check_results.keep(self.postgres, project_id, key, fields, seconds)
         return fields
+
+    async def _check_key(self, project_id: str, source: Path, documents: list[dict[str, Any]]) -> str:
+        """What the result of the checks on ``source`` depends on: its bytes, what checks it, and the IDS files."""
+
+        def sums() -> list[str]:
+            with source.open("rb") as handle:
+                own = hashlib.file_digest(handle, "sha256").hexdigest()
+            return [own, *(self.storage.sha256(str(document["storage_key"])) for document in documents)]
+
+        own, *of_ids = await asyncio.to_thread(sums)
+        env = self._gherkin_env()
+        settings = self.settings
+        return check_results.content_key(
+            project_id,
+            {
+                "file": own,
+                "ids": [
+                    [_ids_source(document), document["title"], digest]
+                    for document, digest in zip(documents, of_ids, strict=True)
+                ],
+                "versions": [__version__, *(_version_of(name) for name in ("ifc-db", "ifcopenshell", "ifctester"))],
+                "gherkin": _ruleset_of(env) if env is not None else None,
+                "bsdd": settings.bsdd_api_url if settings.bsdd_enabled else None,
+                "rooms": settings.rooms_enabled,
+            },
+        )
 
     async def check_now(self, *, project_id: str, storage_key: str, file_name: str) -> dict[str, Any] | None:
         """Check a file before it becomes a version, for a project that refuses uploads with errors (ADR 0021).

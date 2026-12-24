@@ -257,6 +257,8 @@ ELEMENT_STATUSES_OUT = "SELECT to_jsonb(t) AS data FROM element_statuses t ORDER
 ELEMENT_STATUSES_IN = (
     "INSERT INTO element_statuses SELECT * FROM jsonb_populate_recordset(NULL::element_statuses, $1::jsonb)"
 )
+CHECK_RESULTS_OUT = "SELECT to_jsonb(t) AS data FROM check_results t ORDER BY t.content_key OFFSET $1 LIMIT $2"
+CHECK_RESULTS_IN = "INSERT INTO check_results SELECT * FROM jsonb_populate_recordset(NULL::check_results, $1::jsonb)"
 USER_TWO_STEP_OUT = "SELECT to_jsonb(t) AS data FROM user_two_step t ORDER BY t.user_id OFFSET $1 LIMIT $2"
 USER_TWO_STEP_IN = """
 INSERT INTO user_two_step SELECT * FROM jsonb_populate_recordset(NULL::user_two_step, $1::jsonb)
@@ -354,6 +356,7 @@ TABLES: tuple[Table, ...] = (
     Table("user_two_step", 32, USER_TWO_STEP_OUT, USER_TWO_STEP_IN),
     Table("revision_decisions", 35, REVISION_DECISIONS_OUT, REVISION_DECISIONS_IN),
     Table("element_statuses", 36, ELEMENT_STATUSES_OUT, ELEMENT_STATUSES_IN),
+    Table("check_results", 38, CHECK_RESULTS_OUT, CHECK_RESULTS_IN),
 )
 BY_NAME = {table.name: table for table in TABLES}
 #: Every table at once, for ``restore --force`` and ``seed --reset``, into a database with every migration.
@@ -368,7 +371,8 @@ TRUNCATE users, projects, memberships, teams, team_members, web_sessions, oauth_
          information_model_journal, information_requirements, revision_requirements,
          organisations, organisation_members, organisation_teams, assets, project_handovers, handover_containers,
          container_locks, type_libraries, type_library_versions, type_library_types, revision_signatures,
-         server_processes, version_signatures, user_two_step, revision_decisions, element_statuses
+         server_processes, version_signatures, user_two_step, revision_decisions, element_statuses,
+         check_results
 CASCADE
 """
 #: The tables of the database's own schema, but those an extension owns (PostGIS's spatial_ref_sys, ADR 0033).

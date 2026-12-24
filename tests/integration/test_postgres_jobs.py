@@ -41,6 +41,7 @@ from opencde.store.cde import (
     ProposalStore,
     ValidationStore,
 )
+from opencde.store.jobs import check_results
 from opencde.store.jobs import postgres as jobs_postgres
 from opencde.store.jobs.clashes import ClashRepository
 from opencde.store.jobs.conversions import ConversionRepository
@@ -728,3 +729,19 @@ async def test_on_postgresql_the_cleaner_deletes_expired_prechecks_with_their_fi
     assert kept_draft is not None
     assert await jobs.drafts.get(user_id=member.id, changeset_id=kept_draft.changeset_id) is not None
     assert await pg.one("SELECT count(*) AS n FROM change_set_drafts") == {"n": 1}
+
+
+async def test_on_postgresql_a_checks_result_is_the_projects_own_and_expires(pg: Postgres) -> None:
+    jobs = _on_postgresql(pg)
+    _, _, project = await _project(jobs)
+    pid, key = project.project_id, check_results.content_key(project.project_id, {"file": "a"})
+    await check_results.keep(pg, pid, key, {"issue_count": 1}, 60)
+    await check_results.keep(pg, pid, key, {"issue_count": 2, "report": "r"}, 60)
+    await check_results.keep(pg, new_id(), key, {"issue_count": 3}, 60)  # a project that is gone keeps nothing
+    assert await check_results.find(pg, pid, key) == {"issue_count": 2, "report": "r"}
+    assert await check_results.find(pg, new_id(), key) is None
+    old = check_results.content_key(pid, {"file": "b"})
+    await check_results.keep(pg, pid, old, {}, -60)
+    assert await check_results.find(pg, pid, old) is None and await delete_expired(pg) == 1
+    await pg.execute("DELETE FROM projects WHERE project_id = $1", pid)
+    assert await pg.one("SELECT count(*) AS n FROM check_results") == {"n": 0}

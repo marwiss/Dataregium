@@ -87,6 +87,10 @@ EXPIRED_SERVER_PROCESSES = """
 DELETE FROM server_processes
 WHERE process_id IN (SELECT process_id FROM server_processes WHERE expires_at < $1 LIMIT $2)
 """
+EXPIRED_CHECK_RESULTS = """
+DELETE FROM check_results
+WHERE content_key IN (SELECT content_key FROM check_results WHERE expires_at < $1 LIMIT $2)
+"""
 #: The statements of the rows that own a file, each returning its key; they run first, so that a row goes before
 #: what owns it (an upload's parts before their session).
 EXPIRING_WITH_FILES = (EXPIRED_UPLOAD_PARTS, EXPIRED_PRECHECKS, EXPIRED_IFC_COPIES)
@@ -105,6 +109,7 @@ EXPIRING = (
     EXPIRED_REQUEST_LOG_ENTRIES,
     EXPIRED_SIGN_IN_THROTTLES,
     EXPIRED_SERVER_PROCESSES,
+    EXPIRED_CHECK_RESULTS,
 )
 
 

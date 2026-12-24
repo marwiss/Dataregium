@@ -25,6 +25,9 @@ are in the commit history.
 - The versions of a model take much less room in a project's git repository: what is new is packed in each cleaning
   round, and once a day, when nothing was written for an hour, the packs become one. Files over 200 MB still lie whole.
   Packing holds about 1.1 GB of memory for a model close to that size. Existing repositories are packed by themselves.
+- The same content is checked once in a project: the approval of a change set takes the result of its trial, and a
+  restored version that of the version it restores, as long as the rules, the IDS files and the release are the same.
+  A result is kept for 30 days, or for a day where bSDD is asked. It takes one new table (migration 0038).
 
 ## 0.7.15 — 2026-12-24
 
