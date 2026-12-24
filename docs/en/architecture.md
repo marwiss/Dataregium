@@ -159,7 +159,7 @@ answers 503 with the code `unavailable`.
 | `tests/unit` | Functions and documents, without a database | Every push |
 | `tests/conformance` | Routes and answers against the schemas in `spec/` | Every push |
 | `tests/security` | Headers, tokens, limits, and that every operation asks for a token | Every push |
-| `tests/integration` | Everything against a real database in Docker | Every push; on Memgraph too every night |
+| `tests/integration` | Everything against a real database in Docker | Every push on PostgreSQL; on Neo4j and Memgraph when the graph's code changes |
 | `tests/ui` | The pages in a real browser, with an accessibility check | Every push |
 | `tests/e2e` | The client library against a running server, generated requests, and a restart of the whole stack | Every push; the long runs every night |
 

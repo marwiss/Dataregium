@@ -1,7 +1,7 @@
 # This file was generated with the assistance of an AI coding tool.
 """Integration fixtures: a real graph database in a container, and PostgreSQL in one when a test asks for it.
 
-Neo4j always; Memgraph too when ``OPENCDE_TEST_MEMGRAPH=1`` (nightly CI),
+Neo4j always; Memgraph too when ``OPENCDE_TEST_MEMGRAPH=1`` (in CI when the graph's code changes),
 which is how the dialect-neutral Cypher of ADR 0003 is proven. One container
 per test session; every test starts from an empty graph. PostgreSQL (ADR 0029)
 starts with the first test that asks for ``postgres_target`` or ``pg``, once

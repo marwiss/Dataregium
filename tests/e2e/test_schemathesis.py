@@ -39,7 +39,7 @@ from opencde_client import OpenCdeClient
 from opencde_client.testing import headless_authorize
 from tests.ui.conftest import LiveServer
 
-pytestmark = [pytest.mark.e2e, pytest.mark.security, pytest.mark.slow]
+pytestmark = [pytest.mark.e2e, pytest.mark.security, pytest.mark.slow, pytest.mark.both_stores]
 
 EXAMPLES = int(os.environ.get("OPENCDE_SCHEMATHESIS_EXAMPLES", "5"))
 VIEWPOINT = {

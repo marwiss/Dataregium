@@ -76,18 +76,23 @@ jobs:
       # listens (F69 b), and the tests of PostgreSQL itself; the graph job below runs the rest.
       # With buildingSMART's ifc-gherkin-rules in an environment of their own, as the image has them (ADR 0012).
       - run: uv run python -m ifc_db.gherkin_install "$RUNNER_TEMP/gherkin"
-      - run: uv run pytest -q -m "integration or e2e" -k postgres
+      - run: uv run pytest -q -m "integration or e2e" -k "postgres or (test_geo_ or test_geodata) and not in_tier_3"
         env:
           OPENCDE_TEST_GHERKIN_ENV: ${{ runner.temp }}/gherkin
       # IfcOpenShell's EXPRESS rules import pytest at run time. The image has it from the extra alone, without the dev group.
       - run: uv run --no-dev --extra ifc-db python -m ifc_db.validation tests/fixtures/three_walls_gtin.ifc
 
   graph-code:
-    # Tiers 1 and 2 use no graph, so the graph is tried when its code changes (F69 b), every night and by hand.
+    # Tiers 1 and 2 use no graph, so tier 3 is tried when the graph's own code changes, and by hand (F69 b): since the
+    # last green run on main, so that a run cut short by the next push leaves nothing untried.
     name: Did the graph's code change?
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
     outputs:
       changed: ${{ steps.diff.outputs.changed }}
+      others: ${{ steps.diff.outputs.others }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -95,19 +100,49 @@ jobs:
           fetch-depth: 0
       - id: diff
         env:
+          GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          changed=true
-          if [ "$EVENT" != workflow_dispatch ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            git diff --quiet "$BASE" HEAD -- opencde/graph opencde/ifcgraph opencde/store opencde/admin/graph_query.py \
-              opencde/backup.py opencde/bcf/events.py opencde/cde/seed.py tests/integration tests/e2e \
-              ':!opencde/store/*/postgres.py' && changed=false
+          changed=true others=true
+          base=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty')
+          if [ "$EVENT" != workflow_dispatch ] && [ -n "$base" ] && git cat-file -e "$base^{commit}"; then
+            git diff --quiet "$base" HEAD -- opencde/graph opencde/ifcgraph/{queries,maintenance,service}.py \
+              opencde/store ':!opencde/store/*/postgres.py' ':!opencde/store/jobs/check_results.py' \
+              opencde/admin/graph_query.py opencde/backup.py opencde/bcf/events.py opencde/cde/seed.py \
+              tests/integration/conftest.py ':(glob)tests/integration/test_*graph*.py' tests/integration/test_workcopy.py \
+              tests/integration/test_store_apart.py tests/integration/test_mcp_server_query.py \
+              tests/integration/test_ifc_{queries,geometry,unreachable}.py && changed=false
+            # About 70 tests of what every tier has, among them the sign-in's and OAuth2's, run on Neo4j alone until
+            # they are moved to PostgreSQL: they are tried when the code they try changes.
+            git diff --quiet "$base" HEAD -- opencde tests/integration tests/e2e tests/conftest.py uv.lock \
+              ':!opencde/geo' ':!opencde/ui/i18n' ':!opencde/__init__.py' ':!opencde/cli.py' ':!opencde/local.py' && others=false
+            # A new driver or IFC-DB too.
+            git diff "$base" HEAD -- pyproject.toml | grep -E '^[+-].*("neo4j|ifc-db)' && changed=true
           fi
-          echo "changed=$changed" | tee -a "$GITHUB_OUTPUT"
+          echo "since ${base:-nothing}"
+          printf 'changed=%s\nothers=%s\n' "$changed" "$others" | tee -a "$GITHUB_OUTPUT"
 
   integration:
     name: Tier 3 (the graph, Neo4j in Docker)
+    needs: graph-code
+    if: needs.graph-code.outputs.changed == 'true' || needs.graph-code.outputs.others == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: true
+      - run: uv sync --extra ifc-db
+      # buildingSMART's ifc-gherkin-rules in an environment of their own, as the image has them (ADR 0012).
+      - run: uv run python -m ifc_db.gherkin_install "$RUNNER_TEMP/gherkin"
+      - run: uv run pytest -q -m "integration or e2e" -k "not postgres and not test_geo_ and not test_geodata or in_tier_3"
+        env:
+          OPENCDE_TEST_GHERKIN_ENV: ${{ runner.temp }}/gherkin
+
+  memgraph:
+    name: Tier 3 (the graph, Memgraph in Docker)
     needs: graph-code
     if: needs.graph-code.outputs.changed == 'true'
     runs-on: ubuntu-latest
@@ -121,8 +156,9 @@ jobs:
       - run: uv sync --extra ifc-db
       # buildingSMART's ifc-gherkin-rules in an environment of their own, as the image has them (ADR 0012).
       - run: uv run python -m ifc_db.gherkin_install "$RUNNER_TEMP/gherkin"
-      - run: uv run pytest -q -m "integration or e2e" -k "not postgres"
+      - run: uv run pytest -q -m "integration or e2e" -k memgraph
         env:
+          OPENCDE_TEST_MEMGRAPH: "1"
           OPENCDE_TEST_GHERKIN_ENV: ${{ runner.temp }}/gherkin
 
   merge:

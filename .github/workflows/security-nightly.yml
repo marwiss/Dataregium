@@ -1,7 +1,7 @@
 name: Nightly security
 
-# Slow or noisy checks that do not belong in every push: the Memgraph contract
-# run, an image vulnerability scan, an OWASP ZAP baseline scan of the running
+# Slow or noisy checks that do not belong in every push: the API's schemas with
+# many made-up requests, an image vulnerability scan, an OWASP ZAP baseline scan of the running
 # server's pages and API, the same scanner signed in, a restart of the stack,
 # and MCP's conformance suite against the MCP endpoint.
 
@@ -17,8 +17,9 @@ env:
   UV_FROZEN: "1"
 
 jobs:
-  memgraph:
-    name: Integration and e2e on Memgraph
+  schemas:
+    # As every push has it in ci.yml's job for tiers 1 and 2, with many more made-up requests for each route.
+    name: The API's schemas with many requests, on PostgreSQL
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -27,31 +28,10 @@ jobs:
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           enable-cache: true
-      # The IFC-DB module and buildingSMART's rules too, as the integration job runs them on Neo4j.
       - run: uv sync --extra ifc-db
-      - run: uv run python -m ifc_db.gherkin_install "$RUNNER_TEMP/gherkin"
-      - run: uv run pytest -q -m "integration or e2e"
+      - run: uv run pytest -q tests/e2e/test_schemathesis.py -m "integration or e2e" -k postgres
         env:
-          OPENCDE_TEST_MEMGRAPH: "1"
           OPENCDE_SCHEMATHESIS_EXAMPLES: "50"
-          OPENCDE_TEST_GHERKIN_ENV: ${{ runner.temp }}/gherkin
-
-  neo4j:
-    # As ci.yml's tier 3 job, which a push that leaves the graph's code alone does not run (F69 b).
-    name: Integration and e2e on Neo4j
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-        with:
-          enable-cache: true
-      - run: uv sync --extra ifc-db
-      - run: uv run python -m ifc_db.gherkin_install "$RUNNER_TEMP/gherkin"
-      - run: uv run pytest -q -m "integration or e2e" -k "not postgres"
-        env:
-          OPENCDE_TEST_GHERKIN_ENV: ${{ runner.temp }}/gherkin
 
   zap-signed-in:
     name: OWASP ZAP signed in (API and administration)

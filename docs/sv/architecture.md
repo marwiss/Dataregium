@@ -156,7 +156,7 @@ PostgreSQL inte svarar. Ett anrop som inte når PostgreSQL eller grafen svarar
 | `tests/unit` | Funktioner och dokument, utan databas | Vid varje push |
 | `tests/conformance` | Routes och svar mot schemana i `spec/` | Vid varje push |
 | `tests/security` | Huvuden, token, gränser och att varje operation kräver token | Vid varje push |
-| `tests/integration` | Allt mot en riktig databas i Docker | Vid varje push; även på Memgraph varje natt |
+| `tests/integration` | Allt mot en riktig databas i Docker | Vid varje push på PostgreSQL; på Neo4j och Memgraph när grafens kod ändras |
 | `tests/ui` | Sidorna i en riktig webbläsare, med tillgänglighetskontroll | Vid varje push |
 | `tests/e2e` | Klientbiblioteket mot en körande server, genererade anrop och en omstart av hela stacken | Vid varje push; de långa körningarna varje natt |
 
