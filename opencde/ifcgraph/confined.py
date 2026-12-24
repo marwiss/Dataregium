@@ -155,7 +155,11 @@ def parse(argv: list[str]) -> Options:
 def main(argv: list[str]) -> None:
     given = parse(argv)
     read, write, module, arguments = given.read, given.write, given.module, given.arguments
-    if given.memory_mb:
+    if sys.platform == "darwin":  # macOS refuses a limit of the address space, and the worker would stop at it
+        from ifc_db import worker
+
+        worker.limit_memory = lambda megabytes: None  # the modules run below take it from there
+    elif given.memory_mb:
         from ifc_db.worker import limit_memory
 
         limit_memory(given.memory_mb)

@@ -25,7 +25,9 @@ from opencde.geo import detaljplan, geojson, gpkg, oversiktsplan, oversiktsplan_
 
 def limit_memory(megabytes: int) -> None:
     """The worker's address space (POSIX), as IFC-DB's workers limit theirs, without the module needing IFC-DB;
-    nothing on Windows, where the tests run it."""
+    nothing on Windows, where the tests run it, nor on macOS, which refuses the limit."""
+    if sys.platform == "darwin":
+        return
     try:
         resource: Any = importlib.import_module("resource")  # POSIX only
     except ImportError:  # Windows

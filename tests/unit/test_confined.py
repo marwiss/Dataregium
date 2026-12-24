@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from opencde.confine import landlock_abi
+from opencde.ifcgraph import confined
 from opencde.ifcgraph.confined import MODULE, File, Tree, installation, wrap
 
 
@@ -128,3 +129,26 @@ def _probe(own: str, other: str) -> None:
 
 if __name__ == "__main__":
     _probe(sys.argv[1], sys.argv[2])
+
+
+def test_macos_which_refuses_the_memory_limit_runs_the_worker_without_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The module's own call for the limit is stopped too: it takes the function from IFC-DB's worker."""
+    worker = pytest.importorskip("ifc_db.worker", reason="the ifc-db extra is not installed")
+    limited: list[int] = []
+    ran: list[str] = []
+
+    def module(name: str, **_: object) -> None:
+        worker.limit_memory(2048)
+        ran.append(name)
+
+    monkeypatch.setattr(worker, "limit_memory", limited.append)
+    monkeypatch.setattr(confined.runpy, "run_module", module)
+    monkeypatch.setattr("opencde.confine.confine", lambda **_: None)
+    monkeypatch.setattr("opencde.ifcgraph.characters.prepare", lambda _: None)
+    monkeypatch.setattr(sys, "argv", [])
+    monkeypatch.setattr(sys, "platform", "linux")
+    confined.main(["--memory-mb=512", "--", "a.module"])
+    assert limited == [512, 2048] and ran == ["a.module"]
+    monkeypatch.setattr(sys, "platform", "darwin")
+    confined.main(["--memory-mb=512", "--", "a.module"])
+    assert limited == [512, 2048] and ran == ["a.module"] * 2
