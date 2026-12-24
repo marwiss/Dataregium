@@ -900,7 +900,7 @@ _DOOR_PARTS = (
     "casing_thickness",
 )
 #: The fields the catalogue added to the copy's tools since the copy was made (catalogue 1.17.0, ifc-model-ops
-#: 1.21.0) up to ifc-model-ops 1.111.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
+#: 1.21.0) up to ifc-model-ops 1.112.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
 SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
     "create_storeys_and_grid": ("building",),
     "define_type": (
@@ -2083,7 +2083,16 @@ def _stair_of(s: Any) -> dict[str, Any]:
 SHAPE_WHOLES = ("create_element", "create_roof", "create_assembly", "create_slab", "create_wall")
 SLAB_WHOLES = ("create_element", "create_roof", "create_assembly")
 #: The steps whose ref an IfcCovering takes as host.
-HOSTS = ("create_wall", "create_slab", "create_roof", "create_element", "create_spaces", "split_space", "split_slab")
+HOSTS = (
+    "create_wall",
+    "create_slab",
+    "create_roof",
+    "create_element",
+    "create_spaces",
+    "split_space",
+    "split_slab",
+    "split_along",
+)
 
 
 def _whole_ref(cs: dict[str, Any], x: Any, key: str, tools: tuple[str, ...]) -> Any:
@@ -3414,7 +3423,7 @@ def give_refs(cs: dict[str, Any], op: dict[str, Any]) -> None:
     ``ref``: one for an operation that makes one thing, and one per item for the others, in their order:
     create_spaces and split_space one per listed room, array_elements one per copy (the first copies of all the
     elements given first),
-    create_elements one per item, copy_elements one per element in every storey named, and the rest one per element
+    create_elements one per item, split_along one per distance, copy_elements one per element in every storey named, and the rest one per element
     given (create_footings, create_coverings)."""
     kind = _OPERATIONS[op["tool"]]["ref"] if op["tool"] in _OPERATIONS else "none"
     if kind == "per_item":
@@ -3424,6 +3433,8 @@ def give_refs(cs: dict[str, Any], op: dict[str, Any]) -> None:
             items = len(op["items"]) if _OPERATIONS[op["operation"]]["ref"] != "none" else 0  # connect_ports: none
         elif op["tool"] in ("copy_elements", "array_elements"):
             items = _copies(op)
+        elif op["tool"] == "split_along":
+            items = len(op.get("at") or [])
         else:
             items = len(op.get("ids") or [])
         op["refs"] = []

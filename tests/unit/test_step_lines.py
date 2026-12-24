@@ -214,5 +214,6 @@ def test_what_the_steps_on_a_run_of_pipes_lead_to_is_said() -> None:
     assert "replace what the history had" in step_lines.operation(used)
     events = {"tool": "set_line_events", "id": "T1", "width": []}
     assert "replaces the line's own: width" in step_lines.operation(events)
+    assert "keeps the first stretch" in step_lines.operation({"tool": "split_along", "id": GUID, "at": [4]})
     assert "the outlet stays" in step_lines.operation({"tool": "set_run_fall", "per_mille": 10})
     assert "taken off" in step_lines.operation({"tool": "set_clearance", "id": GUID, "box": None})

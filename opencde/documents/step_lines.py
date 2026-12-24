@@ -60,6 +60,7 @@ _LEADS_TO = {
     "set_run_fall": "the pipes and fittings are moved in height with what is in them, and the outlet stays",
     "move_task": "the tasks nested in it go with it, and no day changes",
     "split_slab": "the larger part keeps the slab, and the openings and coverings in the other go to the new one",
+    "split_along": "the element keeps the first stretch, and the openings and markings go with the part they lie in",
     "split_space": "the largest room keeps the space, and each other room becomes a new one",
     "join_spaces": "only the largest of the spaces stays, and the others are deleted with their properties",
     "remove_from_assembly": "an assembly left without parts is removed",
