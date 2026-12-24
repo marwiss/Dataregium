@@ -74,10 +74,42 @@ jobs:
       - run: uv sync --extra ifc-db
       # Every API test of both stores in its PostgreSQL variant, with the graph's address on a port where nothing
       # listens (F69 b), and the tests of PostgreSQL itself; the graph job below runs the rest.
+      # With buildingSMART's ifc-gherkin-rules in an environment of their own, as the image has them (ADR 0012).
+      - run: uv run python -m ifc_db.gherkin_install "$RUNNER_TEMP/gherkin"
       - run: uv run pytest -q -m "integration or e2e" -k postgres
+        env:
+          OPENCDE_TEST_GHERKIN_ENV: ${{ runner.temp }}/gherkin
+      # IfcOpenShell's EXPRESS rules import pytest at run time. The image has it from the extra alone, without the dev group.
+      - run: uv run --no-dev --extra ifc-db python -m ifc_db.validation tests/fixtures/three_walls_gtin.ifc
+
+  graph-code:
+    # Tiers 1 and 2 use no graph, so the graph is tried when its code changes (F69 b), every night and by hand.
+    name: Did the graph's code change?
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          changed=true
+          if [ "$EVENT" != workflow_dispatch ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            git diff --quiet "$BASE" HEAD -- opencde/graph opencde/ifcgraph opencde/store opencde/admin/graph_query.py \
+              opencde/backup.py opencde/bcf/events.py opencde/cde/seed.py tests/integration tests/e2e \
+              ':!opencde/store/*/postgres.py' && changed=false
+          fi
+          echo "changed=$changed" | tee -a "$GITHUB_OUTPUT"
 
   integration:
     name: Tier 3 (the graph, Neo4j in Docker)
+    needs: graph-code
+    if: needs.graph-code.outputs.changed == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -92,8 +124,6 @@ jobs:
       - run: uv run pytest -q -m "integration or e2e" -k "not postgres"
         env:
           OPENCDE_TEST_GHERKIN_ENV: ${{ runner.temp }}/gherkin
-      # IfcOpenShell's EXPRESS rules import pytest at run time. The image has it from the extra alone, without the dev group.
-      - run: uv run --no-dev --extra ifc-db python -m ifc_db.validation tests/fixtures/three_walls_gtin.ifc
 
   merge:
     # IFC Three-Way Merge (ADR 0030, F227 b): the server's merges from the pinned package in the ifc-db extra, with
