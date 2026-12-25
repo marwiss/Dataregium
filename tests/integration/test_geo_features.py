@@ -18,15 +18,15 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from opencde.geo import imports, schema
-from opencde.ids import new_id
-from opencde.main import create_app
-from opencde.postgres.database import Postgres
-from opencde.postgres.schema import migrate
-from opencde.settings import GraphDialect, Settings
-from opencde.storage import LocalStorage, make_key
-from opencde.store.documents.postgres import PostgresDocumentRepository
-from opencde.store.documents.versions import default_metadata
+from dataregium.geo import imports, schema
+from dataregium.ids import new_id
+from dataregium.main import create_app
+from dataregium.postgres.database import Postgres
+from dataregium.postgres.schema import migrate
+from dataregium.settings import GraphDialect, Settings
+from dataregium.storage import LocalStorage, make_key
+from dataregium.store.documents.postgres import PostgresDocumentRepository
+from dataregium.store.documents.versions import default_metadata
 from tests.conftest import test_settings
 from tests.geo_support import LAYER, POINTS, make_gpkg
 from tests.integration.conftest import EMPTY_POSTGRES, NO_GRAPH, GraphTarget, PostgresTarget

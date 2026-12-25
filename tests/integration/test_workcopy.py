@@ -15,7 +15,7 @@ from neo4j import GraphDatabase
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.wait_strategies import LogMessageWaitStrategy
 
-from opencde.main import create_app
+from dataregium.main import create_app
 from tests.integration.conftest import MEMGRAPH_IMAGE, GraphTarget
 from tests.integration.conftest_accounts import World, build_world, login_as, login_with_scope
 from tests.integration.test_documents_api import save_metadata, start_upload, upload_file

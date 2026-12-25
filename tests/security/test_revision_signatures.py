@@ -12,9 +12,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.documents import routes_revision_signatures
-from opencde.kpl import routes as kpl_routes
-from opencde.main import create_app
+from dataregium.documents import routes_revision_signatures
+from dataregium.kpl import routes as kpl_routes
+from dataregium.main import create_app
 from tests.conftest import test_settings as make_settings
 
 pytestmark = pytest.mark.security

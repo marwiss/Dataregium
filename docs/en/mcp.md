@@ -9,7 +9,7 @@ its model and its budget are the client's.
 
 ## Turning it on
 
-The endpoint is off until `OPENCDE_MCP_ENABLED=true`. `opencde init --local`
+The endpoint is off until `DATAREGIUM_MCP_ENABLED=true`. `dataregium init --local`
 turns it on in the local engine, where `http://127.0.0.1:8000/mcp` answers on
 the loopback only. On a team server it goes through the proxy like the API, with
 https. While it is on, the capabilities document announces it as `mcp`
@@ -22,7 +22,7 @@ The endpoint takes only a token issued for it, and no REST API takes such a
 token:
 
 1. Register the program as a client, as any client is registered: itself, where
-   `OPENCDE_DYNAMIC_CLIENT_REGISTRATION` is on (the local engine), or by an
+   `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION` is on (the local engine), or by an
    administrator.
 2. The program finds the way in by itself: `401` from `/mcp` names
    `/.well-known/oauth-protected-resource/mcp`, which names the authorization
@@ -106,13 +106,13 @@ Mcp-Name: list_models
 | `404`, `-32601` | A method the endpoint does not have |
 | `202` | A notification |
 | `401`, `403` | No token bound to the endpoint, or a tool's scope missing |
-| `403` | An `Origin` that is neither the server's own nor named in `OPENCDE_CORS_ORIGINS`; `null` and `*` do not count |
+| `403` | An `Origin` that is neither the server's own nor named in `DATAREGIUM_CORS_ORIGINS`; `null` and `*` do not count |
 | `405` | `GET`, `DELETE` and every method but `POST` |
 | `413` | A body larger than 1 MB |
 
 The handshake revisions answer the errors of a request with `200`, as their
 servers did. A browser client reaches `/mcp` with CORS from
-an origin that `OPENCDE_CORS_ORIGINS` names, without cookies; `*` opens the rest
+an origin that `DATAREGIUM_CORS_ORIGINS` names, without cookies; `*` opens the rest
 of the API but not `/mcp`.
 
 ## The tools
@@ -160,7 +160,7 @@ the names of all tools and REST endpoints, for programs that compare them.
   `clash_id`, waiting at most `wait_seconds` (20 at the most) for one that is
   queued or running: its `state`, the request, `count`, `set_a`, `set_b`,
   `missing`, `demolished`, `seconds` and at most 200 `clashes`, with `truncated` when there
-  were more. Both clash tools refuse unless `OPENCDE_IFC_DB_CLASH_ENABLED=true`.
+  were more. Both clash tools refuse unless `DATAREGIUM_IFC_DB_CLASH_ENABLED=true`.
   The three are listed only while the IFC-DB module is on. A user has at most
   two checks waiting or running, in all their projects together; a third is
   refused, and the audit log records `mcp.denied` with the reason `limit`.
@@ -183,7 +183,7 @@ the names of all tools and REST endpoints, for programs that compare them.
 
 ## The change sets
 
-While the IFC-DB module is on (`OPENCDE_IFC_DB_ENABLED`), which tries the
+While the IFC-DB module is on (`DATAREGIUM_IFC_DB_ENABLED`), which tries the
 change sets, the list also holds the tools that propose changes to a model, in
 Dataspatium's order. They need the scope `mcp:propose`, the role `editor` or
 `manager` in the project, checked at every call as the REST API checks it, and
@@ -333,8 +333,8 @@ A working copy of a model of 50 MB or more keeps its worker between the calls
 memory. The edits are written to the copy when its calls have paused for 30
 seconds, before `ifc_propose` and when the worker is let go, after 15 minutes
 unused; a worker that ends answers that an edit not yet written may be lost.
-`OPENCDE_IFCMCP_RESIDENTS` (2) sets how many the server holds, each up to a few
-GB, and `OPENCDE_IFCMCP_RESIDENT_MB` (50) the size; a copy beyond them, and a
+`DATAREGIUM_IFCMCP_RESIDENTS` (2) sets how many the server holds, each up to a few
+GB, and `DATAREGIUM_IFCMCP_RESIDENT_MB` (50) the size; a copy beyond them, and a
 version's file, get a worker per call.
 
 There are no drawing tools: Dataspatium's AI panel draws from its own 3D view
@@ -357,7 +357,7 @@ the answers to a model in the cloud.
   a query and 200 clashes; names and titles are cut at 200 characters, and a
   text in a query's rows at 1,000. `get_clash_check` waits at most 20 seconds.
 - A user makes at most 120 tool calls a minute, whatever the token, beside the limit per address
-  that all programs share (`OPENCDE_RATE_LIMIT_API`); past it the tool answers
+  that all programs share (`DATAREGIUM_RATE_LIMIT_API`); past it the tool answers
   `isError` with the seconds to wait.
 - The request log keeps the method and the tool's name, never the body. The
   audit log keeps `mcp.denied` with the reason (`policy`, `role`, `scope` or `limit`) and

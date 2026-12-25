@@ -1,0 +1,348 @@
+# This file was generated with the assistance of an AI coding tool.
+"""A building of one model brought into another model's project, as the next version of its document (IFC-DB F21 a
+and F22 a, ADR 0025).
+
+IFC-DB's ``merge_report`` says what bringing the building of model B into the project of model A would do: what
+comes along, which objects both have with a GlobalId, whether their content is the same, and the choice that holds
+for each (``a``, ``b`` or ``new``). ``merge_building`` makes the merged model C in the graph and checks it against A
+and B. Here a ``manager`` of A's project runs it as a job: C is written out as a file, the file becomes the next
+version of A's document, with A's version as its parent, and is converted and checked as an upload is; C itself is
+then taken out of the graph again, and A and B do not change.
+
+Where B's schema or length unit is not A's, ``prepare_other`` first makes a copy of B migrated to A's schema and
+with its lengths in A's unit (IFC-DB F25 a), as a job of its own whose model stands in for B in the report and the
+merge for a day, and is then taken out by the cleanup. What A's schema has no equivalent of ends the job in
+``conflict`` with the problems and the options for each, until the caller chooses with ``resolutions`` (IFC-DB
+F32, ``RESOLUTIONS``); a copy with issues that B did not have is not made, and the job fails with them (F33 a).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import tempfile
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from ifc_db.files import Limits
+from ifc_db.merge import (
+    RESOLUTIONS,
+    MergeConflict,
+    MergeError,
+    PrepareConflict,
+    PrepareError,
+    merge_building,
+    merge_report,
+    prepare_other,
+)
+from ifc_db.validation import pack_report, unpack_report
+
+from dataregium.documents.schemas import DocumentMetadataEntry
+from dataregium.documents.step import stored_history
+from dataregium.ids import new_id
+from dataregium.ifcgraph.maintenance import drop_partial
+from dataregium.ifcgraph.worker_errors import said
+from dataregium.logging import get_logger
+from dataregium.repos.writer import prepare
+from dataregium.storage import make_key
+from dataregium.store.accounts.postgres import project_store, user_store
+from dataregium.store.documents.versions import default_metadata
+from dataregium.store.jobs.merges import KIND_MERGE, KIND_PREPARE, STATE_DONE, STATE_RUNNING
+from dataregium.timeutil import later_iso
+
+if TYPE_CHECKING:
+    from dataregium.ifcgraph.service import IfcGraphService
+
+log = get_logger(__name__)
+
+STATE_FAILED = "failed"
+STATE_CONFLICT = "conflict"  # objects of both models differ, and no choice was made for them
+STATE_EXPIRED = "expired"  # a prepared model taken out again
+PREPARED_SECONDS = 24 * 3600  # how long a prepared model stands in for B
+__all__ = ["RESOLUTIONS"]  # the choices a preparation takes, as IFC-DB names them
+
+
+def limits_of(service: IfcGraphService) -> Limits:
+    settings = service.settings
+    return Limits(
+        timeout_seconds=float(settings.ifcgraph_timeout_seconds),
+        memory_mb=int(settings.ifcgraph_memory_mb),
+        max_entities=int(settings.ifcgraph_max_entities),
+    )
+
+
+async def report(service: IfcGraphService, request: dict[str, Any]) -> dict[str, Any]:
+    """What the merge would do, without making anything; :class:`MergeError` when it cannot be made at all."""
+    return await merge_report(
+        service.models,
+        request["base"]["model_id"],
+        request["other"]["model_id"],
+        request["building"],
+        site=request.get("site"),
+        choices=request.get("choices") or {},
+        default=request.get("default"),
+    )
+
+
+async def schedule(
+    service: IfcGraphService, *, project_id: str, author: str, request: dict[str, Any], kind: str = KIND_MERGE
+) -> str:
+    """Queue a merge into a project, or the preparation of B for one (``kind``); returns the job's id."""
+    merge_id = new_id()
+    await service.merges.create(
+        merge_id=merge_id,
+        project_id=project_id,
+        kind=kind,
+        author=author,
+        request=json.dumps(request, separators=(",", ":")),
+    )
+    _start(service, merge_id)
+    return merge_id
+
+
+def _start(service: IfcGraphService, merge_id: str) -> None:
+    task = asyncio.create_task(run(service, merge_id), name=f"ifcmerge-{merge_id}")
+    service._tasks.add(task)
+    task.add_done_callback(service._tasks.discard)
+
+
+async def _set(service: IfcGraphService, merge_id: str, state: str, **fields: Any) -> bool:
+    """The job's new state; False when its record has gone with its project."""
+    return await service.merges.set_state(merge_id, state, **fields)
+
+
+async def run(service: IfcGraphService, merge_id: str) -> None:
+    """Run one queued merge: make C, write it out, make it the next version of A's document, and take C out again."""
+    async with service._lock:
+        model_id = new_id()  # C, in the graph until it is written out
+        claimed = await service.merges.claim(merge_id, model_id=model_id)
+        if claimed is None:
+            return
+        project_id, author = str(claimed["project_id"]), str(claimed["author"])
+        request = json.loads(claimed["request"])
+        if claimed["kind"] == KIND_PREPARE:
+            await _prepare(service, merge_id, request, model_id)
+            return
+        try:
+            merged = await merge_building(
+                service.models,
+                request["base"]["model_id"],
+                request["other"]["model_id"],
+                request["building"],
+                model_id,
+                site=request.get("site"),
+                choices=request.get("choices") or {},
+                default=request.get("default"),
+                limits=limits_of(service),
+            )
+        except MergeConflict as exc:
+            await _set(service, merge_id, STATE_CONFLICT, report=pack_report([exc.report]))
+            log.info("ifc_merge_conflict", merge_id=merge_id)
+            await _drop(service, model_id)
+            return
+        except Exception as exc:
+            await _set(service, merge_id, STATE_FAILED, error=said(exc)[:500])
+            log.warning("ifc_merge_failed", merge_id=merge_id, error=type(exc).__name__)
+            await _drop(service, model_id)
+            return
+        try:
+            version_index = await _as_version(service, project_id, author, request, model_id, merged)
+        except Exception as exc:
+            await _set(service, merge_id, STATE_FAILED, error=said(exc)[:500])
+            log.warning("ifc_merge_version_failed", merge_id=merge_id, error=type(exc).__name__)
+            return
+        finally:
+            await _drop(service, model_id)
+        merged.pop("model", None)
+        await _set(service, merge_id, STATE_DONE, version_index=version_index, report=pack_report([merged]))
+        log.info("ifc_merge_done", merge_id=merge_id, version_index=version_index)
+
+
+async def _prepare(service: IfcGraphService, merge_id: str, request: dict[str, Any], model_id: str) -> None:
+    """B migrated to A's schema and with its lengths in A's unit, as the model ``model_id``, for a day; ``conflict``
+    with the problems and their options when a choice is needed, ``failed`` with the new issues when the copy has
+    issues B did not have."""
+    try:
+        prepared = await prepare_other(
+            service.models,
+            request["other"]["model_id"],
+            model_id,
+            base_id=request["base"]["model_id"],
+            resolutions=request.get("resolutions") or None,
+            limits=limits_of(service),
+        )
+    except PrepareConflict as exc:
+        await _set(service, merge_id, STATE_CONFLICT, report=pack_report([exc.report]))
+        log.info("ifc_merge_prepare_conflict", merge_id=merge_id, problems=len(exc.report.get("problems") or []))
+        await _drop(service, model_id)
+        return
+    except PrepareError as exc:
+        await _set(service, merge_id, STATE_FAILED, error=str(exc)[:500], report=pack_report([exc.report]))
+        log.info("ifc_merge_prepare_refused", merge_id=merge_id, new=int(exc.report.get("new_count") or 0))
+        await _drop(service, model_id)
+        return
+    except Exception as exc:
+        await _set(service, merge_id, STATE_FAILED, error=said(exc)[:500])
+        log.warning("ifc_merge_prepare_failed", merge_id=merge_id, error=type(exc).__name__)
+        await _drop(service, model_id)
+        return
+    prepared.pop("model", None)
+    done = await _set(
+        service, merge_id, STATE_DONE, expires_at=later_iso(PREPARED_SECONDS), report=pack_report([prepared])
+    )
+    if not done:  # the project went while the copy was made, and nothing names the copy any more
+        log.info("ifc_merge_project_gone", merge_id=merge_id)
+        await _drop(service, model_id)
+        return
+    log.info("ifc_merge_prepared", merge_id=merge_id)
+
+
+async def prepared(
+    service: IfcGraphService, *, user_id: str, project_id: str, prepare_id: str
+) -> dict[str, Any] | None:
+    """A preparation of this project that is done and has not expired: its model's id and what it was asked for."""
+    row = await service.merges.prepared(user_id=user_id, project_id=project_id, prepare_id=prepare_id)
+    return {"model_id": row["model_id"], "request": json.loads(row["request"])} if row else None
+
+
+async def _drop(service: IfcGraphService, model_id: str) -> None:
+    """C out of the graph: its file is the version now, and the version gets a model of its own when converted."""
+    await drop_partial(service.models, model_id)
+
+
+async def _as_version(
+    service: IfcGraphService,
+    project_id: str,
+    author: str,
+    request: dict[str, Any],
+    model_id: str,
+    merged: dict[str, Any],
+) -> int:
+    """C written out as the next version of A's document, when the document has not moved on since A's version."""
+    base = request["base"]
+    latest = await service.documents.head(project_id=project_id, document_id=str(base["document_id"]))
+    if latest is None:
+        raise MergeError("the base document is gone")
+    if latest.version_index != int(base["version_index"]):
+        raise MergeError(
+            f"the document's latest version is {latest.version_index}, not version {base['version_index']} that "
+            "the merge builds on; merge into the latest"
+        )
+    key = make_key("documents", new_id())
+    with tempfile.TemporaryDirectory(prefix="ifcmerge-") as tmp:
+        written = Path(tmp) / "merged.ifc"
+        await service.export(model_id, written)
+        size, sha256 = await asyncio.to_thread(_copy_hashed, service, written, key)
+    project = await project_store(service.store, service.postgres).get(project_id)
+    metadata = default_metadata(
+        file_name=latest.file_name,
+        size_in_bytes=size,
+        sha256=sha256,
+        author=author,
+        project_name=project.name if project else "",
+    )
+    other = request["other"]
+    metadata += [
+        DocumentMetadataEntry(name="base_version_index", value=[str(base["version_index"])], data_type="integer32"),
+        DocumentMetadataEntry(name="merged_from_document", value=[str(other["document_id"])], data_type="string"),
+        DocumentMetadataEntry(name="merged_from_version", value=[str(other["version_index"])], data_type="integer32"),
+        DocumentMetadataEntry(name="merged_building", value=[str(request["building"])], data_type="string"),
+        DocumentMetadataEntry(name="approved_by", value=[author], data_type="string"),
+    ]
+    try:
+        commit = await prepare(
+            service.git,
+            project_id=project_id,
+            path=service.storage.path(key),
+            file_name=latest.file_name,
+            title=latest.title,
+            author=author,
+            author_id=(
+                user.id if (user := await user_store(service.store, service.postgres).get_by_username(author)) else None
+            ),
+            base=int(base["version_index"]),
+        )
+        record = await service.documents.create_version(
+            project_id=project_id,
+            document_id=str(base["document_id"]),
+            title=latest.title,
+            version_number=str(int(base["version_index"]) + 1),
+            file_name=latest.file_name,
+            size_in_bytes=size,
+            sha256=sha256,
+            storage_key=key,
+            author=author,
+            metadata=metadata,
+            parent_version_index=int(base["version_index"]),
+            approved_by=author,
+            max_step_id=await asyncio.to_thread(stored_history, service.storage, key, latest.file_name),
+            commit=commit,
+        )
+    except BaseException:
+        service.storage.delete(key)
+        raise
+    await service.schedule(
+        project_id=project_id,
+        storage_key=record.storage_key,
+        file_name=record.file_name,
+        document_id=record.document_id,
+        version_index=record.version_index,
+        version_id=record.version_id,
+    )
+    return record.version_index
+
+
+def _copy_hashed(service: IfcGraphService, source: Path, key: str) -> tuple[int, str]:
+    digest = hashlib.sha256()
+    with source.open("rb") as handle:
+        while chunk := handle.read(1024 * 1024):
+            digest.update(chunk)
+    return service.storage.copy_in(source, key), digest.hexdigest()
+
+
+async def job(service: IfcGraphService, *, user_id: str, project_id: str, merge_id: str) -> dict[str, Any] | None:
+    """One merge, when the user is a member of its project."""
+    node = await service.merges.get(user_id=user_id, project_id=project_id, merge_id=merge_id)
+    if node is None:
+        return None
+    request = json.loads(node.get("request") or "{}")
+    found = unpack_report(node.get("report"))
+    return {
+        "merge_id": node["id"],
+        "kind": node.get("kind") or KIND_MERGE,
+        "state": node["state"],
+        "expires_at": node.get("expires_at"),
+        "author": node.get("author"),
+        "created_at": node.get("created_at"),
+        "finished_at": node.get("finished_at"),
+        "base": {key: request["base"][key] for key in ("document_id", "version_index")} if request else None,
+        "other": {key: request["other"][key] for key in ("project_id", "document_id", "version_index")}
+        if request
+        else None,
+        "building": request.get("building"),
+        "resolutions": request.get("resolutions") if node.get("kind") == KIND_PREPARE else None,
+        "version_index": node.get("version_index"),
+        "error": node.get("error"),
+        "report": found[0] if found else None,
+    }
+
+
+async def resume(service: IfcGraphService) -> None:
+    """After a stop: a job that was running is failed and its model taken out, and a queued one starts. Each round,
+    a prepared model whose day is over is taken out too."""
+    given_up = later_iso(-2 * float(service.settings.ifcgraph_timeout_seconds))
+    for row in await service.merges.expired_preparations():
+        await _drop(service, str(row["model_id"]))
+        await _set(service, str(row["id"]), STATE_EXPIRED)
+    rows = await service.merges.interrupted(given_up=given_up)
+    waiting_here = {task.get_name() for task in service._tasks}
+    for row in rows:
+        if f"ifcmerge-{row['id']}" in waiting_here:
+            continue
+        if row["state"] == STATE_RUNNING:
+            if row["model_id"]:
+                await _drop(service, str(row["model_id"]))
+            await _set(service, str(row["id"]), STATE_FAILED, error="the server stopped while the merge was running")
+            continue
+        _start(service, str(row["id"]))

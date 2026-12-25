@@ -8,7 +8,7 @@ import re
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.settings import Settings
+from dataregium.settings import Settings
 from tests.integration.conftest_accounts import World, build_world
 
 pytestmark = [pytest.mark.integration, pytest.mark.security, pytest.mark.both_stores]
@@ -54,7 +54,9 @@ def test_sign_in_sets_a_hardened_cookie_and_sign_out_removes_it(client: TestClie
     )
     assert response.status_code == 302 and response.headers["location"] == "/documents/1.0/upload-ui/x"
     cookie = response.headers["set-cookie"].lower()
-    assert "opencde_session=" in cookie and "httponly" in cookie and "samesite=strict" in cookie and "path=/" in cookie
+    assert (
+        "dataregium_session=" in cookie and "httponly" in cookie and "samesite=strict" in cookie and "path=/" in cookie
+    )
     assert "secure" not in cookie, "plain http in tests; Secure is set when the public URL is https"
     assert response.headers["cache-control"] == "no-store"
 
@@ -67,7 +69,9 @@ def test_sign_in_sets_a_hardened_cookie_and_sign_out_removes_it(client: TestClie
     assert signout_match, "signed-in pages carry a sign-out form"
     signout = client.post("/signout", data={"signout_token": signout_match.group(1)}, follow_redirects=False)
     assert signout.status_code == 302
-    assert "opencde_session=" in signout.headers["set-cookie"] and "max-age=0" in signout.headers["set-cookie"].lower()
+    assert (
+        "dataregium_session=" in signout.headers["set-cookie"] and "max-age=0" in signout.headers["set-cookie"].lower()
+    )
     assert client.get("/signin").status_code == 200, "no session any more"
 
 

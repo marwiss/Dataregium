@@ -100,7 +100,7 @@ def going_back(version: str, previous: str | None, added: list[str]) -> str:
     if previous is None:
         return (
             f"{version} is the first release. A server that ran a version from before it goes back with the backup taken "
-            "before the upgrade, restored with `opencde restore`."
+            "before the upgrade, restored with `dataregium restore`."
         )
     if not added:
         return (
@@ -110,7 +110,7 @@ def going_back(version: str, previous: str | None, added: list[str]) -> str:
     return (
         f"{version} applies the migrations {', '.join(added)}. {previous} refuses to start on a database that has "
         f"them, so going back to {previous} needs the backup taken before the upgrade, restored with "
-        "`opencde restore`."
+        "`dataregium restore`."
     )
 
 

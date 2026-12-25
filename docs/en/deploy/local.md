@@ -13,17 +13,17 @@ Everything runs in Docker on your machine; nothing is reachable from outside.
 ```sh
 git clone https://github.com/marwiss/Dataregium.git
 cd Dataregium
-uv run opencde init --dev                                 # writes .env with fresh secrets
+uv run dataregium init --dev                                 # writes .env with fresh secrets
 docker compose up -d --build
-docker compose exec api opencde seed
+docker compose exec api dataregium seed
 ```
 
-`opencde init --dev` writes tier 2, BIM + GIS (`OPENCDE_TIER=bim-gis`):
+`dataregium init --dev` writes tier 2, BIM + GIS (`DATAREGIUM_TIER=bim-gis`):
 PostgreSQL holds the server's own data, and no graph starts. `--tier experimental`
 writes tier 3, Experimental, with IFC-DB on and Neo4j beside PostgreSQL
 (`COMPOSE_PROFILES=graph`), and `--tier documents` tier 1, Documents.
 
-`opencde seed` creates demonstration users (an administrator, a manager, an
+`dataregium seed` creates demonstration users (an administrator, a manager, an
 editor, a contributor and a viewer), two projects and a public OAuth2 client,
 and prints the passwords once.
 
@@ -32,7 +32,7 @@ and prints the passwords once.
 | API documentation | <http://127.0.0.1:8000/docs> |
 | Administration | <http://127.0.0.1:8000/admin> (sign in as the administrator) |
 | Readiness | <http://127.0.0.1:8000/readyz> |
-| PostgreSQL | `postgresql://opencde@127.0.0.1:5442/opencde`, with `OPENCDE_STORE_PASSWORD` |
+| PostgreSQL | `postgresql://dataregium@127.0.0.1:5442/dataregium`, with `DATAREGIUM_STORE_PASSWORD` |
 | Neo4j Browser, in tier 3 | <http://127.0.0.1:7484> (Bolt `127.0.0.1:7697`) |
 | Server log | `docker compose logs -f api` |
 
@@ -44,7 +44,7 @@ answers too.
 
 The development overlay publishes PostgreSQL on 5442 and, in tier 3, Neo4j on
 7484/7697, rather than the defaults 5432 and 7474/7687, which another PostgreSQL
-or Neo4j on the same machine often holds. Change the ports with `OPENCDE_DEV_*`
+or Neo4j on the same machine often holds. Change the ports with `DATAREGIUM_DEV_*`
 in `.env`. Two checkouts on one machine share the
 Compose project name `dataregium` (`docker/compose.yaml` sets it); give the second one
 `COMPOSE_PROJECT_NAME=dataregium-2` and other ports in its `.env`.
@@ -66,14 +66,14 @@ the server from the checkout:
 
 ```sh
 uv sync
-uv run opencde doctor
-uv run opencde serve --reload
+uv run dataregium doctor
+uv run dataregium serve --reload
 ```
 
 The server needs PostgreSQL, and in tier 3 the graph too; a server in tier 3
-without `OPENCDE_STORE_URL` keeps its own data in the graph, as before
-PostgreSQL, and needs only the graph. `.env` written by `opencde init --dev` points
-at `postgresql://opencde@127.0.0.1:5442/opencde` and, in tier 3, at
+without `DATAREGIUM_STORE_URL` keeps its own data in the graph, as before
+PostgreSQL, and needs only the graph. `.env` written by `dataregium init --dev` points
+at `postgresql://dataregium@127.0.0.1:5442/dataregium` and, in tier 3, at
 `bolt://127.0.0.1:7697`: the ports of the development overlay.
 
 ## Memgraph instead of Neo4j
@@ -84,12 +84,12 @@ docker compose up -d --build
 ```
 
 Memgraph belongs to tier 3 like Neo4j: it starts with `COMPOSE_PROFILES=graph`
-in `.env`, which `opencde init --dev --tier experimental` writes.
-Set `OPENCDE_GRAPH_DIALECT=memgraph` and `OPENCDE_GRAPH_USER=memgraph` in `.env`
+in `.env`, which `dataregium init --dev --tier experimental` writes.
+Set `DATAREGIUM_GRAPH_DIALECT=memgraph` and `DATAREGIUM_GRAPH_USER=memgraph` in `.env`
 when running the server outside Docker. Memgraph Lab (`memgraph/lab`) can be
 pointed at `127.0.0.1:7697`.
 
-Memgraph keeps the graph in memory. `OPENCDE_MEMGRAPH_MEMORY_MIB` in `.env` caps
+Memgraph keeps the graph in memory. `DATAREGIUM_MEMGRAPH_MEMORY_MIB` in `.env` caps
 it (Memgraph's `--memory-limit`; `0`, the default, leaves it to Memgraph: 90 %
 of the machine's memory, or all of it with swap). At the cap Memgraph refuses
 what needs more: the server answers 503 `unavailable`, an import that does not
@@ -105,12 +105,12 @@ register the app as a public client, and add the server as an OpenCDE source
 in Dataspatium (*Inhämta*) with `http://127.0.0.1:8000` and that client id:
 
 ```sh
-uv run opencde client create "Dataspatium" --public --redirect-uri http://127.0.0.1:8080/oauth-callback.html
+uv run dataregium client create "Dataspatium" --public --redirect-uri http://127.0.0.1:8080/oauth-callback.html
 ```
 
-With `OPENCDE_DYNAMIC_CLIENT_REGISTRATION=true` in `.env` the app registers
+With `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION=true` in `.env` the app registers
 itself instead. CORS allows every origin by default, so no further setting is
-needed; `OPENCDE_REQUEST_LOG_ENABLED=true` lets `/admin/requests` show the
+needed; `DATAREGIUM_REQUEST_LOG_ENABLED=true` lets `/admin/requests` show the
 server side of the app's calls.
 The [quick start](../quickstart.md) has the complete steps, in tier 3, and a
 troubleshooting table.
@@ -141,14 +141,14 @@ Podman, `dataregium-containers.cmd stop` does, or `sh dataregium-containers.sh s
 
 - **Signing in.** The start file signs the browser in, and an application such as Dataspatium is connected with one
   press on *Approve*. It does so with a page in your home folder that only your account can read, good once, and gone
-  after a minute. If the page does not open, sign in with the user name and the password; `opencde user set-password
-  admin` gives a new one. `OPENCDE_LOCAL_SIGN_IN` in the folder's `.env` chooses another way: `password` always asks
+  after a minute. If the page does not open, sign in with the user name and the password; `dataregium user set-password
+  admin` gives a new one. `DATAREGIUM_LOCAL_SIGN_IN` in the folder's `.env` chooses another way: `password` always asks
   for the password, and `none` asks for nothing. With `none` every program and every account on the computer reaches
   all your projects and the administration. An account with two-step sign-in on is always asked. In Docker or Podman
   the browser is not signed in by the start file, so sign in once with the password.
 - **What it opens.** Dataspatium, where you connect the server the first time; if the browser asks whether the page may
   reach your own computer, choose *Allow*. The server's own pages stay at <http://127.0.0.1:8000>, and
-  `OPENCDE_LOCAL_OPENS=server` in the folder's `.env` opens them instead. Safari always gets the server's own pages,
+  `DATAREGIUM_LOCAL_OPENS=server` in the folder's `.env` opens them instead. Safari always gets the server's own pages,
   since it lets no page on https reach a server on the computer; use Dataspatium in another browser there. In Docker or
   Podman the server's own pages open.
 - **Where it is.** Everything lies in one folder: `%LOCALAPPDATA%\Dataregium` on Windows,
@@ -163,20 +163,20 @@ Podman, `dataregium-containers.cmd stop` does, or `sh dataregium-containers.sh s
 - **Protection.** On Windows and on a Mac the programs that read models run without the confinement (Landlock) and
   the limit of memory they have on Linux. Open only models from people you trust there, or use Docker or Podman.
 
-`opencde local` is the command behind the files without containers; `--folder` names its folder.
+`dataregium local` is the command behind the files without containers; `--folder` names its folder.
 
 ## The local engine
 
 Dataregium can run on a person's own computer as the engine behind Dataspatium
-for models larger than a browser tab holds (ADR 0023). `opencde init --local`
+for models larger than a browser tab holds (ADR 0023). `dataregium init --local`
 writes a `.env` for that, in tier 3: PostgreSQL for the server's own data,
 the graph beside it for the models, and IFC-DB and the MCP endpoint on.
 With `--tier bim-gis` it is tier 2: PostgreSQL alone, no Neo4j, and the BIM
 functions work on the files.
-`OPENCDE_ENVIRONMENT=local` makes the server keep to it: the public URL must be
+`DATAREGIUM_ENVIRONMENT=local` makes the server keep to it: the public URL must be
 the loopback, the databases' passwords and a secret key are required, the CORS
 origins must be named (`*` is refused), no database address may be announced
-(`OPENCDE_GRAPH_PUBLIC_BOLT_URL`), and `opencde serve` refuses any interface but
+(`DATAREGIUM_GRAPH_PUBLIC_BOLT_URL`), and `dataregium serve` refuses any interface but
 the loopback, save the container's own in the engine's container (below). A
 request whose `Host` is not `127.0.0.1`, `localhost` or
 `::1` is answered `421`, before anything else, so that a page on the internet
@@ -193,7 +193,7 @@ The engine runs in its container or on the computer itself, with its databases
 in Compose either way. In its container:
 
 ```sh
-uv run opencde init --local   # .env: OPENCDE_ENVIRONMENT=local, random passwords, the origins Dataspatium comes from
+uv run dataregium init --local   # .env: DATAREGIUM_ENVIRONMENT=local, random passwords, the origins Dataspatium comes from
 docker compose up -d --build  # the API on http://127.0.0.1:8000 only; the databases are never published
 ```
 
@@ -202,8 +202,8 @@ docker compose up -d --build  # the API on http://127.0.0.1:8000 only; the datab
 In its container the engine listens on the container's own interfaces, since
 the container's loopback is not the computer's; `compose.local.yaml` publishes
 the port on the computer's loopback alone and says so with
-`OPENCDE_LOCAL_IN_CONTAINER=true`. `opencde serve` refuses that setting in a
-process that runs in no container, and `opencde doctor` shows where the engine
+`DATAREGIUM_LOCAL_IN_CONTAINER=true`. `dataregium serve` refuses that setting in a
+process that runs in no container, and `dataregium doctor` shows where the engine
 listens. Never publish the engine's port on every interface, as
 `docker run -p 8000:8000` does: the network would then reach an engine made for
 one person, and the `Host` check stops a browser that a page has fooled, not a
@@ -213,9 +213,9 @@ On the computer itself, without a container for the engine:
 
 ```sh
 uv sync --extra postgres --extra ifc-db
-uv run opencde init --local --no-container   # COMPOSE_FILE names compose.local-databases.yaml
+uv run dataregium init --local --no-container   # COMPOSE_FILE names compose.local-databases.yaml
 docker compose up -d                         # PostgreSQL and Neo4j only, on 127.0.0.1:5442 and 127.0.0.1:7697
-uv run opencde serve                         # the engine on http://127.0.0.1:8000, the loopback only
+uv run dataregium serve                         # the engine on http://127.0.0.1:8000, the loopback only
 ```
 
 With `--tier bim-gis` Compose runs PostgreSQL only.
@@ -225,7 +225,7 @@ loopback alone and starts no API container; programs on the same computer reach
 the databases, with the passwords in `.env`. The `.env` of either way names the
 databases on the loopback, and inside Compose the stack's own addresses replace
 them. The engine on the computer keeps its files in the checkout's `data/`
-(`OPENCDE_DATA_DIR`), the engine in its container in its volume, so keep to one
+(`DATAREGIUM_DATA_DIR`), the engine in its container in its volume, so keep to one
 way for one installation.
 
 ## Podman

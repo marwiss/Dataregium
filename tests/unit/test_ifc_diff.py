@@ -18,8 +18,8 @@ from tests.conftest import FIXTURES_DIR
 pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
 ifc_model_ops: Any = pytest.importorskip("ifc_model_ops", reason="the ifc-db extra is not installed")
 
-from opencde.documents.routes_diff import IfcDiff  # noqa: E402
-from opencde.ifcgraph.diff import compare  # noqa: E402
+from dataregium.documents.routes_diff import IfcDiff  # noqa: E402
+from dataregium.ifcgraph.diff import compare  # noqa: E402
 
 MODEL = FIXTURES_DIR / "three_walls_gtin.ifc"
 WALLS = ("1Xezbq735AdBO_4DerG66G", "3eT96F_cnDsOufCEsotwtp")
@@ -97,7 +97,7 @@ def test_the_same_file_differs_in_nothing_and_the_worker_answers_on_stdout(tmp_p
     report = compare(MODEL, MODEL)
     assert report["added"] == [] and report["removed"] == [] and report["changed"] == [] and report["same"] > 3
     run = subprocess.run(  # noqa: S603
-        [sys.executable, "-m", "opencde.ifcgraph.diff", str(MODEL), str(MODEL), "--max-entries", "5"],
+        [sys.executable, "-m", "dataregium.ifcgraph.diff", str(MODEL), str(MODEL), "--max-entries", "5"],
         capture_output=True,
         text=True,
         check=False,
@@ -105,7 +105,7 @@ def test_the_same_file_differs_in_nothing_and_the_worker_answers_on_stdout(tmp_p
     assert run.returncode == 0, run.stderr
     assert json.loads(run.stdout)["same"] == report["same"]
     broken = subprocess.run(  # noqa: S603
-        [sys.executable, "-m", "opencde.ifcgraph.diff", str(MODEL), str(tmp_path / "missing.ifc")],
+        [sys.executable, "-m", "dataregium.ifcgraph.diff", str(MODEL), str(tmp_path / "missing.ifc")],
         capture_output=True,
         text=True,
         check=False,

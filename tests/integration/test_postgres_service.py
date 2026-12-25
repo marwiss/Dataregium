@@ -23,33 +23,33 @@ from typing import Any
 import pytest
 from ifc_db.validation import pack_report
 
-from opencde.accounts.roles import Role
-from opencde.bcf.schemas import TopicPOST, ViewpointPOST
-from opencde.graph.graph import Graph
-from opencde.ids import new_id
-from opencde.ifcgraph import merging
-from opencde.ifcgraph import service as service_module
-from opencde.ifcgraph.queries import model_state
-from opencde.ifcgraph.service import IfcGraphService
-from opencde.mcp.ifc_models import ListModelsArguments, list_models
-from opencde.mcp.registry import ToolContext
-from opencde.postgres.database import Postgres
-from opencde.storage import LocalStorage, make_key
-from opencde.store.accounts.postgres import PostgresProjectRepository, PostgresUserRepository
-from opencde.store.accounts.projects import ProjectRepository
-from opencde.store.accounts.users import UserRepository
-from opencde.store.bcf.postgres import PostgresTopicRepository, PostgresViewpointRepository
-from opencde.store.bcf.topics import TopicRepository
-from opencde.store.bcf.viewpoints import ViewpointRepository
-from opencde.store.cde import ConversionStore, DocumentStore, TopicStore, ValidationStore, ViewpointStore
-from opencde.store.documents.postgres import PostgresDocumentRepository
-from opencde.store.documents.versions import DocumentRepository, default_metadata
-from opencde.store.jobs.conversions import ConversionRepository
-from opencde.store.jobs.postgres import PostgresConversionRepository, PostgresValidationRepository
-from opencde.store.jobs.validations import ValidationRepository
-from opencde.store.oauth2.tokens import Principal
-from opencde.store.protocols import ProjectStore, UserStore
-from opencde.timeutil import later_iso
+from dataregium.accounts.roles import Role
+from dataregium.bcf.schemas import TopicPOST, ViewpointPOST
+from dataregium.graph.graph import Graph
+from dataregium.ids import new_id
+from dataregium.ifcgraph import merging
+from dataregium.ifcgraph import service as service_module
+from dataregium.ifcgraph.queries import model_state
+from dataregium.ifcgraph.service import IfcGraphService
+from dataregium.mcp.ifc_models import ListModelsArguments, list_models
+from dataregium.mcp.registry import ToolContext
+from dataregium.postgres.database import Postgres
+from dataregium.storage import LocalStorage, make_key
+from dataregium.store.accounts.postgres import PostgresProjectRepository, PostgresUserRepository
+from dataregium.store.accounts.projects import ProjectRepository
+from dataregium.store.accounts.users import UserRepository
+from dataregium.store.bcf.postgres import PostgresTopicRepository, PostgresViewpointRepository
+from dataregium.store.bcf.topics import TopicRepository
+from dataregium.store.bcf.viewpoints import ViewpointRepository
+from dataregium.store.cde import ConversionStore, DocumentStore, TopicStore, ValidationStore, ViewpointStore
+from dataregium.store.documents.postgres import PostgresDocumentRepository
+from dataregium.store.documents.versions import DocumentRepository, default_metadata
+from dataregium.store.jobs.conversions import ConversionRepository
+from dataregium.store.jobs.postgres import PostgresConversionRepository, PostgresValidationRepository
+from dataregium.store.jobs.validations import ValidationRepository
+from dataregium.store.oauth2.tokens import Principal
+from dataregium.store.protocols import ProjectStore, UserStore
+from dataregium.timeutil import later_iso
 from tests.conftest import test_settings as make_settings
 
 pytestmark = pytest.mark.integration
@@ -374,9 +374,9 @@ class Absent:
 async def _workers(command: list[str], what: str, answers: tuple[int, ...] = (0,)) -> str:
     """The workers, without IfcOpenShell: the applied change set's file, values read, and checks that find nothing."""
     module = command[2]
-    if module == "opencde.ifcgraph.apply" and "--read" in command:
+    if module == "dataregium.ifcgraph.apply" and "--read" in command:
         return json.dumps({"values": [{"value": "EI 60"}]})
-    if module == "opencde.ifcgraph.apply":
+    if module == "dataregium.ifcgraph.apply":
         await asyncio.to_thread(Path(command[5]).write_bytes, b"ISO-10303-21;")
         return json.dumps({"count": 1, "applied": 1, "problems": []})
     if module == "ifc_db.ids":

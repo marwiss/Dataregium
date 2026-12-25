@@ -1,14 +1,14 @@
 # Graph schema
 
-The graph database is schemaless; `opencde/graph/schema.py` is the schema. This
+The graph database is schemaless; `dataregium/graph/schema.py` is the schema. This
 page explains the conventions and the labels, section by section in the order
 the stages of the plan added them.
 
 In tier 3 the graph holds IFC-DB's models (`Model`, `Entity`, `StepBlock`). By
 default, and always in tiers 1 and 2, the server's own data, which the other
 labels here hold, is in PostgreSQL instead, in the tables that
-`opencde/postgres/migrations/` defines (ADR 0029). It is in a graph only in
-tier 3 without `OPENCDE_STORE_URL`, as before PostgreSQL.
+`dataregium/postgres/migrations/` defines (ADR 0029). It is in a graph only in
+tier 3 without `DATAREGIUM_STORE_URL`, as before PostgreSQL.
 
 ## Conventions
 
@@ -19,7 +19,7 @@ tier 3 without `OPENCDE_STORE_URL`, as before PostgreSQL.
   (`2026-11-05T12:34:56.789Z`). String order equals time order.
 - Coordinates and vectors are plain floats (`x`, `y`, `z`), never `point()`.
 - Anything that expires carries `expires_at` (same format); the server
-  deletes expired nodes on a timer (`opencde/graph/cleanup.py`).
+  deletes expired nodes on a timer (`dataregium/graph/cleanup.py`).
 - Secrets (codes, tokens, client secrets) are stored only as SHA-256 hashes.
 - Cypher is dialect-neutral so Neo4j and Memgraph behave the same (ADR 0003).
   Schema DDL is the only product-specific text and lives in `graph/dialect.py`.
@@ -183,7 +183,7 @@ erDiagram
 | `Conversion` | `id`, indexed `project_id`, `document_id` | `model_id`, `document_id`, `version_index` or `bcf_document_guid`, `file_name`, `storage_key`, `state`, `created_at`, `running_at`, `done_at`, `failed_at`, `error`, `geometry_key`, `spatial_pending`, `spatial_error`, `graph_report`, `graph_issue_count`, `graph_error_count`, `graph_ruleset`, `graph_checked_at`, and a copy of the import's `schema`, `ifc_project_guid`, `entities`, `relationships`, `skipped`, `lossless`, `geometry`, `ifc_header`, `form_version`, `format`, `spatial_at`, `spatial_products` and `spatial_failed` | The server's record of a conversion (`HAS_CONVERSION`): the file it came from, its lifecycle (`state` is `queued`, `running`, `done` or `failed`), the geometry records and the graph check; `model_id` names the model, which bears the same id, and nothing else joins the two. Deleted with the project |
 | `Model` | `id` | `schema`, `ifc_project_guid`, `entities`, `relationships`, `skipped`, `lossless`, `geometry`, `ifc_header`, `format`, `form_version`, `imported_at`, `spatial_at`, `spatial_products`, `spatial_failed`, `prepared_…` | IFC-DB's record of an imported model, written by the library alone; `imported_at` says that it is all in the graph (a model from before 2026-11-11 keeps `state` `done` for that). The server never writes it |
 | `Entity` + class labels | `id` (`<model id>:<step id>`), indexed `GlobalId`, `model_id` | `ifc_class`, `step_id`, `bbox_min`, `bbox_max`, `bbox_centre` (points in project coordinates, metres, on a product with a shape), every literal IFC attribute by name | Relationships between entities are named after the IFC attribute (forward and inverse), written like every relationship type in upper case with underscores: `IsDefinedBy` becomes `IS_DEFINED_BY` |
-| `StepBlock` | `id` (`<model id>:<first step id>`) | `first_step`, `instances`, `text` | Instances of a model converted with `OPENCDE_IFC_DB_LOSSLESS` that are no nodes: written out as STEP in order of id and compressed. Do not return this node whole in a query, for the sake of `text` |
+| `StepBlock` | `id` (`<model id>:<first step id>`) | `first_step`, `instances`, `text` | Instances of a model converted with `DATAREGIUM_IFC_DB_LOSSLESS` that are no nodes: written out as STEP in order of id and compressed. Do not return this node whole in a query, for the sake of `text` |
 | `Merge` | `id` | `project_id`, `kind` (`merge` or `prepare`), `state`, `request`, `author`, `created_at`, `running_at`, `finished_at`, `model_id`, `version_index`, `expires_at`, `report`, `error` | A building of model B brought into a model of the project (`HAS_MERGE`); `request` names both versions, and `version_index` is the version it became. Its merged model is taken out of the graph once written out. Deleted with the project |
 | `Clash` | `id` | `project_id`, `state`, `request`, `author`, `created_at`, `running_at`, `done_at`, `failed_at`, `count`, `set_a`, `set_b`, `missing`, `seconds`, `truncated`, `report`, `error` | A clash check between two document versions of the project (`HAS_CLASH`; ADR 0019); `request` names both versions, the mode and the tolerance, and `report` holds the pairs found as compressed JSON. Deleted with the project |
 

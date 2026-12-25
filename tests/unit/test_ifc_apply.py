@@ -16,7 +16,7 @@ from tests.conftest import FIXTURES_DIR
 
 pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
 
-from opencde.ifcgraph.apply import apply_all, from_ifc
+from dataregium.ifcgraph.apply import apply_all, from_ifc
 
 MODEL = FIXTURES_DIR / "three_walls_gtin.ifc"
 WALL = "1Xezbq735AdBO_4DerG66G"
@@ -114,7 +114,7 @@ def test_the_worker_answers_on_stdout(tmp_path: Path) -> None:
     )
     out = tmp_path / "out.ifc"
     run = subprocess.run(  # noqa: S603
-        [sys.executable, "-m", "opencde.ifcgraph.apply", str(MODEL), str(changes), str(out)],
+        [sys.executable, "-m", "dataregium.ifcgraph.apply", str(MODEL), str(changes), str(out)],
         capture_output=True,
         text=True,
         check=False,
@@ -122,7 +122,7 @@ def test_the_worker_answers_on_stdout(tmp_path: Path) -> None:
     assert run.returncode == 0, run.stderr
     assert json.loads(run.stdout)["applied"] == 1 and out.exists()
     broken = subprocess.run(  # noqa: S603
-        [sys.executable, "-m", "opencde.ifcgraph.apply", str(MODEL), str(tmp_path / "missing.json"), str(out)],
+        [sys.executable, "-m", "dataregium.ifcgraph.apply", str(MODEL), str(tmp_path / "missing.json"), str(out)],
         capture_output=True,
         text=True,
         check=False,
@@ -144,7 +144,7 @@ def test_the_worker_reads_what_the_changes_point_at_in_the_change_sets_form(tmp_
     listed = tmp_path / "changes.json"
     listed.write_text(json.dumps({"changes": changes}), encoding="utf-8")
     run = subprocess.run(  # noqa: S603
-        [sys.executable, "-m", "opencde.ifcgraph.apply", str(MODEL), str(listed), "--read"],
+        [sys.executable, "-m", "dataregium.ifcgraph.apply", str(MODEL), str(listed), "--read"],
         capture_output=True,
         text=True,
         check=False,
@@ -347,7 +347,7 @@ def test_the_worker_applies_the_operations_and_takes_the_proposer_as_an_argument
     changes.write_text(json.dumps({"changes": [], "ops": [NEW_WALL], "ops_form": "dataspatium-tools/1"}), "utf-8")
     out = tmp_path / "out.ifc"
     run = subprocess.run(  # noqa: S603
-        [sys.executable, "-m", "opencde.ifcgraph.apply", str(MODEL), str(changes), str(out), "--proposer=-anna"],
+        [sys.executable, "-m", "dataregium.ifcgraph.apply", str(MODEL), str(changes), str(out), "--proposer=-anna"],
         capture_output=True,
         text=True,
         check=False,

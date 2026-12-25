@@ -14,9 +14,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde import ratelimit
-from opencde.main import create_app
-from opencde.settings import Settings
+from dataregium import ratelimit
+from dataregium.main import create_app
+from dataregium.settings import Settings
 from tests.conformance.schemas import validate
 from tests.integration.conftest_accounts import REDIRECT, World, build_world, login_as
 from tests.integration.helpers import FORM_TOKEN, Session, basic_auth

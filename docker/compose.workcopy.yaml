@@ -23,8 +23,8 @@ services:
 
   api:
     environment:
-      OPENCDE_WORKCOPY_GRAPH_URI: "bolt://workcopy:7687"
-      OPENCDE_WORKCOPY_GRAPH_DIALECT: memgraph
+      DATAREGIUM_WORKCOPY_GRAPH_URI: "bolt://workcopy:7687"
+      DATAREGIUM_WORKCOPY_GRAPH_DIALECT: memgraph
     depends_on:
       workcopy:
         condition: service_healthy

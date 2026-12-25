@@ -1,6 +1,6 @@
 # Grafskema
 
-Databasen er skemaløs; `opencde/graph/schema.py` er skemaet. Denne side
+Databasen er skemaløs; `dataregium/graph/schema.py` er skemaet. Denne side
 forklarer konventionerne og labels, afsnit for afsnit i den rækkefølge,
 planens etaper tilføjede dem.
 
@@ -15,7 +15,7 @@ planens etaper tilføjede dem.
 - Koordinater og vektorer er almindelige flydende tal (`x`, `y`, `z`), aldrig
   `point()`.
 - Alt, der udløber, bærer `expires_at` (samme format); serveren sletter
-  udløbne noder på en timer (`opencde/graph/cleanup.py`).
+  udløbne noder på en timer (`dataregium/graph/cleanup.py`).
 - Hemmeligheder (koder, tokens, klienthemmeligheder) gemmes kun som
   SHA-256-hashes.
 - Cypher er dialektneutral, så Neo4j og Memgraph opfører sig ens (ADR 0003).
@@ -179,7 +179,7 @@ erDiagram
 | `Conversion` | `id`, indekseret `project_id`, `document_id` | `model_id`, `document_id`, `version_index` eller `bcf_document_guid`, `file_name`, `storage_key`, `state`, `created_at`, `running_at`, `done_at`, `failed_at`, `error`, `geometry_key`, `spatial_pending`, `spatial_error`, `graph_report`, `graph_issue_count`, `graph_error_count`, `graph_ruleset`, `graph_checked_at`, og en kopi af importens `schema`, `ifc_project_guid`, `entities`, `relationships`, `skipped`, `lossless`, `geometry`, `ifc_header`, `form_version`, `format`, `spatial_at`, `spatial_products` og `spatial_failed` | Serverens post om en konvertering (`HAS_CONVERSION`): filen, den kom fra, dens livscyklus (`state` er `queued`, `running`, `done` eller `failed`), geometriposterne og grafkontrollen; `model_id` navngiver modellen, som bærer samme id, og intet andet forbinder de to. Slettes med projektet |
 | `Model` | `id` | `schema`, `ifc_project_guid`, `entities`, `relationships`, `skipped`, `lossless`, `geometry`, `ifc_header`, `format`, `form_version`, `imported_at`, `spatial_at`, `spatial_products`, `spatial_failed`, `prepared_…` | IFC-DB's post om en importeret model, skrevet alene af biblioteket; `imported_at` siger, at den er hel i grafen (en model fra før 2026-11-11 beholder `state` `done` til det). Serveren skriver aldrig på den |
 | `Entity` + klasselabels | `id` (`<model-id>:<step-id>`), indekseret `GlobalId`, `model_id` | `ifc_class`, `step_id`, `bbox_min`, `bbox_max`, `bbox_centre` (punkter i projektkoordinater, meter, på en bygningsdel med form), hver literal IFC-attribut ved navn | Relationer mellem entiteter navngives efter IFC-attributten (fremad og inverst), skrevet som enhver relationstype med store bogstaver og understregninger: `IsDefinedBy` bliver `IS_DEFINED_BY` |
-| `StepBlock` | `id` (`<model-id>:<første step-id>`) | `first_step`, `instances`, `text` | Instanser i en model konverteret med `OPENCDE_IFC_DB_LOSSLESS`, som ikke er noder: skrevet ud som STEP i id-rækkefølge og komprimeret. Returnér ikke noden hel i en forespørgsel, på grund af `text` |
+| `StepBlock` | `id` (`<model-id>:<første step-id>`) | `first_step`, `instances`, `text` | Instanser i en model konverteret med `DATAREGIUM_IFC_DB_LOSSLESS`, som ikke er noder: skrevet ud som STEP i id-rækkefølge og komprimeret. Returnér ikke noden hel i en forespørgsel, på grund af `text` |
 | `Merge` | `id` | `project_id`, `kind` (`merge` eller `prepare`), `state`, `request`, `author`, `created_at`, `running_at`, `finished_at`, `model_id`, `version_index`, `expires_at`, `report`, `error` | En bygning fra model B ført ind i en model i projektet (`HAS_MERGE`); `request` angiver begge versioner, og `version_index` er den version, den blev. Den sammenflettede model tages ud af grafen, når den er skrevet ud. Slettes med projektet |
 | `Clash` | `id` | `project_id`, `state`, `request`, `author`, `created_at`, `running_at`, `done_at`, `failed_at`, `count`, `set_a`, `set_b`, `missing`, `seconds`, `truncated`, `report`, `error` | En kollisionskontrol mellem to dokumentversioner i projektet (`HAS_CLASH`; ADR 0019); `request` angiver begge versioner, tilstanden og tolerancen, og `report` rummer de fundne par som komprimeret JSON. Slettes med projektet |
 

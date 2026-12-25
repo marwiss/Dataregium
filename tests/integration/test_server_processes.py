@@ -10,11 +10,11 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde import __version__, processes
-from opencde.main import create_app
-from opencde.postgres import tables
-from opencde.postgres.cleanup import delete_expired
-from opencde.settings import Settings
+from dataregium import __version__, processes
+from dataregium.main import create_app
+from dataregium.postgres import tables
+from dataregium.postgres.cleanup import delete_expired
+from dataregium.settings import Settings
 from tests.integration.conftest_accounts import build_world
 from tests.integration.test_web_signin import web_sign_in
 
@@ -67,7 +67,7 @@ def test_a_process_is_listed_while_it_runs_and_goes_when_it_stops(settings: Sett
 
 @pytest.mark.parametrize("store_kind", ["postgres"], indirect=True)
 def test_a_running_server_leaves_its_database_empty_for_the_seed(settings: Settings, clean_database: None) -> None:
-    """``docker compose exec api opencde seed`` runs beside the server, whose row is in the registry."""
+    """``docker compose exec api dataregium seed`` runs beside the server, whose row is in the registry."""
     with TestClient(create_app(settings, startup_wait_seconds=30)) as client:
         _this(client)
         postgres = client.app.state.postgres  # type: ignore[attr-defined]

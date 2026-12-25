@@ -3,7 +3,7 @@
 memory left fails its import with a readable error and leaves nothing of itself, a statement over the limit is
 refused at once instead of tried for half a minute, and ``/readyz`` says when the graph is full.
 
-Its own Memgraph container, capped; run with the Memgraph suite (``OPENCDE_TEST_MEMGRAPH=1``)."""
+Its own Memgraph container, capped; run with the Memgraph suite (``DATAREGIUM_TEST_MEMGRAPH=1``)."""
 
 from __future__ import annotations
 
@@ -21,10 +21,10 @@ from neo4j.exceptions import TransientError
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.wait_strategies import LogMessageWaitStrategy
 
-from opencde.graph.driver import FULL_SHARE, size_in_bytes
-from opencde.graph.graph import DatabaseFull
-from opencde.main import create_app
-from opencde.settings import GraphDialect, Settings
+from dataregium.graph.driver import FULL_SHARE, size_in_bytes
+from dataregium.graph.graph import DatabaseFull
+from dataregium.main import create_app
+from dataregium.settings import GraphDialect, Settings
 from tests.conftest import test_settings as make_settings  # aliased so pytest does not collect it as a test
 from tests.integration.conftest import MEMGRAPH_IMAGE
 from tests.integration.conftest_accounts import World, build_world, login_as
@@ -35,7 +35,7 @@ from tests.integration.test_web_signin import web_sign_in
 
 pytestmark = [
     pytest.mark.integration,
-    pytest.mark.skipif(os.environ.get("OPENCDE_TEST_MEMGRAPH") != "1", reason="with the Memgraph suite only"),
+    pytest.mark.skipif(os.environ.get("DATAREGIUM_TEST_MEMGRAPH") != "1", reason="with the Memgraph suite only"),
 ]
 ifcopenshell_guid = pytest.importorskip("ifcopenshell.guid", reason="the ifc-db extra is not installed")
 

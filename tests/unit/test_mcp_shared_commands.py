@@ -9,9 +9,9 @@ from typing import Any
 
 import pytest
 
-from opencde.mcp import clash, shared_commands
-from opencde.mcp.registry import ToolRefusal, input_schema
-from opencde.mcp.shared_commands import SHARED, SHARED_TOOLS
+from dataregium.mcp import clash, shared_commands
+from dataregium.mcp.registry import ToolRefusal, input_schema
+from dataregium.mcp.shared_commands import SHARED, SHARED_TOOLS
 
 MODEL = Path(__file__).parents[1] / "fixtures" / "three_walls_gtin.ifc"
 TOOLS = {tool.name: tool for tool in SHARED_TOOLS}
@@ -75,7 +75,7 @@ def test_every_shared_command_is_a_tool_with_the_files_words_and_arguments() -> 
 
 def test_a_model_is_tried_against_an_ids(tmp_path: Path) -> None:
     pytest.importorskip("ifctester", reason="the ifc-db extra is not installed")
-    from opencde.ifcgraph.shared_checks import check_ids
+    from dataregium.ifcgraph.shared_checks import check_ids
 
     source = tmp_path / "a.ids"
     source.write_text(
@@ -113,7 +113,7 @@ def test_an_ids_that_cannot_be_read_is_refused_and_never_a_pass(tmp_path: Path, 
     pytest.importorskip("ifctester", reason="the ifc-db extra is not installed")
     from ifc_db.ids import InvalidIds
 
-    from opencde.ifcgraph.shared_checks import check_ids
+    from dataregium.ifcgraph.shared_checks import check_ids
 
     source = tmp_path / "a.ids"
     source.write_text('<!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]><ids>&e;</ids>', encoding="utf-8")
@@ -123,7 +123,7 @@ def test_an_ids_that_cannot_be_read_is_refused_and_never_a_pass(tmp_path: Path, 
 
 def test_a_model_is_tried_against_its_schema(tmp_path: Path) -> None:
     pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
-    from opencde.ifcgraph.shared_checks import check_schema
+    from dataregium.ifcgraph.shared_checks import check_schema
 
     fine = check_schema(MODEL, 200, express_rules=False)
     _held(fine, SHARED["check_schema"]["returns"])

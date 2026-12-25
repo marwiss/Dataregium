@@ -1,5 +1,5 @@
 # This file was generated with the assistance of an AI coding tool.
-"""Dataspatium's write tools applied with the app's own code (``opencde/ifcgraph/ops.py``), on small files made here:
+"""Dataspatium's write tools applied with the app's own code (``dataregium/ifcgraph/ops.py``), on small files made here:
 storeys, a grid, walls, slabs, roofs and openings with their refs, elements named by GlobalId, properties, a
 classification with its system's facts, a storey and a material, a move, a deletion, the site with an EPSG code, the
 units of a millimetre file, the owner histories, and the classes and values the schema allows; and, from
@@ -40,10 +40,10 @@ import ifcopenshell.util.placement
 import ifcopenshell.util.system
 import ifcopenshell.util.unit
 
-from opencde import __version__
-from opencde.documents.changes import OPS_TOOLS, ops_problem, take_ops
-from opencde.ifcgraph.ops import SERVER, DataspatiumError, ServerChangeSet, _ChangeSet, _reached, run
-from opencde.mcp import write_tools
+from dataregium import __version__
+from dataregium.documents.changes import OPS_TOOLS, ops_problem, take_ops
+from dataregium.ifcgraph.ops import SERVER, DataspatiumError, ServerChangeSet, _ChangeSet, _reached, run
+from dataregium.mcp import write_tools
 
 FIXTURE = FIXTURES_DIR / "three_walls_gtin.ifc"  # IFC2X3 in millimetres, with an owner history and one storey
 
@@ -983,7 +983,7 @@ def test_the_owner_histories_name_this_server_and_no_person() -> None:
 
 def test_a_compound_angle_carries_its_sign_in_every_part() -> None:
     """The site's angles as the app writes them, and the copy's units on the way: degrees to IFC's four parts."""
-    from opencde.ifcgraph.ops import _cs_angle, _cs_crs_facts
+    from dataregium.ifcgraph.ops import _cs_angle, _cs_crs_facts
 
     assert _cs_angle(-0.5) == [0, -30, 0, 0] and _cs_angle(10.5) == [10, 30, 0, 0]
     assert _cs_crs_facts("EPSG:3011") == ("SWEREF99", "Transverse Mercator", "18 00")

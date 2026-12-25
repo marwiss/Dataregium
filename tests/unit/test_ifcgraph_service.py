@@ -14,14 +14,14 @@ from typing import Any
 import pytest
 from ifc_db.validation import pack_report, unpack_report
 
-from opencde.ids import new_id
-from opencde.ifcgraph import service as service_module
-from opencde.ifcgraph.service import IfcGraphService, _ids_asked, guard_steps
-from opencde.storage import LocalStorage, make_key
+from dataregium.ids import new_id
+from dataregium.ifcgraph import service as service_module
+from dataregium.ifcgraph.service import IfcGraphService, _ids_asked, guard_steps
+from dataregium.storage import LocalStorage, make_key
 from tests.conftest import test_settings as make_settings  # aliased so pytest does not collect it as a test
 
 # An environment made with `python -m ifc_db.gherkin_install`, for the test with buildingSMART's rules.
-GHERKIN_ENV = os.environ.get("OPENCDE_TEST_GHERKIN_ENV", "")
+GHERKIN_ENV = os.environ.get("DATAREGIUM_TEST_GHERKIN_ENV", "")
 # What an issue may carry: a line of the uploaded file, which the log is not to have.
 LINE = "#9=IFCWALL('0KhR8hr7H8eewFRKm6V1bJ',#5,'what an owner history may hold',$,$,$,$,$,.NOSUCHWALL.);"
 
@@ -123,12 +123,12 @@ async def test_the_rules_findings_join_the_schemas_in_one_report(
     not_run = [{"rule": "GEM004", "error": "FileNotFoundError"}]
 
     async def answer(command: list[str], what: str, answers: tuple[int, ...] = (0,)) -> str:
-        if command[2] == "opencde.ifcgraph.rules":
+        if command[2] == "dataregium.ifcgraph.rules":
             assert command[command.index("--env") + 1] == str(tmp_path / "gherkin") and answers == (0, 1)
             ruleset = "ifc-gherkin-rules 893f827 with IfcOpenShell 0.8.6"
             reply = {"ruleset": ruleset, "issue_count": 1, "error_count": 0, "truncated": False, "issues": [found]}
             return json.dumps({**reply, "rules_not_run": not_run})
-        if command[2] == "opencde.ifcgraph.elements":
+        if command[2] == "dataregium.ifcgraph.elements":
             asked = await asyncio.to_thread(Path(command[4]).read_text, encoding="utf-8")
             assert json.loads(asked) == [99], "only the rules' instances"
             return json.dumps({"elements": {"99": {"ifc_class": "IfcCartesianPoint", "root_global_id": None}}})
@@ -190,9 +190,9 @@ async def test_a_rules_finding_names_the_element_its_instance_is_in(
 
     async def answer(command: list[str], what: str, answers: tuple[int, ...] = (0,)) -> str:
         workers.append(command[2])
-        if command[2] == "opencde.ifcgraph.rules":
+        if command[2] == "dataregium.ifcgraph.rules":
             return json.dumps(GEM111_ANSWER)
-        if command[2] == "opencde.ifcgraph.elements":  # the real worker, on the file
+        if command[2] == "dataregium.ifcgraph.elements":  # the real worker, on the file
             done = await asyncio.to_thread(subprocess.run, command, capture_output=True, text=True, check=False)
             assert done.returncode == 0, done.stderr
             return done.stdout
@@ -201,7 +201,7 @@ async def test_a_rules_finding_names_the_element_its_instance_is_in(
     monkeypatch.setattr(service, "_in_a_process", answer)
     await service._validate("check-9", "documents/x", "gem111.ifc")
 
-    assert workers == ["ifc_db.validation", "opencde.ifcgraph.rules", "opencde.ifcgraph.elements"]
+    assert workers == ["ifc_db.validation", "dataregium.ifcgraph.rules", "dataregium.ifcgraph.elements"]
     [finding] = unpack_report(graph.writes[-1][1]["fields"]["report"])
     assert finding == {
         **GEM111_ANSWER["issues"][0],
@@ -219,9 +219,9 @@ async def test_when_the_elements_cannot_be_read_the_findings_stay_as_the_rules_g
     with_rules(tmp_path, service)
 
     async def answer(command: list[str], what: str, answers: tuple[int, ...] = (0,)) -> str:
-        if command[2] == "opencde.ifcgraph.rules":
+        if command[2] == "dataregium.ifcgraph.rules":
             return json.dumps(GEM111_ANSWER)
-        if command[2] == "opencde.ifcgraph.elements":
+        if command[2] == "dataregium.ifcgraph.elements":
             raise RuntimeError(f"could not read {LINE}")
         return json.dumps(SCHEMA_ANSWER)
 
@@ -235,12 +235,12 @@ async def test_when_the_elements_cannot_be_read_the_findings_stay_as_the_rules_g
     ]
 
 
-@pytest.mark.skipif(not GHERKIN_ENV, reason="OPENCDE_TEST_GHERKIN_ENV names no environment for ifc-gherkin-rules")
+@pytest.mark.skipif(not GHERKIN_ENV, reason="DATAREGIUM_TEST_GHERKIN_ENV names no environment for ifc-gherkin-rules")
 async def test_the_installed_rules_give_the_recorded_answer(tmp_path: Path) -> None:
     pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
     from tests.unit.test_ifcgraph_elements import broken
 
-    command = [sys.executable, "-m", "opencde.ifcgraph.rules", str(broken(tmp_path)), "--env", GHERKIN_ENV]
+    command = [sys.executable, "-m", "dataregium.ifcgraph.rules", str(broken(tmp_path)), "--env", GHERKIN_ENV]
     done = await asyncio.to_thread(subprocess.run, command, capture_output=True, text=True, check=False)
     assert done.returncode == 1, done.stderr
     assert json.loads(done.stdout.strip().splitlines()[-1]) == GEM111_ANSWER
@@ -253,7 +253,7 @@ async def test_when_the_rules_cannot_run_the_schemas_check_stands(
     with_rules(tmp_path, service)
 
     async def answer(command: list[str], what: str, answers: tuple[int, ...] = (0,)) -> str:
-        if command[2] == "opencde.ifcgraph.rules":
+        if command[2] == "dataregium.ifcgraph.rules":
             raise RuntimeError(f"behave stopped at {LINE}")
         return json.dumps(SCHEMA_ANSWER)
 
@@ -487,7 +487,7 @@ def trying(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[IfcGraphSer
     service = IfcGraphService(versions, storage, make_settings(tmp_path, ifcgraph_enabled=True))
 
     async def in_a_process(command: list[str], what: str, answers: tuple[int, ...] = (0,)) -> str:
-        if "opencde.ifcgraph.apply" not in command:
+        if "dataregium.ifcgraph.apply" not in command:
             return json.dumps({"ruleset": "IfcOpenShell x", "issue_count": 0, "truncated": False, "issues": []})
         done = await asyncio.to_thread(subprocess.run, command, capture_output=True, text=True, check=False)
         assert done.returncode == 0, done.stderr

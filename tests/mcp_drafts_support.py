@@ -12,7 +12,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-from opencde.store.jobs import drafts, proposals
+from dataregium.store.jobs import drafts, proposals
 from tests.mcp_support import CLOUD, DOCUMENT, FakeGraph, project
 
 USER = "u-anna"

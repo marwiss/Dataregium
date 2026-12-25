@@ -16,14 +16,14 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from opencde.auth.dependencies import get_tokens
-from opencde.auth.resources import MCP_PATH
-from opencde.auth.scopes import MCP_PROPOSE
-from opencde.deps import SettingsDep
-from opencde.errors import install_error_handlers
-from opencde.main import create_app
-from opencde.mcp.auth import McpPrincipal, require_mcp_scope
-from opencde.store.oauth2.tokens import Principal
+from dataregium.auth.dependencies import get_tokens
+from dataregium.auth.resources import MCP_PATH
+from dataregium.auth.scopes import MCP_PROPOSE
+from dataregium.deps import SettingsDep
+from dataregium.errors import install_error_handlers
+from dataregium.main import create_app
+from dataregium.mcp.auth import McpPrincipal, require_mcp_scope
+from dataregium.store.oauth2.tokens import Principal
 from tests.conftest import test_settings as make_settings
 from tests.security.test_every_operation import AN_ID, PUBLIC, _filled, _operations
 
@@ -85,7 +85,7 @@ def test_every_rest_operation_refuses_a_token_bound_to_the_mcp_endpoint(tmp_path
             response = client.request(method, _filled(path), headers=BEARER)
             assert response.status_code == 401, f"{method} {path}: {response.status_code}"
             assert response.json() == {"message": REFUSAL, "code": "invalid_token"}, f"{method} {path}"
-            assert response.headers["www-authenticate"] == 'Bearer realm="opencde", error="invalid_token"', path
+            assert response.headers["www-authenticate"] == 'Bearer realm="dataregium", error="invalid_token"', path
         # By name too, since they are what the binding is for: the approval and the publication.
         assert ("POST", "/bcf/3.0/projects/{project_id}/topics/{topic_id}/ifc-proposal/approve") in protected
         assert ("POST", "/bcf/3.0/projects/{project_id}/topics/{topic_id}/ifc-proposal/reject") in protected

@@ -17,7 +17,7 @@ import pytest
 from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator
 
-from opencde.mcp import routes
+from dataregium.mcp import routes
 from tests.conftest import SPEC_DIR
 from tests.mcp_support import META, MODERN, FakeGraph, call, endpoint, headers, rpc
 

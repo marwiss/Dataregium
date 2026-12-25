@@ -12,9 +12,9 @@ from pathlib import Path
 
 import pytest
 
-from opencde.repos import parts, remote
-from opencde.repos.git import IN_PARTS, Git, GitError, Person
-from opencde.repos.upkeep import upkeep
+from dataregium.repos import parts, remote
+from dataregium.repos.git import IN_PARTS, Git, GitError, Person
+from dataregium.repos.upkeep import upkeep
 
 PROJECT = "11111111-2222-4333-8444-555555555555"
 WHERE = "documents/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee/model.ifc"

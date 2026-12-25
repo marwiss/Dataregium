@@ -57,32 +57,30 @@ ifc-db = [
     # IfcMCP's session as a library in the MCP endpoint's workers, with IfcQuery and IfcEdit (ADR 0031, F60); its own
     # `mcp` extra is not installed, as the server speaks MCP itself.
     "ifcopenshell-mcp>=0.9.0",
-    # The three-way merge that is to take ifcmerge's place (OPENCDE_MERGE_ENGINE=ifc3way, ADR 0030, B-86).
+    # The three-way merge that is to take ifcmerge's place (DATAREGIUM_MERGE_ENGINE=ifc3way, ADR 0030, B-86).
     "ifc-three-way-merge>=0.8.1",
     # Its reading in Rust (ADR 0030), as the release built it and our own SHA-256 checked it, which uv.lock keeps.
     # Not on aarch64, whose wheel its CI builds but does not test: there the merge reads in Python, as before.
     "ifc-three-way-merge-speedups>=0.8.1 ; (sys_platform == 'linux' and platform_machine == 'x86_64') or (sys_platform == 'win32' and platform_machine == 'AMD64') or sys_platform == 'darwin'",
 ]
 # The extra's old names, so that builds that name them keep working.
-ifc-lpg = ["dataregium[ifc-db]"]
-ifcgraph = ["dataregium[ifc-db]"]
 # A shared store for the rate limits when several server processes run (ADR 0007).
 redis = ["redis>=5.0"]
 # PostgreSQL for the server's own data (ADR 0029), and the sealing of a forge's token for the mirror (ADR 0032).
 postgres = ["asyncpg>=0.31", "cryptography>=46"]
 
 [project.scripts]
-opencde = "opencde.cli:app"
+dataregium = "dataregium.cli:app"
 
 # The modules beside the core (ADR 0033): a module in a repository of its own registers here too.
 [project.entry-points."dataregium.modules"]
-cde = "opencde.cde:module"
-geo = "opencde.geo:module"
+cde = "dataregium.cde:module"
+geo = "dataregium.geo:module"
 
 # Their commands, apart, so that the command line starts without the modules' routes.
 [project.entry-points."dataregium.commands"]
-cde = "opencde.cde.cli:register"
-geo = "opencde.geo.cli:register"
+cde = "dataregium.cde.cli:register"
+geo = "dataregium.geo.cli:register"
 
 [project.urls]
 Source = "https://github.com/marwiss/Dataregium"
@@ -120,7 +118,7 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["opencde"]
+packages = ["dataregium"]
 
 # Dependency cooldown: never resolve to a version published less than a week
 # ago. Compromised or broken releases are usually found within days.
@@ -154,7 +152,7 @@ ifc-model-ops = { git = "https://github.com/marwiss/IFC-Model-Ops", rev = "v1.14
 cache-dir = ".cache/ruff"
 line-length = 120
 target-version = "py311"
-src = ["opencde", "client", "tests"]
+src = ["dataregium", "client", "tests"]
 extend-exclude = ["spec"]
 
 [tool.ruff.lint]
@@ -180,18 +178,18 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Path", "f
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106", "S108", "T20"] # asserts, test secrets, tmp paths, prints
 "client/tests/**" = ["S101", "S105", "S106", "S108", "T20"]
-"opencde/cli.py" = ["T20"]                        # the CLI talks to a terminal
-"opencde/cde/cli.py" = ["T20"]                    # and so do the OpenCDE module's commands
-"opencde/geo/cli.py" = ["T20"]                    # and the geodata module's
+"dataregium/cli.py" = ["T20"]                        # the CLI talks to a terminal
+"dataregium/cde/cli.py" = ["T20"]                    # and so do the OpenCDE module's commands
+"dataregium/geo/cli.py" = ["T20"]                    # and the geodata module's
 "client/opencde_client/__main__.py" = ["T20"]     # so does the client's command line
 "docs/examples/**" = ["T20"]                      # examples print their results
 "tests/security/zap/*.py" = ["T20"]                           # they hand their results to the job through standard output
 ".github/release/*.py" = ["T20"]                              # facts.py hands the image's facts to the job the same way
-"opencde/mcp/write_tools.py" = ["RUF001"]          # Dataspatium's lines, as written (× and –)
+"dataregium/mcp/write_tools.py" = ["RUF001"]          # Dataspatium's lines, as written (× and –)
 "tests/unit/test_mcp_{write_tools,change_sets}.py" = ["RUF001"]  # and what they answer
 
 [tool.ruff.lint.isort]
-known-first-party = ["opencde", "opencde_client"]
+known-first-party = ["dataregium", "opencde_client"]
 
 [tool.pytest.ini_options]
 cache_dir = ".cache/pytest"
@@ -212,11 +210,11 @@ markers = [
 [tool.poe.tasks]
 lint = "ruff check ."
 format = "ruff format ."
-typecheck = "ty check opencde client/opencde_client"
+typecheck = "ty check dataregium client/opencde_client"
 test = "pytest"
 ui = "pytest -m ui"  # needs `uv sync --group ui` and `uv run playwright install chromium`
 security = ["lint", "_bandit", "_audit", "audit-gherkin"]
-_bandit = "bandit -q -r opencde client/opencde_client -c pyproject.toml"
+_bandit = "bandit -q -r dataregium client/opencde_client -c pyproject.toml"
 _audit = "pip-audit --skip-editable"  # our own workspace packages are not on PyPI
 # The rules' own environment, from the requirements that come with IFC-DB.
 audit-gherkin = { help = "pip-audit the environment of buildingSMART's rules", cmd = "pip-audit -r \"${GHERKIN_REQUIREMENTS}\" --disable-pip", uses = { GHERKIN_REQUIREMENTS = "_gherkin_requirements" } }

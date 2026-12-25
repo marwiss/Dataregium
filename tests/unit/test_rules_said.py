@@ -16,9 +16,9 @@ import pytest
 pytest.importorskip("ifc_db", reason="the ifc-db extra is not installed")
 from ifc_db.gherkin import CannotRun
 
-from opencde.ifcgraph.rules import NOT_TRIED, outcomes_of
+from dataregium.ifcgraph.rules import NOT_TRIED, outcomes_of
 
-GHERKIN_ENV = os.environ.get("OPENCDE_TEST_GHERKIN_ENV", "")
+GHERKIN_ENV = os.environ.get("DATAREGIUM_TEST_GHERKIN_ENV", "")
 
 
 def _feature(name: str, status: str, **said: list[dict[str, Any]]) -> dict[str, Any]:
@@ -56,19 +56,19 @@ def test_a_file_no_rule_could_try_has_no_answer(tmp_path: Path) -> None:
         outcomes_of(_report(tmp_path))
 
 
-@pytest.mark.skipif(not GHERKIN_ENV, reason="OPENCDE_TEST_GHERKIN_ENV names no environment for ifc-gherkin-rules")
+@pytest.mark.skipif(not GHERKIN_ENV, reason="DATAREGIUM_TEST_GHERKIN_ENV names no environment for ifc-gherkin-rules")
 def test_the_installed_rules_give_no_answer_on_what_they_cannot_open(tmp_path: Path) -> None:
-    command = [sys.executable, "-m", "opencde.ifcgraph.rules", str(tmp_path / "none.ifc"), "--env", GHERKIN_ENV]
+    command = [sys.executable, "-m", "dataregium.ifcgraph.rules", str(tmp_path / "none.ifc"), "--env", GHERKIN_ENV]
     done = subprocess.run(command, capture_output=True, text=True, check=False)  # noqa: S603
     assert done.returncode == 2 and done.stdout == "" and "no rule could try the file" in done.stderr
 
 
-@pytest.mark.skipif(not GHERKIN_ENV, reason="OPENCDE_TEST_GHERKIN_ENV names no environment for ifc-gherkin-rules")
+@pytest.mark.skipif(not GHERKIN_ENV, reason="DATAREGIUM_TEST_GHERKIN_ENV names no environment for ifc-gherkin-rules")
 def test_the_rules_in_shares_find_the_same_in_the_same_order(tmp_path: Path) -> None:
     pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
     from tests.unit.test_ifcgraph_elements import broken
 
-    command = [sys.executable, "-m", "opencde.ifcgraph.rules", str(broken(tmp_path)), "--env", GHERKIN_ENV]
+    command = [sys.executable, "-m", "dataregium.ifcgraph.rules", str(broken(tmp_path)), "--env", GHERKIN_ENV]
     answers = []
     for parts in ("1", "3"):
         done = subprocess.run([*command, "--parts", parts], capture_output=True, text=True, check=False)  # noqa: S603

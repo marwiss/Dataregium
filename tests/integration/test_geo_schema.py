@@ -13,13 +13,13 @@ from pathlib import Path
 
 import pytest
 
-from opencde.geo import checks, imports, pending_migrations, schema
-from opencde.postgres import tables
-from opencde.postgres.database import Postgres
-from opencde.postgres.schema import MigrationError, migrate
-from opencde.store.accounts.postgres import PostgresProjectRepository, PostgresUserRepository
-from opencde.store.documents.postgres import PostgresDocumentRepository
-from opencde.store.documents.versions import default_metadata
+from dataregium.geo import checks, imports, pending_migrations, schema
+from dataregium.postgres import tables
+from dataregium.postgres.database import Postgres
+from dataregium.postgres.schema import MigrationError, migrate
+from dataregium.store.accounts.postgres import PostgresProjectRepository, PostgresUserRepository
+from dataregium.store.documents.postgres import PostgresDocumentRepository
+from dataregium.store.documents.versions import default_metadata
 from tests.conftest import test_settings
 from tests.integration.conftest import EMPTY_POSTGRES, PostgresTarget
 
@@ -125,7 +125,7 @@ async def test_a_server_that_does_not_migrate_names_the_modules_migrations_and_w
 ) -> None:
     shipped = [migration.name for migration in schema.migrations(schema.MIGRATIONS_DIR)]
     assert await pending_migrations(postgis) == (shipped, [])
-    with pytest.raises(MigrationError, match="run `opencde migrate` first"):
+    with pytest.raises(MigrationError, match="run `dataregium migrate` first"):
         await schema.require_current(postgis)
     assert await schema.migrate(postgis) == SHIPPED
     assert await pending_migrations(postgis) == ([], [])

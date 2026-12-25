@@ -22,31 +22,31 @@ from fastapi.testclient import TestClient
 from neo4j import GraphDatabase
 from pydantic import SecretStr
 
-from opencde import audit, requestlog
-from opencde.auth import throttle
-from opencde.graph.cleanup import delete_expired as delete_expired_nodes
-from opencde.graph.graph import Graph
-from opencde.ids import new_id
-from opencde.logging import REDACTED
-from opencde.main import create_app
-from opencde.postgres.cleanup import delete_expired as delete_expired_rows
-from opencde.postgres.database import Postgres
-from opencde.postgres.schema import migrate, migrations
-from opencde.requestlog import RequestLogWriter
-from opencde.settings import Settings
-from opencde.store.accounts.postgres import PostgresProjectRepository, PostgresUserRepository
-from opencde.store.documents.postgres import PostgresDocumentRepository
-from opencde.store.logbook.audit import AuditLogRepository
-from opencde.store.logbook.postgres import (
+from dataregium import audit, requestlog
+from dataregium.auth import throttle
+from dataregium.graph.cleanup import delete_expired as delete_expired_nodes
+from dataregium.graph.graph import Graph
+from dataregium.ids import new_id
+from dataregium.logging import REDACTED
+from dataregium.main import create_app
+from dataregium.postgres.cleanup import delete_expired as delete_expired_rows
+from dataregium.postgres.database import Postgres
+from dataregium.postgres.schema import migrate, migrations
+from dataregium.requestlog import RequestLogWriter
+from dataregium.settings import Settings
+from dataregium.store.accounts.postgres import PostgresProjectRepository, PostgresUserRepository
+from dataregium.store.documents.postgres import PostgresDocumentRepository
+from dataregium.store.logbook.audit import AuditLogRepository
+from dataregium.store.logbook.postgres import (
     PostgresAuditLogRepository,
     PostgresRequestLogRepository,
     PostgresSignInThrottleRepository,
 )
-from opencde.store.logbook.requests import RequestLogRepository
-from opencde.store.logbook.throttle import SignInThrottleRepository
-from opencde.store.oauth2.postgres import PostgresClientRepository
-from opencde.store.protocols import AuditLogStore, RequestLogStore, SignInThrottleStore
-from opencde.timeutil import later_iso, now_iso
+from dataregium.store.logbook.requests import RequestLogRepository
+from dataregium.store.logbook.throttle import SignInThrottleRepository
+from dataregium.store.oauth2.postgres import PostgresClientRepository
+from dataregium.store.protocols import AuditLogStore, RequestLogStore, SignInThrottleStore
+from dataregium.timeutil import later_iso, now_iso
 from tests.conftest import test_settings as make_settings
 from tests.integration.conftest import GraphTarget, PostgresTarget, emptied_postgres
 from tests.integration.conftest_accounts import World, login_with_scope, populate
@@ -277,7 +277,7 @@ def _signing_in(client: TestClient, username: str, password: str) -> Any:
 def test_the_app_keeps_its_logbook_and_reads_its_figures_in_postgresql(
     settings: Settings, clean_database: None, graph_target: GraphTarget, postgres_target: PostgresTarget
 ) -> None:
-    """With ``OPENCDE_STORE_URL`` the sign-in's wait, the audit log and the request log are PostgreSQL's, the
+    """With ``DATAREGIUM_STORE_URL`` the sign-in's wait, the audit log and the request log are PostgreSQL's, the
     administration's pages and ``/admin/api`` read their figures there, and so do a manager's role and a team's IDS
     document; the graph holds none of it."""
 

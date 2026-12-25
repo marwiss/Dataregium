@@ -10,8 +10,8 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.settings import Settings
-from opencde.store.accounts.projects import PRAXI_STATUSES
+from dataregium.settings import Settings
+from dataregium.store.accounts.projects import PRAXI_STATUSES
 from tests.integration.conftest_accounts import World, build_world, login_as
 from tests.integration.helpers import authorize, exchange
 from tests.integration.test_web_signin import form_token, web_sign_in
@@ -455,7 +455,7 @@ def test_sessions_audit_and_settings_pages(client: TestClient, world: World) -> 
     assert "admin.session.revoke_family" in csv.text
 
     settings_page = client.get("/admin/settings").text
-    assert "OPENCDE_PUBLIC_URL" in settings_page and "http://testserver" in settings_page
+    assert "DATAREGIUM_PUBLIC_URL" in settings_page and "http://testserver" in settings_page
     assert "Graph database" in settings_page and 'class="badge badge--danger"' not in settings_page
     assert "test-secret-key" not in settings_page and "test-password" not in settings_page
     swedish = client.get("/admin/settings", headers={"Accept-Language": "sv"}).text

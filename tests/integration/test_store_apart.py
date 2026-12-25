@@ -1,5 +1,5 @@
 # This file was generated with the assistance of an AI coding tool.
-"""The server's own data in a graph of its own (``OPENCDE_STORE_GRAPH_URI``, ADR 0027): an upload, its check, its
+"""The server's own data in a graph of its own (``DATAREGIUM_STORE_GRAPH_URI``, ADR 0027): an upload, its check, its
 model and a change set proposed and approved, with the store in a second database beside the IFC graph.
 
 The store is a Memgraph container of its own: beside Neo4j it is another product, beside Memgraph another database
@@ -18,10 +18,10 @@ from neo4j import GraphDatabase
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.wait_strategies import LogMessageWaitStrategy
 
-from opencde.documents.changes import SCHEMA_PATH, SNIPPET_TYPE
-from opencde.graph.dialect import GraphDialect
-from opencde.main import create_app
-from opencde.settings import Settings
+from dataregium.documents.changes import SCHEMA_PATH, SNIPPET_TYPE
+from dataregium.graph.dialect import GraphDialect
+from dataregium.main import create_app
+from dataregium.settings import Settings
 from tests.integration.conftest import MEMGRAPH_IMAGE, GraphTarget
 from tests.integration.conftest_accounts import World, build_world, login_as
 from tests.integration.test_bcf_links_documents import make_topic

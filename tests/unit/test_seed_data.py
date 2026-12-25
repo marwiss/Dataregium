@@ -3,14 +3,14 @@
 
 from pathlib import Path
 
-from opencde.cde.seed import SAMPLE_MODEL, SAMPLE_MODEL_WALLS
+from dataregium.cde.seed import SAMPLE_MODEL, SAMPLE_MODEL_WALLS
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "three_walls_gtin.ifc"
 
 
 def test_packaged_sample_model_matches_the_fixture() -> None:
     assert SAMPLE_MODEL.is_file()
-    assert SAMPLE_MODEL.read_bytes() == FIXTURE.read_bytes(), "keep opencde/seed_data and tests/fixtures identical"
+    assert SAMPLE_MODEL.read_bytes() == FIXTURE.read_bytes(), "keep dataregium/seed_data and tests/fixtures identical"
 
 
 def test_sample_model_contains_the_documented_walls() -> None:

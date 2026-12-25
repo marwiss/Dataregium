@@ -10,10 +10,10 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 
-from opencde.geo import files
+from dataregium.geo import files
 
 
-def test_the_way_in_is_the_modules_only_without_the_opencde_module() -> None:
+def test_the_way_in_is_the_modules_only_without_the_dataregium_module() -> None:
     assert files.here(SimpleNamespace(modules=["geo"]))
     assert not files.here(SimpleNamespace(modules=["cde", "geo"]))
 

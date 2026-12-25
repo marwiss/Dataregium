@@ -21,32 +21,36 @@ import pytest
 from pydantic import SecretStr
 from typer.testing import CliRunner
 
-from opencde import backup as backups
-from opencde.accounts.roles import Role
-from opencde.auth import pkce
-from opencde.cde import seed as seeding
-from opencde.cli import app
-from opencde.graph.graph import Graph
-from opencde.postgres import tables
-from opencde.postgres.database import Postgres
-from opencde.postgres.schema import migrations
-from opencde.storage import LocalStorage
-from opencde.store.accounts.postgres import (
+from dataregium import backup as backups
+from dataregium.accounts.roles import Role
+from dataregium.auth import pkce
+from dataregium.cde import seed as seeding
+from dataregium.cli import app
+from dataregium.graph.graph import Graph
+from dataregium.postgres import tables
+from dataregium.postgres.database import Postgres
+from dataregium.postgres.schema import migrations
+from dataregium.storage import LocalStorage
+from dataregium.store.accounts.postgres import (
     PostgresProjectRepository,
     PostgresTeamRepository,
     PostgresUserRepository,
     PostgresWebSessionRepository,
 )
-from opencde.store.accounts.sessions import WebSessionRepository
-from opencde.store.accounts.users import UserRepository
-from opencde.store.bcf.postgres import PostgresCommentRepository, PostgresTopicRepository, PostgresViewpointRepository
-from opencde.store.documents.postgres import PostgresDocumentRepository
-from opencde.store.jobs.conversions import ConversionRepository
-from opencde.store.jobs.postgres import PostgresConversionRepository, PostgresValidationRepository
-from opencde.store.jobs.validations import ValidationRepository
-from opencde.store.oauth2.clients import ClientRepository
-from opencde.store.oauth2.postgres import PostgresClientRepository, PostgresTokenRepository
-from opencde.store.oauth2.tokens import TokenRepository
+from dataregium.store.accounts.sessions import WebSessionRepository
+from dataregium.store.accounts.users import UserRepository
+from dataregium.store.bcf.postgres import (
+    PostgresCommentRepository,
+    PostgresTopicRepository,
+    PostgresViewpointRepository,
+)
+from dataregium.store.documents.postgres import PostgresDocumentRepository
+from dataregium.store.jobs.conversions import ConversionRepository
+from dataregium.store.jobs.postgres import PostgresConversionRepository, PostgresValidationRepository
+from dataregium.store.jobs.validations import ValidationRepository
+from dataregium.store.oauth2.clients import ClientRepository
+from dataregium.store.oauth2.postgres import PostgresClientRepository, PostgresTokenRepository
+from dataregium.store.oauth2.tokens import TokenRepository
 from tests.conftest import test_settings as make_settings
 from tests.integration.conftest import PostgresTarget, emptied_postgres
 
@@ -249,7 +253,7 @@ def test_on_postgresql_the_command_line_runs_with_no_graph(
     postgres_target: PostgresTarget, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The commands over the server's own data, the seed, the doctor, the backup and the restore, with
-    ``OPENCDE_STORE_URL`` set, IFC-DB off and no graph at the graph's address."""
+    ``DATAREGIUM_STORE_URL`` set, IFC-DB off and no graph at the graph's address."""
     asyncio.run(_emptied(postgres_target))
     settings = make_settings(
         tmp_path,
@@ -258,7 +262,7 @@ def test_on_postgresql_the_command_line_runs_with_no_graph(
         graph_connect_timeout_seconds=10.0,
         ifcgraph_enabled=False,
     )
-    monkeypatch.setattr("opencde.cli._settings", lambda: settings)
+    monkeypatch.setattr("dataregium.cli._settings", lambda: settings)
 
     def run(*command: str, code: int = 0) -> str:
         done = CliRunner().invoke(app, list(command))
@@ -309,16 +313,16 @@ async def _emptied(target: PostgresTarget) -> None:
     await postgres.close()
 
 
-def test_on_postgresql_a_server_that_does_not_migrate_waits_for_opencde_migrate(
+def test_on_postgresql_a_server_that_does_not_migrate_waits_for_dataregium_migrate(
     postgres_target: PostgresTarget, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Servern's points 2 and 3: with OPENCDE_MIGRATE_AT_START=false a server refuses a database that lacks a
-    migration and changes nothing; `opencde upgrade-check` names it, `opencde migrate` applies it, and the server
+    """Servern's points 2 and 3: with DATAREGIUM_MIGRATE_AT_START=false a server refuses a database that lacks a
+    migration and changes nothing; `dataregium upgrade-check` names it, `dataregium migrate` applies it, and the server
     starts."""
     from fastapi.testclient import TestClient
 
-    from opencde.main import create_app
-    from opencde.postgres.schema import MigrationError
+    from dataregium.main import create_app
+    from dataregium.postgres.schema import MigrationError
 
     last = migrations()[-1]
 
@@ -339,9 +343,9 @@ def test_on_postgresql_a_server_that_does_not_migrate_waits_for_opencde_migrate(
         migrate_at_start=False,
         ntp_server="",
     )
-    with pytest.raises(MigrationError, match="run `opencde migrate` first"), TestClient(create_app(settings)):
+    with pytest.raises(MigrationError, match="run `dataregium migrate` first"), TestClient(create_app(settings)):
         pass
-    monkeypatch.setattr("opencde.cli._settings", lambda: settings)
+    monkeypatch.setattr("dataregium.cli._settings", lambda: settings)
     checked = CliRunner().invoke(app, ["upgrade-check"])
     assert checked.exit_code == 0, checked.output
     assert f" applies {last.name}" in checked.output and "needs the backup taken before" in checked.output

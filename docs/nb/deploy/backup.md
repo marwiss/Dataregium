@@ -1,6 +1,6 @@
 # Sikkerhetskopiering og gjenoppretting
 
-`opencde backup MAPPE` skriver en mappe `MAPPE/opencde-backup-<UTC-tid>/` med
+`dataregium backup MAPPE` skriver en mappe `MAPPE/dataregium-backup-<UTC-tid>/` med
 
 | Fil | Innhold |
 |---|---|
@@ -15,7 +15,7 @@ gjenopprettes i Memgraph og omvendt (ADR 0006). Databasen kjører videre under
 sikkerhetskopieringen; en kopi tatt mens opplastinger pågår, kan mangle delene
 av de opplastingene, som klientene ganske enkelt gjør om igjen.
 
-Med serverens egne data i en egen graf (`OPENCDE_STORE_GRAPH_URI`,
+Med serverens egne data i en egen graf (`DATAREGIUM_STORE_GRAPH_URI`,
 [ifc-db.md](../ifc-db.md)) holder én sikkerhetskopi begge grafene i de samme
 filene, IFC-DBs noder fra IFC-grafen og resten fra lageret, og
 `manifest.json` angir lagerets dialekt i `store_dialect`. En gjenoppretting
@@ -27,20 +27,20 @@ de to slagene, som bare en database fra før ADR 0027 kan holde.
 ## Gjenoppretting
 
 ```sh
-opencde restore MAPPE/opencde-backup-20261105T031700Z           # inn i en tom database
-opencde restore MAPPE/opencde-backup-20261105T031700Z --force   # erstatt det nåværende innholdet
+dataregium restore MAPPE/dataregium-backup-20261105T031700Z           # inn i en tom database
+dataregium restore MAPPE/dataregium-backup-20261105T031700Z --force   # erstatt det nåværende innholdet
 ```
 
 `restore` verifiserer kontrollsummene, avviser en ikke-tom database uten
 `--force`, gjenskaper noder og relasjoner i bunter og pakker ut filene i
 lagringsmappen. Sesjoner og tokens gjenopprettes også; kjør
-`opencde revoke --all` etterpå hvis kopien er gammel eller kommer fra en annen
+`dataregium revoke --all` etterpå hvis kopien er gammel eller kommer fra en annen
 server.
 
 ## I Docker Compose
 
 `docker/compose.prod.yaml` kjører en tjeneste `backup` som kaller
-`opencde backup /backups` én gang om dagen og beholder de 14 nyeste mappene i
+`dataregium backup /backups` én gang om dagen og beholder de 14 nyeste mappene i
 volumet `backups`. Kopier det volumet et annet sted (en annen vert,
 objektlagring); en sikkerhetskopi på samme disk som dataene er bare en halv
 sikkerhetskopi:
@@ -54,7 +54,7 @@ En installasjon som har beholdt det gamle prosjektnavnet, har volumet som `kontr
 
 For å gjenopprette på en ny vert: start stakken, kopier en sikkerhetskopimappe
 inn i containeren `api` (eller monter den) og kjør
-`docker compose exec api opencde restore /sti --force`.
+`docker compose exec api dataregium restore /sti --force`.
 
 ## Test gjenopprettingen din
 

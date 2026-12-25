@@ -15,8 +15,8 @@ import pytest
 
 pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
 
-from opencde.ifcgraph import bsdd_refs
-from opencde.ifcgraph.bsdd_refs import answer, ids_uris
+from dataregium.ifcgraph import bsdd_refs
+from dataregium.ifcgraph.bsdd_refs import answer, ids_uris
 from tests.conftest import FIXTURES_DIR
 
 IFC = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3"
@@ -280,7 +280,7 @@ def test_the_worker_reads_the_bsdd_uris_of_an_ids_document_once_a_specification(
 def test_the_worker_answers_on_stdout(tmp_path: Path) -> None:
     path = tmp_path / "refs.ifc"
     ids = model_with_references(path)
-    command = [sys.executable, "-m", "opencde.ifcgraph.bsdd_refs", str(path)]
+    command = [sys.executable, "-m", "dataregium.ifcgraph.bsdd_refs", str(path)]
     run = subprocess.run(command, capture_output=True, text=True, check=False)  # noqa: S603
     assert run.returncode == 0, run.stderr
     found = json.loads(run.stdout)
@@ -294,7 +294,7 @@ def test_the_worker_answers_on_stdout(tmp_path: Path) -> None:
 
 def test_the_worker_answers_for_ids_documents_on_stdout(tmp_path: Path) -> None:
     pytest.importorskip("ifctester", reason="IfcTester is not installed")
-    command = [sys.executable, "-m", "opencde.ifcgraph.bsdd_refs", "--ids", "--memory-mb", "2048", "--"]
+    command = [sys.executable, "-m", "dataregium.ifcgraph.bsdd_refs", "--ids", "--memory-mb", "2048", "--"]
     paths = [str(BSDD_IDS), str(tmp_path / "none.ids")]
     run = subprocess.run([*command, *paths], capture_output=True, text=True, check=False)  # noqa: S603
     assert run.returncode == 0, run.stderr

@@ -16,12 +16,12 @@ DOCKER = shutil.which("docker")
 pytestmark = pytest.mark.skipif(DOCKER is None, reason="needs Docker's command line")
 
 ENV = """\
-OPENCDE_STORE_PASSWORD=a-password-for-this-test
-OPENCDE_GRAPH_PASSWORD=another-password-for-this-test
-OPENCDE_DOMAIN=cde.example.org
+DATAREGIUM_STORE_PASSWORD=a-password-for-this-test
+DATAREGIUM_GRAPH_PASSWORD=another-password-for-this-test
+DATAREGIUM_DOMAIN=cde.example.org
 """
 GRAPH = "COMPOSE_PROFILES=graph\n"  # tier 3: IFC-DB's models in a graph beside PostgreSQL
-STORE = "postgresql://opencde@store:5432/opencde"
+STORE = "postgresql://dataregium@store:5432/dataregium"
 
 
 def _config(tmp_path: Path, *overlays: str, extra_env: str = "") -> dict:
@@ -49,13 +49,13 @@ def test_the_stack_has_postgresql_and_the_graph_comes_with_its_profile(tmp_path:
     assert {"store", "api", "proxy", "backup"} <= set(services) and "graph" not in services
     assert services["store"]["image"].startswith("docker.io/library/postgres:") and "ports" not in services["store"]
     for name in ("api", "backup"):
-        assert services[name]["environment"]["OPENCDE_STORE_URL"] == STORE
+        assert services[name]["environment"]["DATAREGIUM_STORE_URL"] == STORE
         assert services[name]["depends_on"]["store"]["condition"] == "service_healthy"
     services = _config(tmp_path / "graph", "compose.prod.yaml", extra_env=GRAPH)
-    assert services["api"]["environment"]["OPENCDE_GRAPH_URI"] == "bolt://graph:7687"
-    assert services["backup"]["environment"]["OPENCDE_GRAPH_URI"] == "bolt://graph:7687"
+    assert services["api"]["environment"]["DATAREGIUM_GRAPH_URI"] == "bolt://graph:7687"
+    assert services["backup"]["environment"]["DATAREGIUM_GRAPH_URI"] == "bolt://graph:7687"
     assert services["api"]["depends_on"]["graph"]["condition"] == "service_healthy"
-    assert "ports" not in services["graph"] and services["api"]["environment"]["OPENCDE_STORE_URL"] == STORE
+    assert "ports" not in services["graph"] and services["api"]["environment"]["DATAREGIUM_STORE_URL"] == STORE
 
 
 def test_development_publishes_the_databases_on_the_loopback_only(tmp_path: Path) -> None:
@@ -67,10 +67,10 @@ def test_development_publishes_the_databases_on_the_loopback_only(tmp_path: Path
 
 
 def test_the_local_engine_publishes_the_api_on_the_loopback_only(tmp_path: Path) -> None:
-    services = _config(tmp_path, "compose.local.yaml", extra_env=GRAPH)  # opencde init --local names the graph
-    assert services["api"]["environment"]["OPENCDE_ENVIRONMENT"] == "local"
-    assert services["api"]["environment"]["OPENCDE_PUBLIC_URL"] == "http://127.0.0.1:8000"
-    assert services["api"]["environment"]["OPENCDE_LOCAL_IN_CONTAINER"] == "true", "serve listens in it (F77 a)"
+    services = _config(tmp_path, "compose.local.yaml", extra_env=GRAPH)  # dataregium init --local names the graph
+    assert services["api"]["environment"]["DATAREGIUM_ENVIRONMENT"] == "local"
+    assert services["api"]["environment"]["DATAREGIUM_PUBLIC_URL"] == "http://127.0.0.1:8000"
+    assert services["api"]["environment"]["DATAREGIUM_LOCAL_IN_CONTAINER"] == "true", "serve listens in it (F77 a)"
     (published,) = services["api"]["ports"]
     assert published["host_ip"] == "127.0.0.1" and published["published"] == "8000"
     assert "ports" not in services["graph"] and "ports" not in services["store"], "the databases are never published"
@@ -79,12 +79,10 @@ def test_the_local_engine_publishes_the_api_on_the_loopback_only(tmp_path: Path)
 def test_the_engine_in_its_container_gets_the_stacks_own_database_addresses(tmp_path: Path) -> None:
     """F78 a: .env names the databases on the loopback, for the engine on the computer; inside Compose the stack's
     own addresses replace them."""
-    loopback = (
-        "OPENCDE_STORE_URL=postgresql://opencde@127.0.0.1:5442/opencde\nOPENCDE_GRAPH_URI=bolt://127.0.0.1:7697\n"
-    )
+    loopback = "DATAREGIUM_STORE_URL=postgresql://dataregium@127.0.0.1:5442/dataregium\nDATAREGIUM_GRAPH_URI=bolt://127.0.0.1:7697\n"
     services = _config(tmp_path, "compose.local.yaml", extra_env=GRAPH + loopback)
-    assert services["api"]["environment"]["OPENCDE_STORE_URL"] == STORE
-    assert services["api"]["environment"]["OPENCDE_GRAPH_URI"] == "bolt://graph:7687"
+    assert services["api"]["environment"]["DATAREGIUM_STORE_URL"] == STORE
+    assert services["api"]["environment"]["DATAREGIUM_GRAPH_URI"] == "bolt://graph:7687"
 
 
 def test_without_a_container_the_engine_finds_its_databases_on_the_loopback(tmp_path: Path) -> None:
@@ -105,7 +103,7 @@ def test_without_a_container_the_engine_finds_its_databases_on_the_loopback(tmp_
 def test_the_working_copy_joins_the_private_network_unpublished(tmp_path: Path) -> None:
     services = _config(tmp_path, "compose.local.yaml", "compose.workcopy.yaml")
     assert "ports" not in services["workcopy"] and services["workcopy"]["image"].startswith("docker.io/memgraph/")
-    assert services["api"]["environment"]["OPENCDE_WORKCOPY_GRAPH_URI"] == "bolt://workcopy:7687"
+    assert services["api"]["environment"]["DATAREGIUM_WORKCOPY_GRAPH_URI"] == "bolt://workcopy:7687"
     assert services["api"]["depends_on"]["workcopy"]["condition"] == "service_healthy"
 
 
@@ -126,11 +124,11 @@ def test_an_external_database_leaves_the_container_out(tmp_path: Path) -> None:
         tmp_path,
         "compose.prod.yaml",
         "compose.external-db.yaml",
-        extra_env=f"OPENCDE_STACK_GRAPH_URI={address}\n" + GRAPH,
+        extra_env=f"DATAREGIUM_STACK_GRAPH_URI={address}\n" + GRAPH,
     )
     assert "graph" not in services
-    assert services["api"]["environment"]["OPENCDE_GRAPH_URI"] == address
-    assert services["backup"]["environment"]["OPENCDE_GRAPH_URI"] == address
+    assert services["api"]["environment"]["DATAREGIUM_GRAPH_URI"] == address
+    assert services["backup"]["environment"]["DATAREGIUM_GRAPH_URI"] == address
 
 
 def test_the_roles_run_in_services_of_their_own_behind_one_proxy(tmp_path: Path) -> None:
@@ -140,12 +138,14 @@ def test_the_roles_run_in_services_of_their_own_behind_one_proxy(tmp_path: Path)
     assert services["api"]["command"][-2:] == ["--role", "core"]
     assert services["cde"]["command"][-2:] == ["--role", "cde"] and "ports" not in services["cde"]
     assert services["cde"]["image"] == services["api"]["image"]
-    assert services["cde"]["environment"]["OPENCDE_STORE_URL"] == services["api"]["environment"]["OPENCDE_STORE_URL"]
+    assert (
+        services["cde"]["environment"]["DATAREGIUM_STORE_URL"] == services["api"]["environment"]["DATAREGIUM_STORE_URL"]
+    )
     assert [v["target"] for v in services["cde"]["volumes"]] == ["/data"]
     assert services["cde"]["volumes"][0]["source"] == services["api"]["volumes"][0]["source"]
-    assert services["proxy"]["environment"]["OPENCDE_CDE_UPSTREAM"] == "cde:8000"
+    assert services["proxy"]["environment"]["DATAREGIUM_CDE_UPSTREAM"] == "cde:8000"
     caddyfile = (ROOT / "docker" / "Caddyfile").read_text(encoding="utf-8")
-    assert "{$OPENCDE_CDE_UPSTREAM:api:8000}" in caddyfile, "without the overlay one process serves every path"
+    assert "{$DATAREGIUM_CDE_UPSTREAM:api:8000}" in caddyfile, "without the overlay one process serves every path"
     assert "path /admin/api/type-libraries /admin/api/type-libraries/* /admin/cde/*" in caddyfile, (
         "the module's admin routes and pages"
     )
@@ -163,7 +163,7 @@ def test_the_geodata_module_gets_postgis_and_a_service_of_its_own(tmp_path: Path
     assert services["api"]["command"][-2:] == ["--role", "core,cde"]
     assert (
         services["geo"]["volumes"][0]["read_only"]
-        and services["proxy"]["environment"]["OPENCDE_GEO_UPSTREAM"] == "geo:8000"
+        and services["proxy"]["environment"]["DATAREGIUM_GEO_UPSTREAM"] == "geo:8000"
     )
     assert list(services["geo"]["networks"]) == ["geo"], "PostgreSQL and the proxy alone, no way out"
     assert {"geo", "internal"} <= set(services["store"]["networks"]) and "geo" in services["proxy"]["networks"]
@@ -171,8 +171,8 @@ def test_the_geodata_module_gets_postgis_and_a_service_of_its_own(tmp_path: Path
     assert both["api"]["command"][-2:] == ["--role", "core"] and both["cde"]["command"][-2:] == ["--role", "cde"]
     assert both["proxy"]["environment"] == {
         **both["proxy"]["environment"],
-        "OPENCDE_GEO_UPSTREAM": "geo:8000",
-        "OPENCDE_CDE_UPSTREAM": "cde:8000",
+        "DATAREGIUM_GEO_UPSTREAM": "geo:8000",
+        "DATAREGIUM_CDE_UPSTREAM": "cde:8000",
     }
     store = (ROOT / "docker" / "compose.yaml").read_text(encoding="utf-8")
     assert "postgres:17." in store, "the store without the module keeps the same major version"
@@ -181,12 +181,12 @@ def test_the_geodata_module_gets_postgis_and_a_service_of_its_own(tmp_path: Path
     (data,) = alone["geo"]["volumes"]
     assert data["target"] == "/data" and not data.get("read_only"), "the geodata service stores the files it is sent"
     assert list(alone["geo"]["networks"]) == ["geo"]
-    assert alone["api"]["environment"]["OPENCDE_ROLES"] == '["core"]'
+    assert alone["api"]["environment"]["DATAREGIUM_ROLES"] == '["core"]'
 
 
 def test_an_update_migrates_before_the_new_server_starts(tmp_path: Path) -> None:
     """Servern's point 3: in production the service migrate applies the new release's migrations and stops, and the
-    servers wait for it and start without migrating; each says its roles, so that `opencde doctor` in its container
+    servers wait for it and start without migrating; each says its roles, so that `dataregium doctor` in its container
     checks what it serves (a geodata service reads /data mounted read-only)."""
     services = _config(tmp_path / "prod", "compose.prod.yaml")
     migrate = services["migrate"]
@@ -196,18 +196,18 @@ def test_an_update_migrates_before_the_new_server_starts(tmp_path: Path) -> None
         and migrate["image"] == services["api"]["image"]
     )
     assert migrate["pull_policy"] == "always" and migrate["read_only"] and "ports" not in migrate
-    assert migrate["environment"]["OPENCDE_STORE_URL"] == STORE and "volumes" not in migrate
+    assert migrate["environment"]["DATAREGIUM_STORE_URL"] == STORE and "volumes" not in migrate
     assert services["api"]["depends_on"]["migrate"]["condition"] == "service_completed_successfully"
-    assert services["api"]["environment"]["OPENCDE_MIGRATE_AT_START"] == "false"
+    assert services["api"]["environment"]["DATAREGIUM_MIGRATE_AT_START"] == "false"
     both = _config(tmp_path / "both", "compose.prod.yaml", "compose.geo.yaml", "compose.roles.yaml")
-    assert both["api"]["environment"]["OPENCDE_ROLES"] == '["core"]'
-    assert both["cde"]["environment"]["OPENCDE_ROLES"] == '["cde"]'
+    assert both["api"]["environment"]["DATAREGIUM_ROLES"] == '["core"]'
+    assert both["cde"]["environment"]["DATAREGIUM_ROLES"] == '["cde"]'
     assert both["cde"]["depends_on"]["migrate"]["condition"] == "service_completed_successfully"
-    assert both["geo"]["environment"]["OPENCDE_ROLES"] == '["geo"]'
+    assert both["geo"]["environment"]["DATAREGIUM_ROLES"] == '["geo"]'
     for name in ("cde", "geo"):
-        assert both[name]["environment"]["OPENCDE_MIGRATE_AT_START"] == "false"
+        assert both[name]["environment"]["DATAREGIUM_MIGRATE_AT_START"] == "false"
     geo = _config(tmp_path / "geo", "compose.prod.yaml", "compose.geo.yaml")
-    assert geo["api"]["environment"]["OPENCDE_ROLES"] == '["core", "cde"]'
+    assert geo["api"]["environment"]["DATAREGIUM_ROLES"] == '["core", "cde"]'
     development = _config(tmp_path / "dev", "compose.dev.yaml")
     assert "migrate" not in development, "a development stack migrates as its server starts"
-    assert "OPENCDE_MIGRATE_AT_START" not in development["api"]["environment"]
+    assert "DATAREGIUM_MIGRATE_AT_START" not in development["api"]["environment"]

@@ -12,14 +12,14 @@ from dataclasses import dataclass
 
 from fastapi.testclient import TestClient
 
-from opencde.accounts.roles import Role
-from opencde.bootstrap import make_graph, make_store, store_session
-from opencde.graph.schema import apply_schema
-from opencde.settings import Settings
-from opencde.store.accounts.projects import ProjectRepository
-from opencde.store.accounts.users import UserRepository
-from opencde.store.oauth2.clients import ClientRepository
-from opencde.store.protocols import ClientStore, ProjectStore, UserStore
+from dataregium.accounts.roles import Role
+from dataregium.bootstrap import make_graph, make_store, store_session
+from dataregium.graph.schema import apply_schema
+from dataregium.settings import Settings
+from dataregium.store.accounts.projects import ProjectRepository
+from dataregium.store.accounts.users import UserRepository
+from dataregium.store.oauth2.clients import ClientRepository
+from dataregium.store.protocols import ClientStore, ProjectStore, UserStore
 from tests.integration.helpers import Session, authorize, exchange, sign_in
 
 PASSWORD = "a-long-and-strong-passphrase"

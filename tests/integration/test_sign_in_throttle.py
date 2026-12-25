@@ -9,10 +9,10 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.auth import pkce
-from opencde.auth.throttle import delay_after
-from opencde.main import create_app
-from opencde.settings import Settings
+from dataregium.auth import pkce
+from dataregium.auth.throttle import delay_after
+from dataregium.main import create_app
+from dataregium.settings import Settings
 from tests.conftest import test_settings as settings_for_tests
 from tests.integration.conftest_accounts import World, build_world
 from tests.integration.helpers import in_database

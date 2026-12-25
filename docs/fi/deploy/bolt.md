@@ -7,7 +7,7 @@ Boltin yli, kuten Dataspatiumin graafinäkymä tekee kehityspinoa vastaan. Täm�
 sivu kertoo, miten järjestelmänvalvoja julkaisee portin tarkoituksella, mitä
 se maksaa ja miten portti suljetaan taas. Vaihtoehto, joka pitää tietokannan
 yksityisenä, on palvelimen vain luku -graafikysely järjestelmänvalvojille,
-`POST /admin/api/graph/query` asetuksen `OPENCDE_GRAPH_QUERY_ENABLED` takana
+`POST /admin/api/graph/query` asetuksen `DATAREGIUM_GRAPH_QUERY_ENABLED` takana
 ([client-guide.md §7](../client-guide.md)); julkaise portti vain, kun
 asiakas tarvitsee nimenomaan Boltia.
 
@@ -22,7 +22,7 @@ asiakas tarvitsee nimenomaan Boltia.
   tuotannossa. Selainasiakkaat, kuten Dataspatium, tarvitsevat varmenteen,
   johon selain luottaa, joten itse allekirjoitetut varmenteet eivät toimi
   niille.
-- **Ilmoitettu asiakkaille.** `OPENCDE_GRAPH_PUBLIC_BOLT_URL` julkaistaan
+- **Ilmoitettu asiakkaille.** `DATAREGIUM_GRAPH_PUBLIC_BOLT_URL` julkaistaan
   kyvykkyysasiakirjassa (`/.well-known/dataregium`, `extensions.ifcgraph.bolt`),
   josta Dataspatium lukee sen, ja näytetään hallinnan Asetukset-sivulla. Jätä
   se tyhjäksi, kun portti on suljettu.
@@ -36,7 +36,7 @@ oltava kaikkien luettavissa (`chmod 644`), minkä vuoksi ne ovat omassa
 hakemistossaan.
 
 Tuotantokerroksen kanssa Caddylla on jo Let's Encrypt -varmenne
-`OPENCDE_DOMAIN`-nimelle. Kopioi se ulos (polut ovat Caddyn rakenteen
+`DATAREGIUM_DOMAIN`-nimelle. Kopioi se ulos (polut ovat Caddyn rakenteen
 mukaiset):
 
 ```sh
@@ -59,8 +59,8 @@ käynnistyksessä.
 `.env`-tiedostoon:
 
 ```sh
-OPENCDE_GRAPH_PUBLIC_BOLT_URL=bolt+s://cde.example.org:7687
-# OPENCDE_BOLT_PORT=7687          # isännän portti, jos 7687 on varattu
+DATAREGIUM_GRAPH_PUBLIC_BOLT_URL=bolt+s://cde.example.org:7687
+# DATAREGIUM_BOLT_PORT=7687          # isännän portti, jos 7687 on varattu
 ```
 
 Käynnistä sitten, kun kerros on lisätty `.env`-tiedoston riville `COMPOSE_FILE`:
@@ -83,7 +83,7 @@ ja viralliset ajurit yhdistävät tietokantakäyttäjällä ja salasanalla.
 ## 3. Sulje se taas
 
 Poista `docker/compose.bolt.yaml` `COMPOSE_FILE`-riviltä, tyhjennä
-`OPENCDE_GRAPH_PUBLIC_BOLT_URL` `.env`-tiedostosta ja aja `up -d` uudelleen.
+`DATAREGIUM_GRAPH_PUBLIC_BOLT_URL` `.env`-tiedostosta ja aja `up -d` uudelleen.
 Portti katoaa isännästä, ja `bolt` palaa arvoon `null` kyvykkyysasiakirjassa.
 Kierrätä tietokannan salasana jälkeenpäin, jos se jaettiin laajemmalle kuin
 oli tarkoitus.

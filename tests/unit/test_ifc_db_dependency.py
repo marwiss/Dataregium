@@ -30,9 +30,7 @@ def test_the_graph_side_is_always_installed_and_the_workers_come_with_the_extra(
         "ifc-three-way-merge>=0.8.1",
         "ifc-three-way-merge-speedups>=0.8.1 ; (sys_platform == 'linux' and platform_machine == 'x86_64') or (sys_platform == 'win32' and platform_machine == 'AMD64') or sys_platform == 'darwin'",
     ], "the rooms need shapely 2, which IfcOpenShell brings without a floor; IfcMCP's session (ADR 0031); the merge"
-    for old in ("ifc-lpg", "ifcgraph"):
-        assert project["optional-dependencies"][old] == ["dataregium[ifc-db]"], "builds that name it keep working"
-    assert 'ARG OPENCDE_EXTRAS="--extra postgres --extra ifc-db"' in (ROOT / "docker" / "Dockerfile").read_text(
+    assert 'ARG DATAREGIUM_EXTRAS="--extra postgres --extra ifc-db"' in (ROOT / "docker" / "Dockerfile").read_text(
         encoding="utf-8"
     ), "the image has the workers, and asyncpg for the server's own data in PostgreSQL (ADR 0029)"
 
@@ -50,9 +48,9 @@ def test_the_server_process_needs_no_ifcopenshell() -> None:
 def test_the_rules_see_none_of_the_servers_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     from ifc_db import gherkin
 
-    monkeypatch.setenv("OPENCDE_SECRET_KEY", "not for the rules")
-    monkeypatch.setenv("OPENCDE_GRAPH_PASSWORD", "nor this")
-    assert not [key for key in gherkin._clean_environment() if key.startswith("OPENCDE_")]
+    monkeypatch.setenv("DATAREGIUM_SECRET_KEY", "not for the rules")
+    monkeypatch.setenv("DATAREGIUM_GRAPH_PASSWORD", "nor this")
+    assert not [key for key in gherkin._clean_environment() if key.startswith("DATAREGIUM_")]
 
 
 def test_the_lock_holds_the_rev_the_project_names() -> None:

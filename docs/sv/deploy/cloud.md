@@ -4,8 +4,8 @@ En virtuell maskin i den region du väljer kör hela stacken, som på
 [en egen server](vps-caddy.md): API:t, PostgreSQL, Caddy med automatisk HTTPS
 och den nattliga säkerhetskopian. Filen
 [docker/cloud-init.yaml](../../../docker/cloud-init.yaml) sätter upp den som
-maskinens användardata, samma fil i alla tre molnen, med `opencde init
---public-url`: servern är i nivå 2, BIM och GIS (`OPENCDE_TIER=bim-gis`).
+maskinens användardata, samma fil i alla tre molnen, med `dataregium init
+--public-url`: servern är i nivå 2, BIM och GIS (`DATAREGIUM_TIER=bim-gis`).
 Databasen, dokumenten och säkerhetskopiorna stannar på maskinens disk, i dess
 region. Dataspatium-klienter var som helst i världen loggar in på samma server
 över HTTPS.
@@ -70,15 +70,15 @@ projektets regler om personuppgifter kräver.
    `/signin`, byt lösenord på `/account` och skapa användare och projekt i
    `/admin`.
 3. Registrera Dataspatium som klient under *Klienter*, eller slå på
-   `OPENCDE_DYNAMIC_CLIENT_REGISTRATION` så att den registrerar sig själv. Varje
+   `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION` så att den registrerar sig själv. Varje
    Dataspatium, var den än körs, lägger sedan till servern som källa och
    loggar in med sin egen användare; servern tillåter webbappar från alla
    ursprung, med bearer-token och aldrig kakor.
 
 ## Ett eget namn
 
-Peka en DNS-post av typen `A` på maskinens adress, sätt `OPENCDE_PUBLIC_URL=https://<namnet>`
-och `OPENCDE_DOMAIN=<namnet>` i `/opt/dataregium/.env` och kör
+Peka en DNS-post av typen `A` på maskinens adress, sätt `DATAREGIUM_PUBLIC_URL=https://<namnet>`
+och `DATAREGIUM_DOMAIN=<namnet>` i `/opt/dataregium/.env` och kör
 `sudo docker compose up -d` i `/opt/dataregium`. Caddy hämtar ett certifikat
 för det nya namnet; klienterna loggar in igen med den nya adressen.
 
@@ -94,7 +94,7 @@ för det nya namnet; klienterna loggar in igen med den nya adressen.
   tillbaka.
 - Servern skickar ingen telemetri. Dess egna anslutningar ut är imagerna den
   hämtar (ghcr.io och docker.io), Let's Encrypt för certifikatet, som bara ser
-  namnet, och NTP för klockkontrollen (`OPENCDE_NTP_SERVER`; tomt stänger av
+  namnet, och NTP för klockkontrollen (`DATAREGIUM_NTP_SERVER`; tomt stänger av
   den). sslip.io svarar på DNS-frågor om namnet, och ingen trafik går genom
   den; i produktion, använd ett eget namn.
 - Den som driver servern åt andra är personuppgiftsansvarig för det den
@@ -105,7 +105,7 @@ för det nya namnet; klienterna loggar in igen med den nya adressen.
 ```sh
 cd /opt/dataregium
 sudo git fetch --depth 1 origin tag v<version> && sudo git checkout v<version>
-sudo sed -i 's/^OPENCDE_IMAGE_TAG=.*/OPENCDE_IMAGE_TAG=<version>/' .env
+sudo sed -i 's/^DATAREGIUM_IMAGE_TAG=.*/DATAREGIUM_IMAGE_TAG=<version>/' .env
 sudo docker compose up -d
 ```
 
@@ -114,5 +114,5 @@ före kommandona ovan en säkerhetskopia medan den gamla stacken ännu körs fr�
 den gamla utcheckningen; uppdatera sedan och återställ säkerhetskopian till
 PostgreSQL som [Från grafen till PostgreSQL](backup.md#från-grafen-till-postgresql)
 beskriver. De nya compose-filerna startar ingenting förrän `.env` har
-`OPENCDE_STORE_PASSWORD`. En utgåva som ges ut igen under samma nummer flyttar
+`DATAREGIUM_STORE_PASSWORD`. En utgåva som ges ut igen under samma nummer flyttar
 sin tagg, så hämta den med `sudo git fetch --depth 1 --force origin tag v<version>`.

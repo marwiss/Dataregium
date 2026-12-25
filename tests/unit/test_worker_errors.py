@@ -10,8 +10,8 @@ from typing import cast
 
 import pytest
 
-from opencde.ifcgraph.service import IfcGraphService
-from opencde.ifcgraph.worker_errors import Refused, error_class, from_stderr, kept, said
+from dataregium.ifcgraph.service import IfcGraphService
+from dataregium.ifcgraph.worker_errors import Refused, error_class, from_stderr, kept, said
 
 
 def test_python_s_own_message_is_reduced_to_its_class() -> None:

@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from opencde.accounts import templates
-from opencde.kpl import signing
+from dataregium.accounts import templates
+from dataregium.kpl import signing
 
 
 def test_the_signed_text_is_canonical_and_holds_no_floats_or_booleans() -> None:

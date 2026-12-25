@@ -1,5 +1,5 @@
 # This file was generated with the assistance of an AI coding tool.
-"""The rooms of each storey in the report of an upload and of a precheck, with OPENCDE_ROOMS_ENABLED on (F36 a, the
+"""The rooms of each storey in the report of an upload and of a precheck, with DATAREGIUM_ROOMS_ENABLED on (F36 a, the
 server makes the client's room check; F38 a, the rooms only warn): a small closed model, made with the app's write
 tools, is one closed room of four external walls, beside the issues and never one of them."""
 
@@ -11,9 +11,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.ifcgraph.ops import run
-from opencde.main import create_app
-from opencde.settings import Settings
+from dataregium.ifcgraph.ops import run
+from dataregium.main import create_app
+from dataregium.settings import Settings
 from tests.integration.conftest import bim_settings
 from tests.integration.conftest_accounts import build_world, login_as
 from tests.integration.test_ifc_precheck import wait_for

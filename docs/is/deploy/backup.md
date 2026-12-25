@@ -1,6 +1,6 @@
 # Öryggisafritun og endurheimt
 
-`opencde backup MAPPA` skrifar möppu `MAPPA/opencde-backup-<UTC-tími>/` með
+`dataregium backup MAPPA` skrifar möppu `MAPPA/dataregium-backup-<UTC-tími>/` með
 
 | Skrá | Innihald |
 |---|---|
@@ -16,7 +16,7 @@ Gagnagrunnurinn keyrir áfram meðan afritað er; afrit tekið meðan upphal eru
 gangi getur vantað hluta þeirra upphala, sem biðlararnir einfaldlega
 endurtaka.
 
-Með eigin gögn þjónsins í eigin grafi (`OPENCDE_STORE_GRAPH_URI`,
+Með eigin gögn þjónsins í eigin grafi (`DATAREGIUM_STORE_GRAPH_URI`,
 [ifc-db.md](../ifc-db.md)) heldur eitt öryggisafrit báðum gröfunum í sömu
 skrám, hnútum IFC-DB úr IFC-grafinu og hinu úr geymslunni, og
 `manifest.json` nefnir mállýsku geymslunnar í `store_dialect`. Endurheimt
@@ -29,19 +29,19 @@ haldið.
 ## Endurheimt
 
 ```sh
-opencde restore MAPPA/opencde-backup-20261105T031700Z           # í tóman gagnagrunn
-opencde restore MAPPA/opencde-backup-20261105T031700Z --force   # skipta út núverandi innihaldi
+dataregium restore MAPPA/dataregium-backup-20261105T031700Z           # í tóman gagnagrunn
+dataregium restore MAPPA/dataregium-backup-20261105T031700Z --force   # skipta út núverandi innihaldi
 ```
 
 `restore` staðfestir gátsummurnar, neitar gagnagrunni sem er ekki tómur nema
 með `--force`, endurgerir hnúta og vensl í lotum og pakkar skránum upp í
 geymslumöppuna. Setur og tókar eru líka endurheimt; keyrðu
-`opencde revoke --all` eftir á ef afritið er gamalt eða kemur frá öðrum þjóni.
+`dataregium revoke --all` eftir á ef afritið er gamalt eða kemur frá öðrum þjóni.
 
 ## Í Docker Compose
 
 `docker/compose.prod.yaml` keyrir þjónustu `backup` sem kallar
-`opencde backup /backups` einu sinni á dag og heldur 14 nýjustu möppunum í
+`dataregium backup /backups` einu sinni á dag og heldur 14 nýjustu möppunum í
 geymslunni `backups`. Afritaðu þá geymslu eitthvert annað (annan hýsil,
 hlutageymslu); öryggisafrit á sama diski og gögnin er bara hálft öryggisafrit:
 
@@ -54,7 +54,7 @@ Uppsetning sem hélt gamla verkefnisheitinu hefur geymsluna sem `kontroll_backup
 
 Til að endurheimta á nýjum hýsli: ræstu staflann, afritaðu öryggisafritsmöppu
 inn í gáminn `api` (eða tengdu hana) og keyrðu
-`docker compose exec api opencde restore /slóð --force`.
+`docker compose exec api dataregium restore /slóð --force`.
 
 ## Prófaðu endurheimtina þína
 

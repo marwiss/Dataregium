@@ -15,7 +15,7 @@ from tests.conftest import FIXTURES_DIR
 
 pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
 
-from opencde.ifcgraph.parts import answer
+from dataregium.ifcgraph.parts import answer
 
 MODEL = FIXTURES_DIR / "three_walls_gtin.ifc"
 WALLS_IDS = FIXTURES_DIR / "walls.ids"
@@ -42,7 +42,7 @@ def test_the_worker_answers_on_stdout(tmp_path: Path) -> None:
     command = [
         sys.executable,
         "-m",
-        "opencde.ifcgraph.parts",
+        "dataregium.ifcgraph.parts",
         "--",
         str(MODEL),
         str(MODEL),

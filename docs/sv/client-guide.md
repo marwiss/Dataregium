@@ -21,7 +21,7 @@ i [examples/](../examples/) visar det i bruk.
 }
 ```
 
-En server kan ställas in så att den bara erbjuder några av dem (`OPENCDE_APIS`,
+En server kan ställas in så att den bara erbjuder några av dem (`DATAREGIUM_APIS`,
 inom sin nivå). Då innehåller listorna bara det den erbjuder, och ett API som den
 inte erbjuder svarar 404. En server för bara BCF API 2.1 har inget Foundation API:
 en klient hittar den genom `GET /bcf/versions` och loggar in genom
@@ -82,15 +82,15 @@ ovanför serverns nivå, och läser `apis` och `extensions` för det som är på
 Ett `404` betyder en server utan tillägg (en annan OpenCDE-server, eller en
 äldre Dataregium). Behandla okända nycklar som om de saknades. `ifcgraph.bolt`
 är satt bara när operatören avsiktligt har publicerat grafdatabasen
-(`OPENCDE_GRAPH_PUBLIC_BOLT_URL`), och en server utan graf (nivå 1 och 2) anger
+(`DATAREGIUM_GRAPH_PUBLIC_BOLT_URL`), och en server utan graf (nivå 1 och 2) anger
 `"graph_store": null` och `"bolt": null` i `ifcgraph`; `graph_query` är på bara
-när operatören har satt `OPENCDE_GRAPH_QUERY_ENABLED` och serverns egna data
+när operatören har satt `DATAREGIUM_GRAPH_QUERY_ENABLED` och serverns egna data
 finns i grafen (§7); `links.dataspatium` bär
 adressen till en Dataspatium-installation när operatören har satt
-`OPENCDE_DATASPATIUM_URL`, en http(s)-adress (servern vägrar starta med ett annat schema). Ingenting i dokumentet
+`DATAREGIUM_DATASPATIUM_URL`, en http(s)-adress (servern vägrar starta med ett annat schema). Ingenting i dokumentet
 är hemligt.
 
-`mcp` är på bara när operatören har satt `OPENCDE_MCP_ENABLED` och ger då
+`mcp` är på bara när operatören har satt `DATAREGIUM_MCP_ENABLED` och ger då
 MCP-ändpunkten, där AI-program läser projektens modeller och föreslår
 ändringsset som en person godkänner (ADR 0028), de revisioner av protokollet som
 den svarar på, nyast först, och scopen för dess token; `default_ai_policy` är
@@ -127,7 +127,7 @@ Servern stöder aldrig implicit- eller password-grant.
 
 ### Registrera en klient dynamiskt
 
-När servern körs med `OPENCDE_DYNAMIC_CLIENT_REGISTRATION=true` bär
+När servern körs med `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION=true` bär
 `GET /foundation/1.0/auth` `oauth2_dynamic_client_reg_url` och en klient kan
 registrera sig själv (Foundation API 2.2.3, RFC 7591). En webbläsar- eller
 inbyggd applikation begär en publik klient:
@@ -154,10 +154,10 @@ lagrar dem på klienten och visar dem för administratörer bredvid
 registreringen, vilket är så en operatör skiljer installationer och versioner
 av din applikation åt.
 
-En server kan begränsa det här ytterligare. Med `OPENCDE_DYNAMIC_CLIENT_REGISTRATION_TOKEN` satt tar anropet det värdet som `Authorization: Bearer …` (RFC 7591 §3) och svarar 401 utan det. Med `OPENCDE_DYNAMIC_CLIENT_APPROVAL=true` kan den nya klienten inte logga in någon förrän en administratör godkänner den, och inloggningssidan säger det. Kapabilitetsdokumentet talar om vad som gäller.
+En server kan begränsa det här ytterligare. Med `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION_TOKEN` satt tar anropet det värdet som `Authorization: Bearer …` (RFC 7591 §3) och svarar 401 utan det. Med `DATAREGIUM_DYNAMIC_CLIENT_APPROVAL=true` kan den nya klienten inte logga in någon förrän en administratör godkänner den, och inloggningssidan säger det. Kapabilitetsdokumentet talar om vad som gäller.
 
 Registrera en gång per installation och spara `client_id`: en självregistrerad
-klient som inte utfärdar någon token på `OPENCDE_DYNAMIC_CLIENT_UNUSED_DAYS`
+klient som inte utfärdar någon token på `DATAREGIUM_DYNAMIC_CLIENT_UNUSED_DAYS`
 (30 som standard) tas bort tillsammans med sina tokens. När token-endpointen
 sedan svarar `invalid_client`, registrera igen.
 
@@ -185,7 +185,7 @@ granttyperna `authorization_code` och `refresh_token` och `scopes_supported`,
 som nämner `mcp` och `mcp:propose` bara medan MCP-ändpunkten är på.
 
 MCP-ändpunkten, där AI-verktyg föreslår och en människa godkänner, är avstängd
-tills operatören sätter `OPENCDE_MCP_ENABLED=true`. Dess tokens är bundna till
+tills operatören sätter `DATAREGIUM_MCP_ENABLED=true`. Dess tokens är bundna till
 den:
 
 - Klienten anger ändpunkten som `resource` (RFC 8707) både i
@@ -317,14 +317,14 @@ läsas och ändras genom den andra.
 OAuth2-exemplet i 2.1 känner inte till PKCE, så en klient som skrivits efter det kan
 inte skicka någon `code_challenge`. En administratör kan märka en konfidentiell klient
 som får utelämna det: *Får logga in utan PKCE* på klientens sida, `pkce_optional` i
-administrations-API:t eller `opencde client create --without-pkce`. Då är det dess
+administrations-API:t eller `dataregium client create --without-pkce`. Då är det dess
 hemlighet som skyddar inloggningarna, angiven med HTTP Basic på token-adressen. En
 klient som registrerar sig själv på `oauth2_dynamic_client_reg_url` i `GET /bcf/2.1/auth`,
-när `OPENCDE_DYNAMIC_CLIENT_REGISTRATION=true`, märks på samma sätt, medan
+när `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION=true`, märks på samma sätt, medan
 registreringen i Foundation API inte märker någon klient. En publik klient kan aldrig
 utelämna PKCE, och en märkt klient som skickar en `code_challenge` hålls till den.
 Använd PKCE om du kan. En redirect-URI på `http://localhost` kräver
-`OPENCDE_ALLOW_LOCALHOST_REDIRECTS=true`. Medan MCP-ändpunkten är på får en klient också registrera `http://localhost` (valfri port) för en inloggning mot ändpunkten ensam.
+`DATAREGIUM_ALLOW_LOCALHOST_REDIRECTS=true`. Medan MCP-ändpunkten är på får en klient också registrera `http://localhost` (valfri port) för en inloggning mot ändpunkten ensam.
 
 ## 4. Documents API
 
@@ -333,7 +333,7 @@ Din klient behöver en callback-URL som webbläsaren kan nå (en
 loopback-lyssnare för skrivbordsappar). Servern anropar aldrig den URL:en
 själv.
 
-När BIM-funktionerna är på (`OPENCDE_BIM_ENABLED` i nivå 2, eller IFC-DB-modulen
+När BIM-funktionerna är på (`DATAREGIUM_BIM_ENABLED` i nivå 2, eller IFC-DB-modulen
 i nivå 3) kontrolleras en IFC-fil som laddas upp som
 version mot IFC-schemat och, där servern har dem, buildingSMARTs
 ifc-gherkin-rules. Dess metadata har då `ifc_validation_status` och, när den är
@@ -361,15 +361,15 @@ uppladdningen lämnade den utanför; versionens storlek och SHA-256 är den spar
 filens.
 
 Samma versions metadata har `git_commit` när servern har ett repo per projekt
-(`git` i kapabiliteterna, `OPENCDE_GIT_ENABLED`): varje version av en textfil
+(`git` i kapabiliteterna, `DATAREGIUM_GIT_ENABLED`): varje version av en textfil
 (`.ifc`, `.ids`, `.xml`, `.json`, `.geojson`, `.csv`, `.txt`, `.md`) är då en
 commit på projektets `main`, i `documents/<dokumentets id>/model.ifc` och så
 vidare, med den som laddade upp som författare. En uppladdnings filpost kan ge
 `message`, högst 2000 tecken, till commiten; servern lämnar utanför styrtecken
 utom radbrytningar. Andra filer, som `.ifczip` eller en PDF, har ingen commit.
-På en server som hade versioner innan den fick repon ger `opencde git migrate`
+På en server som hade versioner innan den fick repon ger `dataregium git migrate`
 varje projekt utan repo sin historik ur de versionerna, i den ordning de gjordes,
-och `opencde doctor` säger hur många projekt som fortfarande saknar den.
+och `dataregium doctor` säger hur många projekt som fortfarande saknar den.
 
 När kapabiliteterna säger `"ifcmerge": true` i `git` sammanfogas en uppladdning av
 en IFC-fil som anger `base_version_index` när dokumentet redan har en nyare
@@ -462,7 +462,7 @@ filerna `left_out`; `DELETE` avslutar speglingen. En server utan den svarar
 `404`.
 
 När `git.remote.github_app` är `true` har servern en GitHub App
-(`OPENCDE_GIT_GITHUB_APP_ID` och `OPENCDE_GIT_GITHUB_APP_KEY_FILE`), och en
+(`DATAREGIUM_GIT_GITHUB_APP_ID` och `DATAREGIUM_GIT_GITHUB_APP_KEY_FILE`), och en
 administratör som också förvaltar projektet, inloggad de senaste tio minuterna
 med scopet `admin`, kan i stället koppla det till ett repo där appen är
 installerad:
@@ -700,10 +700,10 @@ filen. Alternativen ingår i `check` i ett krav, i en containers rad och i en fr
 
 En detaljplans krav, deras id (`DP-Krav-0002`, `DP-0002`, `BAS-006` …), nivåer (`stop` eller `warning`), ord på
 svenska och engelska och källor står i
-[`opencde/geo/natspec-detaljplan-4.1.json`](../../opencde/geo/natspec-detaljplan-4.1.json); `checked: false` märker
+[`dataregium/geo/natspec-detaljplan-4.1.json`](../../dataregium/geo/natspec-detaljplan-4.1.json); `checked: false` märker
 de som servern inte prövar, och `needs: "catalogue"` den som den prövar bara där installationen har hämtat Boverkets
 planbestämmelsekatalog: `DP-Krav-0017`, en bestämmelses referens och formulering som katalogen har dem. Operatören
-hämtar den gällande utgåvan från Boverkets API med `opencde geo catalogue --accept-terms`, och godtar då Boverkets
+hämtar den gällande utgåvan från Boverkets API med `dataregium geo catalogue --accept-terms`, och godtar då Boverkets
 villkor för installationen, och kör det igen för en nyare; servern frågar aldrig Boverket när den prövar en plan.
 Planens planer och
 bestämmelser blir geodatamodulens lager `detaljplan` och `planbestammelse`, och ett fynd nämner ett objekt med dess
@@ -715,7 +715,7 @@ beslut utan geometri, innehållet med sin. Innehåll i en andra projektion får 
 katalogvärde anges som sitt ord. En geometri som inte följer specifikationen gör att `geodata_readable` underkänns med
 objektets plats i filen. `innehallsgrupp` är katalogens grupp för innehållets typ. Kraven i
 `oversiktsplan_natspec` står i
-[`opencde/geo/natspec-oversiktsplan-1.0.json`](../../opencde/geo/natspec-oversiktsplan-1.0.json), i samma form; det
+[`dataregium/geo/natspec-oversiktsplan-1.0.json`](../../dataregium/geo/natspec-oversiktsplan-1.0.json), i samma form; det
 som kräver Boverkets ÖP-katalog, tidigare versioner eller kommunens andra planer prövas inte.
 
 Med `organisations` i `parts` kommer kraven också från organisationen som projektet görs för (OIR) och från dess
@@ -767,7 +767,7 @@ gör det.
 
 ### Öppna filer (tillägg)
 
-Med `open_files` påslaget i kapabilitetsdokumentet (`OPENCDE_OPEN_FILES_ENABLED`, avstängt från början, ADR 0046) kan en projektansvarig göra en version av ett dokument öppet tillgänglig, som en fil vem som helst får hämta. Beslutet gäller bara den versionen, aldrig en senare, och inget annat om projektet visas.
+Med `open_files` påslaget i kapabilitetsdokumentet (`DATAREGIUM_OPEN_FILES_ENABLED`, avstängt från början, ADR 0046) kan en projektansvarig göra en version av ett dokument öppet tillgänglig, som en fil vem som helst får hämta. Beslutet gäller bara den versionen, aldrig en senare, och inget annat om projektet visas.
 
 | Anrop | Vad det gör |
 |---|---|
@@ -833,7 +833,7 @@ TileJSON:s `minzoom`, `maxzoom`, `bounds` och `vector_layers`, och
 och egenskaperna som i objekten. En platta har högst 20 000 objekt och säger
 `OGC-Tile-Thinned: true` när de var fler. En platta av den senaste versionen får
 sparas av webbläsaren och frågas om med sin ETag; plattorna har en egen gräns,
-`OPENCDE_RATE_LIMIT_TILES` (3000 per minut och adress).
+`DATAREGIUM_RATE_LIMIT_TILES` (3000 per minut och adress).
 
 En server utan OpenCDE-modulen har inget Documents API, och geodatafilerna
 kommer in genom modulens egen väg; `extensions.geo.files.enabled` säger vilket.
@@ -867,7 +867,7 @@ begäran, så ekar servern det i svaret och binder det till sina egna
 loggrader; utan ett sådant myntar servern ett id och returnerar det. Huvudet
 är tillåtet i CORS-preflights och exponerat för webbläsarklienter.
 
-När operatören har slagit på begärandeloggen (`OPENCDE_REQUEST_LOG_ENABLED`,
+När operatören har slagit på begärandeloggen (`DATAREGIUM_REQUEST_LOG_ENABLED`,
 ett tillägg utanför specifikationerna) kan en administratör se serversidan av
 varje anrop på `/admin/requests`, och en administrationsklient kan läsa samma
 poster som JSON:
@@ -881,7 +881,7 @@ Tokenen måste bära scopet `admin`, som en klient begär uttryckligen
 (`scope=profile bcf documents admin`), och användaren måste vara
 administratör. Posterna innehåller metod, sökväg, operation, status, tid,
 request-id, bytestorlekar och anroparen, aldrig kroppar eller tokens.
-JSON-administrations-API:t serveras så länge `OPENCDE_ADMIN_API_ENABLED` är
+JSON-administrations-API:t serveras så länge `DATAREGIUM_ADMIN_API_ENABLED` är
 sant (standard), oberoende av HTML-administrationen; kapabilitetsdokumentet
 (§1) talar om ifall det är på.
 
@@ -915,13 +915,13 @@ servern inte kan läsa, som servern svarar, där FastAPI själv skulle ange `422
 | `code` | Status | När | Vad en klient gör |
 |---|---|---|---|
 | `validation_error` | 400 | Kroppen eller frågan klarade inte valideringen, ett OData-uttryck kunde inte kompileras, ett värde finns inte i projektets extensions, ett `Content-Range` eller en uppladdningsinstruktion är fel, en snapshot eller bitmap är inte PNG eller JPEG; `message` namnger fältet | Rätta begäran |
-| `localhost_redirect` | 400 | En registrering angav `http://localhost` som redirect-URI, vilket den här servern inte tillåter | Registrera `http://127.0.0.1` i stället, eller berätta för operatören om `OPENCDE_ALLOW_LOCALHOST_REDIRECTS` |
+| `localhost_redirect` | 400 | En registrering angav `http://localhost` som redirect-URI, vilket den här servern inte tillåter | Registrera `http://127.0.0.1` i stället, eller berätta för operatören om `DATAREGIUM_ALLOW_LOCALHOST_REDIRECTS` |
 | `unauthenticated` | 401 | Ingen bearer-token | Logga in |
 | `invalid_token` | 401 | Tokenen är okänd, utgången eller återkallad, eller bunden till MCP-ändpunkten (`WWW-Authenticate: Bearer error="invalid_token"`) | Förnya, logga sedan in igen |
 | `insufficient_scope` | 403 | Tokenen saknar det scope som rutten kräver, till exempel `admin` | Auktorisera igen med det scopet |
 | `forbidden` | 403 | Användarens roll i projektet tillåter inte handlingen (Foundation API 1.5), eller användaren är inte administratör på administrations-API:t | Visa meddelandet |
 | `reauthentication_required` | 403 | En farlig administrationshandling och inloggningen är äldre än tio minuter | Auktorisera igen, upprepa sedan anropet |
-| `two_step_required` | 403 | Ett administrationsanrop av en administratör som inte slagit på tvåstegsinloggning, där servern kräver det (`OPENCDE_TWO_STEP_FOR_ADMINS`, på som standard utom på den lokala motorn) | Slå på den under `/account`, upprepa sedan anropet |
+| `two_step_required` | 403 | Ett administrationsanrop av en administratör som inte slagit på tvåstegsinloggning, där servern kräver det (`DATAREGIUM_TWO_STEP_FOR_ADMINS`, på som standard utom på den lokala motorn) | Slå på den under `/account`, upprepa sedan anropet |
 | `not_found` | 404 | Ingen sådan resurs, en resurs utanför användarens projekt, eller en funktion som är avstängd (registrering, begärandelogg, administrations-API) | Visa meddelandet, läs om listorna |
 | `conflict` | 409 | Ett guid som redan finns, eller en dubblerad länk | Hämta igen |
 | `version_conflict` | 412 | Uppladdningen angav `base_version_index`, och dokumentet har redan en nyare version, på en server som inte sammanfogar eller med det båda sidor ändrat i `conflicts` och `conflict_details`; eller ett ändringsset krockar med det som ändrats sedan dess bas, i samma form, eller kan inte sammanfogas på den här servern (`["*"]`) | Hämta den senaste versionen, sammanfoga och ladda upp igen |
@@ -974,7 +974,7 @@ fel använder kroppen i §6.
 | `GET /admin/api/sessions?user=&limit=` | en lista av två slag, `kind: "oauth2"` (en refresh-token-familj, `id` = familje-id) och `kind: "web"` (en webbläsarsession), var och en med `user_id`, `username`, `created_at`, `expires_at`, och `client_id`/`client_name`/`scope` eller `ip` där de är tillämpliga |
 | `GET /admin/api/audit?type=&since=&limit=` | revisionshändelser med `at`, `type`, `actor` (användar-id), `client_id`, `ip`, `request_id` och tolkade `details` |
 | `GET /admin/api/requests?...` | begärandeloggen (§5) |
-| `GET /admin/api/settings` | `public_url`, `environment`, `dynamic_client_registration`, `request_log`, `ifcgraph`, `cors_origins`, `dataspatium_url`, `graph_public_bolt_url`, de påslagna `modules`, och varje `OPENCDE_*`-värde från inställningssidan under `raw`; hemligheter utelämnade |
+| `GET /admin/api/settings` | `public_url`, `environment`, `dynamic_client_registration`, `request_log`, `ifcgraph`, `cors_origins`, `dataspatium_url`, `graph_public_bolt_url`, de påslagna `modules`, och varje `DATAREGIUM_*`-värde från inställningssidan under `raw`; hemligheter utelämnade |
 | `GET /admin/api/health` | `ok` och inställningssidans `checks` (`name`, `ok`, `detail`) |
 
 Skrivningar, med samma kroppar som sidorna använder (`PUT` och `PATCH`
@@ -1014,7 +1014,7 @@ klienten och anropets `X-Request-ID`.
 
 ### Graffråga (avstängd som standard)
 
-När operatören sätter `OPENCDE_GRAPH_QUERY_ENABLED=true` och serverns egna data
+När operatören sätter `DATAREGIUM_GRAPH_QUERY_ENABLED=true` och serverns egna data
 finns i grafen, inte i PostgreSQL (ADR 0029), tillkännager
 kapabilitetsdokumentet `graph_query` med `url`, `max_rows` och
 `timeout_seconds`, och administratörer med scopet `admin` får köra
@@ -1104,7 +1104,7 @@ som utvecklas tillsammans med den här servern; dess OpenCDE-källa
 utarbetat exempel på allt ovan, och dess live-testsviter körs mot
 utvecklingsstacken.
 
-- `uv run opencde seed` fyller en tom databas med demoanvändare och projekt
+- `uv run dataregium seed` fyller en tom databas med demoanvändare och projekt
   (lösenorden skrivs ut en gång), exempelmodellen `three_walls_gtin.ifc` som
   ett dokument och ett ärende med en viewpoint och en kommentar, allt med
   fasta id:n som en testsvit kan lita på:
@@ -1124,6 +1124,6 @@ utvecklingsstacken.
   nivå 3 (`COMPOSE_PROFILES=graph`), Neo4j Browser på `:7484`.
 - Registrera en klient för din app i admin-gränssnittet (`/admin` → Klienter)
   eller med
-  `uv run opencde client create "My app" --redirect-uri http://127.0.0.1/callback --public`.
+  `uv run dataregium client create "My app" --redirect-uri http://127.0.0.1/callback --public`.
 - `opencde_client.testing` kan slutföra inloggningen och Documents
   API-sidorna utan webbläsare i automatiska tester.

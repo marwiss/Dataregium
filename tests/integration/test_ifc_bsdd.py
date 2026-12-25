@@ -12,9 +12,9 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.ifcgraph.bsdd import BsddClient
-from opencde.main import create_app
-from opencde.settings import Settings
+from dataregium.ifcgraph.bsdd import BsddClient
+from dataregium.main import create_app
+from dataregium.settings import Settings
 from tests.integration.conftest import bim_settings
 from tests.integration.conftest_accounts import build_world, login_as
 from tests.integration.test_ifc_validation import checked, delivered, upload

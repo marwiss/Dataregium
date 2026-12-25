@@ -7,9 +7,9 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
-from opencde.auth.routes import RegistrationRequest
-from opencde.bcf.schemas import CommentPOST, TopicPOST, ViewpointPOST
-from opencde.documents.schemas import SelectDocuments
+from dataregium.auth.routes import RegistrationRequest
+from dataregium.bcf.schemas import CommentPOST, TopicPOST, ViewpointPOST
+from dataregium.documents.schemas import SelectDocuments
 
 MODELS: tuple[type[BaseModel], ...] = (TopicPOST, CommentPOST, ViewpointPOST, SelectDocuments, RegistrationRequest)
 

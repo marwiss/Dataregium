@@ -7,22 +7,22 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any
 
-from opencde.admin.queries import Figures, figures, store_answers
-from opencde.postgres.database import Postgres
-from opencde.store.accounts.postgres import PostgresProjectRepository, PostgresUserRepository
-from opencde.store.accounts.projects import ProjectRepository
-from opencde.store.accounts.users import UserRepository
-from opencde.store.bcf.documents import BcfDocumentRepository
-from opencde.store.bcf.postgres import PostgresBcfDocumentRepository, PostgresTopicRepository
-from opencde.store.bcf.topics import TopicRepository
-from opencde.store.documents.postgres import PostgresDocumentRepository
-from opencde.store.documents.versions import DocumentRepository
-from opencde.store.jobs.conversions import ConversionRepository
-from opencde.store.jobs.postgres import PostgresConversionRepository
-from opencde.store.logbook.requests import RequestLogRepository
-from opencde.store.oauth2.clients import ClientRepository
-from opencde.store.oauth2.postgres import PostgresClientRepository, PostgresTokenRepository
-from opencde.store.oauth2.tokens import TokenRepository
+from dataregium.admin.queries import Figures, figures, store_answers
+from dataregium.postgres.database import Postgres
+from dataregium.store.accounts.postgres import PostgresProjectRepository, PostgresUserRepository
+from dataregium.store.accounts.projects import ProjectRepository
+from dataregium.store.accounts.users import UserRepository
+from dataregium.store.bcf.documents import BcfDocumentRepository
+from dataregium.store.bcf.postgres import PostgresBcfDocumentRepository, PostgresTopicRepository
+from dataregium.store.bcf.topics import TopicRepository
+from dataregium.store.documents.postgres import PostgresDocumentRepository
+from dataregium.store.documents.versions import DocumentRepository
+from dataregium.store.jobs.conversions import ConversionRepository
+from dataregium.store.jobs.postgres import PostgresConversionRepository
+from dataregium.store.logbook.requests import RequestLogRepository
+from dataregium.store.oauth2.clients import ClientRepository
+from dataregium.store.oauth2.postgres import PostgresClientRepository, PostgresTokenRepository
+from dataregium.store.oauth2.tokens import TokenRepository
 from tests.conftest import test_settings as make_settings
 from tests.unit.test_postgres_store import URL
 

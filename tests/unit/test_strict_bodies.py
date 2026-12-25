@@ -11,7 +11,7 @@ from typing import Any, get_args
 
 from pydantic import BaseModel
 
-from opencde.main import create_app
+from dataregium.main import create_app
 from tests.conftest import test_settings as make_settings  # aliased so pytest does not collect it as a test
 
 

@@ -68,15 +68,15 @@ prosjektets regler om personopplysninger krever.
    `/signin`, bytt passord på `/account`, og opprett brukere og prosjekter i
    `/admin`.
 3. Registrer Dataspatium som klient under *Klienter*, eller slå på
-   `OPENCDE_DYNAMIC_CLIENT_REGISTRATION` slik at den registrerer seg selv. Hver
+   `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION` slik at den registrerer seg selv. Hver
    Dataspatium, uansett hvor den kjører, legger så til serveren som kilde og
    logger inn med sin egen bruker; serveren tillater nettapper fra alle
    opphav, med bearer-tokens og aldri informasjonskapsler.
 
 ## Ditt eget navn
 
-Pek en DNS-post av typen `A` på maskinens adresse, sett `OPENCDE_PUBLIC_URL=https://<navnet>`
-og `OPENCDE_DOMAIN=<navnet>` i `/opt/dataregium/.env`, og kjør
+Pek en DNS-post av typen `A` på maskinens adresse, sett `DATAREGIUM_PUBLIC_URL=https://<navnet>`
+og `DATAREGIUM_DOMAIN=<navnet>` i `/opt/dataregium/.env`, og kjør
 `sudo docker compose up -d` i `/opt/dataregium`. Caddy henter et sertifikat for
 det nye navnet; klientene logger inn igjen med den nye adressen.
 
@@ -92,7 +92,7 @@ det nye navnet; klientene logger inn igjen med den nye adressen.
   leses tilbake.
 - Serveren sender ingen telemetri. Dens egne forbindelser ut er imagene den
   henter (ghcr.io og docker.io), Let's Encrypt for sertifikatet, som bare ser
-  navnet, og NTP for klokkekontrollen (`OPENCDE_NTP_SERVER`; tom slår den av).
+  navnet, og NTP for klokkekontrollen (`DATAREGIUM_NTP_SERVER`; tom slår den av).
   sslip.io svarer på DNS-spørsmål om navnet, og ingen trafikk går gjennom den;
   bruk et eget navn i produksjon.
 - Den som driver serveren for andre, er behandlingsansvarlig for det den
@@ -103,6 +103,6 @@ det nye navnet; klientene logger inn igjen med den nye adressen.
 ```sh
 cd /opt/dataregium
 sudo git fetch --depth 1 origin tag v<version> && sudo git checkout v<version>
-sudo sed -i 's/^OPENCDE_IMAGE_TAG=.*/OPENCDE_IMAGE_TAG=<version>/' .env
+sudo sed -i 's/^DATAREGIUM_IMAGE_TAG=.*/DATAREGIUM_IMAGE_TAG=<version>/' .env
 sudo docker compose up -d
 ```

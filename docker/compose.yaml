@@ -2,7 +2,7 @@
 # F58 a). Tier 3 adds a Neo4j Community database for IFC-DB's models: COMPOSE_PROFILES=graph in .env.
 # Nothing is published to the host here. Combine with one of:
 #   compose.dev.yaml       local development on http://127.0.0.1:8000
-#   compose.local.yaml     the local engine on a person's computer, for Dataspatium (opencde init --local)
+#   compose.local.yaml     the local engine on a person's computer, for Dataspatium (dataregium init --local)
 #   compose.prod.yaml      production behind Caddy with automatic TLS and nightly backups
 #   compose.tunnel.yaml    public https through a Cloudflare Tunnel for client tests
 #   compose.memgraph.yaml  Memgraph instead of Neo4j as the graph (add to any of the above)
@@ -10,7 +10,7 @@
 #
 #   docker compose up -d
 #
-# Configuration comes from .env in the folder above (copy .env.example or run `opencde init`),
+# Configuration comes from .env in the folder above (copy .env.example or run `dataregium init`),
 # whose COMPOSE_FILE names the files to combine, so that the command needs no -f options.
 # Paths in these files are relative to this folder, image names are complete and bind mounts carry
 # the z label, so Podman runs the same files (docs/en/deploy/local.md, "Podman"). Secrets never live
@@ -23,15 +23,15 @@ services:
     image: docker.io/library/postgres:17.6-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: opencde
-      POSTGRES_DB: opencde
-      POSTGRES_PASSWORD: "${OPENCDE_STORE_PASSWORD:?Set OPENCDE_STORE_PASSWORD in .env (opencde init writes one)}"
+      POSTGRES_USER: dataregium
+      POSTGRES_DB: dataregium
+      POSTGRES_PASSWORD: "${DATAREGIUM_STORE_PASSWORD:?Set DATAREGIUM_STORE_PASSWORD in .env (dataregium init writes one)}"
     volumes:
       - store-data:/var/lib/postgresql/data
     networks:
       - internal
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U opencde -d opencde || exit 1"]
+      test: ["CMD-SHELL", "pg_isready -U dataregium -d dataregium || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -46,7 +46,7 @@ services:
     image: docker.io/library/neo4j:5.26.32-community
     restart: unless-stopped
     environment:
-      NEO4J_AUTH: "${OPENCDE_GRAPH_USER:-neo4j}/${OPENCDE_GRAPH_PASSWORD:-}"
+      NEO4J_AUTH: "${DATAREGIUM_GRAPH_USER:-neo4j}/${DATAREGIUM_GRAPH_PASSWORD:-}"
       NEO4J_dbms_security_auth__minimum__password__length: "16"
       NEO4J_server_memory_heap_initial__size: "${NEO4J_HEAP:-512m}"
       NEO4J_server_memory_heap_max__size: "${NEO4J_HEAP:-512m}"
@@ -66,12 +66,12 @@ services:
       - no-new-privileges:true
 
   api:
-    image: ghcr.io/marwiss/dataregium:${OPENCDE_IMAGE_TAG:-0.2.0}
+    image: ghcr.io/marwiss/dataregium:${DATAREGIUM_IMAGE_TAG:-0.2.0}
     build:
       context: ..
       dockerfile: docker/Dockerfile
       args:
-        OPENCDE_GHERKIN: ${OPENCDE_GHERKIN:-0}  # 1 builds in buildingSMART's ifc-gherkin-rules (ADR 0012)
+        DATAREGIUM_GHERKIN: ${DATAREGIUM_GHERKIN:-0}  # 1 builds in buildingSMART's ifc-gherkin-rules (ADR 0012)
     restart: unless-stopped
     depends_on:
       store:
@@ -82,9 +82,9 @@ services:
     env_file:
       - ../.env
     environment:
-      OPENCDE_STORE_URL: "${OPENCDE_STACK_STORE_URL-postgresql://opencde@store:5432/opencde}"
-      OPENCDE_GRAPH_URI: "${OPENCDE_STACK_GRAPH_URI:-bolt://graph:7687}"
-      OPENCDE_DATA_DIR: /data
+      DATAREGIUM_STORE_URL: "${DATAREGIUM_STACK_STORE_URL-postgresql://dataregium@store:5432/dataregium}"
+      DATAREGIUM_GRAPH_URI: "${DATAREGIUM_STACK_GRAPH_URI:-bolt://graph:7687}"
+      DATAREGIUM_DATA_DIR: /data
     volumes:
       - api-data:/data
     networks:

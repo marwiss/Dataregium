@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from opencde.settings import GraphDialect, Settings, Tier
+from dataregium.settings import GraphDialect, Settings, Tier
 
 
 def _unset(**values: object) -> Settings:
@@ -29,9 +29,9 @@ def test_production_requires_https_public_url() -> None:
 
 
 def test_production_requires_graph_password_and_secret_key() -> None:
-    with pytest.raises(ValidationError, match="OPENCDE_GRAPH_PASSWORD"):
+    with pytest.raises(ValidationError, match="DATAREGIUM_GRAPH_PASSWORD"):
         _settings(environment="production", **{**PROD, "graph_password": ""})
-    with pytest.raises(ValidationError, match="OPENCDE_SECRET_KEY"):
+    with pytest.raises(ValidationError, match="DATAREGIUM_SECRET_KEY"):
         _settings(environment="production", **{**PROD, "secret_key": "short"})
     with pytest.raises(ValidationError, match="LOCALHOST"):
         _settings(environment="production", **PROD, allow_localhost_redirects=True)
@@ -42,15 +42,15 @@ def test_a_tier_holds_back_what_is_above_it_and_tier_1_offers_the_documents_api(
     """OB-46 b: a function can be off within the tier, never on above it, and tiers 1 and 2 keep the server's own
     data in PostgreSQL alone (F58 a); unset, the tier is bim-gis (F75 b)."""
     postgres = {"environment": "development", "store_url": "postgresql://cde@db/cde"}
-    assert _unset(**postgres).tier is Tier.BIM_GIS, "as opencde init writes by default"
+    assert _unset(**postgres).tier is Tier.BIM_GIS, "as dataregium init writes by default"
     documents = _settings(**postgres, tier="documents")
     assert documents.apis == ["documents"] and documents.offers("foundation") and not documents.offers("bcf-3.0")
     assert _settings(**postgres, tier="bim-gis").apis == ["bcf-3.0", "bcf-2.1", "documents"]
     for values, words in (
-        ({"tier": "documents", "apis": ["documents", "bcf-2.1"]}, "OPENCDE_APIS names bcf-2.1"),
-        ({"tier": "documents", "mcp_enabled": True}, "OPENCDE_MCP_ENABLED is tier 2"),
-        ({"tier": "documents", "bim_enabled": True}, "OPENCDE_BIM_ENABLED is tier 2"),
-        ({"tier": "bim-gis", "ifcgraph_enabled": True}, "OPENCDE_IFC_DB_ENABLED is tier 3"),
+        ({"tier": "documents", "apis": ["documents", "bcf-2.1"]}, "DATAREGIUM_APIS names bcf-2.1"),
+        ({"tier": "documents", "mcp_enabled": True}, "DATAREGIUM_MCP_ENABLED is tier 2"),
+        ({"tier": "documents", "bim_enabled": True}, "DATAREGIUM_BIM_ENABLED is tier 2"),
+        ({"tier": "bim-gis", "ifcgraph_enabled": True}, "DATAREGIUM_IFC_DB_ENABLED is tier 3"),
     ):
         with pytest.raises(ValidationError, match=words):
             _settings(**postgres, **values)
@@ -64,9 +64,9 @@ def test_a_tier_holds_back_what_is_above_it_and_tier_1_offers_the_documents_api(
 
 def test_a_server_that_names_no_tier_is_of_tier_2_and_is_told_how_to_keep_the_graph() -> None:
     """F75 b: a server from before the tiers, with IFC-DB or with its own data in a graph, does not start until
-    OPENCDE_TIER=experimental is set, and the refusal says so."""
+    DATAREGIUM_TIER=experimental is set, and the refusal says so."""
     for values, words in (
-        ({"environment": "development"}, "or OPENCDE_TIER=experimental to keep it in the graph"),
+        ({"environment": "development"}, "or DATAREGIUM_TIER=experimental to keep it in the graph"),
         ({"environment": "development", "store_url": "postgresql://cde@db/cde", "ifcgraph_enabled": True}, "tier 3"),
     ):
         with pytest.raises(ValidationError, match="the default when it is unset") as refused:
@@ -77,16 +77,16 @@ def test_a_server_that_names_no_tier_is_of_tier_2_and_is_told_how_to_keep_the_gr
 
 def test_production_with_postgresql_needs_its_password_and_a_graph_password_only_with_a_graph() -> None:
     """Tiers 1 and 2 keep the server's own data in PostgreSQL and use no graph (F58 a): production needs
-    OPENCDE_STORE_PASSWORD then, and OPENCDE_GRAPH_PASSWORD only when IFC-DB uses the graph."""
+    DATAREGIUM_STORE_PASSWORD then, and DATAREGIUM_GRAPH_PASSWORD only when IFC-DB uses the graph."""
     postgres = {**PROD, "graph_password": "", "store_url": "postgresql://cde@db:5432/cde"}
-    with pytest.raises(ValidationError, match="OPENCDE_STORE_PASSWORD is required in production"):
+    with pytest.raises(ValidationError, match="DATAREGIUM_STORE_PASSWORD is required in production"):
         _settings(environment="production", **postgres)
     settings = _settings(environment="production", **postgres, store_password="s" * 20)
     assert settings.is_production and not settings.uses_graph
-    with pytest.raises(ValidationError, match="OPENCDE_GRAPH_PASSWORD is required in production"):
+    with pytest.raises(ValidationError, match="DATAREGIUM_GRAPH_PASSWORD is required in production"):
         _settings(environment="production", **postgres, store_password="s" * 20, ifcgraph_enabled=True)
     local = {**LOCAL, "graph_password": "", "store_url": "postgresql://cde@db:5432/cde"}
-    with pytest.raises(ValidationError, match="OPENCDE_STORE_PASSWORD is required in the local environment"):
+    with pytest.raises(ValidationError, match="DATAREGIUM_STORE_PASSWORD is required in the local environment"):
         _settings(**local, public_url="http://127.0.0.1:8000")
     assert _settings(**local, public_url="http://127.0.0.1:8000", store_password="s" * 20).is_local
 
@@ -98,7 +98,7 @@ def test_a_published_bolt_address_must_be_encrypted_in_production() -> None:
             _settings(environment="production", **PROD, graph_public_bolt_url=insecure)
     secure = _settings(environment="production", **PROD, graph_public_bolt_url="bolt+s://cde.example.com:7687")
     assert secure.graph_public_bolt_url == "bolt+s://cde.example.com:7687"
-    with pytest.raises(ValidationError, match="OPENCDE_GRAPH_PUBLIC_BOLT_URL"):
+    with pytest.raises(ValidationError, match="DATAREGIUM_GRAPH_PUBLIC_BOLT_URL"):
         _settings(environment="development", graph_public_bolt_url="https://cde.example.com:7687")
     local = _settings(environment="development", graph_public_bolt_url="bolt://localhost:7697")
     assert local.graph_public_bolt_url == "bolt://localhost:7697", "plain Bolt is fine outside production"
@@ -167,12 +167,12 @@ def test_only_the_local_engine_signs_in_without_a_password() -> None:
     for environment, more in (("production", PROD), ("development", {})):
         assert _settings(environment=environment, **more).local_sign_in == "password"
         for way in ("link", "none"):
-            with pytest.raises(ValidationError, match="OPENCDE_LOCAL_SIGN_IN"):
+            with pytest.raises(ValidationError, match="DATAREGIUM_LOCAL_SIGN_IN"):
                 _settings(environment=environment, **more, local_sign_in=way)
 
 
 def test_graph_uri_scheme_is_checked() -> None:
-    with pytest.raises(ValidationError, match="OPENCDE_GRAPH_URI"):
+    with pytest.raises(ValidationError, match="DATAREGIUM_GRAPH_URI"):
         _settings(environment="development", graph_uri="http://localhost:7687")
 
 

@@ -2,13 +2,13 @@
 # tier 3: AuraDB, Memgraph Cloud or a server of your own. Say where it is in .env, and the
 # graph container stays out:
 #
-#   OPENCDE_STACK_GRAPH_URI=neo4j+s://xxxx.databases.neo4j.io
-#   OPENCDE_GRAPH_USER=neo4j
-#   OPENCDE_GRAPH_PASSWORD=<from the provider>
+#   DATAREGIUM_STACK_GRAPH_URI=neo4j+s://xxxx.databases.neo4j.io
+#   DATAREGIUM_GRAPH_USER=neo4j
+#   DATAREGIUM_GRAPH_PASSWORD=<from the provider>
 #
 #   docker compose -f compose.yaml -f compose.prod.yaml -f compose.external-db.yaml up -d
 #
-# The API and the backup sidecar read OPENCDE_STACK_GRAPH_URI and wait for the database
+# The API and the backup sidecar read DATAREGIUM_STACK_GRAPH_URI and wait for the database
 # container only if it is there. Nothing starts this profile, so its volumes stay empty.
 # See docs/en/deploy/cloud-aura.md.
 

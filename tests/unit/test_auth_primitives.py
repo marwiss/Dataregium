@@ -3,9 +3,9 @@ import time
 
 import pytest
 
-from opencde.auth import pkce
-from opencde.auth.forms import FormTokenError, FormTokens
-from opencde.auth.scopes import ScopeError, parse_scope, scope_string
+from dataregium.auth import pkce
+from dataregium.auth.forms import FormTokenError, FormTokens
+from dataregium.auth.scopes import ScopeError, parse_scope, scope_string
 
 
 def test_pkce_matches_rfc_7636_appendix_b_vector() -> None:

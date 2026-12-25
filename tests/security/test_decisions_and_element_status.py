@@ -10,8 +10,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.documents import routes_element_status, routes_revision_decisions, routes_revision_signatures
-from opencde.main import create_app
+from dataregium.documents import routes_element_status, routes_revision_decisions, routes_revision_signatures
+from dataregium.main import create_app
 from tests.conftest import test_settings as make_settings
 from tests.security.test_revision_signatures import _signed_keys
 

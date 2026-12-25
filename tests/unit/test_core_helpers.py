@@ -8,15 +8,22 @@ from types import SimpleNamespace
 import pytest
 from neo4j.exceptions import TransientError
 
-from opencde.accounts.roles import Role, comment_actions, may_upload, project_actions, topic_actions, viewpoint_actions
-from opencde.auth.passwords import hash_password, password_problems, verify_password
-from opencde.graph import graph as graph_module
-from opencde.graph.dialect import FORBIDDEN_CYPHER, MEMGRAPH, NEO4J
-from opencde.graph.graph import Graph
-from opencde.ids import hash_secret, is_uuid, new_id, new_secret, normalize_guid, secrets_equal
-from opencde.storage import LocalStorage, TooLargeError, make_key
-from opencde.store.oauth2.clients import ClientError, redirect_uri_matches, validate_redirect_uri
-from opencde.timeutil import canonical_iso, is_expired, later_iso, now_iso, parse_iso, to_iso
+from dataregium.accounts.roles import (
+    Role,
+    comment_actions,
+    may_upload,
+    project_actions,
+    topic_actions,
+    viewpoint_actions,
+)
+from dataregium.auth.passwords import hash_password, password_problems, verify_password
+from dataregium.graph import graph as graph_module
+from dataregium.graph.dialect import FORBIDDEN_CYPHER, MEMGRAPH, NEO4J
+from dataregium.graph.graph import Graph
+from dataregium.ids import hash_secret, is_uuid, new_id, new_secret, normalize_guid, secrets_equal
+from dataregium.storage import LocalStorage, TooLargeError, make_key
+from dataregium.store.oauth2.clients import ClientError, redirect_uri_matches, validate_redirect_uri
+from dataregium.timeutil import canonical_iso, is_expired, later_iso, now_iso, parse_iso, to_iso
 from tests.conftest import REPO_ROOT
 
 # --- time ---------------------------------------------------------------------
@@ -170,8 +177,8 @@ def test_dialect_ddl_and_cypher_lint() -> None:
 
     # Application Cypher must stay portable between Neo4j and Memgraph (ADR 0003).
     offenders: list[str] = []
-    copied = REPO_ROOT / "opencde" / "ifcgraph" / "ops.py"  # Dataspatium's Python: no Cypher, and id() is Python's
-    for path in (REPO_ROOT / "opencde").rglob("*.py"):
+    copied = REPO_ROOT / "dataregium" / "ifcgraph" / "ops.py"  # Dataspatium's Python: no Cypher, and id() is Python's
+    for path in (REPO_ROOT / "dataregium").rglob("*.py"):
         if path.name == "dialect.py" or path == copied:
             continue
         text = path.read_text(encoding="utf-8")
@@ -213,7 +220,7 @@ class _DdlDriver:
 
 
 async def test_a_schema_statement_survives_a_transient_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The server and `opencde seed` can apply the schema together; Neo4j answers one with a deadlock."""
+    """The server and `dataregium seed` can apply the schema together; Neo4j answers one with a deadlock."""
     monkeypatch.setattr(graph_module, "DDL_RETRY_SECONDS", 0)
     driver = _DdlDriver(TransientError("deadlock"), TransientError("deadlock"), None)
     assert await Graph(driver, "neo4j", NEO4J).ddl("CREATE CONSTRAINT") is True  # type: ignore[arg-type]

@@ -14,8 +14,8 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import Field, ValidationError
 
-from opencde.mcp import protocol, routes
-from opencde.mcp.registry import MAX_NAME, Arguments, input_schema, problems, text_result
+from dataregium.mcp import protocol, routes
+from dataregium.mcp.registry import MAX_NAME, Arguments, input_schema, problems, text_result
 from tests.mcp_support import (
     BEARER,
     CLOUD,

@@ -14,11 +14,11 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.accounts.roles import Role
-from opencde.main import create_app
-from opencde.postgres.database import Postgres
-from opencde.settings import Settings
-from opencde.store.accounts.postgres import PostgresProjectRepository
+from dataregium.accounts.roles import Role
+from dataregium.main import create_app
+from dataregium.postgres.database import Postgres
+from dataregium.settings import Settings
+from dataregium.store.accounts.postgres import PostgresProjectRepository
 from tests.integration.conftest_accounts import World, build_world, login_as
 
 pytestmark = pytest.mark.integration

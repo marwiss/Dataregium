@@ -1,5 +1,5 @@
 # This file was generated with the assistance of an AI coding tool.
-"""`opencde init`: the two direct ways, the guide that asks, and what it says comes next; PostgreSQL for the
+"""`dataregium init`: the two direct ways, the guide that asks, and what it says comes next; PostgreSQL for the
 server's own data, and the graph only in tier 3 (F58 a, F73 a, OB-46 b)."""
 
 from __future__ import annotations
@@ -12,8 +12,8 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from opencde import cli
-from opencde.cli import app
+from dataregium import cli
+from dataregium.cli import app
 
 
 @pytest.fixture
@@ -30,38 +30,42 @@ def _env(path: Path) -> dict[str, str]:
 def test_the_direct_ways_ask_nothing(tmp_path: Path) -> None:
     development = tmp_path / "development.env"
     assert CliRunner().invoke(app, ["init", "--dev", "--path", str(development)]).exit_code == 0
-    assert _env(development)["OPENCDE_ENVIRONMENT"] == "development"
+    assert _env(development)["DATAREGIUM_ENVIRONMENT"] == "development"
     production = tmp_path / "production.env"
     done = CliRunner().invoke(app, ["init", "--public-url", "https://cde.example.org", "--path", str(production)])
     assert done.exit_code == 0
-    assert _env(production)["OPENCDE_DOMAIN"] == "cde.example.org"
-    assert "OPENCDE_TWO_STEP_FOR_ALL" not in _env(production), "production asks everyone for the second step"
-    assert _env(development)["OPENCDE_TWO_STEP_FOR_ALL"] == "false", "the demo accounts sign in with a password"
+    assert _env(production)["DATAREGIUM_DOMAIN"] == "cde.example.org"
+    assert "DATAREGIUM_TWO_STEP_FOR_ALL" not in _env(production), "production asks everyone for the second step"
+    assert _env(development)["DATAREGIUM_TWO_STEP_FOR_ALL"] == "false", "the demo accounts sign in with a password"
 
 
 def test_postgresql_holds_the_servers_own_data_and_the_graph_comes_with_tier_3(tmp_path: Path) -> None:
     """Tier 2 unless asked: PostgreSQL alone, on the stack's port for the host in development, with a password of its
     own and no graph; tier 3 adds the graph for IFC-DB's models and its Compose profile."""
-    from opencde.settings import Settings, Tier
+    from dataregium.settings import Settings, Tier
 
     development = tmp_path / "development.env"
     assert CliRunner().invoke(app, ["init", "--dev", "--path", str(development)]).exit_code == 0
     env = _env(development)
     assert (
-        env["OPENCDE_TIER"] == "bim-gis" and env["OPENCDE_STORE_URL"] == "postgresql://opencde@127.0.0.1:5442/opencde"
+        env["DATAREGIUM_TIER"] == "bim-gis"
+        and env["DATAREGIUM_STORE_URL"] == "postgresql://dataregium@127.0.0.1:5442/dataregium"
     )
-    assert len(env["OPENCDE_STORE_PASSWORD"]) >= 24 and env["OPENCDE_DEV_POSTGRES_PORT"] == "5442"
-    assert not [name for name in env if name.startswith(("OPENCDE_GRAPH_", "NEO4J_", "COMPOSE_PROFILES"))]
+    assert len(env["DATAREGIUM_STORE_PASSWORD"]) >= 24 and env["DATAREGIUM_DEV_POSTGRES_PORT"] == "5442"
+    assert not [name for name in env if name.startswith(("DATAREGIUM_GRAPH_", "NEO4J_", "COMPOSE_PROFILES"))]
     settings = Settings(_env_file=development)  # type: ignore[call-arg]
     assert settings.tier is Tier.BIM_GIS and not settings.uses_graph
-    assert env["OPENCDE_BIM_ENABLED"] == "true" and settings.bim_on, "the BIM functions on the files (F59)"
+    assert env["DATAREGIUM_BIM_ENABLED"] == "true" and settings.bim_on, "the BIM functions on the files (F59)"
     production = tmp_path / "production.env"
     command = ["init", "--public-url", "https://cde.example.org", "--tier", "experimental", "--path", str(production)]
     assert CliRunner().invoke(app, command).exit_code == 0
     env = _env(production)
-    assert env["OPENCDE_STORE_URL"] == "postgresql://opencde@store:5432/opencde" and env["COMPOSE_PROFILES"] == "graph"
-    assert env["OPENCDE_IFC_DB_ENABLED"] == "true" and env["OPENCDE_GRAPH_URI"] == "bolt://graph:7687"
-    assert len(env["OPENCDE_GRAPH_PASSWORD"]) >= 24 and "OPENCDE_DEV_PORT" not in env
+    assert (
+        env["DATAREGIUM_STORE_URL"] == "postgresql://dataregium@store:5432/dataregium"
+        and env["COMPOSE_PROFILES"] == "graph"
+    )
+    assert env["DATAREGIUM_IFC_DB_ENABLED"] == "true" and env["DATAREGIUM_GRAPH_URI"] == "bolt://graph:7687"
+    assert len(env["DATAREGIUM_GRAPH_PASSWORD"]) >= 24 and "DATAREGIUM_DEV_PORT" not in env
     settings = Settings(_env_file=production)  # type: ignore[call-arg]
     assert settings.is_production and settings.tier is Tier.EXPERIMENTAL and settings.uses_graph
     documents = tmp_path / "documents.env"
@@ -76,27 +80,32 @@ def test_the_local_engine_gets_random_passwords_and_named_origins(tmp_path: Path
     done = CliRunner().invoke(app, ["init", "--local", "--path", str(local)])
     assert done.exit_code == 0, done.output
     env = _env(local)
-    assert env["OPENCDE_ENVIRONMENT"] == "local" and env["OPENCDE_PUBLIC_URL"] == "http://127.0.0.1:8000"
-    assert len(env["OPENCDE_GRAPH_PASSWORD"]) >= 24 and len(env["OPENCDE_SECRET_KEY"]) >= 48
-    assert json.loads(env["OPENCDE_CORS_ORIGINS"]) == [
+    assert env["DATAREGIUM_ENVIRONMENT"] == "local" and env["DATAREGIUM_PUBLIC_URL"] == "http://127.0.0.1:8000"
+    assert len(env["DATAREGIUM_GRAPH_PASSWORD"]) >= 24 and len(env["DATAREGIUM_SECRET_KEY"]) >= 48
+    assert json.loads(env["DATAREGIUM_CORS_ORIGINS"]) == [
         "null",
         "http://127.0.0.1:8080",
         "https://marwiss.github.io",
         "https://client.opencdeserver.org",
     ], "where Dataspatium runs, and nowhere else (F298 a)"
     assert env["COMPOSE_FILE"] == "docker/compose.yaml:docker/compose.local.yaml"
-    assert env["OPENCDE_MCP_ENABLED"] == "true", "AI programs on the computer reach the models (ADR 0028)"
-    assert env["OPENCDE_TIER"] == "experimental" and env["COMPOSE_PROFILES"] == "graph", "the models in the graph"
-    assert env["OPENCDE_STORE_URL"] == "postgresql://opencde@127.0.0.1:5442/opencde", "Compose gives its own inside"
-    assert env["OPENCDE_GRAPH_URI"] == "bolt://127.0.0.1:7697"
-    assert len(env["OPENCDE_STORE_PASSWORD"]) >= 24 and env["OPENCDE_STORE_PASSWORD"] != env["OPENCDE_GRAPH_PASSWORD"]
+    assert env["DATAREGIUM_MCP_ENABLED"] == "true", "AI programs on the computer reach the models (ADR 0028)"
+    assert env["DATAREGIUM_TIER"] == "experimental" and env["COMPOSE_PROFILES"] == "graph", "the models in the graph"
+    assert env["DATAREGIUM_STORE_URL"] == "postgresql://dataregium@127.0.0.1:5442/dataregium", (
+        "Compose gives its own inside"
+    )
+    assert env["DATAREGIUM_GRAPH_URI"] == "bolt://127.0.0.1:7697"
+    assert (
+        len(env["DATAREGIUM_STORE_PASSWORD"]) >= 24
+        and env["DATAREGIUM_STORE_PASSWORD"] != env["DATAREGIUM_GRAPH_PASSWORD"]
+    )
     assert "Dataspatium" in done.output
 
 
 @pytest.mark.parametrize("container", [True, False])
 def test_the_local_engine_in_tier_2_needs_postgresql_alone(tmp_path: Path, container: bool) -> None:
     """F294 a: with --tier bim-gis the local engine works on the files, and Compose starts no graph."""
-    from opencde.settings import Settings, Tier
+    from dataregium.settings import Settings, Tier
 
     local = tmp_path / "local.env"
     where = [] if container else ["--no-container"]
@@ -104,7 +113,7 @@ def test_the_local_engine_in_tier_2_needs_postgresql_alone(tmp_path: Path, conta
     assert done.exit_code == 0, done.output
     env = _env(local)
     assert not [name for name in env if "GRAPH" in name or "NEO4J" in name or "BOLT" in name]
-    assert "COMPOSE_PROFILES" not in env and "OPENCDE_IFC_DB_ENABLED" not in env
+    assert "COMPOSE_PROFILES" not in env and "DATAREGIUM_IFC_DB_ENABLED" not in env
     settings = Settings(_env_file=local)  # type: ignore[call-arg]
     assert settings.is_local and settings.tier is Tier.BIM_GIS and settings.bim_on and not settings.uses_graph
     assert settings.mcp_enabled
@@ -113,16 +122,16 @@ def test_the_local_engine_in_tier_2_needs_postgresql_alone(tmp_path: Path, conta
 def test_the_local_engine_runs_on_the_computer_with_its_databases_in_compose(tmp_path: Path) -> None:
     """F78 a: without a container the engine reaches its databases on the loopback, where the overlay publishes
     them, and the API's container stays off."""
-    from opencde.settings import Settings
+    from dataregium.settings import Settings
 
     local = tmp_path / "local.env"
     done = CliRunner().invoke(app, ["init", "--local", "--no-container", "--path", str(local)])
     assert done.exit_code == 0, done.output
     env = _env(local)
     assert env["COMPOSE_FILE"] == "docker/compose.yaml:docker/compose.local-databases.yaml"
-    assert (env["OPENCDE_LOCAL_POSTGRES_PORT"], env["OPENCDE_LOCAL_BOLT_PORT"]) == ("5442", "7697")
-    assert env["OPENCDE_STORE_URL"] == "postgresql://opencde@127.0.0.1:5442/opencde"
-    assert env["OPENCDE_ENVIRONMENT"] == "local" and "uv run opencde serve" in done.output
+    assert (env["DATAREGIUM_LOCAL_POSTGRES_PORT"], env["DATAREGIUM_LOCAL_BOLT_PORT"]) == ("5442", "7697")
+    assert env["DATAREGIUM_STORE_URL"] == "postgresql://dataregium@127.0.0.1:5442/dataregium"
+    assert env["DATAREGIUM_ENVIRONMENT"] == "local" and "uv run dataregium serve" in done.output
     assert "uv sync --extra postgres --extra ifc-db" in done.output, "the engine on the computer needs both"
     assert Settings(_env_file=local).is_local  # type: ignore[call-arg]
     refused = CliRunner().invoke(app, ["init", "--dev", "--no-container", "--path", str(tmp_path / "d.env")])
@@ -152,10 +161,10 @@ def test_without_a_terminal_it_says_what_to_give(tmp_path: Path) -> None:
 
 def test_an_existing_file_stays(tmp_path: Path, answers: None) -> None:
     path = tmp_path / ".env"
-    path.write_text("OPENCDE_SECRET_KEY=keep-this\n", encoding="utf-8")
+    path.write_text("DATAREGIUM_SECRET_KEY=keep-this\n", encoding="utf-8")
     done = CliRunner().invoke(app, ["init", "--path", str(path)], input="n\ny\n")
     assert done.exit_code != 0 and "--force" in done.output
-    assert path.read_text(encoding="utf-8") == "OPENCDE_SECRET_KEY=keep-this\n"
+    assert path.read_text(encoding="utf-8") == "DATAREGIUM_SECRET_KEY=keep-this\n"
 
 
 def test_the_guide_for_this_machine(tmp_path: Path, answers: None) -> None:
@@ -163,14 +172,14 @@ def test_the_guide_for_this_machine(tmp_path: Path, answers: None) -> None:
     done = CliRunner().invoke(app, ["init", "--path", str(path)], input="n\ny\n")
     assert done.exit_code == 0, done.output
     env = _env(path)
-    assert env["OPENCDE_ENVIRONMENT"] == "development"
-    assert env["OPENCDE_IFC_DB_ENABLED"] == "true" and env["OPENCDE_REQUEST_LOG_ENABLED"] == "true"
-    assert env["OPENCDE_DYNAMIC_CLIENT_REGISTRATION"] == "true"
+    assert env["DATAREGIUM_ENVIRONMENT"] == "development"
+    assert env["DATAREGIUM_IFC_DB_ENABLED"] == "true" and env["DATAREGIUM_REQUEST_LOG_ENABLED"] == "true"
+    assert env["DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION"] == "true"
     assert len([line for line in path.read_text().splitlines() if "DYNAMIC_CLIENT_REGISTRATION" in line]) == 1
     assert env["COMPOSE_FILE"] == "docker/compose.yaml:docker/compose.dev.yaml"
-    assert env["OPENCDE_TIER"] == "experimental" and env["COMPOSE_PROFILES"] == "graph", "IFC-DB is tier 3"
+    assert env["DATAREGIUM_TIER"] == "experimental" and env["COMPOSE_PROFILES"] == "graph", "IFC-DB is tier 3"
     assert len([line for line in path.read_text().splitlines() if "IFC_DB_ENABLED" in line]) == 1
-    assert "docker compose up -d --build --wait" in done.output and "opencde seed" in done.output
+    assert "docker compose up -d --build --wait" in done.output and "dataregium seed" in done.output
 
 
 def test_the_guide_for_a_server_others_use(tmp_path: Path, answers: None) -> None:
@@ -188,10 +197,10 @@ def test_the_guide_for_a_server_others_use(tmp_path: Path, answers: None) -> Non
     assert done.exit_code == 0, done.output
     assert done.output.count("It has to be https://") == 2
     env = _env(path)
-    assert env["OPENCDE_ENVIRONMENT"] == "production"
-    assert env["OPENCDE_PUBLIC_URL"] == "https://cde.example.org" and env["OPENCDE_DOMAIN"] == "cde.example.org"
-    assert env["OPENCDE_ACME_EMAIL"] == "me@example.org"
-    assert env["OPENCDE_DYNAMIC_CLIENT_REGISTRATION"] == "false" and env["OPENCDE_IFC_DB_ENABLED"] == "true"
+    assert env["DATAREGIUM_ENVIRONMENT"] == "production"
+    assert env["DATAREGIUM_PUBLIC_URL"] == "https://cde.example.org" and env["DATAREGIUM_DOMAIN"] == "cde.example.org"
+    assert env["DATAREGIUM_ACME_EMAIL"] == "me@example.org"
+    assert env["DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION"] == "false" and env["DATAREGIUM_IFC_DB_ENABLED"] == "true"
     assert env["COMPOSE_FILE"] == "docker/compose.yaml:docker/compose.prod.yaml"
     for step in (
         "cde.example.org points at this machine",
@@ -200,14 +209,14 @@ def test_the_guide_for_a_server_others_use(tmp_path: Path, answers: None) -> Non
         "client create",
     ):
         assert step in done.output
-    assert env["OPENCDE_SECRET_KEY"] not in done.output and env["OPENCDE_GRAPH_PASSWORD"] not in done.output
-    assert env["OPENCDE_STORE_PASSWORD"] not in done.output
+    assert env["DATAREGIUM_SECRET_KEY"] not in done.output and env["DATAREGIUM_GRAPH_PASSWORD"] not in done.output
+    assert env["DATAREGIUM_STORE_PASSWORD"] not in done.output
 
 
 def test_the_settings_accept_what_the_guide_wrote(
     tmp_path: Path, answers: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from opencde.settings import Settings
+    from dataregium.settings import Settings
 
     path = tmp_path / ".env"
     typed = ["y", "https://cde.example.org", "", "n", "n"]

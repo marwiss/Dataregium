@@ -14,11 +14,11 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from neo4j.exceptions import Neo4jError
 
-from opencde import health
-from opencde.graph import driver as driver_module
-from opencde.graph.dialect import MEMGRAPH, NEO4J
-from opencde.graph.graph import DatabaseFull, Graph
-from opencde.ifcgraph import maintenance
+from dataregium import health
+from dataregium.graph import driver as driver_module
+from dataregium.graph.dialect import MEMGRAPH, NEO4J
+from dataregium.graph.graph import DatabaseFull, Graph
+from dataregium.ifcgraph import maintenance
 from tests.conftest import test_settings as make_settings  # aliased so pytest does not collect it as a test
 
 MEMGRAPH_FULL = "Memgraph.TransientError.MemgraphError.MemgraphError"

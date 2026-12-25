@@ -10,8 +10,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.main import create_app
-from opencde.settings import Settings
+from dataregium.main import create_app
+from dataregium.settings import Settings
 from tests.conftest import FIXTURES_DIR
 from tests.integration.conftest_accounts import World, build_world, login_as
 from tests.integration.helpers import Session
@@ -47,7 +47,7 @@ def _refused(client: TestClient, world: World, editor: Session, file: dict[str, 
 def test_a_documents_history_lists_its_versions_uploads_trials_and_conflicts(
     merging: tuple[TestClient, World, Settings], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from opencde.repos import upkeep as upkeep_module
+    from dataregium.repos import upkeep as upkeep_module
 
     client, world, _ = merging
     editor = login_as(client, world, "editor")

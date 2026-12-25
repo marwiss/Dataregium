@@ -7,10 +7,10 @@ import pytest
 from fastapi.testclient import TestClient
 from neo4j.exceptions import Neo4jError, ServiceUnavailable
 
-from opencde.graph.graph import DatabaseFull
-from opencde.main import create_app
-from opencde.postgres.database import PostgresUnavailable
-from opencde.settings import Settings
+from dataregium.graph.graph import DatabaseFull
+from dataregium.main import create_app
+from dataregium.postgres.database import PostgresUnavailable
+from dataregium.settings import Settings
 from tests.conftest import test_settings as make_settings  # aliased so pytest does not collect it as a test
 
 pytestmark = pytest.mark.security
@@ -75,14 +75,14 @@ def test_opener_policy_isolates_only_the_administration(client: TestClient) -> N
 def test_the_language_cookie_holds_only_a_known_language(client: TestClient) -> None:
     """``?lang=`` reaches a cookie (ZAP's cookie poisoning rule), but only a code from the fixed list can."""
     cookie = client.get("/signin?lang=sv").headers["set-cookie"].lower()
-    assert cookie.startswith("opencde_lang=sv;")
+    assert cookie.startswith("dataregium_lang=sv;")
     assert "httponly" in cookie and "samesite=lax" in cookie
     client.cookies.clear()
     for hostile in ("xx", "sv;domain=evil.example", "sv%0d%0aSet-Cookie:%20a=b", "%3Cscript%3E"):
         assert "set-cookie" not in client.get(f"/signin?lang={hostile}").headers, hostile
     # A regional tag is understood, and what is stored is still only the code.
     regional = client.get("/signin?lang=sv-x%3Bdomain%3Devil.example").headers["set-cookie"].lower()
-    assert regional.startswith("opencde_lang=sv;") and "domain" not in regional
+    assert regional.startswith("dataregium_lang=sv;") and "domain" not in regional
 
 
 def test_not_found_uses_spec_error_body_with_a_code(client: TestClient) -> None:

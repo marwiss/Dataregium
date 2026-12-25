@@ -12,10 +12,10 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.datastructures import UploadFile
 
-from opencde.documents import routes_ui
-from opencde.documents.assembly import TooLargeError
-from opencde.errors import CODES_BY_STATUS
-from opencde.settings import Settings
+from dataregium.documents import routes_ui
+from dataregium.documents.assembly import TooLargeError
+from dataregium.errors import CODES_BY_STATUS
+from dataregium.settings import Settings
 from tests.conformance.schemas import validate, validate_documents
 from tests.integration.conftest_accounts import World, build_world, login_as
 from tests.integration.helpers import Session

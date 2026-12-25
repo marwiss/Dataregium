@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from opencde.repos.forget import WAITING, forget, settle, waits
-from opencde.repos.git import MAIN, Git, Person, proposal_ref
-from opencde.repos.writer import message_of
+from dataregium.repos.forget import WAITING, forget, settle, waits
+from dataregium.repos.git import MAIN, Git, Person, proposal_ref
+from dataregium.repos.writer import message_of
 
 GIT = shutil.which("git")
 if GIT is None:

@@ -49,7 +49,7 @@ jobs:
         matchType: req_header
         matchString: Cookie
         matchRegex: false
-        replacementString: opencde_session=${SESSION}
+        replacementString: dataregium_session=${SESSION}
       - description: A manager's token on the APIs
         url: ^https?://[^/]+/(foundation|bcf|documents/1\.0).*
         matchType: req_header

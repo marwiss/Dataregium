@@ -13,7 +13,7 @@ import math
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.geo import tiles
+from dataregium.geo import tiles
 from tests.geo_support import LAYER
 from tests.integration.conftest_accounts import World, login_as
 from tests.integration.test_geo_features import geodata  # noqa: F401  # the fixture, reused

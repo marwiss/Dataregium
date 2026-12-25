@@ -33,36 +33,36 @@ from fastapi.testclient import TestClient
 from markupsafe import escape as html_escape
 from starlette.requests import Request
 
-from opencde import audit
-from opencde.accounts.roles import Role
-from opencde.admin.graph_query import check_statement
-from opencde.auth.scopes import MCP_PROPOSE, MCP_READ
-from opencde.bcf import schemas as bcf
-from opencde.bcf.binary import attachment_header, filename_from_content_disposition, sanitize_filename
-from opencde.documents import draft_proposal, type_libraries
-from opencde.documents.changes import problems
-from opencde.documents.findings import grouped
-from opencde.documents.schemas import FileToUpload
-from opencde.documents.validation import Validation
-from opencde.ifcgraph.queries import QUERIES, InvalidParameters
-from opencde.logging import REDACTED, configure_logging
-from opencde.main import create_app
-from opencde.mcp import change_sets, protocol, routes, write_tools
-from opencde.mcp.queries import MAX_TEXT
-from opencde.mcp.registry import MAX_NAME
-from opencde.odata import MAX_FILTER_LENGTH, ODataError, compile_filter
-from opencde.settings import Settings
-from opencde.storage import CATEGORIES, LocalStorage, make_key
-from opencde.store.accounts.projects import Project
-from opencde.store.accounts.sessions import WebUser
-from opencde.store.accounts.users import User
-from opencde.store.bcf.topics import TOPIC_FIELDS
-from opencde.store.documents.versions import VersionRecord
-from opencde.store.logbook.audit import CREATE as AUDIT_EVENT
-from opencde.store.logbook.audit import AuditLogRepository
-from opencde.store.oauth2.clients import Client
-from opencde.ui import i18n
-from opencde.ui.templating import render
+from dataregium import audit
+from dataregium.accounts.roles import Role
+from dataregium.admin.graph_query import check_statement
+from dataregium.auth.scopes import MCP_PROPOSE, MCP_READ
+from dataregium.bcf import schemas as bcf
+from dataregium.bcf.binary import attachment_header, filename_from_content_disposition, sanitize_filename
+from dataregium.documents import draft_proposal, type_libraries
+from dataregium.documents.changes import problems
+from dataregium.documents.findings import grouped
+from dataregium.documents.schemas import FileToUpload
+from dataregium.documents.validation import Validation
+from dataregium.ifcgraph.queries import QUERIES, InvalidParameters
+from dataregium.logging import REDACTED, configure_logging
+from dataregium.main import create_app
+from dataregium.mcp import change_sets, protocol, routes, write_tools
+from dataregium.mcp.queries import MAX_TEXT
+from dataregium.mcp.registry import MAX_NAME
+from dataregium.odata import MAX_FILTER_LENGTH, ODataError, compile_filter
+from dataregium.settings import Settings
+from dataregium.storage import CATEGORIES, LocalStorage, make_key
+from dataregium.store.accounts.projects import Project
+from dataregium.store.accounts.sessions import WebUser
+from dataregium.store.accounts.users import User
+from dataregium.store.bcf.topics import TOPIC_FIELDS
+from dataregium.store.documents.versions import VersionRecord
+from dataregium.store.logbook.audit import CREATE as AUDIT_EVENT
+from dataregium.store.logbook.audit import AuditLogRepository
+from dataregium.store.oauth2.clients import Client
+from dataregium.ui import i18n
+from dataregium.ui.templating import render
 from tests.conftest import FIXTURES_DIR
 from tests.conftest import test_settings as make_settings  # aliased so pytest does not collect it as a test
 from tests.mcp_drafts_support import TOPIC, DraftGraph, FakeProposing, FakeTopics, FakeTrials, trial
@@ -264,7 +264,7 @@ def test_a_change_set_with_the_text_changes_only_what_it_names(tmp_path: Path) -
     """The worker sets the attributes a change set names to the text, and nothing else in the file moves; its answer
     never quotes the text, so the trial's report cannot either."""
     ifcopenshell = pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
-    from opencde.ifcgraph.apply import apply_all
+    from dataregium.ifcgraph.apply import apply_all
 
     changes = [
         {"guid": WALL_A, "attribute": "Name", "op": "set", "old": "YVT-A", "new": INSTRUCTION},
@@ -305,7 +305,7 @@ def test_the_write_tools_take_the_text_as_names_and_values_only(tmp_path: Path) 
     else: no other operation runs, and the worker's answer carries refs and GlobalIds, never the text."""
     ifcopenshell = pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
     element = pytest.importorskip("ifcopenshell.util.element")
-    from opencde.ifcgraph.apply import apply_all
+    from dataregium.ifcgraph.apply import apply_all
 
     ops = [
         {"tool": "create_wall", "start": [0, 0], "end": [4, 0], "name": INSTRUCTION},
@@ -487,7 +487,7 @@ def test_a_log_line_stays_one_json_object_whatever_it_quotes() -> None:
     handler.setFormatter(root.handlers[0].formatter)
     root.handlers[:] = [handler]
     try:
-        logger = structlog.get_logger("opencde.tests.prompt_injection")
+        logger = structlog.get_logger("dataregium.tests.prompt_injection")
         for text in INJECTIONS:
             logger.info("topic_created", title=text, access_token=text)
             logging.getLogger("uvicorn.error").warning("client said %s", text)

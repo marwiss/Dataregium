@@ -30,11 +30,11 @@ sequenceDiagram
     S-->>C: DocumentVersion
 ```
 
-* Käyttöliittymän linkki on voimassa `OPENCDE_DOCUMENTS_SESSION_TTL_SECONDS`
+* Käyttöliittymän linkki on voimassa `DATAREGIUM_DOCUMENTS_SESSION_TTL_SECONDS`
   (10 minuuttia); kun ohjeet on annettu, istunto elää
-  `OPENCDE_UPLOAD_SESSION_TTL_SECONDS` (24 tuntia), jotta suuret tiedostot
+  `DATAREGIUM_UPLOAD_SESSION_TTL_SECONDS` (24 tuntia), jotta suuret tiedostot
   voidaan lähettää.
-* Osat ovat `OPENCDE_UPLOAD_PART_BYTES` (50 MiB) kukin, lähetetään missä
+* Osat ovat `DATAREGIUM_UPLOAD_PART_BYTES` (50 MiB) kukin, lähetetään missä
   tahansa järjestyksessä, rinnakkain jos asiakas haluaa. Osan on oltava
   täsmälleen ilmoitettu alue.
 * Valmistuminen kokoaa osat, tarkistaa kokonaiskoon, laskee SHA-256:n ja luo

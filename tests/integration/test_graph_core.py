@@ -8,9 +8,9 @@ import pytest
 from fastapi.testclient import TestClient
 from neo4j.exceptions import ClientError as GraphClientError
 
-from opencde.accounts.roles import Role
-from opencde.admin.doctor import schema_check
-from opencde.cde.seed import (
+from dataregium.accounts.roles import Role
+from dataregium.admin.doctor import schema_check
+from dataregium.cde.seed import (
     SAMPLE_MODEL,
     SEED_COMMENT_GUID,
     SEED_DOCUMENT_ID,
@@ -19,18 +19,18 @@ from opencde.cde.seed import (
     SeedError,
     seed,
 )
-from opencde.graph.cleanup import delete_expired
-from opencde.graph.dialect import NEO4J
-from opencde.graph.graph import Graph
-from opencde.graph.schema import RENAMED_LABELS, apply_schema, drop_same_as, relabel_after_the_rename
-from opencde.ids import new_id
-from opencde.storage import LocalStorage
-from opencde.store.accounts.projects import ProjectRepository
-from opencde.store.accounts.users import AccountError, UserRepository
-from opencde.store.documents.versions import DocumentRepository
-from opencde.store.jobs.conversions import ConversionRepository, migrate_models
-from opencde.store.oauth2.clients import ClientError, ClientRepository
-from opencde.timeutil import later_iso
+from dataregium.graph.cleanup import delete_expired
+from dataregium.graph.dialect import NEO4J
+from dataregium.graph.graph import Graph
+from dataregium.graph.schema import RENAMED_LABELS, apply_schema, drop_same_as, relabel_after_the_rename
+from dataregium.ids import new_id
+from dataregium.storage import LocalStorage
+from dataregium.store.accounts.projects import ProjectRepository
+from dataregium.store.accounts.users import AccountError, UserRepository
+from dataregium.store.documents.versions import DocumentRepository
+from dataregium.store.jobs.conversions import ConversionRepository, migrate_models
+from dataregium.store.oauth2.clients import ClientError, ClientRepository
+from dataregium.timeutil import later_iso
 from tests.integration.conftest import GraphTarget
 
 pytestmark = pytest.mark.integration
@@ -44,7 +44,7 @@ async def test_schema_is_idempotent_and_enforces_uniqueness(graph: Graph) -> Non
 
 
 async def test_the_schema_can_be_applied_twice_at_once_on_an_empty_database(graph: Graph) -> None:
-    """The server and `opencde seed` start together right after `docker compose up`: neither may fail."""
+    """The server and `dataregium seed` start together right after `docker compose up`: neither may fail."""
     if graph.dialect is not NEO4J:
         pytest.skip("dropping the whole schema by name is written for Neo4j")
     for row in await graph.run("SHOW CONSTRAINTS YIELD name"):

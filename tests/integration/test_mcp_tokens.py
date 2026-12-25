@@ -12,10 +12,10 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.auth.scopes import MCP_PROPOSE
-from opencde.deps import SettingsDep
-from opencde.mcp.auth import McpPrincipal, require_mcp_scope
-from opencde.settings import Settings
+from dataregium.auth.scopes import MCP_PROPOSE
+from dataregium.deps import SettingsDep
+from dataregium.mcp.auth import McpPrincipal, require_mcp_scope
+from dataregium.settings import Settings
 from tests.integration.conftest_accounts import World, build_world, login_as
 from tests.integration.helpers import FORM_TOKEN, Session, authorize, exchange, in_database, must_change_password
 

@@ -1,7 +1,7 @@
 # This file was generated with the assistance of an AI coding tool.
 import pytest
 
-from opencde.odata import (
+from dataregium.odata import (
     Field,
     ODataError,
     compile_filter,

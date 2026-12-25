@@ -12,38 +12,38 @@ Cloud-tilviki.
 - Búðu til tilvikið og skráðu hjá þér URI-ið
   `neo4j+s://xxxx.databases.neo4j.io`, notandann og lykilorðið.
 - **Memgraph Cloud** virkar á sama hátt með `bolt+s://` og
-  `OPENCDE_GRAPH_DIALECT=memgraph`.
+  `DATAREGIUM_GRAPH_DIALECT=memgraph`.
 
 ## API-gámur
 
 Settu upp `ghcr.io/marwiss/dataregium:<version>` með þessum breytum:
 
 ```
-OPENCDE_ENVIRONMENT=production
-OPENCDE_PUBLIC_URL=https://<https-vistfang þjónustunnar>
-OPENCDE_SECRET_KEY=<48 slembin tákn>
-OPENCDE_GRAPH_DIALECT=neo4j
-OPENCDE_GRAPH_URI=neo4j+s://xxxx.databases.neo4j.io
-OPENCDE_GRAPH_USER=neo4j
-OPENCDE_GRAPH_PASSWORD=<frá Aura>
-OPENCDE_DATA_DIR=/data
-OPENCDE_TRUSTED_PROXIES=["0.0.0.0/0"]
+DATAREGIUM_ENVIRONMENT=production
+DATAREGIUM_PUBLIC_URL=https://<https-vistfang þjónustunnar>
+DATAREGIUM_SECRET_KEY=<48 slembin tákn>
+DATAREGIUM_GRAPH_DIALECT=neo4j
+DATAREGIUM_GRAPH_URI=neo4j+s://xxxx.databases.neo4j.io
+DATAREGIUM_GRAPH_USER=neo4j
+DATAREGIUM_GRAPH_PASSWORD=<frá Aura>
+DATAREGIUM_DATA_DIR=/data
+DATAREGIUM_TRUSTED_PROXIES=["0.0.0.0/0"]
 ```
 
 - Tengdu varanlega gagnageymslu við `/data`: upphöluð skjöl og myndir eru
   þar. Án geymslu hverfa þau við næstu uppsetningu.
-- `OPENCDE_TRUSTED_PROXIES` er vítt vegna þess að vistföng álagsjafnara
+- `DATAREGIUM_TRUSTED_PROXIES` er vítt vegna þess að vistföng álagsjafnara
   vettvangsins eru ekki föst; vettvangurinn tryggir að aðeins milliþjónn hans
   nái gámnum.
 - Gámurinn hlustar á 8000 og svarar `/healthz` (lífsmark) og `/readyz`
   (viðbúnaður, athugar gagnagrunninn).
 - Búðu til fyrsta stjórnandann úr skel vettvangsins:
-  `opencde user create admin --admin`.
+  `dataregium user create admin --admin`.
 
 ## Öryggisafrit
 
 Hliðargámurinn `backup` í `docker/compose.prod.yaml` gildir ekki hér. Tímasettu
-`opencde backup /data/backups` (cron-verk eða tímasett verk á vettvanginum)
+`dataregium backup /data/backups` (cron-verk eða tímasett verk á vettvanginum)
 og afritaðu möppuna í hlutageymslu; Aura hefur líka sínar eigin skyndimyndir.
 
 ## Eigin þjónn með gagnagrunninn annars staðar
@@ -52,9 +52,9 @@ Ef þú keyrir restina af staflanum sjálfur, eins og á [eigin þjóni](vps-cad
 gagnagrunninn annars staðar, tilgreindu hvar hann er í `.env` og slepptu gagnagrunnsgámnum:
 
 ```
-OPENCDE_STACK_GRAPH_URI=neo4j+s://xxxx.databases.neo4j.io
-OPENCDE_GRAPH_USER=neo4j
-OPENCDE_GRAPH_PASSWORD=<frá Aura>
+DATAREGIUM_STACK_GRAPH_URI=neo4j+s://xxxx.databases.neo4j.io
+DATAREGIUM_GRAPH_USER=neo4j
+DATAREGIUM_GRAPH_PASSWORD=<frá Aura>
 ```
 
 ```bash
@@ -63,4 +63,4 @@ docker compose up -d
 ```
 
 API og öryggisafritunin nota þá þann gagnagrunn. Fyrir Memgraph skaltu einnig stilla
-`OPENCDE_GRAPH_DIALECT=memgraph`.
+`DATAREGIUM_GRAPH_DIALECT=memgraph`.

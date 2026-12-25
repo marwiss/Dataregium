@@ -1,5 +1,5 @@
 # This file was generated with the assistance of an AI coding tool.
-"""The copy of Dataspatium's write tools (``opencde/mcp/write_tools.py``) against what the app's own code answers.
+"""The copy of Dataspatium's write tools (``dataregium/mcp/write_tools.py``) against what the app's own code answers.
 
 The calls below are the examples of the app's tests (``tests/ai-change``, ``ai-roof``, ``ai-spaces`` and ``ai-site``
 at Dataspatium's f43), with the fields commit 64e116e added (a partition wall, a classification's system, an outline
@@ -23,8 +23,8 @@ from typing import Any
 
 import pytest
 
-from opencde.documents.changes import ops_problem
-from opencde.mcp import write_tools
+from dataregium.documents.changes import ops_problem
+from dataregium.mcp import write_tools
 from tests.conftest import FIXTURES_DIR
 
 GUID = "1kTvXnbbzCWw8lcMd1dR4o"

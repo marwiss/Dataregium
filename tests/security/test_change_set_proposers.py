@@ -13,15 +13,15 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.accounts.roles import Role
-from opencde.bcf.access import ProjectContext
-from opencde.bcf.schemas import BimSnippet, TopicGET
-from opencde.bcf.topic_access import TopicContext, topic_context
-from opencde.documents.changes import SNIPPET_TYPE
-from opencde.storage import snippet_key
-from opencde.store.accounts.projects import Project
-from opencde.store.bcf.topic_links import link_repository
-from opencde.store.oauth2.tokens import Principal
+from dataregium.accounts.roles import Role
+from dataregium.bcf.access import ProjectContext
+from dataregium.bcf.schemas import BimSnippet, TopicGET
+from dataregium.bcf.topic_access import TopicContext, topic_context
+from dataregium.documents.changes import SNIPPET_TYPE
+from dataregium.storage import snippet_key
+from dataregium.store.accounts.projects import Project
+from dataregium.store.bcf.topic_links import link_repository
+from dataregium.store.oauth2.tokens import Principal
 from tests.unit.test_ifc_changes import change_set
 
 pytestmark = pytest.mark.security

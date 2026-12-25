@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from opencde.ifcgraph import room
+from dataregium.ifcgraph import room
 
 MB = 1024 * 1024
 GB = 1024 * MB

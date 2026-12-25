@@ -5,22 +5,22 @@ komponenterna i en BCF-viewpoint kan kopplas till de byggnadsdelar de pekar
 på, och så att frågor om modellen kan ställas i Cypher bredvid ärendena och
 dokumenten.
 
-Slå på den med `OPENCDE_IFC_DB_ENABLED=true` och installera extrapaketet
+Slå på den med `DATAREGIUM_IFC_DB_ENABLED=true` och installera extrapaketet
 `ifc-db` (`uv sync --extra ifc-db`). Modulen hör till nivå 3
-(`OPENCDE_TIER=experimental`): en server i en lägre nivå, som en utan inställningen,
+(`DATAREGIUM_TIER=experimental`): en server i en lägre nivå, som en utan inställningen,
 vägrar starta med den på och namnger inställningen. Dess graf, Neo4j eller
 Memgraph, håller modellerna, med PostgreSQL bredvid för serverns egna data som
 standard ([nedan](#serverns-egna-data-skilda-från-ifc-grafen)); docker compose
-startar grafen med `COMPOSE_PROFILES=graph` i `.env`. `opencde init` skriver de
+startar grafen med `COMPOSE_PROFILES=graph` i `.env`. `dataregium init` skriver de
 raderna och grafens inställningar med `--tier experimental`, med ett ja på dess
 fråga om IFC-DB eller grafen, och med `--local`. Docker-avbildningen innehåller
 extrapaketet som standard, bredvid `postgres` för PostgreSQL
-(`ARG OPENCDE_EXTRAS="--extra postgres --extra ifc-db"` i Dockerfile); `ifc-db`
+(`ARG DATAREGIUM_EXTRAS="--extra postgres --extra ifc-db"` i Dockerfile); `ifc-db`
 mer än dubblar dess storlek (ungefär 680 MB, eller 1,1 GB med buildingSMARTs
-regler, mot 300 MB). Bygg med `--build-arg OPENCDE_EXTRAS="--extra postgres"`
+regler, mot 300 MB). Bygg med `--build-arg DATAREGIUM_EXTRAS="--extra postgres"`
 för en slankare avbildning utan IfcOpenShell när modulen förblir avstängd.
 
-Utan grafen, i nivå 2, kör `OPENCDE_BIM_ENABLED=true` (som `opencde init`
+Utan grafen, i nivå 2, kör `DATAREGIUM_BIM_ENABLED=true` (som `dataregium init`
 skriver för `bim-gis`) kontrollerna av uppladdningar och förhandskontrollen,
 diffen, krocktestet, rummen, bSDD och ändringssetens prövning och godkännande
 på versionernas filer, med samma arbetsprocesser och samma rapporter som nedan,
@@ -30,12 +30,7 @@ frågorna, sammanfogningen av en byggnad, det som inget GlobalId når
 och GTIN som kopieras till viewpoints; ett godkännande jämför då nycklarna som
 klienterna skrev.
 
-Dess inställningar heter `OPENCDE_IFC_DB_*`. Fram till november 2026 hette
-modulen IFC-graph och sedan IFC-LPG: inställningarna `OPENCDE_IFCGRAPH_*` och
-sedan `OPENCDE_IFC_LPG_*`, kommandot `opencde ifcgraph` och sedan
-`opencde ifc-lpg`, och extrapaketet `ifcgraph` och sedan `ifc-lpg`. Alla de
-gamla namnen fungerar fortfarande; serverns logg och `opencde doctor` nämner de
-gamla inställningar den får.
+Dess inställningar heter `DATAREGIUM_IFC_DB_*`.
 
 Konverteringen, skrivningen av en fil och kontrollerna kommer från biblioteket
 [IFC-DB](https://github.com/marwiss/IFC-DB), som Dataregium installerar från dess
@@ -52,9 +47,9 @@ extrapaketet `ifc-db` lägger till de arbetsprocesser som gör det.
    projektet och startar en konvertering i bakgrunden, en i taget.
 3. En separat arbetsprocess (`python -m ifc_db.worker`) läser
    filen. Den körs med en tidsgräns
-   (`OPENCDE_IFC_DB_TIMEOUT_SECONDS`, 15 minuter), en adressrymdsgräns på
-   POSIX (`OPENCDE_IFC_DB_MEMORY_MB`, 4 GiB) och ett tak för antalet
-   entiteter (`OPENCDE_IFC_DB_MAX_ENTITIES`). En krasch eller en hängning
+   (`DATAREGIUM_IFC_DB_TIMEOUT_SECONDS`, 15 minuter), en adressrymdsgräns på
+   POSIX (`DATAREGIUM_IFC_DB_MEMORY_MB`, 4 GiB) och ett tak för antalet
+   entiteter (`DATAREGIUM_IFC_DB_MAX_ENTITIES`). En krasch eller en hängning
    dödar arbetsprocessen, inte servern. `.ifczip` packas upp med
    uppladdningens storleksgräns. Där Linux har Landlock (5.13 och senare)
    spärras den här arbetsprocessen och de andra nedan in till de filer de får
@@ -63,14 +58,14 @@ extrapaketet `ifc-db` lägger till de arbetsprocesser som gör det.
    spärras också in, med sin egen miljö att läsa och köra från, och likaså
    IfcMCP:s ändringar, som skriver i sin egen mapp så att servern flyttar in
    filen, också när en arbetare håller en stor arbetskopia mellan anropen;
-   `opencde doctor` säger om systemet har Landlock.
+   `dataregium doctor` säger om systemet har Landlock.
 4. Posterna importeras i batchar av `UNWIND … CREATE` (portabel Cypher,
    ingen APOC). `Conversion` hamnar i tillståndet `done` med antal och
    `IfcProject`-guid, eller `failed` med ett fel.
 5. En konvertering som en stoppad server lämnat efter sig börjar om: en köad så snart servern är tillbaka, en
    pågående när dubbla tidsgränsen har passerat, eftersom den kan pågå i en annan serverprocess.
 
-`opencde seed` konverterar exempelmodellen på samma sätt när modulen är på.
+`dataregium seed` konverterar exempelmodellen på samma sätt när modulen är på.
 
 ## Kontroll av uppladdningar mot IFC-schemat
 
@@ -81,7 +76,7 @@ antal, uppräkningar, inversa attribut, GlobalId och reglerna i EXPRESS-schemat.
 Kontrollen körs i bakgrunden före konverteringen, i en arbetsprocess med samma
 gränser. Som standard stoppar den aldrig en uppladdning: filen sparas som den kom,
 vad kontrollen än hittar; ett projekt kan välja annorlunda ([nedan](#avvisa-filer-med-fel-och-kontrollera-en-fil-i-förväg)). Ett BCF-projektdokument kontrolleras inte, eftersom det
-saknar metadata. `OPENCDE_IFC_DB_VALIDATE_UPLOADS=false` stänger av kontrollen.
+saknar metadata. `DATAREGIUM_IFC_DB_VALIDATE_UPLOADS=false` stänger av kontrollen.
 
 Resultatet finns i versionens metadata, som varje klient för Documents API kan läsa:
 
@@ -148,7 +143,7 @@ exempelfil och dess skrivna kopia tog 3 till 66 sekunder tillsammans.
 
 ### buildingSMARTs ifc-gherkin-rules
 
-När `OPENCDE_IFC_DB_GHERKIN_ENV` pekar ut en miljö för dem kontrolleras
+När `DATAREGIUM_IFC_DB_GHERKIN_ENV` pekar ut en miljö för dem kontrolleras
 uppladdningar också mot buildingSMARTs `ifc-gherkin-rules`: de normativa
 reglerna och den branschpraxis som buildingSMARTs valideringstjänst kontrollerar
 utöver schemat (ADR 0012).
@@ -167,9 +162,9 @@ regeluppsättningens Django-delar, som bara skriver resultat till
 valideringstjänstens databas.
 Den publicerade avbilden utelämnar dem, eftersom de lägger till omkring 425 MB.
 Avbilden med taggen `-gherkin`, som `latest-gherkin` eller `0.2.0-gherkin`, har
-miljön i `/opt/gherkin` och låter `OPENCDE_IFC_DB_GHERKIN_ENV` peka på den,
-liksom en avbild byggd med `--build-arg OPENCDE_GHERKIN=1`. Med docker compose
-väljer `OPENCDE_IMAGE_TAG` eller `OPENCDE_GHERKIN=1` i `.env`.
+miljön i `/opt/gherkin` och låter `DATAREGIUM_IFC_DB_GHERKIN_ENV` peka på den,
+liksom en avbild byggd med `--build-arg DATAREGIUM_GHERKIN=1`. Med docker compose
+väljer `DATAREGIUM_IMAGE_TAG` eller `DATAREGIUM_GHERKIN=1` i `.env`.
 
 Ett fynd av en regel är en anmärkning av sorten `gherkin`, med regelns kod, som
 `IFC106`, och allvarlighetsgraden `error` eller `warning`. Regler för
@@ -234,7 +229,7 @@ sådan anger kravet i `requirement_id` i stället för `document_id`, och kontro
 
 ### buildingSMART Data Dictionary (bSDD)
 
-Med `OPENCDE_BSDD_ENABLED=true` kontrolleras en uppladdning också mot buildingSMARTs Data Dictionary, efter
+Med `DATAREGIUM_BSDD_ENABLED=true` kontrolleras en uppladdning också mot buildingSMARTs Data Dictionary, efter
 IDS-kontrollen. En arbetsprocess läser filens hänvisningar dit: varje `IfcClassificationReference` vars `Location` är
 en bSDD-URI, som `https://identifier.buildingsmart.org/uri/molio/cciconstruction/1.0/class/L-BD`, eller vars
 `Identification` (`ItemReference` i IFC2X3) är en kod i den ordbok vars URI dess `Location` eller dess klassificering
@@ -244,9 +239,9 @@ har, med objekten den sitter på; varje egenskap i en egenskapsmängd vars `Spec
 på; och egenskaperna i varje egenskapsmängd som heter `Pset_…` eller `Qto_…`. En annan arbetsprocess läser de
 bSDD-URI:er som projektets IDS-dokument anger i `uri` på sina klassificerings- och egenskapsfacetter, en gång för
 varje version av ett dokument och på samma sätt som IDS-kontrollen läser det. Servern frågar sedan bSDD:s API på
-`OPENCDE_BSDD_API_URL` (`https://api.bsdd.buildingsmart.org`) om varje URI, med en tidsgräns för varje fråga
-(`OPENCDE_BSDD_TIMEOUT_SECONDS`, 10 sekunder) och två nya försök när bSDD svarar 429 eller 5xx, och behåller varje
-svar i minnet ett dygn (`OPENCDE_BSDD_CACHE_SECONDS`, 86400; 0 frågar varje gång), så att bSDD bara tillfrågas en gång
+`DATAREGIUM_BSDD_API_URL` (`https://api.bsdd.buildingsmart.org`) om varje URI, med en tidsgräns för varje fråga
+(`DATAREGIUM_BSDD_TIMEOUT_SECONDS`, 10 sekunder) och två nya försök när bSDD svarar 429 eller 5xx, och behåller varje
+svar i minnet ett dygn (`DATAREGIUM_BSDD_CACHE_SECONDS`, 86400; 0 frågar varje gång), så att bSDD bara tillfrågas en gång
 om en URI som flera filer eller IDS-dokument namnger. Inget som filen namnger hämtas: en URI går till bSDD:s API som
 en parameter, och en på en annan värd än `identifier.buildingsmart.org` rapporteras i stället. Kontrollen är avstängd
 som standard, eftersom den skickar URI:erna i filen och i IDS-dokumenten, och namnen på filens egenskapsmängder, till
@@ -278,7 +273,7 @@ kontrollen, och kapabilitetsdokumentet säger om den är på, som `bsdd` i `ifc_
 
 ### Rummen på varje våning
 
-Med `OPENCDE_ROOMS_ENABLED=true` får rapporten för en uppladdning, en förhandskontroll och en prövning också rummen på
+Med `DATAREGIUM_ROOMS_ENABLED=true` får rapporten för en uppladdning, en förhandskontroll och en prövning också rummen på
 varje våning, funna ur dess väggar så som Dataspatium finner dem: en arbetsprocess kör kärnan i ifc-model-ops med
 IfcOpenShell och shapely, efter kontrollerna och med samma gränser. En väggs mittlinje är dess `Axis`-representation,
 som väggarna Dataspatium gör har, eller annars den långa axeln i dess kropps fotavtryck; ändarna fogas samman inom
@@ -395,7 +390,7 @@ Inversa attribut blir också relationer, så att båda riktningarna läses
 naturligt: `(:IfcWall)-[:IS_DEFINED_BY]->(:IfcRelDefinesByProperties)`.
 Select-värden packas upp (`IfcLabel('3')` blir `"3"`).
 
-Inga noder som standard (`OPENCDE_IFC_DB_INCLUDE_GEOMETRY=false`):
+Inga noder som standard (`DATAREGIUM_IFC_DB_INCLUDE_GEOMETRY=false`):
 representationsobjekt, representationer, profiler, placeringar och stilar; de
 utgör merparten av en modell och är sällan vad en CDE-fråga behöver, och de finns
 kvar som text i grafen, enligt Skriva tillbaka en modell. `IfcOwnerHistory` är en
@@ -438,15 +433,15 @@ instanser med samma id, och samma värden i samma ordning, alltså också samma
 geografiska information.
 
 ```sh
-uv run opencde ifc-db export <modell-id> model.ifc            # skriv filen och validera den
-uv run opencde ifc-db export <modell-id> model.ifc --verify   # och jämför den med den uppladdade
+uv run dataregium ifc-db export <modell-id> model.ifc            # skriv filen och validera den
+uv run dataregium ifc-db export <modell-id> model.ifc --verify   # och jämför den med den uppladdade
 ```
 
 Noderna är de som frågor behöver. Det de utelämnar skrivs ut som STEP och
 komprimeras till text på `StepBlock`-noder som hänger på `Model`: det finns i
 grafen men utom räckhåll för Cypher, och det kan inte ändras där. Det kan inte vara
 egenskaper på produkterna, eftersom mycket av det delas mellan dem. Med
-`OPENCDE_IFC_DB_INCLUDE_GEOMETRY=true` blir varje instans en nod i stället, till
+`DATAREGIUM_IFC_DB_INCLUDE_GEOMETRY=true` blir varje instans en nod i stället, till
 flera gånger storleken och importtiden; frågor tog ungefär lika lång tid i
 mätningarna.
 En stilsatt post (`IfcStyledItem`) är alltid en nod, så att varje stil kan ändras, och `form_version` på `Model` anger vilken form grafen har (2 sedan IFC-DB:s utgåva 2026-11-10).
@@ -486,7 +481,7 @@ georeferensen namngiven i rapporten. Med `--geometry` byggs också varje produkt
 mesh, och de jämförs bit för bit. Två valfria filer kan jämföras med
 `python -m ifc_db.equivalence first.ifc second.ifc`.
 
-Med `OPENCDE_IFC_DB_LOSSLESS=false` konverteras en modell på det äldre sättet: den läses
+Med `DATAREGIUM_IFC_DB_LOSSLESS=false` konverteras en modell på det äldre sättet: den läses
 med IfcOpenShell, och det som inte är noder utelämnas helt. En sådan modell, liksom
 en som konverterats av en tidigare version, kan inte skrivas tillbaka.
 
@@ -498,10 +493,10 @@ Kommandoraden listar och rensar dem; dokumenten och deras filer finns alltid
 kvar:
 
 ```sh
-uv run opencde ifc-db list --project <projekt-id>
-uv run opencde ifc-db prune                     # misslyckade modeller, och färdiga modeller ersatta av en nyare
+uv run dataregium ifc-db list --project <projekt-id>
+uv run dataregium ifc-db prune                     # misslyckade modeller, och färdiga modeller ersatta av en nyare
                                                 # färdig version av samma dokument
-uv run opencde ifc-db prune --project <id> --all   # varje modell i ett projekt (en teststack, till exempel)
+uv run dataregium ifc-db prune --project <id> --all   # varje modell i ett projekt (en teststack, till exempel)
 ```
 
 Köade och pågående modeller rensas aldrig. Frågor som vill ha en graf per
@@ -522,7 +517,7 @@ RETURN latest.file_name AS model, count(e) AS products
 När en viewpoint skapas med komponenter får varje komponent vars `ifc_guid`
 matchar `GlobalId` hos en byggnadsdel i någon av projektets importerade
 modeller värdet av den konfigurerade egenskapen
-(`OPENCDE_IFC_DB_GTIN_PROPERTY_SET=Reuse`, `OPENCDE_IFC_DB_GTIN_PROPERTY=GTIN`)
+(`DATAREGIUM_IFC_DB_GTIN_PROPERTY_SET=Reuse`, `DATAREGIUM_IFC_DB_GTIN_PROPERTY=GTIN`)
 som `gtin`, när byggnadsdelen har en: servern slår upp GlobalId i modellen
 genom IFC-DB:s `property_values` och sparar värdet på komponenten, och gör
 ingen relation in i modellen; byggnadsdelen hittas genom sitt `GlobalId`. Samma
@@ -944,7 +939,7 @@ basens fil eller den ändrade. Ett ändringsset som rör ett enda teams del godk
 teamets ansvarige ensam, inte av en `manager`; ett som rör flera teams delar, eller
 ingens, av en `manager`, och likaså ett vars delar inte kunde hittas (`teams_error`).
 
-Med repona påslagna (`OPENCDE_GIT_ENABLED`, ADR 0030) är prövningens fil en
+Med repona påslagna (`DATAREGIUM_GIT_ENABLED`, ADR 0030) är prövningens fil en
 commit på förslagets gren, `refs/heads/proposals/<id>` med serverns eget id för
 förslaget, på basversionens commit och med förslagsställaren som författare;
 godkännandet är en sammanfogningscommit av projektets main och den commiten, med
@@ -1044,7 +1039,7 @@ godkänd från ett ändringsset och på en uppladdning som angav
 `GET /documents/1.0/documents/{id}/versions/{index}/ifc-changes` ger i
 schemats form, med basen och vem som föreslog och godkände den; en version
 som laddats upp som hel fil svarar `404` där. Varje version är fortfarande en
-hel fil, hämtad som förut; `opencde ifc-db prune` tar bort äldre versioners
+hel fil, hämtad som förut; `dataregium ifc-db prune` tar bort äldre versioners
 grafer, eftersom huvudversionen och kedjan av ändringsset säger vad som
 ändrades.
 
@@ -1176,8 +1171,8 @@ En axel, en låda eller en plansymbol är ingen kropp.
 `POST …/ifc-clash/{id}/topics` gör valda
 krockar till BCF-ärenden med varsin viewpoint, bara på begäran.
 Kapabilitetsdokumentet annonserar testet som `ifc_clash` när operatören har satt
-`OPENCDE_IFC_DB_CLASH_ENABLED=true`; en rapport behåller högst
-`OPENCDE_IFC_DB_CLASH_MAX_CLASHES` krockar.
+`DATAREGIUM_IFC_DB_CLASH_ENABLED=true`; en rapport behåller högst
+`DATAREGIUM_IFC_DB_CLASH_MAX_CLASHES` krockar.
 
 ```http
 POST /documents/1.0/projects/{project_id}/ifc-clash
@@ -1222,14 +1217,14 @@ Samma ändringsset en gång till ger den körning som redan finns.
 
 - En körning ses av den som beställde den och av projektets `manager`.
 - En person har högst tre körningar i ett projekt som inte är klara.
-- En version får vara högst en åttondel av `OPENCDE_IFC_DB_MEMORY_MB`, och en
-  arbetsprocess får ta högst `OPENCDE_IFC_DB_TIMEOUT_SECONDS`.
+- En version får vara högst en åttondel av `DATAREGIUM_IFC_DB_MEMORY_MB`, och en
+  arbetsprocess får ta högst `DATAREGIUM_IFC_DB_TIMEOUT_SECONDS`.
 - En körning raderas efter sju dagar och finns inte i någon säkerhetskopia.
 
 `GET …/ifc-runs` listar körningarna och säger först om den som frågar får
 beställa en: `allowed`, eller `reason` med `off`, `tier` eller `role`, och
 gränserna. Kapabilitetsdokumentet annonserar körningarna som `ifc_runs` med
-`OPENCDE_IFC_RUNS_ENABLED=true`, som `opencde init` skriver för en ny
+`DATAREGIUM_IFC_RUNS_ENABLED=true`, som `dataregium init` skriver för en ny
 installation med BIM-funktionerna; en befintlig lägger till den i sin `.env`. De
 kräver serverns egna data i PostgreSQL. En administratör stänger av dem för ett
 projekt på projektets sida.
@@ -1298,7 +1293,7 @@ minnet, dit huvudversionens modell för varje dokument också importeras
 (ADR 0024). Arkivet behåller varje version och förblir sanningen; arbetskopian
 håller en modell per dokument, den senast konverterade, och svarar på de
 namngivna frågorna för den, så att en stor modell läses ur minnet.
-`OPENCDE_WORKCOPY_GRAPH_URI` anger den (`OPENCDE_WORKCOPY_GRAPH_DIALECT`,
+`DATAREGIUM_WORKCOPY_GRAPH_URI` anger den (`DATAREGIUM_WORKCOPY_GRAPH_DIALECT`,
 `_USER`, `_PASSWORD` och `_DATABASE` bredvid); överlägget
 `docker/compose.workcopy.yaml` lägger Memgraph till vilken stack som helst,
 opublicerad. En konvertering importerar samma poster i båda graferna i IFC-DB:s
@@ -1323,14 +1318,14 @@ förhandskontroller, provningar, krocktester, sammanslagningar och
 konverteringar) skilda från IFC-grafen, som håller IFC-DB:s modeller
 (`Model`, `Entity`, `StepBlock`); de två möts bara genom värden, som en
 konverterings `model_id` och en komponents GlobalId (ADR 0027). Som standard
-ligger serverns egna data i PostgreSQL (`OPENCDE_STORE_URL`, ADR 0029), som
+ligger serverns egna data i PostgreSQL (`DATAREGIUM_STORE_URL`, ADR 0029), som
 docker compose startar bredvid grafen, och grafen håller bara modellerna. Den
 Cypher på den här sidan som når projekt, konverteringar, viewpoints, komponenter
 eller ärenden kräver serverns egna data i IFC-grafen, som före PostgreSQL: utan
-`OPENCDE_STORE_URL` (i docker compose `OPENCDE_STACK_STORE_URL` satt men tom)
-delar de IFC-grafens anslutning. `OPENCDE_STORE_GRAPH_URI`, som utesluter
-`OPENCDE_STORE_URL`, ger i stället serverns egna data en egen graf, med
-`OPENCDE_STORE_GRAPH_DIALECT` (`neo4j` som standard), `_USER`, `_PASSWORD` och
+`DATAREGIUM_STORE_URL` (i docker compose `DATAREGIUM_STACK_STORE_URL` satt men tom)
+delar de IFC-grafens anslutning. `DATAREGIUM_STORE_GRAPH_URI`, som utesluter
+`DATAREGIUM_STORE_URL`, ger i stället serverns egna data en egen graf, med
+`DATAREGIUM_STORE_GRAPH_DIALECT` (`neo4j` som standard), `_USER`, `_PASSWORD` och
 `_DATABASE` bredvid; produktion och den lokala miljön kräver lösenordet.
 Lagret och IFC-grafen kan vara olika databaser i samma
 produkt, två Neo4j eller två Memgraph, eller i olika produkter, som serverns
@@ -1340,7 +1335,7 @@ skriver modellerna till IFC-grafen och sina poster till lagret, och varje annan
 rutt läser och skriver lagret. Kommandoraden öppnar lagret för det som rör
 serverns egna data och båda för `seed`, `backup`, `restore`, `ifc-db prune`
 och `ifc-db export`, och de två sista vägrar genast på en server utan graf;
-`opencde doctor` och sidan Inställningar kontrollerar båda, och `/readyz` säger
+`dataregium doctor` och sidan Inställningar kontrollerar båda, och `/readyz` säger
 i `store` om lagret är `shared`, `ok` eller `unavailable`, med
 `"store_dialect": "postgres"` för PostgreSQL, och är redo bara när båda svarar.
 Utan graf (nivå 1 och 2) säger den `"graph": "none"` och är redo när PostgreSQL
@@ -1348,25 +1343,25 @@ svarar. En publicerad Bolt-port ([deploy/bolt.md](deploy/bolt.md)) och
 administrationens graffråga når en graf var: porten IFC-grafen, frågan lagret,
 och därför är frågan avstängd med PostgreSQL (ADR 0029). Servern flyttar inte
 det en databas redan håller: sätt lagret på en ny installation, eller flytta
-data med `opencde backup` och `opencde restore`. En säkerhetskopia av en graf
+data med `dataregium backup` och `dataregium restore`. En säkerhetskopia av en graf
 återställs till PostgreSQL som rader; en säkerhetskopia av PostgreSQL
 återställs inte till en graf
 ([deploy/backup.md](deploy/backup.md#från-grafen-till-postgresql)).
 
 ```sh
 # .env
-OPENCDE_STACK_STORE_URL=
-OPENCDE_STORE_GRAPH_URI=bolt://store-graph:7687
-OPENCDE_STORE_GRAPH_DIALECT=neo4j
-OPENCDE_STORE_GRAPH_USER=neo4j
-OPENCDE_STORE_GRAPH_PASSWORD=<ett eget lösenord>
-OPENCDE_STORE_GRAPH_DATABASE=neo4j
+DATAREGIUM_STACK_STORE_URL=
+DATAREGIUM_STORE_GRAPH_URI=bolt://store-graph:7687
+DATAREGIUM_STORE_GRAPH_DIALECT=neo4j
+DATAREGIUM_STORE_GRAPH_USER=neo4j
+DATAREGIUM_STORE_GRAPH_PASSWORD=<ett eget lösenord>
+DATAREGIUM_STORE_GRAPH_DATABASE=neo4j
 ```
 
 ## Var byggdelarna är, och geometrin
 
 Efter en konvertering kör servern IFC-DB:s geometriarbetare en gång över
-filen (`python -m ifc_db.spatial`; `OPENCDE_IFC_DB_SPATIAL`, på som standard
+filen (`python -m ifc_db.spatial`; `DATAREGIUM_IFC_DB_SPATIAL`, på som standard
 med extrat): IfcOpenShell bygger varje byggdels form, och arbetaren skriver en
 låda per byggdel i projektkoordinater och mesherna, varje delad mesh en gång.
 Lådorna går in i grafen som punkterna `bbox_min`, `bbox_max` och `bbox_centre`
@@ -1391,7 +1386,7 @@ bakgrunden och svarar `409` med `Retry-After` och `reason` `not_ready` tills det
 ger `404` med `reason` `final`. Byggdelarna har då också sitt `name` i `extras`, och våningarna `name` och
 `elevation` i meter. Det som lästs sparas per projekt och innehåll, så att samma fil läses en gång, och tas bort
 30 dagar efter att det senast användes eller med projektet. Det som kom ur en version som har en nyare efter sig
-försvinner ett dygn efter att det senast användes; det läses på nytt när någon frågar, med `409` under tiden. `OPENCDE_IFC_DB_SPATIAL=false` stänger av geometrin.
+försvinner ett dygn efter att det senast användes; det läses på nytt när någon frågar, med `409` under tiden. `DATAREGIUM_IFC_DB_SPATIAL=false` stänger av geometrin.
 
 ```http
 GET /documents/1.0/documents/{document_id}/versions/{version_index}/ifc-geometry?lod=full&classes=IfcWall,IfcSlab
@@ -1415,7 +1410,7 @@ Dess Dataregium-arbetsyta använder mönstren ovan (modeller, klasser,
 komponenter genom `GlobalId`, den senaste färdiga modellen per dokument);
 frågorna finns i Dataspatiums dokumentation (`docs/grafer.md`). En
 produktionsserver publicerar inte Bolt; administrations-API:ts graffråga
-(`OPENCDE_GRAPH_QUERY_ENABLED`, [client-guide.md §7](client-guide.md)) ger
+(`DATAREGIUM_GRAPH_QUERY_ENABLED`, [client-guide.md §7](client-guide.md)) ger
 administratörer läsande Cypher utan porten, men är avstängd när PostgreSQL
 håller serverns egna data (ADR 0029). Appen ritar också
 grafen, i sitt kort IFC-DB, genom den frågan eller över Bolt.

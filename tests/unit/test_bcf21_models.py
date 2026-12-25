@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from opencde.bcf.schemas_v21 import (
+from dataregium.bcf.schemas_v21 import (
     DEFAULT_ASPECT_RATIO,
     CommentPOST21,
     CommentPUT21,

@@ -23,33 +23,33 @@ flowchart LR
 
 | Hluti | Hvað hann gerir | Kóði |
 |---|---|---|
-| Foundation API | Segir hvaða API þjónninn býður, hvernig á að skrá sig inn og hver þú ert | `opencde/foundation/` |
-| Innskráning | OAuth2 með PKCE, tókar, biðlarar, innskráningarsíðurnar og biðin eftir misheppnaðar tilraunir | `opencde/auth/`, `opencde/web/` |
-| BCF API | Mál, athugasemdir, sjónarhorn, atburðir, tengd mál og skjöl verkefnis | `opencde/bcf/` |
-| Documents API | Upphleðsla og val á síðum í vafranum, útgáfur og lýsigögn | `opencde/documents/` |
-| Reikningar | Notendur, verkefni, aðild og hlutverk | `opencde/accounts/` |
-| Geymslan | Eigin gögn þjónsins eftir sviðum: reikningar, OAuth2, BCF, Documents og verk, hvert þeirra geymsluklasi með sinni Cypher bak við samskiptareglu; aðskilið frá IFC-netinu, sem IFC-DB heldur | `opencde/store/` |
-| Stjórnun | Síður og API fyrir stjórnendur, heilsufarsathuganir og beiðnaskráin | `opencde/admin/`, `opencde/requestlog.py` |
-| IFC-DB | Gerir upphlaðin líkön að hnútum og tengir sjónarhornseiningar við þá | `opencde/ifcgraph/` |
-| MCP-endapunkturinn | Verkfæri sem gervigreindarforrit lesa líkön verkefnanna í gegnum og leggja til, meðan manneskja samþykkir | `opencde/mcp/` |
-| Graflagið | Rekillinn, gagnagrunnsmállýskurnar tvær, skemað og það sem rennur út | `opencde/graph/` |
-| Síður | Sniðmát, stílar, skriftur og tungumálaskrárnar | `opencde/ui/` |
+| Foundation API | Segir hvaða API þjónninn býður, hvernig á að skrá sig inn og hver þú ert | `dataregium/foundation/` |
+| Innskráning | OAuth2 með PKCE, tókar, biðlarar, innskráningarsíðurnar og biðin eftir misheppnaðar tilraunir | `dataregium/auth/`, `dataregium/web/` |
+| BCF API | Mál, athugasemdir, sjónarhorn, atburðir, tengd mál og skjöl verkefnis | `dataregium/bcf/` |
+| Documents API | Upphleðsla og val á síðum í vafranum, útgáfur og lýsigögn | `dataregium/documents/` |
+| Reikningar | Notendur, verkefni, aðild og hlutverk | `dataregium/accounts/` |
+| Geymslan | Eigin gögn þjónsins eftir sviðum: reikningar, OAuth2, BCF, Documents og verk, hvert þeirra geymsluklasi með sinni Cypher bak við samskiptareglu; aðskilið frá IFC-netinu, sem IFC-DB heldur | `dataregium/store/` |
+| Stjórnun | Síður og API fyrir stjórnendur, heilsufarsathuganir og beiðnaskráin | `dataregium/admin/`, `dataregium/requestlog.py` |
+| IFC-DB | Gerir upphlaðin líkön að hnútum og tengir sjónarhornseiningar við þá | `dataregium/ifcgraph/` |
+| MCP-endapunkturinn | Verkfæri sem gervigreindarforrit lesa líkön verkefnanna í gegnum og leggja til, meðan manneskja samþykkir | `dataregium/mcp/` |
+| Graflagið | Rekillinn, gagnagrunnsmállýskurnar tvær, skemað og það sem rennur út | `dataregium/graph/` |
+| Síður | Sniðmát, stílar, skriftur og tungumálaskrárnar | `dataregium/ui/` |
 
 ## Leið beiðni
 
 1. uvicorn tekur við beiðninni. Hann trúir `X-Forwarded-For` aðeins frá milliþjónunum
-   í `OPENCDE_TRUSTED_PROXIES`, svo að vistfang biðlarans er það rétta.
-2. Millibúnaðurinn í `opencde/main.py` gefur beiðninni auðkenni, skráir hana án
+   í `DATAREGIUM_TRUSTED_PROXIES`, svo að vistfang biðlarans er það rétta.
+2. Millibúnaðurinn í `dataregium/main.py` gefur beiðninni auðkenni, skráir hana án
    innihalds og tóka, takmarkar stærðina, svarar CORS og skilyrtum beiðnum, bætir við
    öryggishausum og beitir mörkum á fjölda beiðna.
 3. Ákvæði leiðarinnar finna út hver spyr: bearer-tóki fyrir API
-   (`opencde/auth/dependencies.py`), setukaka fyrir síðurnar
-   (`opencde/web/dependencies.py`).
+   (`dataregium/auth/dependencies.py`), setukaka fyrir síðurnar
+   (`dataregium/web/dependencies.py`).
 4. Geymsluklasi spyr grafið, eingöngu með færibreytum. Hver fyrirspurn um verkefnagögn
    byrjar í hnúti notandans og fer um `MEMBER_OF`, svo að það sem notandi á ekki aðild
    að er ekki til fyrir hann og svarið er 404.
 5. Svarið fylgir skemunum í `spec/`, og allar villur hafa sama snið
-   (`opencde/errors.py`).
+   (`dataregium/errors.py`).
 
 ## Hvar gögnin eru
 
@@ -57,18 +57,18 @@ flowchart LR
 |---|---|---|
 | Notendur, verkefni, mál, athugasemdir, sjónarhorn, lýsigögn skjala, biðlarar og endurskoðunarskráin | Grafgagnagrunnurinn | [Grafskema](graph-schema.md) |
 | Tókar, kóðar og biðlaraleyndarmál sem SHA-256-tætigildi; lykilorð sem Argon2id-tætigildi | Grafgagnagrunnurinn | `tests/security/` |
-| Upphlaðnar skrár og myndir sjónarhorna, undir nöfnum sem þjónninn velur | Skráageymslan í `OPENCDE_DATA_DIR` | [Documents API-ferli](flows/documents.md) |
+| Upphlaðnar skrár og myndir sjónarhorna, undir nöfnum sem þjónninn velur | Skráageymslan í `DATAREGIUM_DATA_DIR` | [Documents API-ferli](flows/documents.md) |
 | Líkön sem hnútar og tengsl | Grafgagnagrunnurinn | [IFC-DB](ifc-db.md) |
 | Eigin stillingar og leyndarmál þjónsins | `.env` eða `/run/secrets` | [Staðbundin prófun](deploy/local.md) |
 
 ## Vinna utan beiðna
 
-- Á hverri mínútu (`OPENCDE_CLEANUP_INTERVAL_SECONDS`) eyðir þjónninn því sem er
+- Á hverri mínútu (`DATAREGIUM_CLEANUP_INTERVAL_SECONDS`) eyðir þjónninn því sem er
   útrunnið, svo sem kóðum, tókum, setum og ókláruðum upphleðslum, og tekur upp
   umbreytingar sem stöðvaður þjónn skildi eftir.
 - IFC-umbreytingar keyra ein í einu í eigin ferli, með mörkum á tíma og minni, svo að
   gallað líkan getur ekki fellt þjóninn.
-- Þegar beiðnaskráin er virk (`OPENCDE_REQUEST_LOG_ENABLED`) geymir skrifari beiðnirnar
+- Þegar beiðnaskráin er virk (`DATAREGIUM_REQUEST_LOG_ENABLED`) geymir skrifari beiðnirnar
   í grafinu í lotum og eyðir þeim gömlu.
 
 ## Öruggt frá upphafi
@@ -84,7 +84,7 @@ Að baki hverri aðgerð hér er próf í `tests/security/`.
 ## Tveir gagnagrunnar
 
 Þjónninn keyrir á Neo4j eða Memgraph með sama Cypher. Aðeins skemasetningarnar eru
-ólíkar, og þær eru í `opencde/graph/dialect.py` ásamt listanum yfir föll sem kóðinn má
+ólíkar, og þær eru í `dataregium/graph/dialect.py` ásamt listanum yfir föll sem kóðinn má
 ekki nota.
 
 ## Svona er hann prófaður

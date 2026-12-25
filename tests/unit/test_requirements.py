@@ -9,8 +9,8 @@ from typing import Any
 
 import pytest
 
-from opencde.documents import requirements
-from opencde.documents.requirements import Assessed, Judged, judge
+from dataregium.documents import requirements
+from dataregium.documents.requirements import Assessed, Judged, judge
 from tests.conftest import test_settings as make_settings  # aliased so pytest does not collect it as a test
 
 AT = "2026-12-03T10:00:00.000Z"

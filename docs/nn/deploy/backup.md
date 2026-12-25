@@ -1,6 +1,6 @@
 # Tryggingskopiering og gjenoppretting
 
-`opencde backup MAPPE` skriv ei mappe `MAPPE/opencde-backup-<UTC-tid>/` med
+`dataregium backup MAPPE` skriv ei mappe `MAPPE/dataregium-backup-<UTC-tid>/` med
 
 | Fil | Innhald |
 |---|---|
@@ -16,7 +16,7 @@ køyrer vidare under tryggingskopieringa; ein kopi teken medan opplastingar
 er i gang, kan mangle delane av dei opplastingane, som klientane ganske enkelt
 gjer om igjen.
 
-Med dei eigne dataa til serveren i ein eigen graf (`OPENCDE_STORE_GRAPH_URI`,
+Med dei eigne dataa til serveren i ein eigen graf (`DATAREGIUM_STORE_GRAPH_URI`,
 [ifc-db.md](../ifc-db.md)) held éin tryggingskopi begge grafane i dei same
 filene, nodane til IFC-DB frå IFC-grafen og resten frå lageret, og
 `manifest.json` oppgjev dialekten til lageret i `store_dialect`. Ei
@@ -29,20 +29,20 @@ ADR 0027 kan halde.
 ## Gjenoppretting
 
 ```sh
-opencde restore MAPPE/opencde-backup-20261105T031700Z           # inn i ein tom database
-opencde restore MAPPE/opencde-backup-20261105T031700Z --force   # erstatt det noverande innhaldet
+dataregium restore MAPPE/dataregium-backup-20261105T031700Z           # inn i ein tom database
+dataregium restore MAPPE/dataregium-backup-20261105T031700Z --force   # erstatt det noverande innhaldet
 ```
 
 `restore` verifiserer kontrollsummane, avviser ein ikkje-tom database utan
 `--force`, gjenskaper nodar og relasjonar i buntar og pakkar ut filene i
 lagringsmappa. Sesjonar og tokens blir gjenoppretta òg; køyr
-`opencde revoke --all` etterpå om kopien er gammal eller kjem frå ein annan
+`dataregium revoke --all` etterpå om kopien er gammal eller kjem frå ein annan
 server.
 
 ## I Docker Compose
 
 `docker/compose.prod.yaml` køyrer ei teneste `backup` som kallar
-`opencde backup /backups` éin gong om dagen og held på dei 14 nyaste mappene i
+`dataregium backup /backups` éin gong om dagen og held på dei 14 nyaste mappene i
 volumet `backups`. Kopier det volumet ein annan stad (ein annan vert,
 objektlagring); ein tryggingskopi på same disk som dataa er berre ein halv
 tryggingskopi:
@@ -56,7 +56,7 @@ Ein installasjon som har halde på det gamle prosjektnamnet, har volumet som `ko
 
 For å gjenopprette på ein ny blir: start stakken, kopier ei
 tryggingskopimappe inn i containeren `api` (eller monter henne) og køyr
-`docker compose exec api opencde restore /sti --force`.
+`docker compose exec api dataregium restore /sti --force`.
 
 ## Test gjenopprettinga di
 

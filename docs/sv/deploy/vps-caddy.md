@@ -10,33 +10,33 @@ säkerhetskopieringsjobbet körs på ett privat nät.
 ```sh
 git clone https://github.com/marwiss/Dataregium.git /opt/dataregium
 cd /opt/dataregium
-uv run opencde init --public-url https://cde.example.org
+uv run dataregium init --public-url https://cde.example.org
 ```
 
-Utan `--public-url` frågar `opencde init` efter värdena och skriver sedan ut kommandona som kommer härnäst, även för administratören och den första klienten.
+Utan `--public-url` frågar `dataregium init` efter värdena och skriver sedan ut kommandona som kommer härnäst, även för administratören och den första klienten.
 
-`init` skriver `.env` med `OPENCDE_ENVIRONMENT=production`,
-`OPENCDE_TIER=bim-gis`, en hemlig nyckel, adressen till PostgreSQL i stacken
-(`OPENCDE_STORE_URL=postgresql://opencde@store:5432/opencde`), ett slumpat
-lösenord till den (`OPENCDE_STORE_PASSWORD`, som Compose kräver) och
-`OPENCDE_DOMAIN`. Lägg till `OPENCDE_ACME_EMAIL=du@example.org` så att Let's
+`init` skriver `.env` med `DATAREGIUM_ENVIRONMENT=production`,
+`DATAREGIUM_TIER=bim-gis`, en hemlig nyckel, adressen till PostgreSQL i stacken
+(`DATAREGIUM_STORE_URL=postgresql://dataregium@store:5432/dataregium`), ett slumpat
+lösenord till den (`DATAREGIUM_STORE_PASSWORD`, som Compose kräver) och
+`DATAREGIUM_DOMAIN`. Lägg till `DATAREGIUM_ACME_EMAIL=du@example.org` så att Let's
 Encrypt kan nå dig om certifikaten. Håll `.env` privat (den är git-ignorerad);
 det är den enda filen med hemligheter. Produktion vägrar starta utan
-PostgreSQL:s lösenord, och utan grafens (`OPENCDE_GRAPH_PASSWORD`) bara när den
+PostgreSQL:s lösenord, och utan grafens (`DATAREGIUM_GRAPH_PASSWORD`) bara när den
 använder en graf.
 
 Nivån är det servern erbjuder. Nivå 1, Dokument (`--tier documents`), erbjuder
 Foundation API och Documents API; nivå 2, BIM och GIS (`bim-gis`, som `init`
 skriver om inget annat sägs), lägger till BCF API 3.0 och 2.1, MCP-ändpunkten
 och BIM-funktionerna på IFC-filerna, som `init` slår på med
-`OPENCDE_BIM_ENABLED=true`. Båda håller serverns egna data i PostgreSQL och
+`DATAREGIUM_BIM_ENABLED=true`. Båda håller serverns egna data i PostgreSQL och
 använder ingen graf. Nivå 3, Experimentell (`--tier experimental`, eller ett ja på guidens
 fråga om IFC-modeller i en graf), lägger till IFC-DB:s graf: `init` skriver då
-också grafens inställningar, `OPENCDE_IFC_DB_ENABLED=true` och
+också grafens inställningar, `DATAREGIUM_IFC_DB_ENABLED=true` och
 `COMPOSE_PROFILES=graph`, som startar Neo4j bredvid PostgreSQL. En funktion kan
 vara avslagen inom nivån, aldrig påslagen över den: servern vägrar starta, och
 namnger inställningen, när API:erna, MCP-ändpunkten eller IFC-DB begär mer än
-nivån erbjuder. `opencde doctor` och administrationens översikt visar
+nivån erbjuder. `dataregium doctor` och administrationens översikt visar
 nivån.
 
 Utan uv på servern: kopiera `.env.example` till `.env` och fyll i värdena för
@@ -48,8 +48,8 @@ hemliga nyckeln och för PostgreSQL:s lösenord).
 ```sh
 docker compose pull
 docker compose up -d
-docker compose exec api opencde doctor
-docker compose exec api opencde user create admin --admin
+docker compose exec api dataregium doctor
+docker compose exec api dataregium user create admin --admin
 ```
 
 Det sista kommandot skriver ut administratörens lösenord en gång. Logga in på
@@ -67,12 +67,12 @@ PostgreSQL inte svarar.
 | Uppgift | Kommando |
 |---|---|
 | Uppdatera till senaste image | `docker compose pull`, `docker compose run --rm --no-deps api upgrade-check`, `docker compose up -d` (nedan) |
-| Lås en version | `OPENCDE_IMAGE_TAG=0.2.0` i `.env` (taggarna följer GitHub-releaserna) |
-| Erbjud bara några API:er | `OPENCDE_APIS=["bcf-2.1"]` i `.env` för en server för bara BCF API 2.1, `["documents"]` för en dokumentserver; alla tre som standard, och bara Documents API i nivå 1 |
+| Lås en version | `DATAREGIUM_IMAGE_TAG=0.2.0` i `.env` (taggarna följer GitHub-releaserna) |
+| Erbjud bara några API:er | `DATAREGIUM_APIS=["bcf-2.1"]` i `.env` för en server för bara BCF API 2.1, `["documents"]` för en dokumentserver; alla tre som standard, och bara Documents API i nivå 1 |
 | Loggar | `docker compose logs -f api` (JSON-rader) |
 | Hälsa | `https://cde.example.org/readyz`; sidan Inställningar i administrationen |
 | Säkerhetskopior | nattligen till volymen `backups` av tjänsten `backup`: PostgreSQL, de lagrade filerna och, i nivå 3, grafens modeller; se [backup.md](backup.md) |
-| Återkalla åtkomst vid en incident | `docker compose ... exec api opencde revoke --all` (eller `--user`, `--client`) |
+| Återkalla åtkomst vid en incident | `docker compose ... exec api dataregium revoke --all` (eller `--user`, `--client`) |
 
 ### Uppdatera
 
@@ -90,14 +90,38 @@ dem. Den avslutar med 1 när uppgraderingen inte är säker, som när databasen 
 använts av en nyare utgåva. `docker compose up -d` kör sedan den nya utgåvans
 migreringar i tjänsten `migrate` medan servern före fortfarande svarar, och byter
 först därefter ut `api`, som startar utan att migrera
-(`OPENCDE_MIGRATE_AT_START=false`, och den vägrar en databas som saknar en
+(`DATAREGIUM_MIGRATE_AT_START=false`, och den vägrar en databas som saknar en
 migrering). Utan migreringar vägrar ingen tidigare utgåva databasen; med dem är
 återgången säkerhetskopian från före uppgraderingen, återställd med
-`opencde restore`.
+`dataregium restore`.
 
 En installation från före PostgreSQL har serverns egna data i grafen. Den
 flyttar till PostgreSQL med en säkerhetskopia och en återställning, se
 [Från grafen till PostgreSQL](backup.md#från-grafen-till-postgresql).
+
+### Från före 0.3.0
+
+Fram till 0.3.0 hette kommandot, inställningarna, databasen och dess användare
+`opencde`. De gamla namnen fungerar inte längre: en server som får en
+inställning som heter `OPENCDE_…` startar inte. En installation behåller sina
+data om databasen och inställningarna byter namn innan den nya utgåvan startar:
+
+```bash
+docker compose exec backup opencde backup /backups
+docker compose stop api proxy backup
+docker compose exec store psql -U opencde -d postgres -c 'CREATE ROLE mover SUPERUSER LOGIN'
+docker compose exec store psql -U mover -d postgres \
+  -c 'ALTER DATABASE opencde RENAME TO dataregium' -c 'ALTER ROLE opencde RENAME TO dataregium'
+docker compose exec store psql -U dataregium -d postgres -c 'DROP ROLE mover'
+cp .env .env.before
+sed -i 's/^\(#* *\)OPENCDE_/\1DATAREGIUM_/; s/opencde@store:5432\/opencde/dataregium@store:5432\/dataregium/' .env
+```
+
+Ta sedan den nya utgåvans compose-filer och kör `docker compose up -d`. En
+hemlighetsfil byter namn på samma sätt, från `opencde_…` till `dataregium_…`,
+och äldre säkerhetskopior i volymen raderas för hand. Alla loggar in på nytt en
+gång. En lokal installation med startfil börjar om i en tom mapp: ladda ner
+modellerna först.
 
 ## 4. Checklista för härdning
 
@@ -107,7 +131,7 @@ flyttar till PostgreSQL med en säkerhetskopia och en återställning, se
   databasåtkomst till den som har lösenordet.
 - API-containern är skrivskyddad, körs utan root och utan capabilities;
   lagringen är en namngiven volym.
-- `OPENCDE_TRUSTED_PROXIES` täcker compose-nätet så att klientadressen i
+- `DATAREGIUM_TRUSTED_PROXIES` täcker compose-nätet så att klientadressen i
   revisionsloggen är den riktiga; låt den vara om du inte ändrar nätet.
 - Administrationen kan hållas till interna adresser. Lägg till det här i webbplatsblocket i `Caddyfile` och anpassa adresserna; `/admin/api` följer med, så Dataspatiums administration fungerar bara från de adresserna:
 
@@ -119,18 +143,18 @@ flyttar till PostgreSQL med en säkerhetskopia och en återställning, se
   respond @admin_outside 404
   ```
 
-- API:et tillåter 600 anrop i minuten per adress. Alla bakom samma adress delar på dem, så höj gränsen för ett stort kontor, till exempel `OPENCDE_RATE_LIMIT_API=3000/minute`. Detsamma gäller de 10 inloggningsförsöken i minuten, `OPENCDE_RATE_LIMIT_SIGN_IN=60/minute`; väntetiden per användarnamn stoppar gissningar ändå.
-- Behåll `OPENCDE_DYNAMIC_CLIENT_REGISTRATION=false` om du inte behöver
+- API:et tillåter 600 anrop i minuten per adress. Alla bakom samma adress delar på dem, så höj gränsen för ett stort kontor, till exempel `DATAREGIUM_RATE_LIMIT_API=3000/minute`. Detsamma gäller de 10 inloggningsförsöken i minuten, `DATAREGIUM_RATE_LIMIT_SIGN_IN=60/minute`; väntetiden per användarnamn stoppar gissningar ändå.
+- Behåll `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION=false` om du inte behöver
   självbetjänad klientregistrering (Foundation API 2.2.3); registrera klienter
   i `/admin`.
 - Rotera den hemliga nyckeln och databaslösenordet enligt din policy, starta om och logga in igen. För att rotera den
   hemliga nyckeln utan att bryta formulär som redan är öppna och speglade projekts token till forgen flyttar du den gamla
-  nyckeln till `OPENCDE_SECRET_KEY_PREVIOUS` och sätter en ny `OPENCDE_SECRET_KEY`; varje token till en forge förseglas
-  med den nya nyckeln vid sin nästa push. Ta bort `OPENCDE_SECRET_KEY_PREVIOUS` när speglarna har pushat.
+  nyckeln till `DATAREGIUM_SECRET_KEY_PREVIOUS` och sätter en ny `DATAREGIUM_SECRET_KEY`; varje token till en forge förseglas
+  med den nya nyckeln vid sin nästa push. Ta bort `DATAREGIUM_SECRET_KEY_PREVIOUS` när speglarna har pushat.
 - Alla slår på tvåstegsinloggning under `/account` innan sidorna och OAuth2-sidan släpper in dem
-  (`OPENCDE_TWO_STEP_FOR_ALL`, på som standard), och administratörerna innan administrationen gör det
-  (`OPENCDE_TWO_STEP_FOR_ADMINS`, på som standard); förvara reservkoderna säkert. Ett testkonto som ett program loggar
-  in med enbart lösenord kräver `OPENCDE_TWO_STEP_FOR_ALL=false` så länge det används.
+  (`DATAREGIUM_TWO_STEP_FOR_ALL`, på som standard), och administratörerna innan administrationen gör det
+  (`DATAREGIUM_TWO_STEP_FOR_ADMINS`, på som standard); förvara reservkoderna säkert. Ett testkonto som ett program loggar
+  in med enbart lösenord kräver `DATAREGIUM_TWO_STEP_FOR_ALL=false` så länge det används.
 - Kör `testssl.sh https://cde.example.org` och kontrollera
   <https://observatory.mozilla.org> efter första starten.
 - Brandvägg: tillåt bara 22 (från dina adresser), 80 och 443.
@@ -152,9 +176,9 @@ docker compose up -d
 
 | Gräns | För 4 GB | I `.env` |
 |---|---|---|
-| Memgraphs tak: grafen och dess frågor | 1536 MiB | `OPENCDE_MEMGRAPH_MEMORY_MIB` |
-| Grafcontainern | 2048 MiB | `OPENCDE_GRAPH_CONTAINER_MIB` |
-| Api-containern: servern och dess IFC-arbetsprocess | 1024 MiB | `OPENCDE_API_CONTAINER_MIB` |
+| Memgraphs tak: grafen och dess frågor | 1536 MiB | `DATAREGIUM_MEMGRAPH_MEMORY_MIB` |
+| Grafcontainern | 2048 MiB | `DATAREGIUM_GRAPH_CONTAINER_MIB` |
+| Api-containern: servern och dess IFC-arbetsprocess | 1024 MiB | `DATAREGIUM_API_CONTAINER_MIB` |
 | Kvar åt systemet, PostgreSQL, Caddy och säkerhetskopieringen | ungefär 1 GB | |
 
 Så väljer du dem för en annan maskin:
@@ -169,7 +193,7 @@ Så väljer du dem för en annan maskin:
   modell med 40 000 entiteter. IFC-arbetsprocessen behöver 10 till 20 gånger
   storleken på en stor fil, så 1024 MiB räcker till IFC-filer upp till ungefär
   40 MB.
-- Håll `OPENCDE_IFC_DB_MEMORY_MB` (4096 som standard) minst 512 över
+- Håll `DATAREGIUM_IFC_DB_MEMORY_MB` (4096 som standard) minst 512 över
   api-containerns gräns. Den begränsar arbetsprocessens adressrymd, som ligger
   ungefär 0,5 GiB över det minne arbetsprocessen använder, och en arbetsprocess
   som stoppas där kan hänga tills dess tidsgräns har gått ut. Vid containerns
@@ -193,8 +217,8 @@ avbild, mot samma PostgreSQL och samma filer: lägg till
 API:ernas sökvägar till tjänsten `cde` och allt annat till `api`, på samma
 adress, så att en token eller en session från den ena gäller i den andra. Var
 och en kan då startas om eller få eget minne; i vila tar var och en ungefär 140
-MiB. Varje tjänsts `OPENCDE_ROLES` anger vad den betjänar, så
-`docker compose exec cde opencde doctor` kontrollerar bara det.
+MiB. Varje tjänsts `DATAREGIUM_ROLES` anger vad den betjänar, så
+`docker compose exec cde dataregium doctor` kontrollerar bara det.
 
 ```sh
 # .env: COMPOSE_FILE=docker/compose.yaml:docker/compose.prod.yaml:docker/compose.roles.yaml
@@ -203,32 +227,32 @@ docker compose up -d
 
 ## Geodatamodulen
 
-Geodatamodulen är av tills `OPENCDE_MODULES` namnger den. För att slå på den, i
+Geodatamodulen är av tills `DATAREGIUM_MODULES` namnger den. För att slå på den, i
 vilken nivå som helst med serverns egna data i PostgreSQL, lägg till `docker/compose.geo.yaml` efter
 `docker/compose.prod.yaml`, och före `docker/compose.roles.yaml` om den också
-finns, och sätt `OPENCDE_MODULES=["cde","geo"]` i `.env`. Överlagringen ger
+finns, och sätt `DATAREGIUM_MODULES=["cde","geo"]` i `.env`. Överlagringen ger
 PostgreSQL PostGIS-avbilden av samma huvudversion och kör modulen i tjänsten
 `geo`, som läser de lagrade filerna utan att skriva dem; Caddy skickar `/geo/`
 dit. Vid första starten gör den PostGIS och schemat `geo`, som håller modulens
 tabeller skilda från serverns. Sedan läser den in varje version av ett
 GeoPackage- (`.gpkg`) eller GeoJSON-dokument (`.geojson`) till sina lager, några i varje runda, i en
-arbetsprocess med tids- och minnesgräns (`OPENCDE_GEO_IMPORT_*`); en fil den inte
+arbetsprocess med tids- och minnesgräns (`DATAREGIUM_GEO_IMPORT_*`); en fil den inte
 kan läsa markeras som misslyckad och läses inte igen. Arbetsprocessen spärras in
 med Landlock (Linux 5.13 och senare) till den enda fil den läser, och i
 produktion lämnar ett system utan Landlock filerna olästa tills
-`OPENCDE_GEO_ALLOW_UNCONFINED=true`:
-`docker compose exec geo opencde doctor` kontrollerar modulens process ensam
-(överlägget sätter dess `OPENCDE_ROLES`), inspärrningen också, och läser bara
+`DATAREGIUM_GEO_ALLOW_UNCONFINED=true`:
+`docker compose exec geo dataregium doctor` kontrollerar modulens process ensam
+(överlägget sätter dess `DATAREGIUM_ROLES`), inspärrningen också, och läser bara
 filerna, som tjänsten har skrivskyddade. En server utan OpenCDE-modulen lägger till
 `docker/compose.geo-only.yaml` efter `docker/compose.geo.yaml` och sätter
-`OPENCDE_MODULES=["geo"]`: kärnan kör ensam i `api`, och `geo` sparar filerna
-som kommer in genom `/geo/1.0/projects/{id}/files` (`OPENCDE_GEO_MAX_FILE_BYTES`,
+`DATAREGIUM_MODULES=["geo"]`: kärnan kör ensam i `api`, och `geo` sparar filerna
+som kommer in genom `/geo/1.0/projects/{id}/files` (`DATAREGIUM_GEO_MAX_FILE_BYTES`,
 1 GiB). För att lämna modulen kör du
-`docker compose exec api opencde geo drop --with-postgis` och tar sedan bort
+`docker compose exec api dataregium geo drop --with-postgis` och tar sedan bort
 överlagringen och `geo` igen; filerna som lagren lästes ur finns kvar.
 
 ```sh
 # .env: COMPOSE_FILE=docker/compose.yaml:docker/compose.prod.yaml:docker/compose.geo.yaml
-# .env: OPENCDE_MODULES=["cde","geo"]
+# .env: DATAREGIUM_MODULES=["cde","geo"]
 docker compose up -d
 ```

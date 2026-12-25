@@ -22,7 +22,7 @@ sig inn:
 }
 ```
 
-Hægt er að stilla þjón svo að hann bjóði aðeins sum þeirra (`OPENCDE_APIS`). Þá
+Hægt er að stilla þjón svo að hann bjóði aðeins sum þeirra (`DATAREGIUM_APIS`). Þá
 innihalda listarnir aðeins það sem hann býður, og forritaskil sem hann býður
 ekki svara 404. Þjónn sem býður aðeins BCF API 2.1 hefur ekkert Foundation API:
 biðlari finnur hann með `GET /bcf/versions` og skráir sig inn með `GET
@@ -69,13 +69,13 @@ biðlari aðlagi sig í stað þess að þreifa fyrir sér:
 `404` þýðir þjónn án viðbóta (annar OpenCDE-þjónn, eða eldri Dataregium).
 Meðhöndlaðu óþekkta lykla sem fjarverandi. `ifcgraph.bolt` er aðeins sett
 þegar rekstraraðilinn hefur af ásettu ráði birt grafgagnagrunninn
-(`OPENCDE_GRAPH_PUBLIC_BOLT_URL`); `graph_query` er aðeins virkt þegar
-rekstraraðilinn hefur sett `OPENCDE_GRAPH_QUERY_ENABLED` (§7);
+(`DATAREGIUM_GRAPH_PUBLIC_BOLT_URL`); `graph_query` er aðeins virkt þegar
+rekstraraðilinn hefur sett `DATAREGIUM_GRAPH_QUERY_ENABLED` (§7);
 `links.dataspatium` ber vistfang Dataspatium-uppsetningar þegar
-rekstraraðilinn hefur sett `OPENCDE_DATASPATIUM_URL`. Ekkert í skjalinu er
+rekstraraðilinn hefur sett `DATAREGIUM_DATASPATIUM_URL`. Ekkert í skjalinu er
 leynilegt.
 
-`mcp` er aðeins virkt þegar rekstraraðilinn hefur sett `OPENCDE_MCP_ENABLED`, og
+`mcp` er aðeins virkt þegar rekstraraðilinn hefur sett `DATAREGIUM_MCP_ENABLED`, og
 gefur þá MCP-endapunktinn, þar sem gervigreindarforrit lesa líkön verkefnanna og
 leggja til breytingasöfn sem manneskja samþykkir (ADR 0028), útgáfur
 samskiptareglunnar sem hann svarar, nýjustu fyrst, og scope-in fyrir tóka hans;
@@ -112,7 +112,7 @@ samskiptareglunnar sem hann svarar, nýjustu fyrst, og scope-in fyrir tóka hans
 
 ### Að skrá biðlara á kvikan hátt
 
-Þegar þjónninn keyrir með `OPENCDE_DYNAMIC_CLIENT_REGISTRATION=true` ber
+Þegar þjónninn keyrir með `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION=true` ber
 `GET /foundation/1.0/auth` `oauth2_dynamic_client_reg_url` og biðlari getur
 skráð sig sjálfur (Foundation API 2.2.3, RFC 7591). Vafra- eða innbyggt
 forrit biður um opinberan biðlara:
@@ -138,10 +138,10 @@ aðeins authorization code- og refresh token-veitingarnar eru til. Sendu
 biðlaranum og sýnir stjórnendum þau við hlið skráningarinnar, og þannig
 greinir rekstraraðili uppsetningar og útgáfur forritsins þíns í sundur.
 
-Þjónn getur takmarkað þetta frekar. Með `OPENCDE_DYNAMIC_CLIENT_REGISTRATION_TOKEN` stillt tekur kallið það gildi sem `Authorization: Bearer …` (RFC 7591 §3) og svarar 401 án þess. Með `OPENCDE_DYNAMIC_CLIENT_APPROVAL=true` getur nýi biðlarinn ekki skráð neinn inn fyrr en stjórnandi samþykkir hann, og innskráningarsíðan segir það. Getuskjalið segir hvað gildir.
+Þjónn getur takmarkað þetta frekar. Með `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION_TOKEN` stillt tekur kallið það gildi sem `Authorization: Bearer …` (RFC 7591 §3) og svarar 401 án þess. Með `DATAREGIUM_DYNAMIC_CLIENT_APPROVAL=true` getur nýi biðlarinn ekki skráð neinn inn fyrr en stjórnandi samþykkir hann, og innskráningarsíðan segir það. Getuskjalið segir hvað gildir.
 
 Skráðu einu sinni fyrir hverja uppsetningu og geymdu `client_id`: sjálfskráður
-biðlari sem gefur út engan tóka í `OPENCDE_DYNAMIC_CLIENT_UNUSED_DAYS` daga
+biðlari sem gefur út engan tóka í `DATAREGIUM_DYNAMIC_CLIENT_UNUSED_DAYS` daga
 (30 sjálfgefið) er eytt ásamt tókum sínum. Þegar tókaendapunkturinn svarar
 síðan `invalid_client`, skráðu aftur.
 
@@ -169,7 +169,7 @@ veitingarnar `authorization_code` og `refresh_token`, og `scopes_supported`, sem
 nefnir `mcp` og `mcp:propose` aðeins meðan MCP-endapunkturinn er virkur.
 
 MCP-endapunkturinn, þar sem gervigreindarverkfæri leggja fram tillögur og
-manneskja samþykkir, er óvirkur nema rekstraraðilinn setji `OPENCDE_MCP_ENABLED=true`.
+manneskja samþykkir, er óvirkur nema rekstraraðilinn setji `DATAREGIUM_MCP_ENABLED=true`.
 Tókar hans eru bundnir honum:
 
 - Biðlarinn nefnir endapunktinn sem `resource` (RFC 8707) bæði í
@@ -254,13 +254,13 @@ breyta í gegnum hina.
 OAuth2-dæmið í 2.1 þekkir ekki PKCE, svo biðlari sem er skrifaður eftir því getur ekki
 sent neitt `code_challenge`. Stjórnandi getur merkt trúnaðarbiðlara sem má sleppa því:
 *Má skrá sig inn án PKCE* á síðu biðlarans, `pkce_optional` í stjórnunarforritaskilunum
-eða `opencde client create --without-pkce`. Þá er það leyndarmál hans sem verndar
+eða `dataregium client create --without-pkce`. Þá er það leyndarmál hans sem verndar
 innskráningarnar, gefið með HTTP Basic á tókaslóðinni. Biðlari sem skráir sig sjálfur á
 `oauth2_dynamic_client_reg_url` í `GET /bcf/2.1/auth`, þegar
-`OPENCDE_DYNAMIC_CLIENT_REGISTRATION=true`, er merktur á sama hátt, en skráningin í
+`DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION=true`, er merktur á sama hátt, en skráningin í
 Foundation API merkir engan biðlara. Opinber biðlari getur aldrei sleppt PKCE, og merktur
 biðlari sem sendir `code_challenge` er bundinn við það. Notaðu PKCE ef þú getur.
-Redirect-URI á `http://localhost` krefst `OPENCDE_ALLOW_LOCALHOST_REDIRECTS=true`. Meðan MCP-endapunkturinn er virkur má biðlari einnig skrá `http://localhost` (hvaða gátt sem er) fyrir innskráningu á endapunktinn eingöngu.
+Redirect-URI á `http://localhost` krefst `DATAREGIUM_ALLOW_LOCALHOST_REDIRECTS=true`. Meðan MCP-endapunkturinn er virkur má biðlari einnig skrá `http://localhost` (hvaða gátt sem er) fyrir innskráningu á endapunktinn eingöngu.
 
 ## 4. Documents API
 
@@ -314,7 +314,7 @@ og þjónninn endurómar hann í svarinu og bindur hann við eigin skrárlínur;
 CORS-forathugunum og sýnilegur vafrabiðlurum.
 
 Þegar rekstraraðilinn hefur kveikt á beiðnaskránni
-(`OPENCDE_REQUEST_LOG_ENABLED`, viðbót utan forskriftanna) getur stjórnandi
+(`DATAREGIUM_REQUEST_LOG_ENABLED`, viðbót utan forskriftanna) getur stjórnandi
 séð þjónshlið hvers kalls á `/admin/requests`, og stjórnunarbiðlari getur
 lesið sömu færslur sem JSON:
 
@@ -327,7 +327,7 @@ Tókinn þarf að bera heimildina `admin`, sem biðlari biður um sérstaklega
 (`scope=profile bcf documents admin`), og notandinn þarf að vera stjórnandi.
 Færslurnar geyma aðferð, slóð, aðgerð, stöðu, tímalengd, request-id,
 bætafjölda og þann sem kallaði, aldrei meginmál eða tóka.
-JSON-stjórnunarforritaskilin eru í boði meðan `OPENCDE_ADMIN_API_ENABLED` er
+JSON-stjórnunarforritaskilin eru í boði meðan `DATAREGIUM_ADMIN_API_ENABLED` er
 satt (sjálfgefið), óháð HTML-stjórnuninni; getuskjalið (§1) segir þér hvort
 þau séu virk.
 
@@ -349,7 +349,7 @@ gefa upp `422`.
 | `code` | Staða | Þegar | Hvað biðlari gerir |
 |---|---|---|---|
 | `validation_error` | 400 | Meginmálið eða fyrirspurnin stóðst ekki sannprófun, OData-segð gat ekki verið þýdd, gildi er ekki í extensions verkefnisins, `Content-Range` eða upphalsfyrirmæli eru röng, skyndimynd eða bitamynd er ekki PNG eða JPEG; `message` nefnir sviðið | Lagaðu beiðnina |
-| `localhost_redirect` | 400 | Skráning tilgreindi `http://localhost` sem redirect-URI, sem þessi þjónn leyfir ekki | Skráðu `http://127.0.0.1` í staðinn eða segðu rekstraraðilanum frá `OPENCDE_ALLOW_LOCALHOST_REDIRECTS` |
+| `localhost_redirect` | 400 | Skráning tilgreindi `http://localhost` sem redirect-URI, sem þessi þjónn leyfir ekki | Skráðu `http://127.0.0.1` í staðinn eða segðu rekstraraðilanum frá `DATAREGIUM_ALLOW_LOCALHOST_REDIRECTS` |
 | `unauthenticated` | 401 | Enginn bearer-tóki | Skráðu þig inn |
 | `invalid_token` | 401 | Tókinn er óþekktur, útrunninn, afturkallaður eða bundinn MCP-endapunktinum (`WWW-Authenticate: Bearer error="invalid_token"`) | Endurnýjaðu, skráðu þig svo inn aftur |
 | `insufficient_scope` | 403 | Tókann skortir heimildina sem leiðin þarf, svo sem `admin` | Veittu heimild aftur með þeirri heimild |
@@ -396,7 +396,7 @@ meginmálið í §6.
 | `GET /admin/api/sessions?user=&limit=` | einn listi af tveimur gerðum, `kind: "oauth2"` (endurnýjunartókafjölskylda, `id` = fjölskylduauðkenni) og `kind: "web"` (vafraseta), hver með `user_id`, `username`, `created_at`, `expires_at`, og `client_id`/`client_name`/`scope` eða `ip` þar sem það á við |
 | `GET /admin/api/audit?type=&since=&limit=` | endurskoðunaratburðir með `at`, `type`, `actor` (notandaauðkenni), `client_id`, `ip`, `request_id` og þáttuðum `details` |
 | `GET /admin/api/requests?...` | beiðnaskráin (§5) |
-| `GET /admin/api/settings` | `public_url`, `environment`, `dynamic_client_registration`, `request_log`, `ifcgraph`, `cors_origins`, `dataspatium_url`, `graph_public_bolt_url`, virku `modules`, og hvert `OPENCDE_*`-gildi stillingasíðunnar undir `raw`; leyndarmálum sleppt |
+| `GET /admin/api/settings` | `public_url`, `environment`, `dynamic_client_registration`, `request_log`, `ifcgraph`, `cors_origins`, `dataspatium_url`, `graph_public_bolt_url`, virku `modules`, og hvert `DATAREGIUM_*`-gildi stillingasíðunnar undir `raw`; leyndarmálum sleppt |
 | `GET /admin/api/health` | `ok` og `checks` (`name`, `ok`, `detail`) stillingasíðunnar |
 
 Skrif, með sömu meginmálum og síðurnar nota (`PUT` og `PATCH` eru samþykkt
@@ -429,7 +429,7 @@ biðlaranum og `X-Request-ID` kallsins.
 
 ### Graffyrirspurn (óvirk sjálfgefið)
 
-Þegar rekstraraðilinn setur `OPENCDE_GRAPH_QUERY_ENABLED=true` tilkynnir
+Þegar rekstraraðilinn setur `DATAREGIUM_GRAPH_QUERY_ENABLED=true` tilkynnir
 getuskjalið `graph_query` með `url`, `max_rows` og `timeout_seconds`, og
 stjórnendur með heimildina `admin` mega keyra **lesandi** Cypher gegn öllu
 grafinu, IFC-grafinu meðtöldu, án þess að gagnagrunnsgáttin sé birt:
@@ -517,7 +517,7 @@ er þróaður samhliða þessum þjóni; OpenCDE-uppruni hans (innskráning,
 BCF-töflur, Documents API, graffyrirspurnir, request-id) er útfært dæmi um
 allt ofangreint, og lifandi prófunarsvítur hans keyra gegn þróunarstaflanum.
 
-- `uv run opencde seed` fyllir tóman gagnagrunn með sýninotendum og
+- `uv run dataregium seed` fyllir tóman gagnagrunn með sýninotendum og
   -verkefnum (lykilorðin eru prentuð einu sinni), sýnilíkaninu
   `three_walls_gtin.ifc` sem skjali og einu máli með viewpoint og
   athugasemd, allt með föstum auðkennum sem prófunarsvíta getur reitt sig á:
@@ -536,6 +536,6 @@ allt ofangreint, og lifandi prófunarsvítur hans keyra gegn þróunarstaflanum.
   `http://127.0.0.1:8000` með Neo4j Browser á `:7484`.
 - Skráðu biðlara fyrir forritið þitt í stjórnunarviðmótinu (`/admin` →
   Biðlarar) eða með
-  `uv run opencde client create "My app" --redirect-uri http://127.0.0.1/callback --public`.
+  `uv run dataregium client create "My app" --redirect-uri http://127.0.0.1/callback --public`.
 - `opencde_client.testing` getur lokið innskráningunni og Documents
   API-síðunum án vafra í sjálfvirkum prófunum.

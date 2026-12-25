@@ -60,9 +60,9 @@ viewpoint and project are the same words as in Dataspatium.
 
 | Word | What it means here |
 |---|---|
-| Tier | What a server offers (`OPENCDE_TIER`): Documents (the Foundation and Documents APIs), BIM + GIS (BCF API 3.0 and 2.1 and the MCP endpoint too) or Experimental (IFC-DB's graph too). Each tier holds the ones below it |
+| Tier | What a server offers (`DATAREGIUM_TIER`): Documents (the Foundation and Documents APIs), BIM + GIS (BCF API 3.0 and 2.1 and the MCP endpoint too) or Experimental (IFC-DB's graph too). Each tier holds the ones below it |
 | Stack | The containers that make up a running server: the API, PostgreSQL, in tier 3 the graph database and, in production, the proxy and the backup |
-| Seed | `opencde seed`, which loads demonstration data into an empty database |
+| Seed | `dataregium seed`, which loads demonstration data into an empty database |
 | Capabilities | `/.well-known/dataregium`, which says what this server has switched on |
 | Request log | An optional record of the requests the server has answered |
 | Audit log | The record of who signed in and changed what |

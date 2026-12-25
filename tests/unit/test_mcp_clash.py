@@ -12,8 +12,8 @@ from typing import Any
 
 import pytest
 
-from opencde.mcp import clash
-from opencde.mcp.registry import ToolContext, ToolRefusal
+from dataregium.mcp import clash
+from dataregium.mcp.registry import ToolContext, ToolRefusal
 from tests.conftest import test_settings as make_settings
 from tests.mcp_read_support import CLASH, FakeService, clash_row, pair, tools
 from tests.mcp_support import CLOUD, DOCUMENT, FakeGraph, call, principal

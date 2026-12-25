@@ -9,9 +9,9 @@ from typing import Any, cast
 
 import pytest
 
-from opencde.documents.locks import not_locked
-from opencde.errors import ApiError
-from opencde.store.cde import DocumentStore
+from dataregium.documents.locks import not_locked
+from dataregium.errors import ApiError
+from dataregium.store.cde import DocumentStore
 
 
 class Locks:

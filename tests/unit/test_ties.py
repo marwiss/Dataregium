@@ -9,12 +9,12 @@ from pathlib import Path
 
 import pytest
 
-from opencde.repos import threeway
+from dataregium.repos import threeway
 from tests.conftest import FIXTURES_DIR
 
 pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
 
-from opencde.ifcgraph.ties import broken
+from dataregium.ifcgraph.ties import broken
 
 MODEL = FIXTURES_DIR / "three_walls_gtin.ifc"
 WALL = "1Xezbq735AdBO_4DerG66G"

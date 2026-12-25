@@ -15,14 +15,14 @@ from typing import Any
 import pytest
 from ifc_db.validation import pack_report, unpack_report
 
-from opencde.bcf.routes_proposals import proposal_report
-from opencde.documents.routes_precheck import _report as precheck_report
-from opencde.documents.validation import Validation, report
-from opencde.ids import new_id
-from opencde.ifcgraph import service as service_module
-from opencde.ifcgraph.service import ROOMS_SECONDS, IfcGraphService
-from opencde.storage import LocalStorage, make_key
-from opencde.ui.templating import render
+from dataregium.bcf.routes_proposals import proposal_report
+from dataregium.documents.routes_precheck import _report as precheck_report
+from dataregium.documents.validation import Validation, report
+from dataregium.ids import new_id
+from dataregium.ifcgraph import service as service_module
+from dataregium.ifcgraph.service import ROOMS_SECONDS, IfcGraphService
+from dataregium.storage import LocalStorage, make_key
+from dataregium.ui.templating import render
 from tests.conftest import test_settings as make_settings  # aliased so pytest does not collect it as a test
 from tests.security.test_prompt_injection import _contexts, _request
 from tests.unit.test_ifcgraph_service import SCHEMA_ANSWER, Graph, Log
@@ -85,7 +85,7 @@ def answering(rooms: Any, commands: list[list[str]]) -> Any:
         command: list[str], what: str, answers: tuple[int, ...] = (0,), seconds: float | None = None
     ) -> str:
         commands.append(command)
-        if command[2] == "opencde.ifcgraph.topology":
+        if command[2] == "dataregium.ifcgraph.topology":
             assert answers == (0,) and command[-2:] == ["--memory-mb", "4096"], "the limits of every worker"
             assert seconds == ROOMS_SECONDS, "and a short time, also inside an upload's own check"
             if isinstance(rooms, Exception):
@@ -105,7 +105,7 @@ async def test_the_rooms_are_a_section_of_the_report_and_change_none_of_its_coun
     await service._validate("check-1", "documents/x", "model.ifc")
     await service.shutdown()
 
-    assert commands[-1][2:4] == ["opencde.ifcgraph.topology", str(tmp_path / "model.ifc")], "after the checks"
+    assert commands[-1][2:4] == ["dataregium.ifcgraph.topology", str(tmp_path / "model.ifc")], "after the checks"
     assert graph.writes[-1][1]["state"] == "done"
     fields = graph.writes[-1][1]["fields"]
     assert json.loads(fields["rooms"]) == ROOMS
@@ -189,10 +189,10 @@ async def test_a_trial_keeps_the_rooms_of_the_applied_file_and_its_state_never_d
     async def answer(
         command: list[str], what: str, answers: tuple[int, ...] = (0,), seconds: float | None = None
     ) -> str:
-        if command[2] == "opencde.ifcgraph.apply":
+        if command[2] == "dataregium.ifcgraph.apply":
             await asyncio.to_thread(Path(command[5]).write_bytes, b"ISO-10303-21;")  # the changed file
             return json.dumps({"count": 1, "applied": 1, "problems": []})
-        if command[2] == "opencde.ifcgraph.topology":
+        if command[2] == "dataregium.ifcgraph.topology":
             read.append(Path(command[3]).name)
             return json.dumps(ROOMS)
         return json.dumps({**SCHEMA_ANSWER, "issue_count": 0, "error_count": 0, "issues": []})

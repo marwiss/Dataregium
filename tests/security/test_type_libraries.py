@@ -11,8 +11,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.documents import type_libraries
-from opencde.main import create_app
+from dataregium.documents import type_libraries
+from dataregium.main import create_app
 from tests.conftest import test_settings as make_settings
 
 pytestmark = pytest.mark.security
@@ -112,8 +112,8 @@ def test_the_routes_want_a_token_first(tmp_path: Path) -> None:
 async def test_an_uploaded_file_is_kept_under_a_key_the_server_makes(tmp_path: Path, name: str) -> None:
     """The file's name from Content-Disposition is kept as text alone; the key is a new UUID in the library category,
     and a name that is no IFC file is refused before anything is written."""
-    from opencde.documents.routes_type_library_files import receive
-    from opencde.storage import LocalStorage
+    from dataregium.documents.routes_type_library_files import receive
+    from dataregium.storage import LocalStorage
 
     class Body:
         headers = {"content-disposition": f'attachment; filename="{name}"', "content-length": "4"}
@@ -131,9 +131,9 @@ async def test_an_uploaded_file_is_kept_under_a_key_the_server_makes(tmp_path: P
 
 
 async def test_an_uploaded_file_that_is_no_ifc_file_is_refused_before_it_is_written(tmp_path: Path) -> None:
-    from opencde.documents.routes_type_library_files import receive
-    from opencde.errors import ApiError
-    from opencde.storage import LocalStorage
+    from dataregium.documents.routes_type_library_files import receive
+    from dataregium.errors import ApiError
+    from dataregium.storage import LocalStorage
 
     class Body:
         headers = {"content-disposition": 'attachment; filename="typer.ifc.exe"'}
@@ -149,8 +149,8 @@ async def test_an_uploaded_file_that_is_no_ifc_file_is_refused_before_it_is_writ
 def test_a_library_upload_is_counted_by_its_route_and_nothing_else_is() -> None:
     """The routes that take a library's file count its bytes against their own limit, so the JSON body limit leaves
     them alone; every other path of theirs, and a look-alike, stays under it."""
-    from opencde.cde import module
-    from opencde.middleware import BodySizeLimitMiddleware
+    from dataregium.cde import module
+    from dataregium.middleware import BodySizeLimitMiddleware
 
     limit = BodySizeLimitMiddleware(None, 10, module.upload_prefixes, module.upload_patterns)  # type: ignore[arg-type]
     oid, lid = "0" * 32, "1" * 32
@@ -182,7 +182,7 @@ def test_a_preview_names_a_type_by_its_globalid_alone(guid: str) -> None:
     library's types, never a path."""
     import re
 
-    from opencde.documents.routes_type_libraries import GLOBAL_ID
+    from dataregium.documents.routes_type_libraries import GLOBAL_ID
 
     assert not re.match(GLOBAL_ID, guid)
     assert re.match(GLOBAL_ID, "2noAxHu0L8i9LZwf8wSqLE")

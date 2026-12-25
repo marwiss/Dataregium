@@ -7,7 +7,7 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.settings import Settings
+from dataregium.settings import Settings
 from tests.integration.conftest_accounts import World, build_world, login_as, login_with_scope
 
 pytestmark = [pytest.mark.integration, pytest.mark.both_stores]

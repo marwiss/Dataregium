@@ -14,13 +14,13 @@ import pytest
 from fastapi.testclient import TestClient
 from neo4j import GraphDatabase
 
-from opencde.bootstrap import make_storage
-from opencde.documents.assembly import store_stream
-from opencde.ids import new_id
-from opencde.main import create_app
-from opencde.settings import Settings
-from opencde.storage import make_key
-from opencde.timeutil import later_iso, now_iso
+from dataregium.bootstrap import make_storage
+from dataregium.documents.assembly import store_stream
+from dataregium.ids import new_id
+from dataregium.main import create_app
+from dataregium.settings import Settings
+from dataregium.storage import make_key
+from dataregium.timeutil import later_iso, now_iso
 from tests.conformance.schemas import validate_documents
 from tests.conftest import FIXTURES_DIR
 from tests.conftest import test_settings as make_settings  # aliased so pytest does not collect it as a test
@@ -36,7 +36,7 @@ pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
 MODEL = FIXTURES_DIR / "three_walls_gtin.ifc"
 WALLS = ("1Xezbq735AdBO_4DerG66G", "3eT96F_cnDsOufCEsotwtp")
 # An environment made with `python -m ifc_db.gherkin_install`, for the test with buildingSMART's rules.
-GHERKIN_ENV = os.environ.get("OPENCDE_TEST_GHERKIN_ENV", "")
+GHERKIN_ENV = os.environ.get("DATAREGIUM_TEST_GHERKIN_ENV", "")
 
 
 def settings_for(graph_target: GraphTarget, tmp_path: Any, **extra: Any) -> Any:
@@ -232,7 +232,7 @@ def test_a_version_is_tried_against_the_projects_ids_documents_when_it_is_publis
     assert "The IDS document broken.ids could not be read" in page.text
 
 
-@pytest.mark.skipif(not GHERKIN_ENV, reason="OPENCDE_TEST_GHERKIN_ENV names no environment for ifc-gherkin-rules")
+@pytest.mark.skipif(not GHERKIN_ENV, reason="DATAREGIUM_TEST_GHERKIN_ENV names no environment for ifc-gherkin-rules")
 def test_the_gherkin_rules_add_their_findings(settings: Settings, clean_database: None, tmp_path: Any) -> None:
     settings = bim_settings(settings, ifcgraph_gherkin_env=GHERKIN_ENV)
     world = build_world(settings)
@@ -261,7 +261,7 @@ def test_the_gherkin_rules_add_their_findings(settings: Settings, clean_database
         assert "Findings: 1, only warnings" in page and "IFC106" in page and "ifc-gherkin-rules " in page
 
 
-@pytest.mark.skipif(not GHERKIN_ENV, reason="OPENCDE_TEST_GHERKIN_ENV names no environment for ifc-gherkin-rules")
+@pytest.mark.skipif(not GHERKIN_ENV, reason="DATAREGIUM_TEST_GHERKIN_ENV names no environment for ifc-gherkin-rules")
 def test_a_rules_finding_names_the_element_it_is_in(settings: Settings, clean_database: None, tmp_path: Any) -> None:
     from tests.unit.test_ifcgraph_elements import broken
 

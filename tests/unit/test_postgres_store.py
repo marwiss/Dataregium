@@ -18,23 +18,23 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from ifc_db.validation import pack_report
 
-from opencde import health
-from opencde.accounts.roles import Role
-from opencde.auth import pkce
-from opencde.auth.dependencies import get_tokens
-from opencde.bcf.schemas import CommentPOST, TopicPOST
-from opencde.deps import get_clients, get_projects, get_users
-from opencde.documents import revisions
-from opencde.graph.cleanup import ExpiryCleaner
-from opencde.ids import hash_secret
-from opencde.logging import REDACTED
-from opencde.main import create_app
-from opencde.odata import compile_odata
-from opencde.postgres import cleanup, database, schema
-from opencde.postgres.database import Postgres, _count
-from opencde.storage import LocalStorage
-from opencde.store.accounts import postgres as accounts
-from opencde.store.accounts.postgres import (
+from dataregium import health
+from dataregium.accounts.roles import Role
+from dataregium.auth import pkce
+from dataregium.auth.dependencies import get_tokens
+from dataregium.bcf.schemas import CommentPOST, TopicPOST
+from dataregium.deps import get_clients, get_projects, get_users
+from dataregium.documents import revisions
+from dataregium.graph.cleanup import ExpiryCleaner
+from dataregium.ids import hash_secret
+from dataregium.logging import REDACTED
+from dataregium.main import create_app
+from dataregium.odata import compile_odata
+from dataregium.postgres import cleanup, database, schema
+from dataregium.postgres.database import Postgres, _count
+from dataregium.storage import LocalStorage
+from dataregium.store.accounts import postgres as accounts
+from dataregium.store.accounts.postgres import (
     PostgresProjectRepository,
     PostgresTeamRepository,
     PostgresUserRepository,
@@ -44,15 +44,15 @@ from opencde.store.accounts.postgres import (
     user_store,
     web_session_store,
 )
-from opencde.store.accounts.projects import ProjectRepository
-from opencde.store.accounts.sessions import WebSessionRepository
-from opencde.store.accounts.teams import TeamRepository
-from opencde.store.accounts.users import AccountError, UserRepository
-from opencde.store.bcf import postgres as bcf
-from opencde.store.bcf.comments import CommentRepository
-from opencde.store.bcf.documents import BcfDocumentRepository
-from opencde.store.bcf.events import BcfEventRepository
-from opencde.store.bcf.postgres import (
+from dataregium.store.accounts.projects import ProjectRepository
+from dataregium.store.accounts.sessions import WebSessionRepository
+from dataregium.store.accounts.teams import TeamRepository
+from dataregium.store.accounts.users import AccountError, UserRepository
+from dataregium.store.bcf import postgres as bcf
+from dataregium.store.bcf.comments import CommentRepository
+from dataregium.store.bcf.documents import BcfDocumentRepository
+from dataregium.store.bcf.events import BcfEventRepository
+from dataregium.store.bcf.postgres import (
     PostgresBcfDocumentRepository,
     PostgresBcfEventRepository,
     PostgresCommentRepository,
@@ -60,11 +60,11 @@ from opencde.store.bcf.postgres import (
     PostgresTopicRepository,
     PostgresViewpointRepository,
 )
-from opencde.store.bcf.topic_links import TopicLinkRepository
-from opencde.store.bcf.topics import TOPIC_DEFAULT_ORDER, TOPIC_FIELDS, TOPIC_ORDERABLE, TopicRepository
-from opencde.store.bcf.viewpoints import ViewpointRepository
-from opencde.store.documents import postgres as documents
-from opencde.store.documents.postgres import (
+from dataregium.store.bcf.topic_links import TopicLinkRepository
+from dataregium.store.bcf.topics import TOPIC_DEFAULT_ORDER, TOPIC_FIELDS, TOPIC_ORDERABLE, TopicRepository
+from dataregium.store.bcf.viewpoints import ViewpointRepository
+from dataregium.store.documents import postgres as documents
+from dataregium.store.documents.postgres import (
     PostgresDocumentRepository,
     PostgresSelectionSessionRepository,
     PostgresUploadSessionRepository,
@@ -72,24 +72,29 @@ from opencde.store.documents.postgres import (
     selection_session_store,
     upload_session_store,
 )
-from opencde.store.documents.sessions import (
+from dataregium.store.documents.sessions import (
     SelectionSessionRepository,
     UploadSessionRepository,
     selection_sessions,
     upload_sessions,
 )
-from opencde.store.documents.versions import DocumentRepository, default_metadata, document_repository
-from opencde.store.logbook import postgres as logbook
-from opencde.store.oauth2 import postgres as oauth2
-from opencde.store.oauth2.clients import ClientError, ClientRepository
-from opencde.store.oauth2.postgres import PostgresClientRepository, PostgresTokenRepository, client_store, token_store
-from opencde.store.oauth2.tokens import GrantError, TokenPair, TokenRepository
-from opencde.timeutil import later_iso, now_iso
+from dataregium.store.documents.versions import DocumentRepository, default_metadata, document_repository
+from dataregium.store.logbook import postgres as logbook
+from dataregium.store.oauth2 import postgres as oauth2
+from dataregium.store.oauth2.clients import ClientError, ClientRepository
+from dataregium.store.oauth2.postgres import (
+    PostgresClientRepository,
+    PostgresTokenRepository,
+    client_store,
+    token_store,
+)
+from dataregium.store.oauth2.tokens import GrantError, TokenPair, TokenRepository
+from dataregium.timeutil import later_iso, now_iso
 from tests.conftest import REPO_ROOT
 from tests.conftest import test_settings as make_settings
 
 MODULES = sorted(
-    [*(REPO_ROOT / "opencde" / "postgres").glob("*.py"), *(REPO_ROOT / "opencde" / "store").rglob("postgres.py")]
+    [*(REPO_ROOT / "dataregium" / "postgres").glob("*.py"), *(REPO_ROOT / "dataregium" / "store").rglob("postgres.py")]
 )
 RUNNERS = {"run", "one", "execute", "fetch", "fetchrow", "fetchval", "executemany"}
 SQL = re.compile(r"\b(SELECT|INSERT|UPDATE|DELETE|FROM|WHERE|JOIN|VALUES|CREATE|DROP|ALTER|TRUNCATE)\b")

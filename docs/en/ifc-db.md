@@ -5,23 +5,23 @@ that a BCF viewpoint's components can be joined to the building elements they
 point at, and so that questions about the model can be asked in Cypher next to
 the issues and documents.
 
-Turn it on with `OPENCDE_IFC_DB_ENABLED=true` and install the `ifc-db`
+Turn it on with `DATAREGIUM_IFC_DB_ENABLED=true` and install the `ifc-db`
 extra (`uv sync --extra ifc-db`). The module is tier 3
-(`OPENCDE_TIER=experimental`): a server of a lower tier, as one without the setting,
+(`DATAREGIUM_TIER=experimental`): a server of a lower tier, as one without the setting,
 refuses to start with it on and names the setting. Its graph, Neo4j or
 Memgraph, holds the models, with PostgreSQL beside it for the server's own
 data by default ([below](#the-servers-own-data-apart-from-the-ifc-graph));
 docker compose starts the graph with `COMPOSE_PROFILES=graph` in `.env`.
-`opencde init` writes these lines and the graph's settings with
+`dataregium init` writes these lines and the graph's settings with
 `--tier experimental`, with a yes to its question about IFC-DB or the graph,
 and with `--local`. The Docker image includes the extra by default, beside
-`postgres` for PostgreSQL (`ARG OPENCDE_EXTRAS="--extra postgres --extra ifc-db"`
+`postgres` for PostgreSQL (`ARG DATAREGIUM_EXTRAS="--extra postgres --extra ifc-db"`
 in the Dockerfile); `ifc-db` more than doubles its size (about 680 MB, or
 1.1 GB with buildingSMART's rules, against 300 MB). Build with
-`--build-arg OPENCDE_EXTRAS="--extra postgres"` for a slimmer image without
+`--build-arg DATAREGIUM_EXTRAS="--extra postgres"` for a slimmer image without
 IfcOpenShell when the module stays off.
 
-Without the graph, in tier 2, `OPENCDE_BIM_ENABLED=true` (which `opencde init`
+Without the graph, in tier 2, `DATAREGIUM_BIM_ENABLED=true` (which `dataregium init`
 writes for `bim-gis`) runs the checks of uploads and the precheck, the diff,
 the clash check, the rooms, bSDD and the change sets' trial and approval on the
 versions' files, with the same workers and the same reports as below, and answers
@@ -29,11 +29,7 @@ with the geometry and with an element and its properties from the file. What onl
 the graph answers stays off there and says so: the other named queries, the merge of a building, what no GlobalId reaches and the GTIN copied onto
 viewpoints; an approval then compares the keys the clients wrote.
 
-Its settings are named `OPENCDE_IFC_DB_*`. Until November 2026 the module was
-named IFC-graph and then IFC-LPG: its settings `OPENCDE_IFCGRAPH_*` and then
-`OPENCDE_IFC_LPG_*`, its command `opencde ifcgraph` and then `opencde ifc-lpg`,
-and its extra `ifcgraph` and then `ifc-lpg`. The old names all still work; the
-server's log and `opencde doctor` name the old settings it is given.
+Its settings are named `DATAREGIUM_IFC_DB_*`.
 
 The conversion, the writing of a file and the checks come from the library
 [IFC-DB](https://github.com/marwiss/IFC-DB), which Dataregium installs from its
@@ -49,9 +45,9 @@ the `ifc-db` extra adds the worker processes that do.
    project and starts a conversion in the background, one at a time.
 3. A separate worker process (`python -m ifc_db.worker`) reads the
    file. It runs with a time limit
-   (`OPENCDE_IFC_DB_TIMEOUT_SECONDS`, 15 minutes), an address-space limit on
-   POSIX (`OPENCDE_IFC_DB_MEMORY_MB`, 4 GiB) and an entity cap
-   (`OPENCDE_IFC_DB_MAX_ENTITIES`). A crash or a hang kills the worker, not
+   (`DATAREGIUM_IFC_DB_TIMEOUT_SECONDS`, 15 minutes), an address-space limit on
+   POSIX (`DATAREGIUM_IFC_DB_MEMORY_MB`, 4 GiB) and an entity cap
+   (`DATAREGIUM_IFC_DB_MAX_ENTITIES`). A crash or a hang kills the worker, not
    the server. `.ifczip` is unpacked with the upload size cap. Where Linux has
    Landlock (5.13 and later), this worker and the others below are shut in to
    the files they are given and their own temporary folder, so that a file made
@@ -59,7 +55,7 @@ the `ifc-db` extra adds the worker processes that do.
    server's keys. The gherkin rules are shut in too, with their own
    environment to read and run from, and so are IfcMCP's edits, which write
    in their own folder for the server to move the file in, also when a worker
-   holds a large working copy between the calls; `opencde doctor` says
+   holds a large working copy between the calls; `dataregium doctor` says
    whether the system has Landlock.
 4. The records are imported in batches of `UNWIND … CREATE` (portable Cypher,
    no APOC). The `Conversion` ends in state `done` with counts and the
@@ -67,7 +63,7 @@ the `ifc-db` extra adds the worker processes that do.
 5. A conversion a stopped server left behind starts over: a queued one as soon as the server is back, a
    running one once twice the time limit has passed, since it could be running in another server process.
 
-`opencde seed` converts the sample model the same way when the module is on.
+`dataregium seed` converts the sample model the same way when the module is on.
 
 ## Checking uploads against the IFC schema
 
@@ -79,7 +75,7 @@ EXPRESS schema. The check runs in the background before the conversion, in a
 worker process with the same limits. By default it never stops an upload: the file
 is stored as it came, whatever the check finds; a project can choose
 otherwise ([below](#refusing-files-with-errors-and-checking-a-file-first)). A BCF project document is not
-checked, since it has no metadata. `OPENCDE_IFC_DB_VALIDATE_UPLOADS=false`
+checked, since it has no metadata. `DATAREGIUM_IFC_DB_VALIDATE_UPLOADS=false`
 turns the check off.
 
 The result is in the version's metadata, which any Documents API client can read:
@@ -147,7 +143,7 @@ copy took 3 to 66 seconds together.
 
 ### buildingSMART's ifc-gherkin-rules
 
-When `OPENCDE_IFC_DB_GHERKIN_ENV` names an environment for them, uploads are
+When `DATAREGIUM_IFC_DB_GHERKIN_ENV` names an environment for them, uploads are
 also checked against buildingSMART's `ifc-gherkin-rules`: the normative rules
 and the industry practice that buildingSMART's validation service checks beyond
 the schema (ADR 0012).
@@ -165,9 +161,9 @@ their hashes. Two small files of IFC-DB's own replace the rule set's Django
 parts, which only write results into the validation service's database.
 The published image leaves them out, since they add about 425 MB. The image
 tagged `-gherkin`, such as `latest-gherkin` or `0.2.0-gherkin`, has the
-environment in `/opt/gherkin` and points `OPENCDE_IFC_DB_GHERKIN_ENV` at it,
-as does an image built with `--build-arg OPENCDE_GHERKIN=1`. With docker
-compose, `OPENCDE_IMAGE_TAG` or `OPENCDE_GHERKIN=1` in `.env` makes the choice.
+environment in `/opt/gherkin` and points `DATAREGIUM_IFC_DB_GHERKIN_ENV` at it,
+as does an image built with `--build-arg DATAREGIUM_GHERKIN=1`. With docker
+compose, `DATAREGIUM_IMAGE_TAG` or `DATAREGIUM_GHERKIN=1` in `.env` makes the choice.
 
 A finding of a rule is an issue of the kind `gherkin`, with the code of the
 rule, such as `IFC106`, and the severity `error` or `warning`. Rules of industry
@@ -231,7 +227,7 @@ from one names the requirement in `requirement_id` instead of `document_id`, and
 
 ### buildingSMART Data Dictionary (bSDD)
 
-With `OPENCDE_BSDD_ENABLED=true`, an upload is also checked against buildingSMART's Data Dictionary, after the IDS
+With `DATAREGIUM_BSDD_ENABLED=true`, an upload is also checked against buildingSMART's Data Dictionary, after the IDS
 check. A worker reads the file's references to it: every `IfcClassificationReference` whose `Location` is a bSDD URI,
 such as `https://identifier.buildingsmart.org/uri/molio/cciconstruction/1.0/class/L-BD`, or whose `Identification`
 (`ItemReference` in IFC2X3) is a code in the dictionary whose URI its `Location` or its classification holds, with the
@@ -240,10 +236,10 @@ schema, is the URI of a bSDD property, such as
 `https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/FireRating`, with the objects its set is on; and
 the properties of every set named `Pset_…` or `Qto_…`. Another worker reads the bSDD URIs that the project's IDS
 documents give in the `uri` of their classification and property facets, once for each version of a document, reading
-it as the IDS check does. The server then asks bSDD's API at `OPENCDE_BSDD_API_URL`
+it as the IDS check does. The server then asks bSDD's API at `DATAREGIUM_BSDD_API_URL`
 (`https://api.bsdd.buildingsmart.org`) about each URI, with a time limit on each question
-(`OPENCDE_BSDD_TIMEOUT_SECONDS`, 10 seconds) and two retries when bSDD answers 429 or 5xx, and keeps each answer in
-memory for a day (`OPENCDE_BSDD_CACHE_SECONDS`, 86400; 0 asks every time), so that a URI that several files or IDS
+(`DATAREGIUM_BSDD_TIMEOUT_SECONDS`, 10 seconds) and two retries when bSDD answers 429 or 5xx, and keeps each answer in
+memory for a day (`DATAREGIUM_BSDD_CACHE_SECONDS`, 86400; 0 asks every time), so that a URI that several files or IDS
 documents name is asked about once. Nothing the file names is fetched: a URI goes to bSDD's API as a parameter, and
 one on another host than `identifier.buildingsmart.org` is reported instead. The check is off by default, since it
 sends the URIs of the file and of the IDS documents, and the names of the file's sets, to bSDD; in production its
@@ -275,7 +271,7 @@ it is on, as `bsdd` in `ifc_validation`.
 
 ### The rooms of each storey
 
-With `OPENCDE_ROOMS_ENABLED=true`, the report of an upload, of a precheck and of a trial also gets the rooms of each
+With `DATAREGIUM_ROOMS_ENABLED=true`, the report of an upload, of a precheck and of a trial also gets the rooms of each
 storey, found from its walls as Dataspatium finds them: a worker runs the core of ifc-model-ops with IfcOpenShell and
 shapely, after the checks and with the same limits. A wall's centre line is its `Axis` representation, which the
 walls Dataspatium makes carry, or else the long axis of its body's footprint; the ends are joined within half the
@@ -390,7 +386,7 @@ Inverse attributes become relationships too, so both directions read
 naturally: `(:IfcWall)-[:IS_DEFINED_BY]->(:IfcRelDefinesByProperties)`.
 Select values are unwrapped (`IfcLabel('3')` becomes `"3"`).
 
-No nodes by default (`OPENCDE_IFC_DB_INCLUDE_GEOMETRY=false`): representation
+No nodes by default (`DATAREGIUM_IFC_DB_INCLUDE_GEOMETRY=false`): representation
 items, representations, profiles, placements and styles; they are most of a
 model and seldom what a CDE query needs, and they are kept as text in the graph,
 as under Writing a model back. `IfcOwnerHistory` is a node for the `IfcProject`
@@ -433,15 +429,15 @@ same instances with the same ids, and the same values in the same order, so the
 same geographic information too.
 
 ```sh
-uv run opencde ifc-db export <model id> model.ifc            # write the file and validate it
-uv run opencde ifc-db export <model id> model.ifc --verify   # and compare it with the uploaded one
+uv run dataregium ifc-db export <model id> model.ifc            # write the file and validate it
+uv run dataregium ifc-db export <model id> model.ifc --verify   # and compare it with the uploaded one
 ```
 
 The nodes are the ones queries need. What they leave out is written out as STEP
 and compressed into text on `StepBlock` nodes that hang off the `Model`: it is
 in the graph, but out of Cypher's reach, and it cannot be changed there. It cannot
 be properties of the products, since much of it is shared between them. With
-`OPENCDE_IFC_DB_INCLUDE_GEOMETRY=true` every instance becomes a node instead, at
+`DATAREGIUM_IFC_DB_INCLUDE_GEOMETRY=true` every instance becomes a node instead, at
 several times the size and the import time; queries took about as long in
 the measurements.
 A styled item (`IfcStyledItem`) is always a node, so that every style can be changed, and `form_version` on the `Model` says which shape the graph has (2 since IFC-DB's release of 2026-11-10).
@@ -481,7 +477,7 @@ named in the report. With `--geometry` it also builds every product's mesh, and
 compares them bit for bit. Any two files can be compared with
 `python -m ifc_db.equivalence first.ifc second.ifc`.
 
-With `OPENCDE_IFC_DB_LOSSLESS=false` a model is converted in the older way: read
+With `DATAREGIUM_IFC_DB_LOSSLESS=false` a model is converted in the older way: read
 with IfcOpenShell, and what is no node left out altogether. Such a model, like one
 converted by an earlier version, cannot be written back.
 
@@ -492,10 +488,10 @@ that receives new versions accumulates graphs nobody queries. The command line
 lists and prunes them; the documents and their files always stay:
 
 ```sh
-uv run opencde ifc-db list --project <project id>
-uv run opencde ifc-db prune                     # failed models, and finished models superseded by a newer
+uv run dataregium ifc-db list --project <project id>
+uv run dataregium ifc-db prune                     # failed models, and finished models superseded by a newer
                                                 # finished version of the same document
-uv run opencde ifc-db prune --project <id> --all   # every model of one project (a test stack, for example)
+uv run dataregium ifc-db prune --project <id> --all   # every model of one project (a test stack, for example)
 ```
 
 Queued and running models are never pruned. Queries that want one graph per
@@ -516,7 +512,7 @@ RETURN latest.file_name AS model, count(e) AS products
 When a viewpoint is created with components, every component whose `ifc_guid`
 matches the `GlobalId` of an element in one of the project's imported models
 gets the value of the configured property
-(`OPENCDE_IFC_DB_GTIN_PROPERTY_SET=Reuse`, `OPENCDE_IFC_DB_GTIN_PROPERTY=GTIN`)
+(`DATAREGIUM_IFC_DB_GTIN_PROPERTY_SET=Reuse`, `DATAREGIUM_IFC_DB_GTIN_PROPERTY=GTIN`)
 as `gtin`, when the element has one: the server looks the GlobalIds up in the
 model through IFC-DB's `property_values` and keeps the value on the component,
 and makes no relationship into the model; the element is found by its
@@ -923,7 +919,7 @@ of one team is approved by that team's responsible alone, not by a `manager`; on
 that touches the parts of several teams, or of none, by a `manager`, and so is one
 whose parts could not be found (`teams_error`).
 
-With the repositories on (`OPENCDE_GIT_ENABLED`, ADR 0030), the trial's file
+With the repositories on (`DATAREGIUM_GIT_ENABLED`, ADR 0030), the trial's file
 is a commit on the proposal's branch, `refs/heads/proposals/<id>` with the
 server's own id of the proposal, on the base version's commit and with the
 proposer as its author; the approval is a merge commit of the project's main
@@ -1023,7 +1019,7 @@ set also carries `approved_by`, `change_set_id` (the topic's guid) and the
 changes themselves, which `GET /documents/1.0/documents/{id}/versions/{index}/ifc-changes`
 gives in the form of the schema, with its base and who proposed and approved
 it; a version uploaded as a whole file answers `404` there. Every version is
-still a whole file, downloaded as before; `opencde ifc-db prune` removes the
+still a whole file, downloaded as before; `dataregium ifc-db prune` removes the
 graphs of older versions, since the head version and the chain of change sets
 tell what changed.
 
@@ -1160,8 +1156,8 @@ no body.
 `POST …/ifc-clash/{id}/topics` turns chosen clashes into BCF
 topics with a viewpoint each, on request only. The capabilities document
 announces the check as `ifc_clash` once the operator has set
-`OPENCDE_IFC_DB_CLASH_ENABLED=true`; a report keeps at most
-`OPENCDE_IFC_DB_CLASH_MAX_CLASHES` clashes.
+`DATAREGIUM_IFC_DB_CLASH_ENABLED=true`; a report keeps at most
+`DATAREGIUM_IFC_DB_CLASH_MAX_CLASHES` clashes.
 
 ```http
 POST /documents/1.0/projects/{project_id}/ifc-clash
@@ -1205,14 +1201,14 @@ same change set sent again gives the run there is.
 
 - A run is seen by the one who ordered it and by the project's managers.
 - A person has at most three runs in a project that are not over.
-- A version may be at most an eighth of `OPENCDE_IFC_DB_MEMORY_MB`, and a
-  worker process at most `OPENCDE_IFC_DB_TIMEOUT_SECONDS` long.
+- A version may be at most an eighth of `DATAREGIUM_IFC_DB_MEMORY_MB`, and a
+  worker process at most `DATAREGIUM_IFC_DB_TIMEOUT_SECONDS` long.
 - A run is deleted after seven days and is in no backup.
 
 `GET …/ifc-runs` lists the runs and says first whether the caller may order one:
 `allowed`, or `reason` with `off`, `tier` or `role`, and the limits. The
 capabilities document announces the runs as `ifc_runs` with
-`OPENCDE_IFC_RUNS_ENABLED=true`, which `opencde init` writes for a new
+`DATAREGIUM_IFC_RUNS_ENABLED=true`, which `dataregium init` writes for a new
 installation with the BIM functions; an existing one adds it to its `.env`. They
 need the server's own data in PostgreSQL. An administrator turns them off for a
 project on the project's page.
@@ -1281,8 +1277,8 @@ Beside the archive, the server can keep a working copy: a second graph,
 Memgraph in memory, where the head model of every document is imported too
 (ADR 0024). The archive keeps every version and stays the truth; the working
 copy holds one model per document, the latest converted, and answers the named
-queries for it, so that a large model is read from memory. `OPENCDE_WORKCOPY_GRAPH_URI`
-names it (`OPENCDE_WORKCOPY_GRAPH_DIALECT`, `_USER`, `_PASSWORD` and `_DATABASE`
+queries for it, so that a large model is read from memory. `DATAREGIUM_WORKCOPY_GRAPH_URI`
+names it (`DATAREGIUM_WORKCOPY_GRAPH_DIALECT`, `_USER`, `_PASSWORD` and `_DATABASE`
 beside it); the overlay `docker/compose.workcopy.yaml` adds the Memgraph to
 any stack, unpublished. A conversion imports the same records into both graphs
 in IFC-DB's dialect-neutral form, replaces the document's model from before
@@ -1306,15 +1302,15 @@ versions, topics, comments and viewpoints, and its jobs: checks, prechecks,
 trials, clash checks, merges and conversions) apart from the IFC graph, which
 holds IFC-DB's models (`Model`, `Entity`, `StepBlock`); the two meet by values
 only, such as a conversion's `model_id` and a component's GlobalId (ADR 0027).
-By default the server's own data is in PostgreSQL (`OPENCDE_STORE_URL`,
+By default the server's own data is in PostgreSQL (`DATAREGIUM_STORE_URL`,
 ADR 0029), which docker compose starts beside the graph, and the graph holds
 the models alone. The Cypher on this page that reaches projects, conversions,
 viewpoints, components or topics needs the server's own data in the IFC graph,
-as before PostgreSQL: without `OPENCDE_STORE_URL` (in docker compose,
-`OPENCDE_STACK_STORE_URL` set but empty) both share the IFC graph's connection.
-`OPENCDE_STORE_GRAPH_URI`, which excludes `OPENCDE_STORE_URL`, gives the
+as before PostgreSQL: without `DATAREGIUM_STORE_URL` (in docker compose,
+`DATAREGIUM_STACK_STORE_URL` set but empty) both share the IFC graph's connection.
+`DATAREGIUM_STORE_GRAPH_URI`, which excludes `DATAREGIUM_STORE_URL`, gives the
 server's own data a graph of its own instead, with
-`OPENCDE_STORE_GRAPH_DIALECT` (`neo4j` by default), `_USER`, `_PASSWORD` and
+`DATAREGIUM_STORE_GRAPH_DIALECT` (`neo4j` by default), `_USER`, `_PASSWORD` and
 `_DATABASE` beside it; production and the local environment want the password.
 The store and the IFC graph can be different databases of the same product,
 two Neo4j or two Memgraph, or of different products, such as the server's own
@@ -1324,7 +1320,7 @@ service writes the models to the IFC graph and its records to the store, and
 every other route reads and writes the store. The command line opens the store
 for what touches the server's own data and both for `seed`, `backup`,
 `restore`, `ifc-db prune` and `ifc-db export`, and the last two refuse at once
-on a server without a graph; `opencde doctor` and the Settings page check both,
+on a server without a graph; `dataregium doctor` and the Settings page check both,
 and `/readyz` says in `store` whether the store is `shared`, `ok` or
 `unavailable`, with `"store_dialect": "postgres"` for PostgreSQL, and is ready
 only when both answer. Without a graph (tiers 1 and 2) it says `"graph": "none"`
@@ -1333,24 +1329,24 @@ and is ready when PostgreSQL answers. A published Bolt port
 one graph each: the port the IFC graph, the query the store, which is why the
 query stays off with PostgreSQL (ADR 0029). The server does not move what a
 database already holds: set the store on a new installation, or move the data
-with `opencde backup` and `opencde restore`. A backup of a graph restores into
+with `dataregium backup` and `dataregium restore`. A backup of a graph restores into
 PostgreSQL as rows; a backup of PostgreSQL does not restore into a graph
 ([deploy/backup.md](deploy/backup.md#from-the-graph-to-postgresql)).
 
 ```sh
 # .env
-OPENCDE_STACK_STORE_URL=
-OPENCDE_STORE_GRAPH_URI=bolt://store-graph:7687
-OPENCDE_STORE_GRAPH_DIALECT=neo4j
-OPENCDE_STORE_GRAPH_USER=neo4j
-OPENCDE_STORE_GRAPH_PASSWORD=<a password of its own>
-OPENCDE_STORE_GRAPH_DATABASE=neo4j
+DATAREGIUM_STACK_STORE_URL=
+DATAREGIUM_STORE_GRAPH_URI=bolt://store-graph:7687
+DATAREGIUM_STORE_GRAPH_DIALECT=neo4j
+DATAREGIUM_STORE_GRAPH_USER=neo4j
+DATAREGIUM_STORE_GRAPH_PASSWORD=<a password of its own>
+DATAREGIUM_STORE_GRAPH_DATABASE=neo4j
 ```
 
 ## Where the products are, and the geometry
 
 After a conversion the server runs IFC-DB's geometry worker once over the
-file (`python -m ifc_db.spatial`; `OPENCDE_IFC_DB_SPATIAL`, on by default
+file (`python -m ifc_db.spatial`; `DATAREGIUM_IFC_DB_SPATIAL`, on by default
 with the extra): IfcOpenShell builds every product's shape, and the worker
 writes a box per product in project coordinates and the meshes, each shared
 mesh once. The boxes go into the graph as the points `bbox_min`, `bbox_max`
@@ -1376,7 +1372,7 @@ server reads it in the background and answers `409` with `Retry-After` and `reas
 file that cannot be read gives `404` with `reason` `final`. The products then have their `name` in `extras` too, and
 the storeys `name` and `elevation` in metres. What was read is kept by project and content, so that the same file is
 read once, and goes 30 days after it was last used or with the project. What came from a version that has a newer one
-after it goes a day after it was last used; it is read again when it is asked for, with `409` meanwhile. `OPENCDE_IFC_DB_SPATIAL=false` turns the
+after it goes a day after it was last used; it is read again when it is asked for, with `409` meanwhile. `DATAREGIUM_IFC_DB_SPATIAL=false` turns the
 geometry off.
 
 ```http
@@ -1400,7 +1396,7 @@ exposes the database, as the development overlay does on `127.0.0.1:7697`.
 Its Dataregium workspace uses the patterns above (models, classes, components
 by `GlobalId`, the latest finished model per document); the queries live in
 Dataspatium's documentation (`docs/grafer.md`). A production server does not publish Bolt;
-the administration API's graph query (`OPENCDE_GRAPH_QUERY_ENABLED`,
+the administration API's graph query (`DATAREGIUM_GRAPH_QUERY_ENABLED`,
 [client-guide.md §7](client-guide.md)) gives administrators read-only Cypher
 without the port, but stays off when PostgreSQL holds the server's own data
 (ADR 0029). The app also draws the graph, in

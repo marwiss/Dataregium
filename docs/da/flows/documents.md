@@ -30,11 +30,11 @@ sequenceDiagram
     S-->>C: DocumentVersion
 ```
 
-* UI-linket er gyldigt i `OPENCDE_DOCUMENTS_SESSION_TTL_SECONDS` (10
+* UI-linket er gyldigt i `DATAREGIUM_DOCUMENTS_SESSION_TTL_SECONDS` (10
   minutter); når instruktioner er udstedt, lever sessionen
-  `OPENCDE_UPLOAD_SESSION_TTL_SECONDS` (24 timer), så store filer kan
+  `DATAREGIUM_UPLOAD_SESSION_TTL_SECONDS` (24 timer), så store filer kan
   uploades.
-* Delene er `OPENCDE_UPLOAD_PART_BYTES` (50 MiB) hver, uploades i vilkårlig
+* Delene er `DATAREGIUM_UPLOAD_PART_BYTES` (50 MiB) hver, uploades i vilkårlig
   rækkefølge, parallelt hvis klienten ønsker det. En del skal være præcis det
   annoncerede interval.
 * Afslutningen samler delene, verificerer den samlede størrelse, beregner

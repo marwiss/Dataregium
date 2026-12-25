@@ -61,7 +61,7 @@ viewpoint og prosjekt er de samme ordene som i Dataspatium.
 | Ord | Hva det betyr her |
 |---|---|
 | Stakk | Containerne som utgjør en kjørende server: API-et, databasen og i produksjon proxyen og sikkerhetskopieringen |
-| Seed | `opencde seed`, som laster demonstrasjonsdata inn i en tom database |
+| Seed | `dataregium seed`, som laster demonstrasjonsdata inn i en tom database |
 | Capabilities | `/.well-known/dataregium`, som sier hva denne serveren har slått på |
 | Forespørselslogg | En valgfri oversikt over forespørslene serveren har svart på |
 | Revisjonslogg | Oversikten over hvem som har logget inn og endret hva |

@@ -10,9 +10,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.documents.routes_containers import _fields_sought
-from opencde.errors import ApiError
-from opencde.main import create_app
+from dataregium.documents.routes_containers import _fields_sought
+from dataregium.errors import ApiError
+from dataregium.main import create_app
 from tests.conftest import test_settings as make_settings
 
 pytestmark = pytest.mark.security

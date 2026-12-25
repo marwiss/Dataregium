@@ -687,26 +687,6 @@ ifc-db = [
     { name = "ifcopenshell-mcp" },
     { name = "shapely" },
 ]
-ifc-lpg = [
-    { name = "ifc-db", extra = ["ifcopenshell"] },
-    { name = "ifc-three-way-merge" },
-    { name = "ifc-three-way-merge-speedups", version = "0.8.1", source = { url = "https://github.com/marwiss/IFC-3Way-Merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-macosx_10_12_universal2.macosx_10_12_x86_64.macosx_11_0_arm64.whl" }, marker = "sys_platform == 'darwin'" },
-    { name = "ifc-three-way-merge-speedups", version = "0.8.1", source = { url = "https://github.com/marwiss/IFC-3Way-Merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl" }, marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
-    { name = "ifc-three-way-merge-speedups", version = "0.8.1", source = { url = "https://github.com/marwiss/IFC-3Way-Merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-win_amd64.whl" }, marker = "platform_machine == 'AMD64' and sys_platform == 'win32'" },
-    { name = "ifcclash" },
-    { name = "ifcopenshell-mcp" },
-    { name = "shapely" },
-]
-ifcgraph = [
-    { name = "ifc-db", extra = ["ifcopenshell"] },
-    { name = "ifc-three-way-merge" },
-    { name = "ifc-three-way-merge-speedups", version = "0.8.1", source = { url = "https://github.com/marwiss/IFC-3Way-Merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-macosx_10_12_universal2.macosx_10_12_x86_64.macosx_11_0_arm64.whl" }, marker = "sys_platform == 'darwin'" },
-    { name = "ifc-three-way-merge-speedups", version = "0.8.1", source = { url = "https://github.com/marwiss/IFC-3Way-Merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl" }, marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
-    { name = "ifc-three-way-merge-speedups", version = "0.8.1", source = { url = "https://github.com/marwiss/IFC-3Way-Merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-win_amd64.whl" }, marker = "platform_machine == 'AMD64' and sys_platform == 'win32'" },
-    { name = "ifcclash" },
-    { name = "ifcopenshell-mcp" },
-    { name = "shapely" },
-]
 postgres = [
     { name = "asyncpg" },
     { name = "cryptography" },
@@ -746,8 +726,6 @@ ui = [
 requires-dist = [
     { name = "asyncpg", marker = "extra == 'postgres'", specifier = ">=0.31" },
     { name = "cryptography", marker = "extra == 'postgres'", specifier = ">=46" },
-    { name = "dataregium", extras = ["ifc-db"], marker = "extra == 'ifc-lpg'" },
-    { name = "dataregium", extras = ["ifc-db"], marker = "extra == 'ifcgraph'" },
     { name = "fastapi", specifier = ">=0.160" },
     { name = "httpx", specifier = ">=0.28" },
     { name = "ifc-db", git = "https://github.com/marwiss/IFC-DB?rev=c8d2d67" },
@@ -776,7 +754,7 @@ requires-dist = [
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.54" },
     { name = "zxcvbn", specifier = ">=4.5" },
 ]
-provides-extras = ["ifc-db", "ifc-lpg", "ifcgraph", "redis", "postgres"]
+provides-extras = ["ifc-db", "redis", "postgres"]
 
 [package.metadata.requires-dev]
 dev = [

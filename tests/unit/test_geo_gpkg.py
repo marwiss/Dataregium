@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from opencde.geo import gpkg, imports, worker
+from dataregium.geo import gpkg, imports, worker
 from tests.geo_support import LAYER, POINTS, geometry, make_gpkg
 
 
@@ -90,14 +90,14 @@ def test_the_worker_writes_the_records_and_answers_on_its_last_line(
 def test_the_worker_gets_none_of_the_servers_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
     """A file made to take over the reader finds no setting of the server in the worker's environment."""
     for name, value in {
-        "OPENCDE_SECRET_KEY": "k" * 40,
-        "OPENCDE_STORE_PASSWORD": "a-password",
-        "OPENCDE_STORE_URL": "postgresql://opencde@store:5432/opencde",
+        "DATAREGIUM_SECRET_KEY": "k" * 40,
+        "DATAREGIUM_STORE_PASSWORD": "a-password",
+        "DATAREGIUM_STORE_URL": "postgresql://dataregium@store:5432/dataregium",
         "AWS_SECRET_ACCESS_KEY": "x",
     }.items():
         monkeypatch.setenv(name, value)
     environment = imports.worker_environment()
-    assert not [name for name in environment if name.startswith(("OPENCDE_", "AWS_"))]
+    assert not [name for name in environment if name.startswith(("DATAREGIUM_", "AWS_"))]
     assert set(environment) <= {*imports.KEPT, "MALLOC_ARENA_MAX"}
 
 
@@ -114,7 +114,7 @@ def test_the_worker_runs_in_its_own_process_with_that_environment(tmp_path: Path
 
 
 def test_a_geojson_file_is_one_layer_in_its_coordinate_system(tmp_path: Path) -> None:
-    from opencde.geo import geojson
+    from dataregium.geo import geojson
     from tests.geo_support import make_geojson
 
     layer, rows = geojson.read(make_geojson(tmp_path / "plankarta.geojson"), "plankarta")
@@ -158,7 +158,7 @@ def test_the_worker_reads_a_geojson_file_when_told_so(tmp_path: Path, capsys: py
 def test_a_geojson_file_with_what_jsonb_cannot_hold_or_too_many_fields_is_refused(tmp_path: Path) -> None:
     """The security review's M1 and M2: NaN, a NUL in a text and a flood of fields are refused by the reader, before
     the database or a request ever meets them."""
-    from opencde.geo import geojson
+    from dataregium.geo import geojson
 
     def feature(properties: str) -> bytes:
         head = '{"type":"Feature","geometry":{"type":"Point","coordinates":[13,55]},"properties":'
@@ -194,7 +194,7 @@ TRY_TO_LEAVE = """
 import sys
 from pathlib import Path
 from typing import Any
-from opencde.confine import confine
+from dataregium.confine import confine
 abi = confine(read=[Path(sys.argv[1])])
 opened = []
 for name in sys.argv[1:]:
@@ -217,11 +217,11 @@ def test_the_confined_worker_opens_its_one_file_and_nothing_else(tmp_path: Path)
     source, target = make_gpkg(tmp_path / "plankarta.gpkg"), tmp_path / "records.jsonl"
     other = tmp_path / "another-projects.gpkg"
     other.write_bytes(source.read_bytes())
-    command = [sys.executable, "-m", "opencde.geo.worker", str(source), str(target), "--confine"]
+    command = [sys.executable, "-m", "dataregium.geo.worker", str(source), str(target), "--confine"]
     ran = subprocess.run(command, capture_output=True, text=True, check=True)  # noqa: S603  # the test's own command
     answer = json.loads(ran.stdout.splitlines()[-1])
     assert answer["ok"] and answer["features"] == 2, answer
-    from opencde.confine import landlock_abi
+    from dataregium.confine import landlock_abi
 
     assert answer["confined"] == landlock_abi()
     if not answer["confined"]:
@@ -236,7 +236,7 @@ def test_in_production_the_files_wait_unread_where_the_worker_cannot_be_confined
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Security first: a production server on a system without Landlock leaves the files unread rather than read them
-    unconfined, until ``OPENCDE_GEO_ALLOW_UNCONFINED`` says otherwise; development reads them as before."""
+    unconfined, until ``DATAREGIUM_GEO_ALLOW_UNCONFINED`` says otherwise; development reads them as before."""
     from types import SimpleNamespace
 
     def settings(production: bool, allowed: bool) -> Any:

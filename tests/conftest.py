@@ -16,8 +16,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.main import create_app
-from opencde.settings import Settings
+from dataregium.main import create_app
+from dataregium.settings import Settings
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 # Hypothesis (Schemathesis) keeps its examples with the other tool caches, not in a folder of its own.
@@ -39,12 +39,12 @@ def shares(files: Counter[str], of: int) -> dict[str, int]:
 
 @pytest.hookimpl(trylast=True)  # after -m has chosen
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    """``OPENCDE_TEST_PART=2/3`` runs the second of three parts, side by side with the others in CI."""
-    if not (asked := os.environ.get("OPENCDE_TEST_PART")):
+    """``DATAREGIUM_TEST_PART=2/3`` runs the second of three parts, side by side with the others in CI."""
+    if not (asked := os.environ.get("DATAREGIUM_TEST_PART")):
         return
     part, of = map(int, asked.split("/"))
     if not 1 <= part <= of:
-        raise pytest.UsageError(f"OPENCDE_TEST_PART={asked}: a part and how many there are, as 2/3")
+        raise pytest.UsageError(f"DATAREGIUM_TEST_PART={asked}: a part and how many there are, as 2/3")
     given = shares(Counter(item.location[0] for item in items), of)
     config.hook.pytest_deselected(items=[item for item in items if given[item.location[0]] != part - 1])
     items[:] = [item for item in items if given[item.location[0]] == part - 1]

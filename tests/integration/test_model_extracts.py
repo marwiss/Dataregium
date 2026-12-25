@@ -11,11 +11,11 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.ifcgraph.gltf import read_glb
-from opencde.main import create_app
-from opencde.postgres.cleanup import delete_expired
-from opencde.settings import Settings
-from opencde.timeutil import later_iso
+from dataregium.ifcgraph.gltf import read_glb
+from dataregium.main import create_app
+from dataregium.postgres.cleanup import delete_expired
+from dataregium.settings import Settings
+from dataregium.timeutil import later_iso
 from tests.integration.conftest import bim_settings
 from tests.integration.conftest_accounts import World, build_world, login_as, login_with_scope
 from tests.integration.helpers import Session, in_database

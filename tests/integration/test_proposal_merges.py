@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.settings import Settings
+from dataregium.settings import Settings
 from tests.integration.conftest_accounts import World, login_as
 from tests.integration.helpers import Session
 from tests.integration.test_bcf_links_documents import make_topic
@@ -231,7 +231,7 @@ def test_a_proposal_that_gives_up_a_conflict_keeps_theirs_once_merged(
 
 
 def test_the_upkeep_takes_the_branches_of_trials_that_are_gone(merging: tuple[TestClient, World, Settings]) -> None:
-    from opencde.repos.upkeep import upkeep
+    from dataregium.repos.upkeep import upkeep
 
     client, world, settings = merging
     editor = login_as(client, world, "editor")

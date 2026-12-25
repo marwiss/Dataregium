@@ -1,7 +1,7 @@
 # This file was generated with the assistance of an AI coding tool.
 """Integration fixtures: a real graph database in a container, and PostgreSQL in one when a test asks for it.
 
-Neo4j always; Memgraph too when ``OPENCDE_TEST_MEMGRAPH=1`` (in CI when the graph's code changes),
+Neo4j always; Memgraph too when ``DATAREGIUM_TEST_MEMGRAPH=1`` (in CI when the graph's code changes),
 which is how the dialect-neutral Cypher of ADR 0003 is proven. One container
 per test session; every test starts from an empty graph. PostgreSQL (ADR 0029)
 starts with the first test that asks for ``postgres_target`` or ``pg``, once
@@ -38,14 +38,14 @@ from testcontainers.community.postgres import PostgresContainer
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.wait_strategies import LogMessageWaitStrategy
 
-from opencde.bootstrap import make_graph
-from opencde.graph.cleanup import wipe
-from opencde.graph.graph import Graph
-from opencde.graph.schema import apply_schema
-from opencde.main import create_app
-from opencde.postgres.database import Postgres
-from opencde.postgres.schema import migrate
-from opencde.settings import GraphDialect, Settings
+from dataregium.bootstrap import make_graph
+from dataregium.graph.cleanup import wipe
+from dataregium.graph.graph import Graph
+from dataregium.graph.schema import apply_schema
+from dataregium.main import create_app
+from dataregium.postgres.database import Postgres
+from dataregium.postgres.schema import migrate
+from dataregium.settings import GraphDialect, Settings
 from tests.conftest import test_settings
 
 NEO4J_IMAGE = "neo4j:5.26.32-community"
@@ -78,7 +78,7 @@ pytestmark = pytest.mark.integration
 
 def _targets() -> list[str]:
     targets = ["neo4j"]
-    if os.environ.get("OPENCDE_TEST_MEMGRAPH") == "1":
+    if os.environ.get("DATAREGIUM_TEST_MEMGRAPH") == "1":
         targets.append("memgraph")
     return targets
 
@@ -113,7 +113,7 @@ def _graph_container(dialect: GraphDialect) -> tuple[DockerContainer, str, str]:
 
 class GraphTarget:
     """The session's graph database, started when a test first asks for its address: a test whose server keeps its
-    data in PostgreSQL never does. With ``OPENCDE_TEST_GRAPH=0`` a test that does is skipped, so that a round for
+    data in PostgreSQL never does. With ``DATAREGIUM_TEST_GRAPH=0`` a test that does is skipped, so that a round for
     tiers 1 and 2 starts no graph at all (F69 b)."""
 
     def __init__(self, dialect: GraphDialect) -> None:
@@ -124,8 +124,8 @@ class GraphTarget:
 
     @property
     def uri(self) -> str:
-        if os.environ.get("OPENCDE_TEST_GRAPH") == "0":  # a round without tier 3 (F69 b); CI runs it at each push
-            pytest.skip("OPENCDE_TEST_GRAPH=0: no graph in this round")
+        if os.environ.get("DATAREGIUM_TEST_GRAPH") == "0":  # a round without tier 3 (F69 b); CI runs it at each push
+            pytest.skip("DATAREGIUM_TEST_GRAPH=0: no graph in this round")
         if self._uri is None:
             if self._tried:  # one wait for a database that does not start, not one for each test
                 raise RuntimeError(
@@ -256,7 +256,7 @@ def client(settings: Settings, clean_database: None) -> Iterator[TestClient]:
 
 @dataclass(frozen=True)
 class PostgresTarget:
-    url: str  # without the password, as OPENCDE_STORE_URL wants it
+    url: str  # without the password, as DATAREGIUM_STORE_URL wants it
     password: str
 
 

@@ -1,5 +1,5 @@
 # This file was generated with the assistance of an AI coding tool.
-"""The STEP ids of an IFC file read as text (opencde.documents.step), and the highest id a document has had in a
+"""The STEP ids of an IFC file read as text (dataregium.documents.step), and the highest id a document has had in a
 version's metadata (ifc_max_step_id, SA-103, UL-48)."""
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from opencde.documents.step import (
+from dataregium.documents.step import (
     MAX_ID,
     MAX_LINE,
     Protection,
@@ -18,9 +18,9 @@ from opencde.documents.step import (
     protect_stored,
     scan,
 )
-from opencde.ids import new_id
-from opencde.storage import LocalStorage, make_key
-from opencde.store.documents.versions import MAX_STEP_ID, VersionRecord
+from dataregium.ids import new_id
+from dataregium.storage import LocalStorage, make_key
+from dataregium.store.documents.versions import MAX_STEP_ID, VersionRecord
 
 HEADER = b"ISO-10303-21;\nHEADER;\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n"
 

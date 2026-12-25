@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.settings import Settings
+from dataregium.settings import Settings
 from tests.integration.conftest_accounts import World, build_world, login_as
 from tests.integration.test_documents_api import WALLS, save_metadata, start_upload, upload_file
 from tests.integration.test_web_signin import form_token, web_sign_in

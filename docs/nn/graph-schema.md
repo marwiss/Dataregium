@@ -1,6 +1,6 @@
 # Grafskjema
 
-Databasen er skjemalaus; `opencde/graph/schema.py` er skjemaet. Denne sida
+Databasen er skjemalaus; `dataregium/graph/schema.py` er skjemaet. Denne sida
 forklarar konvensjonane og etikettane, avsnitt for avsnitt i den
 rekkjefølgja etappane i planen la dei til.
 
@@ -14,7 +14,7 @@ rekkjefølgja etappane i planen la dei til.
   (`2026-11-05T12:34:56.789Z`). Strengrekkjefølgje er lik tidsrekkjefølgje.
 - Koordinatar og vektorar er vanlege flyttal (`x`, `y`, `z`), aldri `point()`.
 - Alt som går ut, ber `expires_at` (same format); serveren slettar utgåtte
-  nodar på ein timer (`opencde/graph/cleanup.py`).
+  nodar på ein timer (`dataregium/graph/cleanup.py`).
 - Løyndomar (kodar, tokens, klientløyndomar) blir lagra berre som
   SHA-256-hashar.
 - Cypher er dialektnøytral, så Neo4j og Memgraph oppfører seg likt (ADR 0003).
@@ -179,7 +179,7 @@ erDiagram
 | `Conversion` | `id`, indeksert `project_id`, `document_id` | `model_id`, `document_id`, `version_index` eller `bcf_document_guid`, `file_name`, `storage_key`, `state`, `created_at`, `running_at`, `done_at`, `failed_at`, `error`, `geometry_key`, `spatial_pending`, `spatial_error`, `graph_report`, `graph_issue_count`, `graph_error_count`, `graph_ruleset`, `graph_checked_at`, og ein kopi av importen sine `schema`, `ifc_project_guid`, `entities`, `relationships`, `skipped`, `lossless`, `geometry`, `ifc_header`, `form_version`, `format`, `spatial_at`, `spatial_products` og `spatial_failed` | Posten til tenaren om ei konvertering (`HAS_CONVERSION`): fila ho kom frå, livssyklusen (`state` er `queued`, `running`, `done` eller `failed`), geometripostane og grafkontrollen; `model_id` namngjev modellen, som ber same id, og ingenting anna knyter dei to saman. Blir sletta med prosjektet |
 | `Model` | `id` | `schema`, `ifc_project_guid`, `entities`, `relationships`, `skipped`, `lossless`, `geometry`, `ifc_header`, `format`, `form_version`, `imported_at`, `spatial_at`, `spatial_products`, `spatial_failed`, `prepared_…` | Posten til IFC-DB om ein importert modell, skriven av biblioteket åleine; `imported_at` seier at han er heil i grafen (ein modell frå før 2026-11-11 held på `state` `done` for det). Tenaren skriv aldri på han |
 | `Entity` + klasseetikettar | `id` (`<modell-id>:<step-id>`), indeksert `GlobalId`, `model_id` | `ifc_class`, `step_id`, `bbox_min`, `bbox_max`, `bbox_centre` (punkt i prosjektkoordinatar, meter, på ein bygningsdel med form), kvart literalt IFC-attributt ved namn | Relasjonar mellom entitetar blir namngjevne etter IFC-attributtet (framover og inverst), skrivne som kvar relasjonstype med store bokstavar og understrekar: `IsDefinedBy` blir `IS_DEFINED_BY` |
-| `StepBlock` | `id` (`<modell-id>:<første step-id>`) | `first_step`, `instances`, `text` | Instansar i ein modell konvertert med `OPENCDE_IFC_DB_LOSSLESS` som ikkje er nodar: skrivne ut som STEP i id-rekkjefølgje og komprimerte. Ikkje returner noden heil i ei spørjing, på grunn av `text` |
+| `StepBlock` | `id` (`<modell-id>:<første step-id>`) | `first_step`, `instances`, `text` | Instansar i ein modell konvertert med `DATAREGIUM_IFC_DB_LOSSLESS` som ikkje er nodar: skrivne ut som STEP i id-rekkjefølgje og komprimerte. Ikkje returner noden heil i ei spørjing, på grunn av `text` |
 | `Merge` | `id` | `project_id`, `kind` (`merge` eller `prepare`), `state`, `request`, `author`, `created_at`, `running_at`, `finished_at`, `model_id`, `version_index`, `expires_at`, `report`, `error` | Ein bygning frå modell B ført inn i ein modell i prosjektet (`HAS_MERGE`); `request` oppgjev begge versjonane, og `version_index` er versjonen han vart. Den samanslåtte modellen blir teken ut av grafen når han er skriven ut. Blir sletta med prosjektet |
 | `Clash` | `id` | `project_id`, `state`, `request`, `author`, `created_at`, `running_at`, `done_at`, `failed_at`, `count`, `set_a`, `set_b`, `missing`, `seconds`, `truncated`, `report`, `error` | Ein kollisjonskontroll mellom to dokumentversjonar i prosjektet (`HAS_CLASH`; ADR 0019); `request` oppgjev begge versjonane, modusen og toleransen, og `report` held para som vart funne, som komprimert JSON. Blir sletta med prosjektet |
 

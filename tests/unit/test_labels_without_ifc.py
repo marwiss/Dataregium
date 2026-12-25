@@ -29,7 +29,7 @@ def _is_a_class(name: str) -> bool:
 
 def test_every_label_that_begins_with_ifc_is_an_ifc_class() -> None:
     found: dict[str, set[str]] = {}
-    for folder in ("opencde", "tests"):
+    for folder in ("dataregium", "tests"):
         for path in (ROOT / folder).rglob("*.py"):
             for name in LABEL.findall(path.read_text(encoding="utf-8")):
                 found.setdefault(name, set()).add(path.relative_to(ROOT).as_posix())

@@ -5,7 +5,7 @@ import pytest
 from neo4j.spatial import CartesianPoint
 from neo4j.time import Date, DateTime, Duration
 
-from opencde.admin.graph_query import (
+from dataregium.admin.graph_query import (
     QUERY_MARKER,
     REDACTED,
     QueryRejected,
@@ -14,7 +14,7 @@ from opencde.admin.graph_query import (
     json_value,
     stop_on_the_server,
 )
-from opencde.graph.dialect import MEMGRAPH, NEO4J
+from dataregium.graph.dialect import MEMGRAPH, NEO4J
 
 ACCEPTED = [
     "MATCH (u:User)-[:MEMBER_OF]->(p:Project) RETURN u.username, p.name ORDER BY p.name LIMIT 10",

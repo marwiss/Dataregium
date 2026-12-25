@@ -16,14 +16,14 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.documents import draft_proposal
-from opencde.mcp import change_sets, routes, write_tools
-from opencde.mcp.change_sets import WRITE_TOOLS
-from opencde.mcp.core_reads import CORE_READ_TOOLS
-from opencde.mcp.ifcmcp_tools import IFCMCP_TOOLS
-from opencde.mcp.shared_commands import SHARED_TOOLS
-from opencde.store.jobs import drafts
-from opencde.store.jobs.drafts import ChangeSetDraftRepository, DraftRefused
+from dataregium.documents import draft_proposal
+from dataregium.mcp import change_sets, routes, write_tools
+from dataregium.mcp.change_sets import WRITE_TOOLS
+from dataregium.mcp.core_reads import CORE_READ_TOOLS
+from dataregium.mcp.ifcmcp_tools import IFCMCP_TOOLS
+from dataregium.mcp.shared_commands import SHARED_TOOLS
+from dataregium.store.jobs import drafts
+from dataregium.store.jobs.drafts import ChangeSetDraftRepository, DraftRefused
 from tests.mcp_drafts_support import (
     TOPIC,
     USER,

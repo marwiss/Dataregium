@@ -9,8 +9,8 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.auth import pkce
-from opencde.settings import Settings
+from dataregium.auth import pkce
+from dataregium.settings import Settings
 from tests.integration.conftest_accounts import World, build_world
 from tests.integration.helpers import must_change_password
 from tests.integration.test_web_signin import form_token

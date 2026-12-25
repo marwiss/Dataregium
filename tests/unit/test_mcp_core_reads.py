@@ -7,10 +7,10 @@ from typing import Any
 
 import pytest
 
-from opencde.ifcgraph import histories, mcp_worker
-from opencde.mcp.core_reads import CORE_READ_TOOLS
-from opencde.mcp.registry import input_schema
-from opencde.mcp.write_tools import CATALOGUE
+from dataregium.ifcgraph import histories, mcp_worker
+from dataregium.mcp.core_reads import CORE_READ_TOOLS
+from dataregium.mcp.registry import input_schema
+from dataregium.mcp.write_tools import CATALOGUE
 
 MODEL = Path(__file__).parents[1] / "fixtures" / "three_walls_gtin.ifc"
 READS = {read["name"]: read for read in CATALOGUE["reads"]}

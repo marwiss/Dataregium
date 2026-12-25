@@ -11,11 +11,11 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from opencde.documents import containers
-from opencde.documents.containers import Template, TemplateError
-from opencde.documents.routes_trash import TrashPOST
-from opencde.main import create_app
-from opencde.repos.git import Git, Person
+from dataregium.documents import containers
+from dataregium.documents.containers import Template, TemplateError
+from dataregium.documents.routes_trash import TrashPOST
+from dataregium.main import create_app
+from dataregium.repos.git import Git, Person
 from tests.conftest import test_settings as make_settings
 
 pytestmark = pytest.mark.security

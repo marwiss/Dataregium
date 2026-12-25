@@ -13,9 +13,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.bootstrap import make_postgres
-from opencde.main import create_app
-from opencde.settings import Settings
+from dataregium.bootstrap import make_postgres
+from dataregium.main import create_app
+from dataregium.settings import Settings
 from tests.integration.conftest_accounts import World, build_world, login_as, login_with_scope
 from tests.integration.test_containers import _document, _uploaded
 from tests.integration.test_web_signin import web_sign_in

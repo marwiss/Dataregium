@@ -7,7 +7,7 @@ from __future__ import annotations
 from fastapi import FastAPI, Response
 from fastapi.testclient import TestClient
 
-from opencde.etag import ETagMiddleware, etag_for
+from dataregium.etag import ETagMiddleware, etag_for
 
 
 def _app() -> FastAPI:

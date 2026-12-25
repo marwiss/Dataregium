@@ -17,16 +17,16 @@ from ifc_db.importer import delete_model, import_records
 from ifc_db.writer import write_records
 from typer.testing import CliRunner
 
-from opencde import backup
-from opencde.bootstrap import make_graph, make_storage
-from opencde.cde import seed as seeding
-from opencde.cli import app
-from opencde.graph.graph import Graph
-from opencde.graph.schema import apply_schema
-from opencde.ifcgraph.service import IfcGraphService
-from opencde.modules import delete_project
-from opencde.settings import Settings
-from opencde.store.accounts.projects import ProjectRepository
+from dataregium import backup
+from dataregium.bootstrap import make_graph, make_storage
+from dataregium.cde import seed as seeding
+from dataregium.cli import app
+from dataregium.graph.graph import Graph
+from dataregium.graph.schema import apply_schema
+from dataregium.ifcgraph.service import IfcGraphService
+from dataregium.modules import delete_project
+from dataregium.settings import Settings
+from dataregium.store.accounts.projects import ProjectRepository
 from tests import conftest
 from tests.integration.conftest import GraphTarget
 
@@ -364,7 +364,7 @@ def test_the_command_line_writes_a_model_back_and_says_how_it_went(
     graph_target: GraphTarget, clean_database: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     settings = settings_for(graph_target, tmp_path, ifcgraph_lossless=True)
-    monkeypatch.setattr("opencde.cli._settings", lambda: settings)
+    monkeypatch.setattr("dataregium.cli._settings", lambda: settings)
 
     async def build() -> str:
         graph = make_graph(settings)
@@ -397,9 +397,9 @@ def test_the_command_line_writes_a_model_back_and_says_how_it_went(
     other = tmp_path / "other.ifc"
     done = runner.invoke(app, ["ifc-db", "export", "ordinary", str(other)])
     assert done.exit_code == 1
-    assert "OPENCDE_IFC_DB_LOSSLESS" in done.output
+    assert "DATAREGIUM_IFC_DB_LOSSLESS" in done.output
     assert not other.exists()
-    done = runner.invoke(app, ["ifcgraph", "export", "missing", str(other)])  # the old name still works
+    done = runner.invoke(app, ["ifc-db", "export", "missing", str(other)])
     assert done.exit_code == 1
     assert "no such model" in done.output
 
@@ -427,7 +427,7 @@ def test_a_valid_change_is_reported_as_a_change_and_as_valid(
     graph_target: GraphTarget, clean_database: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     settings = settings_for(graph_target, tmp_path)
-    monkeypatch.setattr("opencde.cli._settings", lambda: settings)
+    monkeypatch.setattr("dataregium.cli._settings", lambda: settings)
     model = sample_model_with(settings, "MATCH (n:IfcWall {model_id: $id}) SET n.Name = 'changed'")
     done = CliRunner().invoke(app, ["ifc-db", "export", model, str(tmp_path / "w.ifc"), "--verify"])
     assert done.exit_code == 1
@@ -479,7 +479,7 @@ def test_a_change_that_breaks_the_standard_is_stopped(
 ) -> None:
     """A graph database has no schema to hold a change to, so this is where it gets held to one."""
     settings = settings_for(graph_target, tmp_path)
-    monkeypatch.setattr("opencde.cli._settings", lambda: settings)
+    monkeypatch.setattr("dataregium.cli._settings", lambda: settings)
     done = CliRunner().invoke(app, ["ifc-db", "export", sample_model_with(settings, change), str(tmp_path / "w.ifc")])
     assert done.exit_code == 1, done.output
     assert "INVALID validation" in done.output
@@ -491,7 +491,7 @@ def test_validation_can_be_left_out(
     graph_target: GraphTarget, clean_database: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     settings = settings_for(graph_target, tmp_path)
-    monkeypatch.setattr("opencde.cli._settings", lambda: settings)
+    monkeypatch.setattr("dataregium.cli._settings", lambda: settings)
     model = sample_model_with(settings, "MATCH (n:IfcWall {model_id: $id}) WITH n LIMIT 1 SET n.Name = 5")
     done = CliRunner().invoke(app, ["ifc-db", "export", model, str(tmp_path / "w.ifc"), "--no-validate"])
     assert done.exit_code == 0, done.output
@@ -520,6 +520,6 @@ def test_a_model_that_does_not_hold_it_all_is_not_written(
         return messages
 
     ordinary, running, missing = asyncio.run(work())
-    assert "OPENCDE_IFC_DB_LOSSLESS" in ordinary, "Dataregium names its setting"
-    assert "running" in running and "OPENCDE_" not in running
+    assert "DATAREGIUM_IFC_DB_LOSSLESS" in ordinary, "Dataregium names its setting"
+    assert "running" in running and "DATAREGIUM_" not in running
     assert "no such model" in missing

@@ -14,14 +14,14 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.accounts.roles import Role
-from opencde.bootstrap import Store
-from opencde.main import create_app
-from opencde.settings import Settings
-from opencde.store.cde import DocumentStore
-from opencde.store.documents.postgres import document_store
-from opencde.store.jobs.conversions import STATE_DONE, STATE_RUNNING
-from opencde.store.jobs.postgres import conversion_store
+from dataregium.accounts.roles import Role
+from dataregium.bootstrap import Store
+from dataregium.main import create_app
+from dataregium.settings import Settings
+from dataregium.store.cde import DocumentStore
+from dataregium.store.documents.postgres import document_store
+from dataregium.store.jobs.conversions import STATE_DONE, STATE_RUNNING
+from dataregium.store.jobs.postgres import conversion_store
 from tests.integration.conftest_accounts import World, build_world
 from tests.integration.helpers import Session, audited, authorize, exchange, with_store
 from tests.mcp_support import META, MODERN

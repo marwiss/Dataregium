@@ -8,7 +8,7 @@ import uuid
 
 import pytest
 
-from opencde.kpl.versions import expand
+from dataregium.kpl.versions import expand
 
 
 def test_a_global_id_expands_to_the_uuid_it_encodes() -> None:
@@ -26,7 +26,7 @@ def test_the_worker_names_the_work_plans_and_nothing_else() -> None:
     pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
     import ifcopenshell.api.root
 
-    from opencde.ifcgraph.work_plans import MAX_PLANS, work_plans
+    from dataregium.ifcgraph.work_plans import MAX_PLANS, work_plans
     from tests.unit.test_ifc_ops import new_model
 
     model = new_model()
@@ -40,7 +40,7 @@ def test_the_verifikats_own_signature_routes_are_gone_and_the_rest_stay() -> Non
     """F266 d, SA-254: the JWS in BCF replaced them; the projects and the properties stay."""
     from fastapi.routing import APIRoute
 
-    from opencde.kpl.routes import router
+    from dataregium.kpl.routes import router
 
     routes = {(next(iter(r.methods)), r.path) for r in router.routes if isinstance(r, APIRoute)}
     assert routes == {

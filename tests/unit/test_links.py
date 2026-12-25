@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from opencde.ui.links import dataspatium_link
+from dataregium.ui.links import dataspatium_link
 from tests.conftest import test_settings as make_settings
 
 
@@ -28,6 +28,6 @@ def test_links_carry_the_server_project_document_and_version(tmp_path: Path) -> 
 def test_only_an_http_address_becomes_the_link(tmp_path: Path) -> None:
     """The pages make the address a link, so another scheme, such as javascript:, is refused at the start."""
     for wrong in ("javascript:alert(1)", "data:text/html,x", "app.example"):
-        with pytest.raises(ValidationError, match="OPENCDE_DATASPATIUM_URL"):
+        with pytest.raises(ValidationError, match="DATAREGIUM_DATASPATIUM_URL"):
             make_settings(tmp_path, dataspatium_url=wrong)
     assert make_settings(tmp_path, dataspatium_url=" ").dataspatium_url is None

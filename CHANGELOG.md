@@ -7,6 +7,11 @@ Dataspatium first. Every release lists what a client can see.
 
 ## Unreleased
 
+- **Everything is called `dataregium`.** The command `opencde`, the settings `OPENCDE_…`, the Python module, the database
+  and its user are `dataregium` and `DATAREGIUM_…`. The old names do not work: a server given one does not start, and says
+  which to rename. The [upgrade steps](docs/en/deploy/vps-caddy.md#from-before-030) keep the data. The names the IFC-DB
+  module had before, `ifc-lpg` and `ifcgraph`, are gone from the settings, the command and the extras. Everyone signs in
+  again once.
 - **Comparing versions with damaged parts.** The answer has `unread`, the elements of which something could not be read, and
   `nameless`, the objects without a readable GlobalId; the latter made the comparison fail.
 - **ifc-model-ops 1.146.1**, catalogue 1.122.1. `set_type_solids` draws a type's form from extruded outlines, and
@@ -19,7 +24,7 @@ Dataspatium first. Every release lists what a client can see.
   `/model-ops/1.0`.
 - **Clashes** count from 2 mm deep when `tolerance` is not given, as in Dataspatium; it was 1 mm.
 - **The start file opens Dataspatium** with the local server as its source, once it has signed the browser in.
-  `OPENCDE_LOCAL_OPENS=server` opens the server's own pages instead, as Safari and the container start files do.
+  `DATAREGIUM_LOCAL_OPENS=server` opens the server's own pages instead, as Safari and the container start files do.
 - **A long comparison** of two versions on a document's page says that it is being worked out, and how much is ahead of it,
   and shows the result by itself.
 - **buildingSMART's rules are tried up to four at a time** where the computer has the processors and the memory free, with

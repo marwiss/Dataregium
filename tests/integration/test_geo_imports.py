@@ -13,14 +13,14 @@ from pathlib import Path
 
 import pytest
 
-from opencde.geo import imports, schema
-from opencde.ids import new_id
-from opencde.postgres.database import Postgres
-from opencde.postgres.schema import migrate
-from opencde.storage import LocalStorage, make_key
-from opencde.store.accounts.postgres import PostgresProjectRepository, PostgresUserRepository
-from opencde.store.documents.postgres import PostgresDocumentRepository
-from opencde.store.documents.versions import default_metadata
+from dataregium.geo import imports, schema
+from dataregium.ids import new_id
+from dataregium.postgres.database import Postgres
+from dataregium.postgres.schema import migrate
+from dataregium.storage import LocalStorage, make_key
+from dataregium.store.accounts.postgres import PostgresProjectRepository, PostgresUserRepository
+from dataregium.store.documents.postgres import PostgresDocumentRepository
+from dataregium.store.documents.versions import default_metadata
 from tests.conftest import test_settings
 from tests.geo_support import LAYER, NEAR_WGS84, make_gpkg
 from tests.integration.conftest import EMPTY_POSTGRES, PostgresTarget

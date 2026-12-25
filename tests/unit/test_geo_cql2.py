@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from opencde.geo import cql2
+from dataregium.geo import cql2
 
 QUERYABLES = {"namn": "string", "antal": "integer", "klar": "boolean", 'mark"användning': "string"}
 

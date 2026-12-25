@@ -4,8 +4,8 @@ One virtual machine in the region you choose runs the whole stack, as on
 [your own server](vps-caddy.md): the API, PostgreSQL, Caddy with automatic HTTPS
 and the nightly backup. The file
 [docker/cloud-init.yaml](../../../docker/cloud-init.yaml) sets it up as the
-machine's user data, the same file on all three clouds, with `opencde init
---public-url`: the server is in tier 2, BIM + GIS (`OPENCDE_TIER=bim-gis`). The
+machine's user data, the same file on all three clouds, with `dataregium init
+--public-url`: the server is in tier 2, BIM + GIS (`DATAREGIUM_TIER=bim-gis`). The
 database, the documents and the backups stay on the machine's disk, in its
 region. Dataspatium clients anywhere in the world sign in to the same server
 over HTTPS.
@@ -71,15 +71,15 @@ project's rules on personal data ask for.
    `/signin`, change the password at `/account`, and create users and projects
    in `/admin`.
 3. Register Dataspatium as a client under *Clients*, or turn on
-   `OPENCDE_DYNAMIC_CLIENT_REGISTRATION` so that it registers itself. Every
+   `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION` so that it registers itself. Every
    Dataspatium, wherever it runs, then adds the server as a source and signs in
    with its own user; the server allows browser apps from any origin, with
    bearer tokens and never cookies.
 
 ## Your own name
 
-Point a DNS `A` record at the machine's address, set `OPENCDE_PUBLIC_URL=https://<name>`
-and `OPENCDE_DOMAIN=<name>` in `/opt/dataregium/.env`, and run
+Point a DNS `A` record at the machine's address, set `DATAREGIUM_PUBLIC_URL=https://<name>`
+and `DATAREGIUM_DOMAIN=<name>` in `/opt/dataregium/.env`, and run
 `sudo docker compose up -d` in `/opt/dataregium`. Caddy gets a certificate for
 the new name; clients sign in again with the new address.
 
@@ -94,7 +94,7 @@ the new name; clients sign in again with the new address.
   says how a backup comes back.
 - The server sends no telemetry. Its own connections out are the images it
   pulls (ghcr.io and docker.io), Let's Encrypt for the certificate, which sees
-  the name only, and NTP for the clock check (`OPENCDE_NTP_SERVER`; empty turns
+  the name only, and NTP for the clock check (`DATAREGIUM_NTP_SERVER`; empty turns
   it off). sslip.io answers DNS questions about the name, and no traffic passes
   through it; for production, use a name of your own.
 - Whoever runs the server for others is the controller of what it stores; the
@@ -105,7 +105,7 @@ the new name; clients sign in again with the new address.
 ```sh
 cd /opt/dataregium
 sudo git fetch --depth 1 origin tag v<version> && sudo git checkout v<version>
-sudo sed -i 's/^OPENCDE_IMAGE_TAG=.*/OPENCDE_IMAGE_TAG=<version>/' .env
+sudo sed -i 's/^DATAREGIUM_IMAGE_TAG=.*/DATAREGIUM_IMAGE_TAG=<version>/' .env
 sudo docker compose up -d
 ```
 
@@ -113,6 +113,6 @@ A machine set up before PostgreSQL keeps the server's own data in the graph.
 Before the commands above, take a backup while the old stack still runs from
 the old checkout; then update, and restore the backup into PostgreSQL as
 [From the graph to PostgreSQL](backup.md#from-the-graph-to-postgresql) says. The
-new compose files start nothing until `.env` holds `OPENCDE_STORE_PASSWORD`. A
+new compose files start nothing until `.env` holds `DATAREGIUM_STORE_PASSWORD`. A
 release given again under the same number moves its tag, so fetch it with
 `sudo git fetch --depth 1 --force origin tag v<version>`.

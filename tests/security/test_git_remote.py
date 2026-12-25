@@ -13,10 +13,10 @@ from typing import Any
 
 import pytest
 
-from opencde.repos import git as git_module
-from opencde.repos.git import Git
-from opencde.repos.remote import _header, _mapped, held, mirror, sources
-from opencde.repos.writer import prepare
+from dataregium.repos import git as git_module
+from dataregium.repos.git import Git
+from dataregium.repos.remote import _header, _mapped, held, mirror, sources
+from dataregium.repos.writer import prepare
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
 TOKEN = "github_pat_0123456789abcdefghij"  # nosec B105: a test's own

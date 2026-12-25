@@ -12,37 +12,37 @@ Memgraph Cloud-instans.
 - Opret instansen, og notér URI'en `neo4j+s://xxxx.databases.neo4j.io`,
   brugeren og kodeordet.
 - **Memgraph Cloud** fungerer på samme måde med `bolt+s://` og
-  `OPENCDE_GRAPH_DIALECT=memgraph`.
+  `DATAREGIUM_GRAPH_DIALECT=memgraph`.
 
 ## API-container
 
 Udrul `ghcr.io/marwiss/dataregium:<version>` med disse variabler:
 
 ```
-OPENCDE_ENVIRONMENT=production
-OPENCDE_PUBLIC_URL=https://<tjenestens https-adresse>
-OPENCDE_SECRET_KEY=<48 tilfældige tegn>
-OPENCDE_GRAPH_DIALECT=neo4j
-OPENCDE_GRAPH_URI=neo4j+s://xxxx.databases.neo4j.io
-OPENCDE_GRAPH_USER=neo4j
-OPENCDE_GRAPH_PASSWORD=<fra Aura>
-OPENCDE_DATA_DIR=/data
-OPENCDE_TRUSTED_PROXIES=["0.0.0.0/0"]
+DATAREGIUM_ENVIRONMENT=production
+DATAREGIUM_PUBLIC_URL=https://<tjenestens https-adresse>
+DATAREGIUM_SECRET_KEY=<48 tilfældige tegn>
+DATAREGIUM_GRAPH_DIALECT=neo4j
+DATAREGIUM_GRAPH_URI=neo4j+s://xxxx.databases.neo4j.io
+DATAREGIUM_GRAPH_USER=neo4j
+DATAREGIUM_GRAPH_PASSWORD=<fra Aura>
+DATAREGIUM_DATA_DIR=/data
+DATAREGIUM_TRUSTED_PROXIES=["0.0.0.0/0"]
 ```
 
 - Montér en vedvarende volume på `/data`: uploadede dokumenter og billeder
   ligger der. Uden en volume forsvinder de ved næste udrulning.
-- `OPENCDE_TRUSTED_PROXIES` er bred, fordi platformens load balancer-adresser
+- `DATAREGIUM_TRUSTED_PROXIES` er bred, fordi platformens load balancer-adresser
   ikke er faste; platformen garanterer, at kun dens proxy når containeren.
 - Containeren lytter på 8000 og svarer på `/healthz` (liveness) og `/readyz`
   (readiness, tjekker databasen).
 - Opret den første administrator fra platformens shell:
-  `opencde user create admin --admin`.
+  `dataregium user create admin --admin`.
 
 ## Sikkerhedskopier
 
 Sidevognen `backup` i `docker/compose.prod.yaml` gælder ikke her. Planlæg
-`opencde backup /data/backups` (et cron-job eller en planlagt opgave på
+`dataregium backup /data/backups` (et cron-job eller en planlagt opgave på
 platformen), og kopiér mappen til objektlager; Aura har også sine egne
 snapshots.
 
@@ -52,9 +52,9 @@ Hvis du selv kører resten af stakken, som på [en egen server](vps-caddy.md), o
 andet sted, så angiv, hvor den er, i `.env`, og lad databasecontaineren være ude:
 
 ```
-OPENCDE_STACK_GRAPH_URI=neo4j+s://xxxx.databases.neo4j.io
-OPENCDE_GRAPH_USER=neo4j
-OPENCDE_GRAPH_PASSWORD=<fra Aura>
+DATAREGIUM_STACK_GRAPH_URI=neo4j+s://xxxx.databases.neo4j.io
+DATAREGIUM_GRAPH_USER=neo4j
+DATAREGIUM_GRAPH_PASSWORD=<fra Aura>
 ```
 
 ```bash
@@ -63,4 +63,4 @@ docker compose up -d
 ```
 
 API'et og sikkerhedskopieringen bruger så den database. For Memgraph, sæt også
-`OPENCDE_GRAPH_DIALECT=memgraph`.
+`DATAREGIUM_GRAPH_DIALECT=memgraph`.

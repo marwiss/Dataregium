@@ -60,9 +60,9 @@ kommentar, viewpoint och projekt är samma ord som i Dataspatium.
 
 | Ord | Vad det betyder här |
 |---|---|
-| Nivå (tier) | Vad en server erbjuder (`OPENCDE_TIER`): Dokument (Foundation API och Documents API), BIM och GIS (även BCF API 3.0 och 2.1 och MCP-ändpunkten) eller Experimentell (även IFC-DB:s graf). Varje nivå rymmer nivåerna under sig |
+| Nivå (tier) | Vad en server erbjuder (`DATAREGIUM_TIER`): Dokument (Foundation API och Documents API), BIM och GIS (även BCF API 3.0 och 2.1 och MCP-ändpunkten) eller Experimentell (även IFC-DB:s graf). Varje nivå rymmer nivåerna under sig |
 | Stack | Containrarna som utgör en körande server: API:et, PostgreSQL, i nivå 3 grafdatabasen och i produktion proxyn och säkerhetskopieringen |
-| Seed | `opencde seed`, som läser in demonstrationsdata i en tom databas |
+| Seed | `dataregium seed`, som läser in demonstrationsdata i en tom databas |
 | Capabilities | `/.well-known/dataregium`, som säger vad den här servern har slagit på |
 | Begärandelogg | En valfri förteckning över anropen som servern har svarat på |
 | Granskningslogg | Förteckningen över vem som loggat in och ändrat vad |

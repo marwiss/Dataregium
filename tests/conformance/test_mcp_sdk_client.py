@@ -12,10 +12,10 @@ from pathlib import Path
 
 import pytest
 
-from opencde.auth.dependencies import get_tokens
-from opencde.deps import get_graph
-from opencde.main import create_app
-from opencde.mcp import routes
+from dataregium.auth.dependencies import get_tokens
+from dataregium.deps import get_graph
+from dataregium.main import create_app
+from dataregium.mcp import routes
 from tests.conftest import test_settings as make_settings
 from tests.mcp_support import BEARER, BOUND, CLOUD, FakeGraph, OneToken, stand_in_stores
 

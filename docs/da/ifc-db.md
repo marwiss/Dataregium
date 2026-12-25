@@ -5,18 +5,14 @@ komponenterne i et BCF-viewpoint kan knyttes til de bygningsdele, de peger
 på, og så spørgsmål om modellen kan stilles i Cypher ved siden af sagerne og
 dokumenterne.
 
-Slå det til med `OPENCDE_IFC_DB_ENABLED=true`, og installér ekstrapakken
+Slå det til med `DATAREGIUM_IFC_DB_ENABLED=true`, og installér ekstrapakken
 `ifc-db` (`uv sync --extra ifc-db`). Docker-imaget indeholder ekstrapakken
-som standard (`ARG OPENCDE_EXTRAS` i Dockerfile), hvilket mere end fordobler
+som standard (`ARG DATAREGIUM_EXTRAS` i Dockerfile), hvilket mere end fordobler
 dets størrelse (omkring 680 MB, eller 1,1 GB med buildingSMARTs regler, mod 300 MB); byg med
-`--build-arg OPENCDE_EXTRAS=` for et slankere image uden IfcOpenShell, når
+`--build-arg DATAREGIUM_EXTRAS=` for et slankere image uden IfcOpenShell, når
 modulet forbliver slået fra.
 
-Dets indstillinger hedder `OPENCDE_IFC_DB_*`. Indtil november 2026 hed modulet
-IFC-graph og siden IFC-LPG: indstillingerne `OPENCDE_IFCGRAPH_*` og siden
-`OPENCDE_IFC_LPG_*`, kommandoen `opencde ifcgraph` og siden `opencde ifc-lpg`,
-og ekstrapakken `ifcgraph` og siden `ifc-lpg`. Alle de gamle navne virker
-stadig; serverens log og `opencde doctor` nævner de gamle indstillinger, den får.
+Dets indstillinger hedder `DATAREGIUM_IFC_DB_*`.
 
 Konverteringen, skrivningen af en fil og kontrollerne kommer fra biblioteket
 [IFC-DB](https://github.com/marwiss/IFC-DB), som Dataregium installerer fra dets
@@ -33,9 +29,9 @@ ekstrapakken `ifc-db` tilføjer de arbejdsprocesser, der gør.
    projektet og starter en konvertering i baggrunden, én ad gangen.
 3. En separat arbejdsproces (`python -m ifc_db.worker`) læser
    filen. Den kører med en tidsgrænse
-   (`OPENCDE_IFC_DB_TIMEOUT_SECONDS`, 15 minutter), en adresserumsgrænse på
-   POSIX (`OPENCDE_IFC_DB_MEMORY_MB`, 4 GiB) og et loft over antallet af
-   entiteter (`OPENCDE_IFC_DB_MAX_ENTITIES`). Et nedbrud eller en hængning
+   (`DATAREGIUM_IFC_DB_TIMEOUT_SECONDS`, 15 minutter), en adresserumsgrænse på
+   POSIX (`DATAREGIUM_IFC_DB_MEMORY_MB`, 4 GiB) og et loft over antallet af
+   entiteter (`DATAREGIUM_IFC_DB_MAX_ENTITIES`). Et nedbrud eller en hængning
    dræber arbejdsprocessen, ikke serveren. `.ifczip` pakkes ud med uploadens
    størrelsesgrænse.
 4. Posterne importeres i batches af `UNWIND … CREATE` (portabel Cypher, ingen
@@ -44,7 +40,7 @@ ekstrapakken `ifc-db` tilføjer de arbejdsprocesser, der gør.
 5. En konvertering, som en stoppet server har efterladt, begynder forfra: en sat i kø, så snart serveren er
    tilbage, en igangværende, når den dobbelte tidsgrænse er passeret, fordi den kan køre i en anden serverproces.
 
-`opencde seed` konverterer eksempelmodellen på samme måde, når modulet er slået til.
+`dataregium seed` konverterer eksempelmodellen på samme måde, når modulet er slået til.
 
 ## Kontrol af uploads mod IFC-skemaet
 
@@ -56,7 +52,7 @@ EXPRESS-skemaet. Kontrollen kører i baggrunden før konverteringen, i en
 arbejdsproces med de samme grænser. Som standard stopper den aldrig en upload: filen
 gemmes, som den kom, hvad kontrollen end finder; et projekt kan vælge
 anderledes ([nedenfor](#afvise-filer-med-fejl-og-kontrollere-en-fil-på-forhånd)). Et BCF-projektdokument kontrolleres
-ikke, da det ikke har metadata. `OPENCDE_IFC_DB_VALIDATE_UPLOADS=false` slår
+ikke, da det ikke har metadata. `DATAREGIUM_IFC_DB_VALIDATE_UPLOADS=false` slår
 kontrollen fra.
 
 Resultatet står i versionens metadata, som enhver klient til Documents API kan læse:
@@ -123,7 +119,7 @@ eksempelfil og dens skrevne kopi tog 3 til 66 sekunder tilsammen.
 
 ### buildingSMARTs ifc-gherkin-rules
 
-Når `OPENCDE_IFC_DB_GHERKIN_ENV` peger på et miljø til dem, kontrolleres
+Når `DATAREGIUM_IFC_DB_GHERKIN_ENV` peger på et miljø til dem, kontrolleres
 uploads også mod buildingSMARTs `ifc-gherkin-rules`: de normative regler og den
 branchepraksis, som buildingSMARTs valideringstjeneste kontrollerer ud over
 skemaet (ADR 0012).
@@ -141,9 +137,9 @@ deres hashes. To små filer fra IFC-DB erstatter regelsættets Django-dele, som
 kun skriver resultater til valideringstjenestens database.
 Det publicerede image udelader dem, da de lægger omkring 425 MB til. Imaget med
 tagget `-gherkin`, som `latest-gherkin` eller `0.2.0-gherkin`, har miljøet i
-`/opt/gherkin` og lader `OPENCDE_IFC_DB_GHERKIN_ENV` pege på det, ligesom et
-image bygget med `--build-arg OPENCDE_GHERKIN=1`. Med docker compose vælger
-`OPENCDE_IMAGE_TAG` eller `OPENCDE_GHERKIN=1` i `.env`.
+`/opt/gherkin` og lader `DATAREGIUM_IFC_DB_GHERKIN_ENV` pege på det, ligesom et
+image bygget med `--build-arg DATAREGIUM_GHERKIN=1`. Med docker compose vælger
+`DATAREGIUM_IMAGE_TAG` eller `DATAREGIUM_GHERKIN=1` i `.env`.
 
 Et fund fra en regel er en anmærkning af typen `gherkin` med reglens kode, som
 `IFC106`, og alvorligheden `error` eller `warning`. Regler for branchepraksis
@@ -192,7 +188,7 @@ Versionens side viser specifikationerne i en tabel for sig.
 
 ### buildingSMART Data Dictionary (bSDD)
 
-Med `OPENCDE_BSDD_ENABLED=true` kontrolleres en upload også mod buildingSMARTs Data Dictionary, efter IDS-kontrollen.
+Med `DATAREGIUM_BSDD_ENABLED=true` kontrolleres en upload også mod buildingSMARTs Data Dictionary, efter IDS-kontrollen.
 En arbejdsproces læser filens henvisninger dertil: hver `IfcClassificationReference`, hvis `Location` er en bSDD-URI,
 som `https://identifier.buildingsmart.org/uri/molio/cciconstruction/1.0/class/L-BD`, eller hvis `Identification`
 (`ItemReference` i IFC2X3) er en kode i den ordbog, hvis URI dens `Location` eller dens klassifikation har, med de
@@ -202,9 +198,9 @@ tidligere skema, er URI'en for en egenskab i bSDD, som
 og egenskaberne i hvert egenskabssæt, der hedder `Pset_…` eller `Qto_…`. En anden arbejdsproces læser de bSDD-URI'er,
 som projektets IDS-dokumenter angiver i `uri` på deres klassifikations- og egenskabsfacetter, én gang for hver version
 af et dokument og på samme måde, som IDS-kontrollen læser det. Serveren spørger derefter bSDD's API på
-`OPENCDE_BSDD_API_URL` (`https://api.bsdd.buildingsmart.org`) om hver URI, med en tidsgrænse for hvert spørgsmål
-(`OPENCDE_BSDD_TIMEOUT_SECONDS`, 10 sekunder) og to nye forsøg, når bSDD svarer 429 eller 5xx, og beholder hvert svar
-i hukommelsen et døgn (`OPENCDE_BSDD_CACHE_SECONDS`, 86400; 0 spørger hver gang), så bSDD kun spørges én gang om en
+`DATAREGIUM_BSDD_API_URL` (`https://api.bsdd.buildingsmart.org`) om hver URI, med en tidsgrænse for hvert spørgsmål
+(`DATAREGIUM_BSDD_TIMEOUT_SECONDS`, 10 sekunder) og to nye forsøg, når bSDD svarer 429 eller 5xx, og beholder hvert svar
+i hukommelsen et døgn (`DATAREGIUM_BSDD_CACHE_SECONDS`, 86400; 0 spørger hver gang), så bSDD kun spørges én gang om en
 URI, som flere filer eller IDS-dokumenter navngiver. Intet, som filen navngiver, hentes: en URI går til bSDD's API som
 en parameter, og en på en anden vært end `identifier.buildingsmart.org` rapporteres i stedet. Kontrollen er slået fra
 som standard, fordi den sender URI'erne i filen og i IDS-dokumenterne, og navnene på filens egenskabssæt, til bSDD; i
@@ -236,7 +232,7 @@ kapabilitetsdokumentet siger, om den er slået til, som `bsdd` i `ifc_validation
 
 ### Rummene på hver etage
 
-Med `OPENCDE_ROOMS_ENABLED=true` får rapporten for en upload, en forhåndskontrol og en prøvning også rummene på hver
+Med `DATAREGIUM_ROOMS_ENABLED=true` får rapporten for en upload, en forhåndskontrol og en prøvning også rummene på hver
 etage, fundet ud fra dens vægge, som Dataspatium finder dem: en arbejdsproces kører en kopi af appens kode med
 IfcOpenShell og shapely, efter kontrollerne og med de samme grænser. En vægs midterlinje er dens
 `Axis`-repræsentation, som de vægge, Dataspatium laver, har, eller ellers den lange akse i dens krops fodaftryk;
@@ -334,7 +330,7 @@ Inverse attributter bliver også relationer, så begge retninger læses
 naturligt: `(:IfcWall)-[:IS_DEFINED_BY]->(:IfcRelDefinesByProperties)`.
 Select-værdier pakkes ud (`IfcLabel('3')` bliver `"3"`).
 
-Ingen noder som standard (`OPENCDE_IFC_DB_INCLUDE_GEOMETRY=false`):
+Ingen noder som standard (`DATAREGIUM_IFC_DB_INCLUDE_GEOMETRY=false`):
 repræsentationselementer, repræsentationer, profiler, placeringer og
 stilarter; de udgør det meste af en model og er sjældent det, en
 CDE-forespørgsel har brug for, og de bevares som tekst i grafen, jf. Skrive en
@@ -377,15 +373,15 @@ instanser med de samme id'er og de samme værdier i samme rækkefølge, og derme
 den samme geografiske information.
 
 ```sh
-uv run opencde ifc-db export <model-id> model.ifc            # skriv filen og validér den
-uv run opencde ifc-db export <model-id> model.ifc --verify   # og sammenlign den med den uploadede
+uv run dataregium ifc-db export <model-id> model.ifc            # skriv filen og validér den
+uv run dataregium ifc-db export <model-id> model.ifc --verify   # og sammenlign den med den uploadede
 ```
 
 Noderne er dem, forespørgsler har brug for. Det, de udelader, skrives ud som STEP og
 komprimeres til tekst på `StepBlock`-noder, der hænger på `Model`: det er i grafen,
 men uden for Cyphers rækkevidde, og det kan ikke ændres der. Det kan ikke være
 egenskaber på produkterne, da meget af det deles mellem dem. Med
-`OPENCDE_IFC_DB_INCLUDE_GEOMETRY=true` bliver hver instans i stedet en node, til
+`DATAREGIUM_IFC_DB_INCLUDE_GEOMETRY=true` bliver hver instans i stedet en node, til
 flere gange størrelsen og importtiden; forespørgsler tog omtrent lige lang tid i
 målingerne.
 Et stylet element (`IfcStyledItem`) er altid en node, så hver stil kan ændres, og `form_version` på `Model` angiver, hvilken form grafen har (2 siden IFC-DB's udgivelse 2026-11-10).
@@ -425,7 +421,7 @@ navngivet i rapporten. Med `--geometry` bygges også hvert produkts mesh, og de
 sammenlignes bit for bit. To vilkårlige filer kan sammenlignes med
 `python -m ifc_db.equivalence first.ifc second.ifc`.
 
-Med `OPENCDE_IFC_DB_LOSSLESS=false` konverteres en model på den ældre måde: den læses med
+Med `DATAREGIUM_IFC_DB_LOSSLESS=false` konverteres en model på den ældre måde: den læses med
 IfcOpenShell, og det, der ikke er noder, udelades helt. En sådan model, ligesom en, der
 er konverteret af en tidligere version, kan ikke skrives tilbage.
 
@@ -437,10 +433,10 @@ Kommandolinjen lister og fjerner dem; dokumenterne og deres filer bliver
 altid:
 
 ```sh
-uv run opencde ifc-db list --project <projekt-id>
-uv run opencde ifc-db prune                     # fejlede modeller, og færdige modeller erstattet af en nyere
+uv run dataregium ifc-db list --project <projekt-id>
+uv run dataregium ifc-db prune                     # fejlede modeller, og færdige modeller erstattet af en nyere
                                                 # færdig version af samme dokument
-uv run opencde ifc-db prune --project <id> --all   # hver model i ét projekt (en teststak, for eksempel)
+uv run dataregium ifc-db prune --project <id> --all   # hver model i ét projekt (en teststak, for eksempel)
 ```
 
 Modeller i kø og under kørsel fjernes aldrig. Forespørgsler, der vil have én
@@ -461,7 +457,7 @@ RETURN latest.file_name AS model, count(e) AS products
 Når et viewpoint oprettes med komponenter, får hver komponent, hvis `ifc_guid`
 matcher `GlobalId` for en bygningsdel i en af projektets importerede modeller,
 værdien af den konfigurerede egenskab
-(`OPENCDE_IFC_DB_GTIN_PROPERTY_SET=Reuse`, `OPENCDE_IFC_DB_GTIN_PROPERTY=GTIN`)
+(`DATAREGIUM_IFC_DB_GTIN_PROPERTY_SET=Reuse`, `DATAREGIUM_IFC_DB_GTIN_PROPERTY=GTIN`)
 som `gtin`, når bygningsdelen har en: serveren slår GlobalId'erne op i modellen
 gennem IFC-DB's `property_values` og gemmer værdien på komponenten, og laver
 ingen relation ind i modellen; bygningsdelen findes gennem sit `GlobalId`. Det
@@ -594,7 +590,7 @@ Et ændringssæt lavet med Dataspatiums skriveværktøjer bærer også deres ope
 værktøj som `tool` og har værktøjets argumenter ved siden af sig, længder i meter: `create_storeys_and_grid`,
 `define_type`, `create_wall`, `create_slab`, `create_roof`, `create_opening`, `create_element`, `create_spaces`,
 `set_properties`, `set_classification`, `assign`, `edit_element`, `transform_elements`, `delete_elements`, `set_site`
-og `set_responsible_party`. Serveren kører dem med en kopi af appens egen kode (`opencde/ifcgraph/ops.py`), så de samme operationer
+og `set_responsible_party`. Serveren kører dem med en kopi af appens egen kode (`dataregium/ifcgraph/ops.py`), så de samme operationer
 giver den samme model i appen og på serveren, i filens enhed, med den, der foreslog, og serveren i de
 ejerhistorikker, som IfcOpenShell laver. Det, som type-, væg-, dæk-, tag-, åbnings- og elementoperationerne skaber,
 hedder `new-1`, `new-2` … i deres rækkefølge, og det gør hvert rum, som `create_spaces` opregner, også. En operation
@@ -729,7 +725,7 @@ En version godkendt fra et ændringssæt bærer også `approved_by`,
 `GET /documents/1.0/documents/{id}/versions/{index}/ifc-changes` giver i
 skemaets form, med basen og hvem der foreslog og godkendte den; en version
 uploadet som hel fil svarer `404` dér. Hver version er stadig en hel fil,
-hentet som før; `opencde ifc-db prune` fjerner ældre versioners grafer, da
+hentet som før; `dataregium ifc-db prune` fjerner ældre versioners grafer, da
 hovedversionen og kæden af ændringssæt siger, hvad der ændrede sig.
 
 ## Sammenligne to versioner
@@ -768,8 +764,8 @@ afstanden og punktet, hvor den blev målt, i den form Dataspatiums egen
 kollisionskerne skriver, så appen viser serverens resultat som sit eget.
 `POST …/ifc-clash/{id}/topics` gør valgte kollisioner til BCF-sager med hver sit
 viewpoint, kun på forespørgsel. Kapabilitetsdokumentet annoncerer kontrollen som
-`ifc_clash`, når operatøren har sat `OPENCDE_IFC_DB_CLASH_ENABLED=true`; en
-rapport beholder højst `OPENCDE_IFC_DB_CLASH_MAX_CLASHES` kollisioner.
+`ifc_clash`, når operatøren har sat `DATAREGIUM_IFC_DB_CLASH_ENABLED=true`; en
+rapport beholder højst `DATAREGIUM_IFC_DB_CLASH_MAX_CLASHES` kollisioner.
 
 ```http
 POST /documents/1.0/projects/{project_id}/ifc-clash
@@ -834,8 +830,8 @@ Memgraph i hukommelsen, hvor hovedversionens model for hvert dokument også
 importeres (ADR 0024). Arkivet beholder hver version og forbliver sandheden;
 arbejdskopien holder én model pr. dokument, den senest konverterede, og
 besvarer de navngivne forespørgsler for den, så en stor model læses fra
-hukommelsen. `OPENCDE_WORKCOPY_GRAPH_URI` angiver den
-(`OPENCDE_WORKCOPY_GRAPH_DIALECT`, `_USER`, `_PASSWORD` og `_DATABASE` ved siden
+hukommelsen. `DATAREGIUM_WORKCOPY_GRAPH_URI` angiver den
+(`DATAREGIUM_WORKCOPY_GRAPH_DIALECT`, `_USER`, `_PASSWORD` og `_DATABASE` ved siden
 af); overlejringen `docker/compose.workcopy.yaml` føjer Memgraph til enhver
 stak, uden at den offentliggøres. En konvertering importerer de samme poster i
 begge grafer i IFC-DB's dialektneutrale form, erstatter dokumentets tidligere
@@ -859,8 +855,8 @@ forhåndskontroller, afprøvninger, kollisionskontroller, sammenlægninger og
 konverteringer) adskilt fra IFC-grafen, som holder IFC-DB's modeller
 (`Model`, `Entity`, `StepBlock`); de to mødes kun gennem værdier, som en
 konverterings `model_id` og en komponents GlobalId (ADR 0027). Som standard
-deler de IFC-grafens forbindelse. `OPENCDE_STORE_GRAPH_URI` giver serverens
-egne data en graf for sig, med `OPENCDE_STORE_GRAPH_DIALECT` (`neo4j` som
+deler de IFC-grafens forbindelse. `DATAREGIUM_STORE_GRAPH_URI` giver serverens
+egne data en graf for sig, med `DATAREGIUM_STORE_GRAPH_DIALECT` (`neo4j` som
 standard), `_USER`, `_PASSWORD` og `_DATABASE` ved siden af; produktion og det
 lokale miljø kræver adgangskoden. Lageret og IFC-grafen kan være forskellige
 databaser i det samme produkt, to Neo4j eller to Memgraph, eller i forskellige
@@ -869,28 +865,28 @@ community-udgave holder én database pr. server, så dér er to databaser to
 servere. IFC-DB-tjenesten skriver modellerne til IFC-grafen og sine poster
 til lageret, og enhver anden rute læser og skriver lageret. Kommandolinjen
 åbner lageret for det, der vedrører serverens egne data, og begge for `seed`,
-`backup`, `restore`, `ifc-db prune` og `ifc-db export`; `opencde doctor` og
+`backup`, `restore`, `ifc-db prune` og `ifc-db export`; `dataregium doctor` og
 siden Indstillinger kontrollerer begge, og `/readyz` siger i `store`, om
 lageret er `shared`, `ok` eller `unavailable`, og er klar, kun når begge
 svarer. En offentliggjort Bolt-port ([deploy/bolt.md](deploy/bolt.md)) og
 administrationens grafforespørgsel når hver sin graf: porten IFC-grafen,
 forespørgslen lageret. Serveren flytter ikke det, en database allerede holder:
-sæt lageret på en ny installation, eller flyt data med `opencde backup` og
-`opencde restore` ([deploy/backup.md](deploy/backup.md)).
+sæt lageret på en ny installation, eller flyt data med `dataregium backup` og
+`dataregium restore` ([deploy/backup.md](deploy/backup.md)).
 
 ```sh
 # .env
-OPENCDE_STORE_GRAPH_URI=bolt://store:7687
-OPENCDE_STORE_GRAPH_DIALECT=neo4j
-OPENCDE_STORE_GRAPH_USER=neo4j
-OPENCDE_STORE_GRAPH_PASSWORD=<en adgangskode for sig>
-OPENCDE_STORE_GRAPH_DATABASE=neo4j
+DATAREGIUM_STORE_GRAPH_URI=bolt://store:7687
+DATAREGIUM_STORE_GRAPH_DIALECT=neo4j
+DATAREGIUM_STORE_GRAPH_USER=neo4j
+DATAREGIUM_STORE_GRAPH_PASSWORD=<en adgangskode for sig>
+DATAREGIUM_STORE_GRAPH_DATABASE=neo4j
 ```
 
 ## Hvor bygningsdelene er, og geometrien
 
 Efter en konvertering kører serveren IFC-DB's geometriarbejder én gang over
-filen (`python -m ifc_db.spatial`; `OPENCDE_IFC_DB_SPATIAL`, slået til som
+filen (`python -m ifc_db.spatial`; `DATAREGIUM_IFC_DB_SPATIAL`, slået til som
 standard med ekstraet): IfcOpenShell bygger hver bygningsdels form, og
 arbejderen skriver en kasse pr. bygningsdel i projektkoordinater og meshene,
 hver delt mesh én gang. Kasserne går ind i grafen som punkterne `bbox_min`,
@@ -933,7 +929,7 @@ Dataregium-arbejdsområde bruger mønstrene ovenfor (modeller, klasser,
 komponenter gennem `GlobalId`, den seneste færdige model per dokument);
 forespørgslerne findes i Dataspatiums dokumentation (`docs/grafer.md`). En
 produktionsserver offentliggør ikke Bolt; administrations-API'ets
-grafforespørgsel (`OPENCDE_GRAPH_QUERY_ENABLED`,
+grafforespørgsel (`DATAREGIUM_GRAPH_QUERY_ENABLED`,
 [client-guide.md §7](client-guide.md)) giver administratorer læsende Cypher
 uden porten. Appen tegner også grafen, i sit
 kort IFC-DB, gennem den forespørgsel eller over Bolt.

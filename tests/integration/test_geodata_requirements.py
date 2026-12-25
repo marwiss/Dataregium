@@ -14,12 +14,12 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from opencde.geo import imports
-from opencde.ids import new_id
-from opencde.main import create_app
-from opencde.postgres.database import Postgres
-from opencde.settings import GraphDialect, Settings
-from opencde.storage import LocalStorage
+from dataregium.geo import imports
+from dataregium.ids import new_id
+from dataregium.main import create_app
+from dataregium.postgres.database import Postgres
+from dataregium.settings import GraphDialect, Settings
+from dataregium.storage import LocalStorage
 from tests.conftest import test_settings as make_settings
 from tests.geo_support import LAYER, make_gpkg
 from tests.integration.conftest import NO_GRAPH, PostgresTarget
@@ -230,7 +230,7 @@ AS_UNREAD = (
 
 async def _left_by_an_earlier_release(settings: Settings, statements: tuple[str, ...]) -> None:
     """The database as an earlier release left it, and then the migration that has its plans read again."""
-    from opencde.geo import schema
+    from dataregium.geo import schema
 
     postgres = Postgres(
         settings.store_url or "", settings.store_password.get_secret_value(), connect_timeout_seconds=10
@@ -331,7 +331,7 @@ def test_a_comprehensive_plan_is_checked_against_the_national_specification(
 
 
 async def _catalogue(settings: Settings, provisions: dict[str, str]) -> None:
-    from opencde.geo import catalogue
+    from dataregium.geo import catalogue
 
     postgres = Postgres(
         settings.store_url or "", settings.store_password.get_secret_value(), connect_timeout_seconds=10

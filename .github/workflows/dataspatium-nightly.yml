@@ -53,23 +53,23 @@ jobs:
         run: |
           # Tier 3, with the server's own data in the graph as before PostgreSQL, for the parts of the suite that
           # ask the graph query and the graph view, which a server with PostgreSQL does not offer.
-          uv run opencde init --dev --tier experimental
-          printf 'OPENCDE_STACK_STORE_URL=\nOPENCDE_DYNAMIC_CLIENT_REGISTRATION=true\nOPENCDE_REQUEST_LOG_ENABLED=true\nOPENCDE_GRAPH_QUERY_ENABLED=true\n' >> .env
+          uv run dataregium init --dev --tier experimental
+          printf 'DATAREGIUM_STACK_STORE_URL=\nDATAREGIUM_DYNAMIC_CLIENT_REGISTRATION=true\nDATAREGIUM_REQUEST_LOG_ENABLED=true\nDATAREGIUM_GRAPH_QUERY_ENABLED=true\n' >> .env
           # One run of the suite uses nearly all of the limit on signing in, and there are two.
-          echo 'OPENCDE_RATE_LIMIT_SIGN_IN=60/minute' >> .env
+          echo 'DATAREGIUM_RATE_LIMIT_SIGN_IN=60/minute' >> .env
           docker compose up -d --build
           for i in $(seq 1 60); do
             curl -fsS -o /dev/null http://127.0.0.1:8000/readyz && break  # no output: add-mask must start a line
             sleep 2
           done
-          server="docker compose exec -T api opencde"
+          server="docker compose exec -T api dataregium"
           $server seed --password "$SEED_PASSWORD" > /dev/null
           client_id=$($server client create "Dataspatium (nightly)" --public \
             --redirect-uri http://127.0.0.1:8080/oauth-callback.html \
             | sed -n 's/.*client_id \([^ ]*\).*/\1/p')
           test -n "$client_id"
           echo "CLIENT_ID=$client_id" >> "$GITHUB_ENV"
-          graph_password=$(sed -n 's/^OPENCDE_GRAPH_PASSWORD=//p' .env)
+          graph_password=$(sed -n 's/^DATAREGIUM_GRAPH_PASSWORD=//p' .env)
           echo "::add-mask::$graph_password"
           echo "GRAPH_PASSWORD=$graph_password" >> "$GITHUB_ENV"
       - name: Serve the app and start the helpers that play the user and the administrator
@@ -94,7 +94,7 @@ jobs:
       - name: Run the live suite in Chromium
         run: |
           bash dataspatium/tools/run-tests.sh \
-            --url "http://127.0.0.1:8080/tests/index.html?only=opencde%20live" --browsers chromium --timeout 1200 \
+            --url "http://127.0.0.1:8080/tests/index.html?only=dataregium%20live" --browsers chromium --timeout 1200 \
             | tee suite.log
           # Only the summary counts: a suite that never ran, or ran nothing, must not pass as green.
           grep -E 'DATASPATIUM-TESTS: pass=[1-9][0-9]* fail=0$' suite.log
@@ -113,7 +113,7 @@ jobs:
         # The same project, sign-in and checks, with the app speaking the older version of the API.
         run: |
           bash dataspatium/tools/run-tests.sh \
-            --url "http://127.0.0.1:8080/tests/index.html?only=opencde%20live" --browsers chromium --timeout 1200 \
+            --url "http://127.0.0.1:8080/tests/index.html?only=dataregium%20live" --browsers chromium --timeout 1200 \
             | tee suite-bcf21.log
           grep -E 'DATASPATIUM-TESTS: pass=[1-9][0-9]* fail=0$' suite-bcf21.log
         env:
@@ -169,15 +169,15 @@ jobs:
       - name: Start the server with the geodata module, demo data and a client for the app
         run: |
           # Tier 2 with PostGIS (compose.geo-dev.yaml): one process serves the core and the modules named.
-          uv run opencde init --dev
+          uv run dataregium init --dev
           sed -i 's#^COMPOSE_FILE=.*#COMPOSE_FILE=docker/compose.yaml:docker/compose.dev.yaml:docker/compose.geo-dev.yaml#' .env
-          printf 'OPENCDE_MODULES=%s\nOPENCDE_DYNAMIC_CLIENT_REGISTRATION=true\nOPENCDE_RATE_LIMIT_SIGN_IN=60/minute\n' "$MODULES" >> .env
+          printf 'DATAREGIUM_MODULES=%s\nDATAREGIUM_DYNAMIC_CLIENT_REGISTRATION=true\nDATAREGIUM_RATE_LIMIT_SIGN_IN=60/minute\n' "$MODULES" >> .env
           docker compose up -d --build
           for i in $(seq 1 60); do
             curl -fsS -o /dev/null http://127.0.0.1:8000/readyz && break  # no output: add-mask must start a line
             sleep 2
           done
-          server="docker compose exec -T api opencde"
+          server="docker compose exec -T api dataregium"
           $server seed --password "$SEED_PASSWORD" > /dev/null
           client_id=$($server client create "Dataspatium (nightly, geodata)" --public \
             --redirect-uri http://127.0.0.1:8080/oauth-callback.html \
@@ -201,10 +201,10 @@ jobs:
       - name: Run part IX in Chromium
         run: |
           bash dataspatium/tools/run-tests.sh \
-            --url "http://127.0.0.1:8080/tests/index.html?only=opencde%20geo%20live&cdegeo=$CDEGEO" \
+            --url "http://127.0.0.1:8080/tests/index.html?only=dataregium%20geo%20live&cdegeo=$CDEGEO" \
             --browsers chromium --timeout 900 | tee suite-geo.log
           grep -E 'DATASPATIUM-TESTS: pass=[1-9][0-9]* fail=0$' suite-geo.log
-          ! grep -q 'opencde geo live: skipped' suite-geo.log  # a part that skipped itself tested nothing
+          ! grep -q 'dataregium geo live: skipped' suite-geo.log  # a part that skipped itself tested nothing
         env:
           CDEGEO: ${{ matrix.cdegeo }}
           DATASPATIUM_CDE_URL: http://127.0.0.1:8000

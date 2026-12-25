@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from opencde.ui.i18n import LANGUAGE_NAMES
+from dataregium.ui.i18n import LANGUAGE_NAMES
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
@@ -25,7 +25,7 @@ FENCED = re.compile(r"^[ \t]*```.*?^[ \t]*```[ \t]*$", re.DOTALL | re.MULTILINE)
 OPENING = re.compile(r"^[ \t]*```\S", re.MULTILINE)
 INLINE_CODE = re.compile(r"`[^`\n]*`")
 LINK = re.compile(r"\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)|src=\"([^\"]+)\"")
-SETTING = re.compile(r"OPENCDE_[A-Z0-9_]+")
+SETTING = re.compile(r"DATAREGIUM_[A-Z0-9_]+")
 
 
 def read(path: Path) -> str:

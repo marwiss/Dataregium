@@ -10,10 +10,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.accounts.roles import Role
-from opencde.kpl import signing
-from opencde.main import create_app
-from opencde.settings import Settings
+from dataregium.accounts.roles import Role
+from dataregium.kpl import signing
+from dataregium.main import create_app
+from dataregium.settings import Settings
 from tests.integration.conftest_accounts import World, build_world, login_as, login_with_scope
 from tests.integration.test_performers import _role, _topic
 
@@ -183,7 +183,7 @@ def test_a_comment_on_a_control_plans_topic_is_signed_as_a_jws_document(
 @pytest.mark.parametrize("store_kind", ["postgres"], indirect=True)
 def test_a_project_made_from_the_template_before_gets_the_label(plan: tuple[TestClient, World, Settings]) -> None:
     """Migration 0029 (F266 d): a project of the template without the label gets it first, once; others stay."""
-    from opencde.postgres import schema
+    from dataregium.postgres import schema
 
     client, world, _ = plan
     postgres = client.app.state.postgres  # type: ignore[attr-defined]

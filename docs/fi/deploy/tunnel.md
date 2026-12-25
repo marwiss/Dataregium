@@ -12,23 +12,23 @@ portteja tai vuokraamatta palvelinta.
 2. `.env`-tiedostoon:
 
    ```
-   OPENCDE_ENVIRONMENT=production
-   OPENCDE_PUBLIC_URL=https://cde.example.org
+   DATAREGIUM_ENVIRONMENT=production
+   DATAREGIUM_PUBLIC_URL=https://cde.example.org
    TUNNEL_TOKEN=<token>
    ```
 
    Tuotantotila vaatii https-osoitteen, tietokannan salasanan ja salaisen
-   avaimen; `opencde init --public-url https://cde.example.org` kirjoittaa ne.
+   avaimen; `dataregium init --public-url https://cde.example.org` kirjoittaa ne.
 3. Käynnistä:
 
    ```sh
    # .env: COMPOSE_FILE=docker/compose.yaml:docker/compose.tunnel.yaml
    docker compose up -d
-   docker compose exec api opencde seed
+   docker compose exec api dataregium seed
    ```
 
 Tunnelin reuna päättää TLS:n; palvelin luottaa compose-verkkoon
-välityspalvelimenaan (`OPENCDE_TRUSTED_PROXIES`) ja näkee asiakasosoitteen
+välityspalvelimenaan (`DATAREGIUM_TRUSTED_PROXIES`) ja näkee asiakasosoitteen
 `X-Forwarded-For`-otsakkeessa. Rekisteröi testiasiakkaasi redirect-URI
 hallinnassa.
 
@@ -36,15 +36,15 @@ hallinnassa.
 
 Kun koneella on Tailscale, `tailscale serve --bg 8000` ja sen jälkeen
 `tailscale funnel 443 on` julkaisevat kehityspinon osoitteessa
-`https://<kone>.<tailnet>.ts.net`. Aseta `OPENCDE_PUBLIC_URL` tuohon
-osoitteeseen ja `OPENCDE_ENVIRONMENT=production` (tai pidä `development` ja
+`https://<kone>.<tailnet>.ts.net`. Aseta `DATAREGIUM_PUBLIC_URL` tuohon
+osoitteeseen ja `DATAREGIUM_ENVIRONMENT=production` (tai pidä `development` ja
 hyväksy, että palvelin uskoo olevansa http:ssä: linkit toimivat silti, koska
 niihin käytetään julkista osoitetta).
 
 ## ngrok (nopea, vaihtuva isäntänimi)
 
 `ngrok http 8000` tulostaa https-osoitteen; laita se
-`OPENCDE_PUBLIC_URL`-muuttujaan ja käynnistä API uudelleen. Sopii
+`DATAREGIUM_PUBLIC_URL`-muuttujaan ja käynnistä API uudelleen. Sopii
 kertatestiin, ei mihinkään, joka tallentaa osoitteen.
 
 Selainasiakas, kuten [Dataspatium](https://github.com/marwiss/Dataspatium),

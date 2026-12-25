@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from opencde.geo import detaljplan
+from dataregium.geo import detaljplan
 from tests.conftest import FIXTURES_DIR
 
 PLAN = json.loads((FIXTURES_DIR / "detaljplan_4.1.geojson").read_text(encoding="utf-8"))
@@ -116,7 +116,7 @@ def test_warnings_alone_pass_and_a_stop_fails() -> None:
 
 
 def test_the_worker_writes_the_findings_and_two_layers_in_the_plan_s_projection(tmp_path: Path) -> None:
-    from opencde.geo import worker
+    from dataregium.geo import worker
 
     source, target = tmp_path / "plan.geojson", tmp_path / "records.jsonl"
     source.write_text(json.dumps(PLAN), encoding="utf-8")
@@ -135,7 +135,7 @@ def test_the_worker_writes_the_findings_and_two_layers_in_the_plan_s_projection(
 
 
 def test_the_requirement_judges_what_the_import_kept() -> None:
-    from opencde.geo import requirements
+    from dataregium.geo import requirements
 
     done = {"state": "done", "finished_at": "2026-12-04T00:00:00Z", "layers": "[]"}
     options = requirements._natspec({})

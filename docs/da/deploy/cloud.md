@@ -68,15 +68,15 @@ projektets regler om personoplysninger kræver.
    `/signin`, skift adgangskode på `/account`, og opret brugere og projekter i
    `/admin`.
 3. Registrér Dataspatium som klient under *Klienter*, eller slå
-   `OPENCDE_DYNAMIC_CLIENT_REGISTRATION` til, så den registrerer sig selv. Hver
+   `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION` til, så den registrerer sig selv. Hver
    Dataspatium, hvor den end kører, tilføjer så serveren som kilde og logger
    ind med sin egen bruger; serveren tillader webapps fra alle oprindelser, med
    bearer-tokens og aldrig cookies.
 
 ## Dit eget navn
 
-Peg en DNS-post af typen `A` på maskinens adresse, sæt `OPENCDE_PUBLIC_URL=https://<navnet>`
-og `OPENCDE_DOMAIN=<navnet>` i `/opt/dataregium/.env`, og kør
+Peg en DNS-post af typen `A` på maskinens adresse, sæt `DATAREGIUM_PUBLIC_URL=https://<navnet>`
+og `DATAREGIUM_DOMAIN=<navnet>` i `/opt/dataregium/.env`, og kør
 `sudo docker compose up -d` i `/opt/dataregium`. Caddy henter et certifikat til
 det nye navn; klienterne logger ind igen med den nye adresse.
 
@@ -92,7 +92,7 @@ det nye navn; klienterne logger ind igen med den nye adresse.
   læses tilbage.
 - Serveren sender ingen telemetri. Dens egne forbindelser ud er de images, den
   henter (ghcr.io og docker.io), Let's Encrypt til certifikatet, som kun ser
-  navnet, og NTP til urkontrollen (`OPENCDE_NTP_SERVER`; tom slår den fra).
+  navnet, og NTP til urkontrollen (`DATAREGIUM_NTP_SERVER`; tom slår den fra).
   sslip.io svarer på DNS-spørgsmål om navnet, og ingen trafik går gennem den;
   brug et eget navn i produktion.
 - Den, der driver serveren for andre, er dataansvarlig for det, den gemmer;
@@ -103,6 +103,6 @@ det nye navn; klienterne logger ind igen med den nye adresse.
 ```sh
 cd /opt/dataregium
 sudo git fetch --depth 1 origin tag v<version> && sudo git checkout v<version>
-sudo sed -i 's/^OPENCDE_IMAGE_TAG=.*/OPENCDE_IMAGE_TAG=<version>/' .env
+sudo sed -i 's/^DATAREGIUM_IMAGE_TAG=.*/DATAREGIUM_IMAGE_TAG=<version>/' .env
 sudo docker compose up -d
 ```

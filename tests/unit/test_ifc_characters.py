@@ -12,9 +12,9 @@ from pathlib import Path
 
 import pytest
 
-from opencde.ifcgraph import characters
-from opencde.ifcgraph.characters import WITHOUT, as_standard, as_the_standard_writes
-from opencde.ifcgraph.confined import File, wrap
+from dataregium.ifcgraph import characters
+from dataregium.ifcgraph.characters import WITHOUT, as_standard, as_the_standard_writes
+from dataregium.ifcgraph.confined import File, wrap
 from tests.conftest import FIXTURES_DIR
 
 MODEL = FIXTURES_DIR / "three_walls_gtin.ifc"
@@ -70,7 +70,7 @@ def test_a_change_leaves_the_other_names_whole(straight: tuple[Path, str], tmp_p
         changes, out = Path(job) / "changes.json", Path(job) / "out.ifc"
         change = {"guid": WALL, "attribute": "Description", "op": "set", "new": "Ytterväg"}
         changes.write_text(json.dumps({"changes": [change]}), encoding="utf-8")
-        answer = json.loads(run_worker(tmp_path, "opencde.ifcgraph.apply", File(path), File(changes), File(out)))
+        answer = json.loads(run_worker(tmp_path, "dataregium.ifcgraph.apply", File(path), File(changes), File(out)))
         assert answer["applied"] == 1 and answer["problems"] == [], answer
         assert out.read_bytes().isascii(), "written as the standard writes it"
         model = ifcopenshell.open(str(out))
@@ -85,7 +85,7 @@ def test_the_file_and_its_change_differ_in_the_change_alone(straight: tuple[Path
     path, _name = straight
     coded = tmp_path / "data" / "coded.ifc"
     coded.write_bytes(as_the_standard_writes(path.read_bytes()))
-    report = json.loads(run_worker(tmp_path, "opencde.ifcgraph.diff", File(path), File(coded)))
+    report = json.loads(run_worker(tmp_path, "dataregium.ifcgraph.diff", File(path), File(coded)))
     assert not report.get("changed") and not report.get("added") and not report.get("removed"), report
 
 
@@ -94,7 +94,7 @@ def test_a_file_that_cannot_be_read_is_still_refused(tmp_path: Path) -> None:
     pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
     answers = []
     code = (
-        "import sys, ifcopenshell\nfrom opencde.ifcgraph.characters import read_every_character\n"
+        "import sys, ifcopenshell\nfrom dataregium.ifcgraph.characters import read_every_character\n"
         "read_every_character()\n"
         "try:\n    print(len(list(ifcopenshell.open(sys.argv[1]))))\n"
         "except Exception as exc:\n    print(type(exc).__name__)\n"
@@ -120,4 +120,4 @@ def test_a_letter_across_two_chunks_is_one_letter(tmp_path: Path, monkeypatch: p
 
 
 def test_the_file_is_judged_as_it_was_uploaded() -> None:
-    assert {"ifc_db.validation", "opencde.ifcgraph.rules"} <= WITHOUT
+    assert {"ifc_db.validation", "dataregium.ifcgraph.rules"} <= WITHOUT

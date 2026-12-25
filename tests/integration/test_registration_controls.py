@@ -8,10 +8,10 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde import ratelimit
-from opencde.auth import pkce
-from opencde.main import create_app
-from opencde.settings import Settings
+from dataregium import ratelimit
+from dataregium.auth import pkce
+from dataregium.main import create_app
+from dataregium.settings import Settings
 from tests.integration.conftest_accounts import World, build_world
 from tests.integration.test_admin_ui import notice_of, post
 from tests.integration.test_web_signin import web_sign_in
@@ -89,7 +89,7 @@ def test_a_way_back_to_localhost_is_refused_with_its_own_code_and_advice(setting
         refused = client.post("/foundation/oauth2/reg", json=to_localhost)
         assert refused.status_code == 400 and refused.json()["code"] == "localhost_redirect"
         assert "http://127.0.0.1" in refused.json()["message"]
-        assert "OPENCDE_ALLOW_LOCALHOST_REDIRECTS" in refused.json()["message"]
+        assert "DATAREGIUM_ALLOW_LOCALHOST_REDIRECTS" in refused.json()["message"]
         other = client.post("/foundation/oauth2/reg", json={**BODY, "redirect_uris": ["http://example.test/cb"]})
         assert other.status_code == 400 and other.json()["code"] == "validation_error"
     with _client_for(settings, dynamic_client_registration=True, allow_localhost_redirects=True) as client:

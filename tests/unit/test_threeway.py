@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from opencde.repos import threeway
+from dataregium.repos import threeway
 
 HEAD = (
     "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\nFILE_NAME('','2026-01-01T00:00:00',(''),(''),'','','');\n"
@@ -186,7 +186,7 @@ def test_the_package_merges_two_changes_and_reports_one_on_the_same_attribute(tm
 
 @pytest.mark.skipif(not threeway.available(), reason="IFC Three-Way Merge comes with the ifc-db extra")
 def test_the_doctor_merges_its_own_model(tmp_path: Path) -> None:
-    from opencde.repos.doctor import checks
+    from dataregium.repos.doctor import checks
     from tests.conftest import test_settings
 
     on = {"git_enabled": True, "bim_enabled": True, "store_url": "postgresql://cde@127.0.0.1:9/cde"}
@@ -199,7 +199,7 @@ def test_the_encodings_read_go_in_the_versions_metadata(tmp_path: Path) -> None:
     """F223 c, SA-195: one JSON object per input, so that a field can be added; nothing without the new merge."""
     import json
 
-    from opencde.documents.three_way import ThreeWay, encodings_metadata
+    from dataregium.documents.three_way import ThreeWay, encodings_metadata
 
     read = {
         "base": {"encoding": "ascii", "certain": True, "mixed": False, "replaced": 0},
@@ -215,7 +215,7 @@ def test_the_encodings_read_go_in_the_versions_metadata(tmp_path: Path) -> None:
 
 
 def test_two_records_with_one_globalid_are_a_conflict_of_their_own(tmp_path: Path) -> None:
-    from opencde.repos.conflicts import _change
+    from dataregium.repos.conflicts import _change
 
     duplicate = _conflict(kind="duplicate-globalid", id=242, ref=242, entity=None, attribute=None, attributeName=None)
     (found,) = threeway.read_report({"ok": False, "conflicts": [duplicate]}, tmp_path / "merged.ifc", 1).conflicts
@@ -264,8 +264,8 @@ def test_the_client_learns_where_each_id_of_an_aligned_upload_went(tmp_path: Pat
     """SA-196: ``ifc_renumbered`` keeps "old>new" from the upload's own ids, through the alignment and the merge."""
     import json
 
-    from opencde.documents.step import Protection
-    from opencde.documents.three_way import ThreeWay, encodings_metadata, renumbering
+    from dataregium.documents.step import Protection
+    from dataregium.documents.three_way import ThreeWay, encodings_metadata, renumbering
 
     ours = tmp_path / "ours.ifc"
     ours.write_text(HEAD + "#20=IFCWALL($);\n#10=IFCWALL($);\n#30=IFCWALL($);\n" + TAIL, encoding="utf-8")
@@ -320,7 +320,7 @@ def test_two_change_sets_that_each_place_along_one_alignment_merge(already: bool
     """ifc-model-ops 1.101.0 relates what stands along an alignment to it by one IfcRelPositions."""
     import ifcopenshell
 
-    from opencde.ifcgraph.ops import run
+    from dataregium.ifcgraph.ops import run
     from tests.unit.test_ifc_ops import STOREYS, _column, made, new_model
 
     model = new_model("IFC4X3_ADD2")
@@ -368,7 +368,7 @@ def test_two_change_sets_that_each_build_a_wall_merge(schema: str, on_the_map: b
     project a context for the first wall's axis, and two such change sets on one version were a conflict."""
     import ifcopenshell
 
-    from opencde.ifcgraph.ops import run
+    from dataregium.ifcgraph.ops import run
     from tests.unit.test_ifc_ops import STOREYS, WALL, new_model
 
     if on_the_map and schema == "IFC2X3":

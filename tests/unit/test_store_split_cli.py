@@ -15,14 +15,14 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
-from opencde import backup as backups
-from opencde import bootstrap, health
-from opencde.admin import doctor
-from opencde.cde import seed as seeding
-from opencde.cli import app
-from opencde.graph.dialect import GraphDialect
-from opencde.ifcgraph import service as service_module
-from opencde.storage import LocalStorage
+from dataregium import backup as backups
+from dataregium import bootstrap, health
+from dataregium.admin import doctor
+from dataregium.cde import seed as seeding
+from dataregium.cli import app
+from dataregium.graph.dialect import GraphDialect
+from dataregium.ifcgraph import service as service_module
+from dataregium.storage import LocalStorage
 from tests.conftest import test_settings as make_settings
 from tests.unit.test_store_split import Recording, assert_apart
 
@@ -69,7 +69,7 @@ def two_graphs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Graph, 
         return None
 
     settings = make_settings(tmp_path, ifcgraph_enabled=True)
-    monkeypatch.setattr("opencde.cli._settings", lambda: settings)
+    monkeypatch.setattr("dataregium.cli._settings", lambda: settings)
     monkeypatch.setattr(bootstrap, "make_graph", make_graph)
     monkeypatch.setattr(bootstrap, "make_store", make_store)
     monkeypatch.setattr(bootstrap, "wait_for_graph", nothing)
@@ -278,7 +278,7 @@ async def test_the_doctor_reports_the_store_apart_or_shared(tmp_path: Path, monk
     settings = make_settings(tmp_path)
     shared = await doctor.store_checks(settings, ifc, ifc, None)  # type: ignore[arg-type]
     assert [(c.key, c.ok, c.detail_key) for c in shared] == [("store", True, "store_shared")]
-    assert shared[0].name == "The server's own data" and "OPENCDE_STORE_GRAPH_URI" in shared[0].detail
+    assert shared[0].name == "The server's own data" and "DATAREGIUM_STORE_GRAPH_URI" in shared[0].detail
     apart = await doctor.store_checks(settings, ifc, store, None)  # type: ignore[arg-type]
     assert [(c.key, c.ok, c.detail_key) for c in apart] == [
         ("store", True, "graph_ok"),

@@ -12,38 +12,38 @@ server.
 2. I `.env`:
 
    ```
-   OPENCDE_ENVIRONMENT=production
-   OPENCDE_PUBLIC_URL=https://cde.example.org
+   DATAREGIUM_ENVIRONMENT=production
+   DATAREGIUM_PUBLIC_URL=https://cde.example.org
    TUNNEL_TOKEN=<token>
    ```
 
    Produktionsläget kräver https-adressen, en hemlig nyckel och PostgreSQL:s
-   lösenord (`OPENCDE_STORE_PASSWORD`, som även Compose kräver);
-   `opencde init --public-url https://cde.example.org` skriver dem.
+   lösenord (`DATAREGIUM_STORE_PASSWORD`, som även Compose kräver);
+   `dataregium init --public-url https://cde.example.org` skriver dem.
 3. Starta:
 
    ```sh
    # .env: COMPOSE_FILE=docker/compose.yaml:docker/compose.tunnel.yaml
    docker compose up -d
-   docker compose exec api opencde seed
+   docker compose exec api dataregium seed
    ```
 
 Tunnelns kant terminerar TLS; servern litar på compose-nätet som sin proxy
-(`OPENCDE_TRUSTED_PROXIES`) och ser klientadressen i `X-Forwarded-For`.
+(`DATAREGIUM_TRUSTED_PROXIES`) och ser klientadressen i `X-Forwarded-For`.
 Registrera testklientens redirect-URI i administrationen.
 
 ## Tailscale Funnel
 
 Med Tailscale på datorn publicerar `tailscale serve --bg 8000` följt av
 `tailscale funnel 443 on` utvecklingsstacken på
-`https://<dator>.<tailnet>.ts.net`. Sätt `OPENCDE_PUBLIC_URL` till den
-adressen och `OPENCDE_ENVIRONMENT=production` (eller behåll `development` och
+`https://<dator>.<tailnet>.ts.net`. Sätt `DATAREGIUM_PUBLIC_URL` till den
+adressen och `DATAREGIUM_ENVIRONMENT=production` (eller behåll `development` och
 acceptera att servern tror sig vara på http: länkarna fungerar ändå eftersom
 den publika adressen används för dem).
 
 ## ngrok (snabbt, värdnamn som byts)
 
-`ngrok http 8000` skriver ut en https-adress; sätt den i `OPENCDE_PUBLIC_URL`
+`ngrok http 8000` skriver ut en https-adress; sätt den i `DATAREGIUM_PUBLIC_URL`
 och starta om API:t. Bra för ett engångstest, inte för något som lagrar
 adressen.
 

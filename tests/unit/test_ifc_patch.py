@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from opencde.documents.patch import (
+from dataregium.documents.patch import (
     MAX_PATCH_LINES,
     BaseChanged,
     Mismatch,

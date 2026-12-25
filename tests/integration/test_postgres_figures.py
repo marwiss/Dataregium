@@ -16,35 +16,35 @@ from collections.abc import Callable
 
 import pytest
 
-from opencde.accounts.roles import Role
-from opencde.admin.queries import Figures
-from opencde.auth import pkce
-from opencde.bcf.schemas import TopicPOST
-from opencde.graph.graph import Graph
-from opencde.ids import new_id
-from opencde.postgres.database import Postgres
-from opencde.store.accounts.postgres import (
+from dataregium.accounts.roles import Role
+from dataregium.admin.queries import Figures
+from dataregium.auth import pkce
+from dataregium.bcf.schemas import TopicPOST
+from dataregium.graph.graph import Graph
+from dataregium.ids import new_id
+from dataregium.postgres.database import Postgres
+from dataregium.store.accounts.postgres import (
     PostgresProjectRepository,
     PostgresUserRepository,
     PostgresWebSessionRepository,
 )
-from opencde.store.accounts.projects import ProjectRepository
-from opencde.store.accounts.sessions import WebSessionRepository
-from opencde.store.accounts.users import UserRepository
-from opencde.store.bcf.documents import BcfDocumentRepository
-from opencde.store.bcf.postgres import PostgresBcfDocumentRepository, PostgresTopicRepository
-from opencde.store.bcf.topics import TopicRepository
-from opencde.store.documents.postgres import PostgresDocumentRepository
-from opencde.store.documents.versions import DocumentRepository
-from opencde.store.jobs.conversions import ConversionRepository
-from opencde.store.jobs.postgres import PostgresConversionRepository
-from opencde.store.logbook.postgres import PostgresRequestLogRepository
-from opencde.store.logbook.requests import RequestLogRepository
-from opencde.store.oauth2.clients import ClientRepository
-from opencde.store.oauth2.postgres import PostgresClientRepository, PostgresTokenRepository
-from opencde.store.oauth2.tokens import TokenRepository
-from opencde.store.protocols import WebSessionStore
-from opencde.timeutil import later_iso, now_iso
+from dataregium.store.accounts.projects import ProjectRepository
+from dataregium.store.accounts.sessions import WebSessionRepository
+from dataregium.store.accounts.users import UserRepository
+from dataregium.store.bcf.documents import BcfDocumentRepository
+from dataregium.store.bcf.postgres import PostgresBcfDocumentRepository, PostgresTopicRepository
+from dataregium.store.bcf.topics import TopicRepository
+from dataregium.store.documents.postgres import PostgresDocumentRepository
+from dataregium.store.documents.versions import DocumentRepository
+from dataregium.store.jobs.conversions import ConversionRepository
+from dataregium.store.jobs.postgres import PostgresConversionRepository
+from dataregium.store.logbook.postgres import PostgresRequestLogRepository
+from dataregium.store.logbook.requests import RequestLogRepository
+from dataregium.store.oauth2.clients import ClientRepository
+from dataregium.store.oauth2.postgres import PostgresClientRepository, PostgresTokenRepository
+from dataregium.store.oauth2.tokens import TokenRepository
+from dataregium.store.protocols import WebSessionStore
+from dataregium.timeutil import later_iso, now_iso
 
 pytestmark = pytest.mark.integration
 

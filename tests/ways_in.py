@@ -9,9 +9,9 @@ import json
 from pathlib import Path
 from typing import Any
 
-from opencde.main import create_app
-from opencde.mcp.registry import input_schema
-from opencde.mcp.routes import TOOLS
+from dataregium.main import create_app
+from dataregium.mcp.registry import input_schema
+from dataregium.mcp.routes import TOOLS
 from tests.conftest import test_settings as make_settings
 
 FILE = Path(__file__).parents[1] / "docs" / "ways-in.json"

@@ -14,10 +14,10 @@ from typing import Any
 import pytest
 from asyncpg.exceptions import ForeignKeyViolationError
 
-from opencde import backup as backups
-from opencde.postgres import from_graph, schema, tables
-from opencde.postgres.from_graph import Gathered
-from opencde.storage import LocalStorage
+from dataregium import backup as backups
+from dataregium.postgres import from_graph, schema, tables
+from dataregium.postgres.from_graph import Gathered
+from dataregium.storage import LocalStorage
 from tests.unit.test_postgres_store import FakePostgres
 from tests.unit.test_store_split_cli import Graph, model_nodes
 
@@ -493,7 +493,7 @@ def test_what_has_no_place_in_postgresql_is_refused_all_at_once() -> None:
 
 def test_every_label_of_the_servers_own_data_has_its_table_or_its_reason() -> None:
     """A label of the graph's schema either becomes rows, or is named in the module's docstring as refused."""
-    from opencde.graph.schema import BACKUP_ONLY, UNIQUE
+    from dataregium.graph.schema import BACKUP_ONLY, UNIQUE
 
     order = {t.name for t in tables.TABLES}
     assert set(from_graph.TABLE_OF.values()) <= order and set(from_graph.DEFAULTS) <= order

@@ -10,17 +10,17 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from opencde.ifcgraph.service import IfcGraphService
-from opencde.postgres.database import Postgres
-from opencde.storage import LocalStorage
-from opencde.store.bcf import postgres as bcf
-from opencde.store.bcf.postgres import PostgresViewpointRepository
-from opencde.store.bcf.viewpoints import ViewpointRepository
-from opencde.store.documents import postgres as documents
-from opencde.store.documents.postgres import PostgresDocumentRepository
-from opencde.store.documents.versions import DocumentRepository
-from opencde.store.jobs import postgres as jobs
-from opencde.store.jobs.postgres import PostgresConversionRepository
+from dataregium.ifcgraph.service import IfcGraphService
+from dataregium.postgres.database import Postgres
+from dataregium.storage import LocalStorage
+from dataregium.store.bcf import postgres as bcf
+from dataregium.store.bcf.postgres import PostgresViewpointRepository
+from dataregium.store.bcf.viewpoints import ViewpointRepository
+from dataregium.store.documents import postgres as documents
+from dataregium.store.documents.postgres import PostgresDocumentRepository
+from dataregium.store.documents.versions import DocumentRepository
+from dataregium.store.jobs import postgres as jobs
+from dataregium.store.jobs.postgres import PostgresConversionRepository
 from tests.conftest import test_settings as make_settings
 from tests.unit.test_postgres_store import URL, WEAK, FakePostgres
 

@@ -13,15 +13,15 @@ from typing import Any
 
 import pytest
 
-from opencde.odata import Compiled
-from opencde.postgres import schema
-from opencde.postgres.database import Postgres
-from opencde.store.jobs import postgres as jobs
-from opencde.store.jobs.clashes import ClashRepository
-from opencde.store.jobs.conversions import ConversionRepository
-from opencde.store.jobs.drafts import ChangeSetDraft, ChangeSetDraftRepository, DraftRefused
-from opencde.store.jobs.merges import MergeRepository
-from opencde.store.jobs.postgres import (
+from dataregium.odata import Compiled
+from dataregium.postgres import schema
+from dataregium.postgres.database import Postgres
+from dataregium.store.jobs import postgres as jobs
+from dataregium.store.jobs.clashes import ClashRepository
+from dataregium.store.jobs.conversions import ConversionRepository
+from dataregium.store.jobs.drafts import ChangeSetDraft, ChangeSetDraftRepository, DraftRefused
+from dataregium.store.jobs.merges import MergeRepository
+from dataregium.store.jobs.postgres import (
     PostgresChangeSetDraftRepository,
     PostgresClashRepository,
     PostgresConversionRepository,
@@ -35,8 +35,8 @@ from opencde.store.jobs.postgres import (
     proposal_store,
     validation_store,
 )
-from opencde.store.jobs.proposals import ProposalRepository
-from opencde.store.jobs.validations import ValidationRepository
+from dataregium.store.jobs.proposals import ProposalRepository
+from dataregium.store.jobs.validations import ValidationRepository
 from tests.unit.test_postgres_store import URL, WEAK, FakePostgres
 
 NOW = "2026-11-12T10:00:00.000Z"
@@ -282,7 +282,7 @@ async def test_a_draft_refuses_too_much_before_it_is_saved() -> None:
 
 
 async def test_a_drafts_trial_is_kept_until_its_steps_change() -> None:
-    from opencde.store.jobs.drafts import kept
+    from dataregium.store.jobs.drafts import kept
 
     draft = ChangeSetDraft(**{**DRAFT_ROW, "steps": [{"op": "wall"}], "trial": None})
     tried = kept(draft, replace(draft, trial={"id": "t", "state": "running"}))
@@ -360,7 +360,7 @@ def test_a_projects_models_take_its_merges_models_along() -> None:
 
 
 def test_every_job_state_the_code_writes_is_one_the_table_allows() -> None:
-    from opencde.ifcgraph import merging, service
+    from dataregium.ifcgraph import merging, service
 
     text = _migration()
     proposals = text.split("CREATE TABLE proposals")[1].split(");")[0]
@@ -395,8 +395,8 @@ def test_the_graph_holds_the_jobs_unless_postgresql_is_named() -> None:
 
 
 def test_the_ifc_db_service_keeps_its_jobs_where_the_store_is(tmp_path: Any) -> None:
-    from opencde.ifcgraph.service import IfcGraphService
-    from opencde.storage import LocalStorage
+    from dataregium.ifcgraph.service import IfcGraphService
+    from dataregium.storage import LocalStorage
     from tests.conftest import test_settings as make_settings
 
     settings = make_settings(tmp_path, ifcgraph_enabled=True)
@@ -419,8 +419,8 @@ async def test_the_service_without_a_graph_converts_nothing_and_answers_what_the
     tmp_path: Any,
 ) -> None:
     """Tier 2 (F59): the BIM functions on the files with no IFC-DB graph. An upload is no conversion, no GTIN is looked up, and what only the graph answers says so."""
-    from opencde.ifcgraph.service import IfcGraphService
-    from opencde.storage import LocalStorage
+    from dataregium.ifcgraph.service import IfcGraphService
+    from dataregium.storage import LocalStorage
     from tests.conftest import test_settings as make_settings
 
     settings = make_settings(tmp_path, store_url=URL, bim_enabled=True, ifcgraph_validate_uploads=False)
@@ -441,7 +441,7 @@ async def test_the_service_without_a_graph_converts_nothing_and_answers_what_the
 
 
 def test_the_mcp_tools_come_with_the_bim_functions_and_the_named_queries_with_the_graph(tmp_path: Any) -> None:
-    from opencde.mcp.routes import TOOLS
+    from dataregium.mcp.routes import TOOLS
     from tests.conftest import test_settings as make_settings
 
     offered = {
@@ -458,9 +458,9 @@ def test_the_mcp_tools_come_with_the_bim_functions_and_the_named_queries_with_th
 
 
 def test_the_documents_api_and_the_mcp_endpoint_find_the_jobs_where_the_store_is(tmp_path: Any) -> None:
-    from opencde.mcp.change_sets import _drafts
-    from opencde.mcp.registry import ToolContext
-    from opencde.store.jobs.proposals import proposal_repository
+    from dataregium.mcp.change_sets import _drafts
+    from dataregium.mcp.registry import ToolContext
+    from dataregium.store.jobs.proposals import proposal_repository
     from tests.conftest import test_settings as make_settings
     from tests.mcp_support import principal
 

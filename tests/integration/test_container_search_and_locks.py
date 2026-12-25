@@ -12,9 +12,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.main import create_app
-from opencde.postgres.cleanup import delete_expired
-from opencde.settings import Settings
+from dataregium.main import create_app
+from dataregium.postgres.cleanup import delete_expired
+from dataregium.settings import Settings
 from tests.integration.conftest_accounts import World, build_world, login_as
 from tests.integration.test_containers import _template, _uploaded
 from tests.integration.test_documents_api import completion_status

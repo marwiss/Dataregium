@@ -23,29 +23,29 @@ from ifc_db.validation import pack_report
 from neo4j import GraphDatabase
 from pydantic import SecretStr
 
-from opencde.accounts.roles import Role
-from opencde.documents.schemas import DocumentMetadataEntry
-from opencde.errors import ApiError
-from opencde.graph.graph import Graph
-from opencde.ids import new_id
-from opencde.main import create_app
-from opencde.postgres.cleanup import delete_expired
-from opencde.postgres.database import Postgres
-from opencde.settings import Settings
-from opencde.storage import LocalStorage, make_key
-from opencde.store.accounts.postgres import PostgresProjectRepository, PostgresTeamRepository, PostgresUserRepository
-from opencde.store.accounts.projects import ProjectRepository
-from opencde.store.accounts.teams import TeamRepository
-from opencde.store.accounts.users import UserRepository
-from opencde.store.cde import DocumentStore, SelectionSessionStore, UploadSessionStore
-from opencde.store.documents.postgres import (
+from dataregium.accounts.roles import Role
+from dataregium.documents.schemas import DocumentMetadataEntry
+from dataregium.errors import ApiError
+from dataregium.graph.graph import Graph
+from dataregium.ids import new_id
+from dataregium.main import create_app
+from dataregium.postgres.cleanup import delete_expired
+from dataregium.postgres.database import Postgres
+from dataregium.settings import Settings
+from dataregium.storage import LocalStorage, make_key
+from dataregium.store.accounts.postgres import PostgresProjectRepository, PostgresTeamRepository, PostgresUserRepository
+from dataregium.store.accounts.projects import ProjectRepository
+from dataregium.store.accounts.teams import TeamRepository
+from dataregium.store.accounts.users import UserRepository
+from dataregium.store.cde import DocumentStore, SelectionSessionStore, UploadSessionStore
+from dataregium.store.documents.postgres import (
     PostgresDocumentRepository,
     PostgresSelectionSessionRepository,
     PostgresUploadSessionRepository,
 )
-from opencde.store.documents.sessions import SelectionSessionRepository, UploadSessionRepository
-from opencde.store.documents.versions import DocumentRepository, default_metadata
-from opencde.store.protocols import ProjectStore, TeamStore, UserStore
+from dataregium.store.documents.sessions import SelectionSessionRepository, UploadSessionRepository
+from dataregium.store.documents.versions import DocumentRepository, default_metadata
+from dataregium.store.protocols import ProjectStore, TeamStore, UserStore
 from tests.integration.conftest import GraphTarget, PostgresTarget, emptied_postgres
 from tests.integration.test_web_signin import form_token
 
@@ -462,7 +462,7 @@ async def test_on_postgresql_expired_sessions_go_with_their_parts_files(pg: Post
 def test_the_browser_reads_a_document_and_a_selection_from_postgresql(
     settings: Settings, clean_database: None, graph_target: GraphTarget, postgres_target: PostgresTarget
 ) -> None:
-    """The routes choose PostgreSQL's repositories when ``OPENCDE_STORE_URL`` names it: the details page, its
+    """The routes choose PostgreSQL's repositories when ``DATAREGIUM_STORE_URL`` names it: the details page, its
     download and the selection page read the version and the session there, and the graph holds no document."""
     content = b"ISO-10303-21;"
 

@@ -10,8 +10,8 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from opencde.cli import app
-from opencde.geo import catalogue
+from dataregium.cli import app
+from dataregium.geo import catalogue
 
 ID = "F4F88548-433A-4AB3-B378-00036B3DF21A"
 

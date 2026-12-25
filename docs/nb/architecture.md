@@ -23,33 +23,33 @@ flowchart LR
 
 | Del | Hva den gjør | Kode |
 |---|---|---|
-| Foundation API | Sier hvilke API-er serveren tilbyr, hvordan man logger inn, og hvem du er | `opencde/foundation/` |
-| Innlogging | OAuth2 med PKCE, tokener, klienter, innloggingssidene og ventetiden etter mislykkede forsøk | `opencde/auth/`, `opencde/web/` |
-| BCF API | Saker, kommentarer, viewpoints, hendelser, relaterte saker og prosjektdokumenter | `opencde/bcf/` |
-| Documents API | Opplasting og utvalg via sider i nettleseren, versjoner og metadata | `opencde/documents/` |
-| Kontoer | Brukere, prosjekter, medlemskap og roller | `opencde/accounts/` |
-| Lagringen | Serverens egne data per område: kontoer, OAuth2, BCF, Documents og jobber, hver en repository-klasse med sin Cypher bak en protokoll; atskilt fra IFC-grafen, som IFC-DB holder | `opencde/store/` |
-| Administrasjon | Sider og et API for administratorer, helsesjekker og forespørselsloggen | `opencde/admin/`, `opencde/requestlog.py` |
-| IFC-DB | Gjør opplastede modeller til noder og lenker viewpoint-komponenter til dem | `opencde/ifcgraph/` |
-| MCP-endepunktet | Verktøy som AI-programmer leser prosjektenes modeller og foreslår gjennom, mens en person godkjenner | `opencde/mcp/` |
-| Graflaget | Driveren, de to databasedialektene, skjemaet og det som utløper | `opencde/graph/` |
-| Sider | Maler, stiler, skript og språkkatalogene | `opencde/ui/` |
+| Foundation API | Sier hvilke API-er serveren tilbyr, hvordan man logger inn, og hvem du er | `dataregium/foundation/` |
+| Innlogging | OAuth2 med PKCE, tokener, klienter, innloggingssidene og ventetiden etter mislykkede forsøk | `dataregium/auth/`, `dataregium/web/` |
+| BCF API | Saker, kommentarer, viewpoints, hendelser, relaterte saker og prosjektdokumenter | `dataregium/bcf/` |
+| Documents API | Opplasting og utvalg via sider i nettleseren, versjoner og metadata | `dataregium/documents/` |
+| Kontoer | Brukere, prosjekter, medlemskap og roller | `dataregium/accounts/` |
+| Lagringen | Serverens egne data per område: kontoer, OAuth2, BCF, Documents og jobber, hver en repository-klasse med sin Cypher bak en protokoll; atskilt fra IFC-grafen, som IFC-DB holder | `dataregium/store/` |
+| Administrasjon | Sider og et API for administratorer, helsesjekker og forespørselsloggen | `dataregium/admin/`, `dataregium/requestlog.py` |
+| IFC-DB | Gjør opplastede modeller til noder og lenker viewpoint-komponenter til dem | `dataregium/ifcgraph/` |
+| MCP-endepunktet | Verktøy som AI-programmer leser prosjektenes modeller og foreslår gjennom, mens en person godkjenner | `dataregium/mcp/` |
+| Graflaget | Driveren, de to databasedialektene, skjemaet og det som utløper | `dataregium/graph/` |
+| Sider | Maler, stiler, skript og språkkatalogene | `dataregium/ui/` |
 
 ## Veien til en forespørsel
 
 1. uvicorn tar imot forespørselen. Den tror på `X-Forwarded-For` bare fra proxyene i
-   `OPENCDE_TRUSTED_PROXIES`, så klientens adresse er den riktige.
-2. Middleware i `opencde/main.py` gir forespørselen en id, logger den uten innhold
+   `DATAREGIUM_TRUSTED_PROXIES`, så klientens adresse er den riktige.
+2. Middleware i `dataregium/main.py` gir forespørselen en id, logger den uten innhold
    og tokener, begrenser størrelsen, svarer på CORS og betingede forespørsler,
    legger til sikkerhetsheadere og bruker grensen for antall forespørsler.
 3. Rutens avhengigheter finner ut hvem som spør: et bearer-token for API-ene
-   (`opencde/auth/dependencies.py`), en sesjonskake for sidene
-   (`opencde/web/dependencies.py`).
+   (`dataregium/auth/dependencies.py`), en sesjonskake for sidene
+   (`dataregium/web/dependencies.py`).
 4. Et repository spør grafen, bare med parametere. Hver spørring etter prosjektdata
    begynner i brukerens node og går gjennom `MEMBER_OF`, så det en bruker ikke er
    medlem av, finnes ikke for vedkommende og svarer 404.
 5. Svaret følger skjemaene i `spec/`, og alle feil har samme form
-   (`opencde/errors.py`).
+   (`dataregium/errors.py`).
 
 ## Hvor data finnes
 
@@ -57,18 +57,18 @@ flowchart LR
 |---|---|---|
 | Brukere, prosjekter, saker, kommentarer, viewpoints, dokumentmetadata, klienter og revisjonsloggen | Grafdatabasen | [Grafskjema](graph-schema.md) |
 | Tokener, koder og klienthemmeligheter som SHA-256-hasher; passord som Argon2id-hasher | Grafdatabasen | `tests/security/` |
-| Opplastede filer og viewpoint-bilder, under navn serveren velger | Fillageret i `OPENCDE_DATA_DIR` | [Documents API-flyter](flows/documents.md) |
+| Opplastede filer og viewpoint-bilder, under navn serveren velger | Fillageret i `DATAREGIUM_DATA_DIR` | [Documents API-flyter](flows/documents.md) |
 | Modeller som noder og relasjoner | Grafdatabasen | [IFC-DB](ifc-db.md) |
 | Serverens egne innstillinger og hemmeligheter | `.env` eller `/run/secrets` | [Lokal test](deploy/local.md) |
 
 ## Arbeid utenfor forespørslene
 
-- Hvert minutt (`OPENCDE_CLEANUP_INTERVAL_SECONDS`) sletter serveren det som er
+- Hvert minutt (`DATAREGIUM_CLEANUP_INTERVAL_SECONDS`) sletter serveren det som er
   utløpt, som koder, tokener, sesjoner og uferdige opplastinger, og tar opp
   konverteringer en stoppet server har etterlatt.
 - IFC-konverteringer kjører én om gangen i en egen prosess, med grenser for tid og
   minne, så en ødelagt modell ikke kan velte serveren.
-- Når forespørselsloggen er på (`OPENCDE_REQUEST_LOG_ENABLED`), lagrer en skriver
+- Når forespørselsloggen er på (`DATAREGIUM_REQUEST_LOG_ENABLED`), lagrer en skriver
   forespørslene i grafen i porsjoner og sletter de gamle.
 
 ## Trygg fra start
@@ -84,7 +84,7 @@ Hvert tiltak her har en test bak seg i `tests/security/`.
 ## To databaser
 
 Serveren kjører på Neo4j eller Memgraph med samme Cypher. Bare skjemasetningene er
-forskjellige, og de finnes i `opencde/graph/dialect.py` sammen med listen over
+forskjellige, og de finnes i `dataregium/graph/dialect.py` sammen med listen over
 funksjoner koden ikke får bruke.
 
 ## Slik testes den

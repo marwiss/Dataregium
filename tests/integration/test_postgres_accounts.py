@@ -18,24 +18,24 @@ from fastapi.testclient import TestClient
 from neo4j import GraphDatabase
 from pydantic import SecretStr
 
-from opencde.accounts.roles import Role
-from opencde.graph.graph import Graph
-from opencde.main import create_app
-from opencde.postgres.cleanup import delete_expired
-from opencde.postgres.database import Postgres
-from opencde.postgres.schema import MigrationError, migrate
-from opencde.settings import Settings
-from opencde.store.accounts.postgres import (
+from dataregium.accounts.roles import Role
+from dataregium.graph.graph import Graph
+from dataregium.main import create_app
+from dataregium.postgres.cleanup import delete_expired
+from dataregium.postgres.database import Postgres
+from dataregium.postgres.schema import MigrationError, migrate
+from dataregium.settings import Settings
+from dataregium.store.accounts.postgres import (
     PostgresProjectRepository,
     PostgresTeamRepository,
     PostgresUserRepository,
     PostgresWebSessionRepository,
 )
-from opencde.store.accounts.projects import ProjectRepository
-from opencde.store.accounts.sessions import WebSessionRepository
-from opencde.store.accounts.teams import TeamRepository
-from opencde.store.accounts.users import AccountError, UserRepository
-from opencde.store.protocols import ProjectStore, TeamStore, UserStore, WebSessionStore
+from dataregium.store.accounts.projects import ProjectRepository
+from dataregium.store.accounts.sessions import WebSessionRepository
+from dataregium.store.accounts.teams import TeamRepository
+from dataregium.store.accounts.users import AccountError, UserRepository
+from dataregium.store.protocols import ProjectStore, TeamStore, UserStore, WebSessionStore
 from tests.integration.conftest import GraphTarget, PostgresTarget, emptied_postgres
 from tests.integration.test_web_signin import form_token
 
@@ -252,7 +252,7 @@ async def test_on_postgresql_expired_sessions_are_deleted_and_the_others_kept(pg
 def test_the_app_signs_in_with_the_accounts_in_postgresql(
     settings: Settings, clean_database: None, graph_target: GraphTarget, postgres_target: PostgresTarget
 ) -> None:
-    """The routes choose PostgreSQL's repositories when ``OPENCDE_STORE_URL`` names it: the user signs in from there,
+    """The routes choose PostgreSQL's repositories when ``DATAREGIUM_STORE_URL`` names it: the user signs in from there,
     the session lives there, and the graph holds no user."""
 
     async def seed() -> None:

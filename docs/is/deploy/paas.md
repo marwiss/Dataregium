@@ -19,7 +19,7 @@ services:
     labels:
       # Dokploy / Coolify lesa þetta til að beina léninu á gáminn.
       traefik.enable: "true"
-      traefik.http.services.opencde.loadbalancer.server.port: "8000"
+      traefik.http.services.dataregium.loadbalancer.server.port: "8000"
 ```
 
 og settu `docker/compose.yaml docker/compose.prod.yaml docker/compose.paas.yaml` upp sem einn
@@ -31,14 +31,14 @@ Settu breyturnar úr `.env.example` í umhverfisritil vettvangsins. Lágmark
 fyrir rekstur:
 
 ```
-OPENCDE_ENVIRONMENT=production
-OPENCDE_PUBLIC_URL=https://cde.example.org
-OPENCDE_SECRET_KEY=<48 slembin tákn>
-OPENCDE_GRAPH_PASSWORD=<24 slembin tákn>
-OPENCDE_TRUSTED_PROXIES=["172.16.0.0/12", "10.0.0.0/8", "192.168.0.0/16"]
+DATAREGIUM_ENVIRONMENT=production
+DATAREGIUM_PUBLIC_URL=https://cde.example.org
+DATAREGIUM_SECRET_KEY=<48 slembin tákn>
+DATAREGIUM_GRAPH_PASSWORD=<24 slembin tákn>
+DATAREGIUM_TRUSTED_PROXIES=["172.16.0.0/12", "10.0.0.0/8", "192.168.0.0/16"]
 ```
 
-`OPENCDE_DOMAIN` þarf aðeins Caddy og má sleppa.
+`DATAREGIUM_DOMAIN` þarf aðeins Caddy og má sleppa.
 
 ## Athugasemdir
 
@@ -49,4 +49,4 @@ OPENCDE_TRUSTED_PROXIES=["172.16.0.0/12", "10.0.0.0/8", "192.168.0.0/16"]
   öryggisafritun vettvangsins og haltu líka geymslu næturþjónustunnar
   `backup`.
 - Fyrsti stjórnandi: opnaðu stjórnborð (console) á þjónustunni `api` og
-  keyrðu `opencde user create admin --admin`.
+  keyrðu `dataregium user create admin --admin`.

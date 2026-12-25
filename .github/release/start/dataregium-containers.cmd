@@ -47,7 +47,7 @@ del /q bundle.tar.gz
 :unpacked
 if exist .env goto settings
 echo Fetching Dataregium %version%, the first time only ...
-call %engine% run --rm --network none --entrypoint sh "%image%" -c "opencde init --local --tier bim-gis --path /tmp/new >/dev/null && cat /tmp/new" >new.env || goto failed
+call %engine% run --rm --network none --entrypoint sh "%image%" -c "dataregium init --local --tier bim-gis --path /tmp/new >/dev/null && cat /tmp/new" >new.env || goto failed
 rem A name of its own beside another Dataregium in the same Docker.
 (echo COMPOSE_PROJECT_NAME=dataregium-local)>>new.env
 move /y new.env .env >nul || goto failed
@@ -57,7 +57,7 @@ call %engine% compose up -d --no-build || goto failed
 echo Waiting for the server ...
 "%bin%\curl.exe" -fsS -o nul --retry 120 --retry-delay 1 --retry-all-errors "%address%/healthz" 2>nul || goto failed
 if exist administrator-made goto made
-call %engine% compose exec -T api opencde user create admin --admin --project "My project" || goto failed
+call %engine% compose exec -T api dataregium user create admin --admin --project "My project" || goto failed
 echo Write the password down: the user is admin, and the password is not shown again. My project is there to start in.
 type nul >administrator-made
 :made

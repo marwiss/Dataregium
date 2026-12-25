@@ -14,11 +14,11 @@ import pytest
 
 pytest.importorskip("ifc_db", reason="the ifc-db extra is not installed")
 
-from opencde.ifcgraph import runs as work
-from opencde.ifcgraph.service import IfcGraphService
-from opencde.ifcgraph.turns import Turns
-from opencde.ifcgraph.worker_errors import TimedOut, said
-from opencde.store.jobs import runs
+from dataregium.ifcgraph import runs as work
+from dataregium.ifcgraph.service import IfcGraphService
+from dataregium.ifcgraph.turns import Turns
+from dataregium.ifcgraph.worker_errors import TimedOut, said
+from dataregium.store.jobs import runs
 
 
 def test_the_queue_says_how_many_are_ahead_also_when_one_leaves() -> None:

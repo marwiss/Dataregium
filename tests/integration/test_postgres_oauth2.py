@@ -20,24 +20,24 @@ from asyncpg.exceptions import CheckViolationError
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from opencde.auth import pkce
-from opencde.graph.graph import Graph
-from opencde.main import create_app
-from opencde.postgres.cleanup import delete_expired
-from opencde.postgres.database import Postgres
-from opencde.settings import Settings
-from opencde.store.accounts.postgres import (
+from dataregium.auth import pkce
+from dataregium.graph.graph import Graph
+from dataregium.main import create_app
+from dataregium.postgres.cleanup import delete_expired
+from dataregium.postgres.database import Postgres
+from dataregium.settings import Settings
+from dataregium.store.accounts.postgres import (
     PostgresProjectRepository,
     PostgresUserRepository,
     PostgresWebSessionRepository,
 )
-from opencde.store.accounts.sessions import WebSessionRepository
-from opencde.store.accounts.users import UserRepository
-from opencde.store.oauth2.clients import ClientError, ClientRepository
-from opencde.store.oauth2.postgres import PostgresClientRepository, PostgresTokenRepository
-from opencde.store.oauth2.tokens import GrantError, TokenRepository
-from opencde.store.protocols import ClientStore, TokenStore, UserStore, WebSessionStore
-from opencde.timeutil import later_iso
+from dataregium.store.accounts.sessions import WebSessionRepository
+from dataregium.store.accounts.users import UserRepository
+from dataregium.store.oauth2.clients import ClientError, ClientRepository
+from dataregium.store.oauth2.postgres import PostgresClientRepository, PostgresTokenRepository
+from dataregium.store.oauth2.tokens import GrantError, TokenRepository
+from dataregium.store.protocols import ClientStore, TokenStore, UserStore, WebSessionStore
+from dataregium.timeutil import later_iso
 from tests.integration import test_oauth2 as flow
 from tests.integration import test_security_oauth2 as attacks
 from tests.integration.conftest import PostgresTarget, emptied_postgres

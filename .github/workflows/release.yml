@@ -104,7 +104,7 @@ jobs:
           context: .
           file: docker/Dockerfile
           load: true
-          build-args: OPENCDE_GHERKIN=1
+          build-args: DATAREGIUM_GHERKIN=1
           tags: ${{ env.IMAGE }}:scan-gherkin
           cache-from: |
             type=gha
@@ -147,7 +147,7 @@ jobs:
           file: docker/Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
-          build-args: OPENCDE_GHERKIN=1
+          build-args: DATAREGIUM_GHERKIN=1
           tags: ${{ steps.meta-gherkin.outputs.tags }}
           labels: ${{ steps.meta-gherkin.outputs.labels }}
           provenance: mode=max

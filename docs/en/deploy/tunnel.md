@@ -12,38 +12,38 @@ server.
 2. In `.env`:
 
    ```
-   OPENCDE_ENVIRONMENT=production
-   OPENCDE_PUBLIC_URL=https://cde.example.org
+   DATAREGIUM_ENVIRONMENT=production
+   DATAREGIUM_PUBLIC_URL=https://cde.example.org
    TUNNEL_TOKEN=<the token>
    ```
 
    Production mode requires the https URL, a secret key and PostgreSQL's
-   password (`OPENCDE_STORE_PASSWORD`, which Compose requires too);
-   `opencde init --public-url https://cde.example.org` writes them.
+   password (`DATAREGIUM_STORE_PASSWORD`, which Compose requires too);
+   `dataregium init --public-url https://cde.example.org` writes them.
 3. Start:
 
    ```sh
    # .env: COMPOSE_FILE=docker/compose.yaml:docker/compose.tunnel.yaml
    docker compose up -d
-   docker compose exec api opencde seed
+   docker compose exec api dataregium seed
    ```
 
 The tunnel's edge terminates TLS; the server trusts the compose network as its
-proxy (`OPENCDE_TRUSTED_PROXIES`) and sees the client address in
+proxy (`DATAREGIUM_TRUSTED_PROXIES`) and sees the client address in
 `X-Forwarded-For`. Register your test client's redirect URI in the admin UI.
 
 ## Tailscale Funnel
 
 With Tailscale on the machine: `tailscale serve --bg 8000` followed by
 `tailscale funnel 443 on` publishes the development stack at
-`https://<machine>.<tailnet>.ts.net`. Set `OPENCDE_PUBLIC_URL` to that URL and
-`OPENCDE_ENVIRONMENT=production` (or keep `development` and accept that the
+`https://<machine>.<tailnet>.ts.net`. Set `DATAREGIUM_PUBLIC_URL` to that URL and
+`DATAREGIUM_ENVIRONMENT=production` (or keep `development` and accept that the
 server believes it is on http: links still work because the public URL is used
 for them).
 
 ## ngrok (quick, changing hostname)
 
-`ngrok http 8000` prints an https URL; put it in `OPENCDE_PUBLIC_URL` and restart
+`ngrok http 8000` prints an https URL; put it in `DATAREGIUM_PUBLIC_URL` and restart
 the API. Fine for a one-off test, not for anything that stores the URL.
 
 A browser client such as [Dataspatium](https://github.com/marwiss/Dataspatium)

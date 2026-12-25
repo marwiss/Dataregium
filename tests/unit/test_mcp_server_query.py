@@ -12,9 +12,9 @@ from typing import Any
 import pytest
 from ifc_db.queries import NamedQuery, Parameter
 
-from opencde.ifcgraph.queries import CHANGED_SINCE, QUERIES
-from opencde.mcp import routes
-from opencde.mcp.queries import OWN_ARGUMENTS, SERVER_QUERY, server_query_tool
+from dataregium.ifcgraph.queries import CHANGED_SINCE, QUERIES
+from dataregium.mcp import routes
+from dataregium.mcp.queries import OWN_ARGUMENTS, SERVER_QUERY, server_query_tool
 from tests.mcp_read_support import MODEL, DocumentsGraph, FakeService, IfcGraph, tools, version
 from tests.mcp_support import DOCUMENT, call
 

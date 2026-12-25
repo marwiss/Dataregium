@@ -20,7 +20,7 @@ MODEL = FIXTURES_DIR / "three_walls_gtin.ifc"
 def test_only_what_the_change_broke_is_told(tmp_path: Path) -> None:
     import ifcopenshell
 
-    from opencde.ifcgraph.quick import quick
+    from dataregium.ifcgraph.quick import quick
 
     model = ifcopenshell.open(str(MODEL))
     first, second = model.by_type("IfcWall")[:2]
@@ -41,7 +41,7 @@ def test_only_what_the_change_broke_is_told(tmp_path: Path) -> None:
 
 
 def test_the_worker_answers_in_json_and_says_when_it_cannot(tmp_path: Path) -> None:
-    command = [sys.executable, "-m", "opencde.ifcgraph.quick", str(MODEL)]
+    command = [sys.executable, "-m", "dataregium.ifcgraph.quick", str(MODEL)]
     done = subprocess.run([*command, str(MODEL)], capture_output=True, timeout=120, check=True)  # noqa: S603
     assert json.loads(done.stdout)["errors"] == 0
     lost = subprocess.run([*command, str(tmp_path / "none.ifc")], capture_output=True, timeout=120, check=False)  # noqa: S603

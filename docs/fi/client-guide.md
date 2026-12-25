@@ -22,7 +22,7 @@ OpenCDE-palvelimen) kanssa. Python-kirjasto hakemistossa
 }
 ```
 
-Palvelimen voi asettaa tarjoamaan vain osan niistä (`OPENCDE_APIS`). Silloin
+Palvelimen voi asettaa tarjoamaan vain osan niistä (`DATAREGIUM_APIS`). Silloin
 luettelot sisältävät vain sen, mitä se tarjoaa, ja rajapinta, jota se ei tarjoa,
 vastaa 404. Palvelimella, joka tarjoaa vain BCF API 2.1:n, ei ole Foundation
 API:a: asiakas löytää sen osoitteesta `GET /bcf/versions` ja kirjautuu osoitteen
@@ -70,13 +70,13 @@ jotta asiakas sopeutuu sen sijaan että kokeilisi:
 `404` tarkoittaa palvelinta ilman laajennuksia (toinen OpenCDE-palvelin tai
 vanhempi Dataregium). Käsittele tuntemattomat avaimet puuttuvina.
 `ifcgraph.bolt` on asetettu vain, kun ylläpitäjä on tarkoituksella
-julkaissut graafitietokannan (`OPENCDE_GRAPH_PUBLIC_BOLT_URL`); `graph_query`
-on päällä vain, kun ylläpitäjä on asettanut `OPENCDE_GRAPH_QUERY_ENABLED`
+julkaissut graafitietokannan (`DATAREGIUM_GRAPH_PUBLIC_BOLT_URL`); `graph_query`
+on päällä vain, kun ylläpitäjä on asettanut `DATAREGIUM_GRAPH_QUERY_ENABLED`
 (§7); `links.dataspatium` sisältää Dataspatium-asennuksen osoitteen, kun
-ylläpitäjä on asettanut `OPENCDE_DATASPATIUM_URL`. Mikään asiakirjassa ei
+ylläpitäjä on asettanut `DATAREGIUM_DATASPATIUM_URL`. Mikään asiakirjassa ei
 ole salaista.
 
-`mcp` on päällä vain, kun ylläpitäjä on asettanut `OPENCDE_MCP_ENABLED`, ja
+`mcp` on päällä vain, kun ylläpitäjä on asettanut `DATAREGIUM_MCP_ENABLED`, ja
 antaa silloin MCP-päätepisteen, jossa tekoälyohjelmat lukevat projektien malleja
 ja ehdottavat muutosjoukkoja, jotka ihminen hyväksyy (ADR 0028), protokollan
 versiot, joihin se vastaa, uusin ensin, ja sen tunnisteiden scopet;
@@ -115,7 +115,7 @@ Palvelin ei koskaan tue implicit- tai password-granteja.
 
 ### Asiakkaan dynaaminen rekisteröinti
 
-Kun palvelin käy asetuksella `OPENCDE_DYNAMIC_CLIENT_REGISTRATION=true`,
+Kun palvelin käy asetuksella `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION=true`,
 `GET /foundation/1.0/auth` sisältää `oauth2_dynamic_client_reg_url`-kentän ja
 asiakas voi rekisteröidä itsensä (Foundation API 2.2.3, RFC 7591). Selain-
 tai natiivisovellus pyytää julkista asiakasta:
@@ -142,11 +142,11 @@ tallentaa ne asiakkaalle ja näyttää ne järjestelmänvalvojille rekisteröinn
 vierellä; näin ylläpitäjä erottaa sovelluksesi asennukset ja versiot
 toisistaan.
 
-Palvelin voi rajoittaa tätä lisää. Kun `OPENCDE_DYNAMIC_CLIENT_REGISTRATION_TOKEN` on asetettu, pyyntö ottaa arvon muodossa `Authorization: Bearer …` (RFC 7591 §3) ja vastaa ilman sitä 401. Kun `OPENCDE_DYNAMIC_CLIENT_APPROVAL=true`, uusi asiakas ei voi kirjata ketään sisään ennen kuin järjestelmänvalvoja hyväksyy sen, ja kirjautumissivu kertoo sen. Kyvykkyysasiakirja kertoo, mikä on voimassa.
+Palvelin voi rajoittaa tätä lisää. Kun `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION_TOKEN` on asetettu, pyyntö ottaa arvon muodossa `Authorization: Bearer …` (RFC 7591 §3) ja vastaa ilman sitä 401. Kun `DATAREGIUM_DYNAMIC_CLIENT_APPROVAL=true`, uusi asiakas ei voi kirjata ketään sisään ennen kuin järjestelmänvalvoja hyväksyy sen, ja kirjautumissivu kertoo sen. Kyvykkyysasiakirja kertoo, mikä on voimassa.
 
 Rekisteröi kerran asennusta kohti ja tallenna `client_id`: itse
 rekisteröitynyt asiakas, joka ei myönnä yhtään tokenia
-`OPENCDE_DYNAMIC_CLIENT_UNUSED_DAYS`-päivään (oletus 30), poistetaan
+`DATAREGIUM_DYNAMIC_CLIENT_UNUSED_DAYS`-päivään (oletus 30), poistetaan
 tokeneineen. Kun token-päätepiste sen jälkeen vastaa `invalid_client`,
 rekisteröi uudelleen.
 
@@ -176,7 +176,7 @@ ja `refresh_token` sekä `scopes_supported`, jossa `mcp` ja `mcp:propose` ovat
 vain silloin, kun MCP-päätepiste on päällä.
 
 MCP-päätepiste, jonka kautta tekoälytyökalut ehdottavat ja ihminen hyväksyy,
-on pois päältä, kunnes ylläpitäjä asettaa `OPENCDE_MCP_ENABLED=true`. Sen
+on pois päältä, kunnes ylläpitäjä asettaa `DATAREGIUM_MCP_ENABLED=true`. Sen
 tokenit on sidottu siihen:
 
 - Asiakas nimeää päätepisteen `resource`-parametrina (RFC 8707) sekä
@@ -265,14 +265,14 @@ muuttaa toisen kautta.
 2.1:n OAuth2-esimerkki ei tunne PKCE:tä, joten sen mukaan kirjoitettu asiakas ei voi
 lähettää `code_challenge`-arvoa. Ylläpitäjä voi merkitä luottamuksellisen asiakkaan,
 joka saa jättää sen pois: *Saa kirjautua ilman PKCE:tä* asiakkaan sivulla, `pkce_optional`
-hallinnan rajapinnassa tai `opencde client create --without-pkce`. Silloin sen salaisuus
+hallinnan rajapinnassa tai `dataregium client create --without-pkce`. Silloin sen salaisuus
 suojaa kirjautumiset, ja se annetaan HTTP Basicilla token-osoitteessa. Asiakas, joka
 rekisteröityy itse osoitteessa `oauth2_dynamic_client_reg_url`, joka on kohteessa
-`GET /bcf/2.1/auth`, kun `OPENCDE_DYNAMIC_CLIENT_REGISTRATION=true`, merkitään samalla
+`GET /bcf/2.1/auth`, kun `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION=true`, merkitään samalla
 tavalla, kun taas Foundation API:n rekisteröinti ei merkitse ketään. Julkinen asiakas ei
 voi koskaan jättää PKCE:tä pois, ja merkitty asiakas, joka lähettää `code_challenge`-arvon,
 sidotaan siihen. Käytä PKCE:tä, jos voit. Redirect-URI osoitteessa `http://localhost` vaatii
-asetuksen `OPENCDE_ALLOW_LOCALHOST_REDIRECTS=true`. Kun MCP-päätepiste on päällä, asiakas voi myös rekisteröidä osoitteen `http://localhost` (mikä tahansa portti) pelkästään päätepisteeseen kirjautumista varten.
+asetuksen `DATAREGIUM_ALLOW_LOCALHOST_REDIRECTS=true`. Kun MCP-päätepiste on päällä, asiakas voi myös rekisteröidä osoitteen `http://localhost` (mikä tahansa portti) pelkästään päätepisteeseen kirjautumista varten.
 
 ## 4. Documents API
 
@@ -326,7 +326,7 @@ jokaisessa pyynnössä, niin palvelin toistaa sen vastauksessa ja sitoo sen
 omiin lokiriveihinsä; ilman sitä palvelin luo tunnisteen ja palauttaa sen.
 Otsake on sallittu CORS-esitarkistuksissa ja näkyvissä selainasiakkaille.
 
-Kun ylläpitäjä on kytkenyt pyyntölokin päälle (`OPENCDE_REQUEST_LOG_ENABLED`,
+Kun ylläpitäjä on kytkenyt pyyntölokin päälle (`DATAREGIUM_REQUEST_LOG_ENABLED`,
 spesifikaatioiden ulkopuolinen laajennus), järjestelmänvalvoja näkee jokaisen
 kutsun palvelinpuolen osoitteessa `/admin/requests`, ja hallinta-asiakas voi
 lukea samat merkinnät JSON-muodossa:
@@ -341,7 +341,7 @@ Tokenin on sisällettävä `admin`-scope, jota asiakas pyytää nimenomaisesti
 järjestelmänvalvoja. Merkinnät sisältävät metodin, polun, operaation, tilan,
 keston, request-id:n, tavumäärät ja kutsujan, eivät koskaan runkoja tai
 tokeneita. JSON-hallintarajapintaa tarjotaan niin kauan kuin
-`OPENCDE_ADMIN_API_ENABLED` on tosi (oletus), HTML-hallinnasta riippumatta;
+`DATAREGIUM_ADMIN_API_ENABLED` on tosi (oletus), HTML-hallinnasta riippumatta;
 kyvykkyysasiakirja (§1) kertoo, onko se päällä.
 
 ## 6. Virheet
@@ -363,7 +363,7 @@ ilmoittaisi `422`.
 | `code` | Tila | Milloin | Mitä asiakas tekee |
 |---|---|---|---|
 | `validation_error` | 400 | Runko tai kysely ei läpäissyt validointia, OData-lauseketta ei voitu kääntää, arvo ei ole projektin extensions-listoissa, `Content-Range` tai lähetysohje on väärä, tilannekuva tai bittikartta ei ole PNG tai JPEG; `message` nimeää kentän | Korjaa pyyntö |
-| `localhost_redirect` | 400 | Rekisteröinnissä oli redirect-URIna `http://localhost`, jota tämä palvelin ei salli | Rekisteröi sen sijaan `http://127.0.0.1` tai kerro ylläpitäjälle asetuksesta `OPENCDE_ALLOW_LOCALHOST_REDIRECTS` |
+| `localhost_redirect` | 400 | Rekisteröinnissä oli redirect-URIna `http://localhost`, jota tämä palvelin ei salli | Rekisteröi sen sijaan `http://127.0.0.1` tai kerro ylläpitäjälle asetuksesta `DATAREGIUM_ALLOW_LOCALHOST_REDIRECTS` |
 | `unauthenticated` | 401 | Ei bearer-tokenia | Kirjaudu |
 | `invalid_token` | 401 | Token on tuntematon, vanhentunut, peruttu tai sidottu MCP-päätepisteeseen (`WWW-Authenticate: Bearer error="invalid_token"`) | Uusi, kirjaudu sitten uudelleen |
 | `insufficient_scope` | 403 | Tokenilta puuttuu reitin vaatima scope, kuten `admin` | Valtuuta uudelleen tuolla scopella |
@@ -411,7 +411,7 @@ virheet käyttävät §6:n runkoa.
 | `GET /admin/api/sessions?user=&limit=` | yksi lista kahdenlaisia: `kind: "oauth2"` (refresh-token-perhe, `id` = perheen tunnus) ja `kind: "web"` (selainistunto), kullakin `user_id`, `username`, `created_at`, `expires_at`, sekä `client_id`/`client_name`/`scope` tai `ip`, missä ne pätevät |
 | `GET /admin/api/audit?type=&since=&limit=` | tapahtumat kentin `at`, `type`, `actor` (käyttäjätunnus), `client_id`, `ip`, `request_id` ja jäsennetty `details` |
 | `GET /admin/api/requests?...` | pyyntöloki (§5) |
-| `GET /admin/api/settings` | `public_url`, `environment`, `dynamic_client_registration`, `request_log`, `ifcgraph`, `cors_origins`, `dataspatium_url`, `graph_public_bolt_url`, päällä olevat `modules`, ja jokainen asetussivun `OPENCDE_*`-arvo `raw`-kentän alla; salaisuudet jätetty pois |
+| `GET /admin/api/settings` | `public_url`, `environment`, `dynamic_client_registration`, `request_log`, `ifcgraph`, `cors_origins`, `dataspatium_url`, `graph_public_bolt_url`, päällä olevat `modules`, ja jokainen asetussivun `DATAREGIUM_*`-arvo `raw`-kentän alla; salaisuudet jätetty pois |
 | `GET /admin/api/health` | `ok` ja asetussivun `checks` (`name`, `ok`, `detail`) |
 
 Kirjoitukset, samoilla rungoilla kuin sivut käyttävät (`PUT` ja `PATCH`
@@ -444,7 +444,7 @@ kutsun `X-Request-ID`.
 
 ### Graafikysely (oletuksena pois päältä)
 
-Kun ylläpitäjä asettaa `OPENCDE_GRAPH_QUERY_ENABLED=true`, kyvykkyysasiakirja
+Kun ylläpitäjä asettaa `DATAREGIUM_GRAPH_QUERY_ENABLED=true`, kyvykkyysasiakirja
 ilmoittaa `graph_query`-laajennuksen kentin `url`, `max_rows` ja
 `timeout_seconds`, ja `admin`-scopen omaavat järjestelmänvalvojat voivat
 ajaa **lukevaa** Cypheriä koko graafia vasten, IFC-graafi mukaan lukien,
@@ -536,7 +536,7 @@ BCF-taulukot, Documents API, graafikyselyt, request-id:t) on työstetty
 esimerkki kaikesta edellä olevasta, ja sen live-testisarjat ajetaan
 kehityspinoa vasten.
 
-- `uv run opencde seed` täyttää tyhjän tietokannan demokäyttäjillä ja
+- `uv run dataregium seed` täyttää tyhjän tietokannan demokäyttäjillä ja
   -projekteilla (salasanat tulostetaan kerran), esimerkkimallilla
   `three_walls_gtin.ifc` asiakirjana sekä yhdellä asialla, jolla on
   viewpoint ja kommentti, kaikki kiintein tunnistein, joihin testisarja voi
@@ -557,6 +557,6 @@ kehityspinoa vasten.
   `:7484`.
 - Rekisteröi asiakas sovelluksellesi hallintakäyttöliittymässä (`/admin` →
   Asiakkaat) tai komennolla
-  `uv run opencde client create "My app" --redirect-uri http://127.0.0.1/callback --public`.
+  `uv run dataregium client create "My app" --redirect-uri http://127.0.0.1/callback --public`.
 - `opencde_client.testing` voi suorittaa kirjautumisen ja Documents API
   -sivut ilman selainta automaattitesteissä.

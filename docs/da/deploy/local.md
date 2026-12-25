@@ -13,12 +13,12 @@ Alt kører i Docker på din maskine; intet kan nås udefra.
 ```sh
 git clone https://github.com/marwiss/Dataregium.git
 cd Dataregium
-uv run opencde init --dev                                 # skriver .env med nye hemmeligheder
+uv run dataregium init --dev                                 # skriver .env med nye hemmeligheder
 docker compose up -d --build
-docker compose exec api opencde seed
+docker compose exec api dataregium seed
 ```
 
-`opencde seed` opretter demonstrationsbrugere (en administrator og en bruger
+`dataregium seed` opretter demonstrationsbrugere (en administrator og en bruger
 for hver af rollerne manager, editor, contributor og viewer), to projekter og
 en offentlig OAuth2-klient og udskriver kodeordene én gang.
 
@@ -32,7 +32,7 @@ en offentlig OAuth2-klient og udskriver kodeordene én gang.
 
 Udviklingsoverlejringen udgiver Neo4j på 7484/7697 i stedet for
 standardportene 7474/7687, som en anden Neo4j på samme maskine ofte optager.
-Skift portene med `OPENCDE_DEV_*` i `.env`. To checkouts på samme maskine deler
+Skift portene med `DATAREGIUM_DEV_*` i `.env`. To checkouts på samme maskine deler
 Compose-projektnavnet `dataregium` (`docker/compose.yaml` sætter det); giv det andet
 `COMPOSE_PROJECT_NAME=dataregium-2` og andre porte i sin `.env`.
 
@@ -48,11 +48,11 @@ checkout'et:
 
 ```sh
 uv sync
-uv run opencde doctor
-uv run opencde serve --reload
+uv run dataregium doctor
+uv run dataregium serve --reload
 ```
 
-`.env`, som `opencde init --dev` skriver, peger på `bolt://127.0.0.1:7697`,
+`.env`, som `dataregium init --dev` skriver, peger på `bolt://127.0.0.1:7697`,
 udviklingsoverlejringens Bolt-port.
 
 ## Memgraph i stedet for Neo4j
@@ -62,11 +62,11 @@ udviklingsoverlejringens Bolt-port.
 docker compose up -d --build
 ```
 
-Sæt `OPENCDE_GRAPH_DIALECT=memgraph` og `OPENCDE_GRAPH_USER=memgraph` i `.env`,
+Sæt `DATAREGIUM_GRAPH_DIALECT=memgraph` og `DATAREGIUM_GRAPH_USER=memgraph` i `.env`,
 når serveren kører uden for Docker. Memgraph Lab (`memgraph/lab`) kan peges
 mod `127.0.0.1:7697`.
 
-Memgraph holder grafen i hukommelsen. `OPENCDE_MEMGRAPH_MEMORY_MIB` i `.env`
+Memgraph holder grafen i hukommelsen. `DATAREGIUM_MEMGRAPH_MEMORY_MIB` i `.env`
 sætter et loft (Memgraphs `--memory-limit`; `0`, standardværdien, overlader det
 til Memgraph: 90 % af maskinens hukommelse, eller det hele med swap). Ved loftet
 afviser Memgraph det, der kræver mere: serveren svarer 503 `unavailable`, en
@@ -82,23 +82,23 @@ registrér appen som en offentlig klient, og tilføj serveren som OpenCDE-kilde
 i Dataspatium (*Inhämta*) med `http://127.0.0.1:8000` og det klient-id:
 
 ```sh
-uv run opencde client create "Dataspatium" --public --redirect-uri http://127.0.0.1:8080/oauth-callback.html
+uv run dataregium client create "Dataspatium" --public --redirect-uri http://127.0.0.1:8080/oauth-callback.html
 ```
 
-Med `OPENCDE_DYNAMIC_CLIENT_REGISTRATION=true` i `.env` registrerer appen sig
+Med `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION=true` i `.env` registrerer appen sig
 selv i stedet. CORS tillader alle oprindelser som standard, så der skal ikke
-indstilles mere; `OPENCDE_REQUEST_LOG_ENABLED=true` lader `/admin/requests`
+indstilles mere; `DATAREGIUM_REQUEST_LOG_ENABLED=true` lader `/admin/requests`
 vise serversiden af appens kald.
 [Den hurtige start](../quickstart.md) har alle trin og en fejlfindingstabel.
 
 ## Den lokale motor
 
 Dataregium kan køre på ens egen computer som motoren bag Dataspatium for
-modeller, der er større end en browserfane rummer (ADR 0023). `opencde init --local`
-skriver en `.env` til det, og `OPENCDE_ENVIRONMENT=local` får serveren til at
+modeller, der er større end en browserfane rummer (ADR 0023). `dataregium init --local`
+skriver en `.env` til det, og `DATAREGIUM_ENVIRONMENT=local` får serveren til at
 holde sig til det: den offentlige adresse skal være loopback, databaseadgangskode
 og hemmelig nøgle kræves, CORS-oprindelserne skal navngives (`*` afvises), ingen
-databaseadresse må offentliggøres, og `opencde serve` afviser andre grænseflader
+databaseadresse må offentliggøres, og `dataregium serve` afviser andre grænseflader
 end loopback. En forespørgsel, hvis `Host` ikke er `127.0.0.1`, `localhost` eller
 `::1`, besvares med `421` før alt andet, så en side på internettet ikke når
 motoren gennem et eget navn, der peger på loopback. En offentlig side, der
@@ -110,7 +110,7 @@ fil), `http://127.0.0.1:8080` (en lokal http-server) og
 http-oprindelse.
 
 ```sh
-uv run opencde init --local   # .env: OPENCDE_ENVIRONMENT=local, random passwords, the origins Dataspatium comes from
+uv run dataregium init --local   # .env: DATAREGIUM_ENVIRONMENT=local, random passwords, the origins Dataspatium comes from
 docker compose up -d          # the API on http://127.0.0.1:8000 only; the database is never published
 ```
 

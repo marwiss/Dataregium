@@ -9,7 +9,7 @@ tekoälyä; ohjelma, sen malli ja sen budjetti ovat asiakkaan.
 
 ## Käyttöönotto
 
-Päätepiste on pois päältä, kunnes `OPENCDE_MCP_ENABLED=true`. `opencde init --local`
+Päätepiste on pois päältä, kunnes `DATAREGIUM_MCP_ENABLED=true`. `dataregium init --local`
 ottaa sen käyttöön paikallisessa moottorissa, jossa `http://127.0.0.1:8000/mcp`
 vastaa vain loopback-osoitteessa. Tiimipalvelimella se kulkee välityspalvelimen
 kautta kuten API, https-yhteydellä. Kun se on päällä, kyvykkyysasiakirja
@@ -22,7 +22,7 @@ Päätepiste ottaa vastaan vain sille myönnetyn tokenin, eikä mikään
 REST-rajapinta ota vastaan sellaista tokenia:
 
 1. Rekisteröi ohjelma asiakkaaksi, kuten mikä tahansa asiakas rekisteröidään:
-   itse, kun `OPENCDE_DYNAMIC_CLIENT_REGISTRATION` on päällä (paikallinen
+   itse, kun `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION` on päällä (paikallinen
    moottori), tai ylläpitäjän toimesta.
 2. Ohjelma löytää tien sisään itse: `/mcp`:n vastaus `401` nimeää osoitteen
    `/.well-known/oauth-protected-resource/mcp`, joka nimeää
@@ -109,7 +109,7 @@ Mcp-Name: list_models
 | `404`, `-32601` | Metodi, jota päätepisteellä ei ole |
 | `202` | Ilmoitus (notification) |
 | `401`, `403` | Ei päätepisteeseen sidottua tokenia, tai työkalun scope puuttuu |
-| `403` | `Origin`, joka ei ole palvelimen oma eikä mainittu asetuksessa `OPENCDE_CORS_ORIGINS`; `null` ja `*` eivät kelpaa |
+| `403` | `Origin`, joka ei ole palvelimen oma eikä mainittu asetuksessa `DATAREGIUM_CORS_ORIGINS`; `null` ja `*` eivät kelpaa |
 | `405` | `GET`, `DELETE` ja jokainen metodi paitsi `POST` |
 | `413` | Yli 1 Mt:n runko |
 
@@ -162,7 +162,7 @@ vastaus on `structuredContent` ja sama JSON tekstinä.
   20) tarkastusta, joka on jonossa tai käynnissä: sen `state`, pyyntö, `count`,
   `set_a`, `set_b`, `missing`, `seconds` ja enintään 200 `clashes`, ja
   `truncated`, kun niitä oli enemmän. Kumpikin törmäystyökalu kieltäytyy, ellei
-  `OPENCDE_IFC_DB_CLASH_ENABLED=true`.
+  `DATAREGIUM_IFC_DB_CLASH_ENABLED=true`.
   Nämä kolme näkyvät luettelossa vain, kun IFC-DB-moduuli on päällä.
   Käyttäjällä voi olla enintään kaksi odottavaa tai käynnissä olevaa
   tarkastusta kaikissa projekteissaan yhteensä; kolmas torjutaan, ja
@@ -176,7 +176,7 @@ vastaus on `structuredContent` ja sama JSON tekstinä.
 
 ## Muutosjoukot
 
-Kun IFC-DB-moduuli on käytössä (`OPENCDE_IFC_DB_ENABLED`) ja kokeilee
+Kun IFC-DB-moduuli on käytössä (`DATAREGIUM_IFC_DB_ENABLED`) ja kokeilee
 muutosjoukot, luettelossa ovat myös työkalut, jotka ehdottavat muutoksia
 malliin, Dataspatiumin järjestyksessä. Ne vaativat scopen `mcp:propose`, roolin
 `editor` tai `manager` projektissa, tarkistettuna jokaisessa kutsussa kuten
@@ -267,7 +267,7 @@ silti lähettää vastaukset pilvessä olevalle mallille.
   kyselyn rivien teksti 1 000 merkkiin. `get_clash_check` odottaa enintään 20
   sekuntia.
 - Käyttäjä tekee enintään 120 työkalukutsua minuutissa tokenista riippumatta, osoitekohtaisen rajan
-  lisäksi, jonka kaikki ohjelmat jakavat (`OPENCDE_RATE_LIMIT_API`); sen jälkeen
+  lisäksi, jonka kaikki ohjelmat jakavat (`DATAREGIUM_RATE_LIMIT_API`); sen jälkeen
   työkalu vastaa `isError` ja kertoo, montako sekuntia on odotettava.
 - Pyyntöloki säilyttää metodin ja työkalun nimen, ei koskaan runkoa.
   Tarkastusloki säilyttää `mcp.denied`-tapahtuman syineen (`policy`, `role`,

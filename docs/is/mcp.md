@@ -9,7 +9,7 @@ gervigreind; forritið, líkan þess og fjárhagsrammi eru biðlarans.
 
 ## Að kveikja á honum
 
-Endapunkturinn er óvirkur þar til `OPENCDE_MCP_ENABLED=true`. `opencde init --local`
+Endapunkturinn er óvirkur þar til `DATAREGIUM_MCP_ENABLED=true`. `dataregium init --local`
 kveikir á honum í staðbundnu vélinni, þar sem `http://127.0.0.1:8000/mcp`
 svarar aðeins á loopback. Á teymisþjóni fer hann um milliþjóninn eins og API-ið,
 með https. Meðan hann er virkur tilkynnir getuskjalið hann sem `mcp`
@@ -22,7 +22,7 @@ Endapunkturinn tekur aðeins við tóka sem gefinn er út fyrir hann, og engin
 REST-forritaskil taka við slíkum tóka:
 
 1. Skráðu forritið sem biðlara, eins og hver biðlari er skráður: sjálft, þar sem
-   `OPENCDE_DYNAMIC_CLIENT_REGISTRATION` er virkt (staðbundna vélin), eða af
+   `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION` er virkt (staðbundna vélin), eða af
    stjórnanda.
 2. Forritið finnur leiðina inn sjálft: `401` frá `/mcp` nefnir
    `/.well-known/oauth-protected-resource/mcp`, sem nefnir heimildaþjóninn, en
@@ -107,7 +107,7 @@ Mcp-Name: list_models
 | `404`, `-32601` | Aðferð sem endapunkturinn hefur ekki |
 | `202` | Tilkynning (notification) |
 | `401`, `403` | Enginn tóki bundinn endapunktinum, eða heimild verkfæris vantar |
-| `403` | `Origin` sem er hvorki uppruni þjónsins sjálfs né nefndur í `OPENCDE_CORS_ORIGINS`; `null` og `*` teljast ekki með |
+| `403` | `Origin` sem er hvorki uppruni þjónsins sjálfs né nefndur í `DATAREGIUM_CORS_ORIGINS`; `null` og `*` teljast ekki með |
 | `405` | `GET`, `DELETE` og hver aðferð nema `POST` |
 | `413` | Meginmál sem er stærra en 1 MB |
 
@@ -160,7 +160,7 @@ lesið; svarið er `structuredContent` og sama JSON sem texti.
   prófun sem er í röð eða í gangi: `state` hennar, beiðnina, `count`, `set_a`,
   `set_b`, `missing`, `seconds` og í mesta lagi 200 `clashes`, með `truncated`
   þegar þeir voru fleiri. Bæði árekstrarverkfærin hafna nema
-  `OPENCDE_IFC_DB_CLASH_ENABLED=true`.
+  `DATAREGIUM_IFC_DB_CLASH_ENABLED=true`.
   Þessi þrjú eru aðeins skráð meðan IFC-DB-einingin er virk. Notandi hefur í
   mesta lagi tvær prófanir sem bíða eða eru í gangi, í öllum verkefnum sínum
   samanlagt; þriðju er hafnað og endurskoðunarskráin skráir `mcp.denied` með
@@ -174,7 +174,7 @@ lesið; svarið er `structuredContent` og sama JSON sem texti.
 
 ## Breytingasettin
 
-Meðan kveikt er á IFC-DB-einingunni (`OPENCDE_IFC_DB_ENABLED`), sem prófar
+Meðan kveikt er á IFC-DB-einingunni (`DATAREGIUM_IFC_DB_ENABLED`), sem prófar
 breytingasettin, eru á listanum líka verkfærin sem leggja til breytingar á
 líkani, í röð Dataspatium. Þau krefjast heimildarinnar `mcp:propose`,
 hlutverksins `editor` eða `manager` í verkefninu, sem er prófað við hvert kall
@@ -266,7 +266,7 @@ sent svörin til líkans í skýinu.
   stafi og texti í línum fyrirspurnar við 1.000. `get_clash_check` bíður í mesta
   lagi 20 sekúndur.
 - Notandi gerir í mesta lagi 120 verkfærisköll á mínútu, hver sem tókinn er, auk marka á hvert
-  vistfang sem öll forrit deila (`OPENCDE_RATE_LIMIT_API`); umfram það svarar
+  vistfang sem öll forrit deila (`DATAREGIUM_RATE_LIMIT_API`); umfram það svarar
   verkfærið `isError` með þeim sekúndum sem bíða þarf.
 - Beiðnaskráin geymir aðferðina og heiti verkfærisins, aldrei meginmálið.
   Endurskoðunarskráin geymir `mcp.denied` með ástæðunni (`policy`, `role`, `scope` eða `limit`)

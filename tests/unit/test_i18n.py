@@ -3,7 +3,7 @@
 
 from fastapi.testclient import TestClient
 
-from opencde.ui import i18n
+from dataregium.ui import i18n
 
 SIGN_IN = {
     "en": "Sign in",
@@ -66,25 +66,25 @@ def test_each_help_text_stands_on_its_page() -> None:
 
 def test_a_key_a_language_lacks_reads_the_english_source(monkeypatch) -> None:
     danish = dict(i18n.catalogue("da"))
-    danish.pop("opencde.signin")
+    danish.pop("dataregium.signin")
     monkeypatch.setitem(i18n._catalogues, "da", danish)
-    assert i18n.translate("da", "opencde.signin") == "Sign in"
+    assert i18n.translate("da", "dataregium.signin") == "Sign in"
 
 
 def test_translate_falls_back_and_fills_parameters() -> None:
-    assert i18n.translate("sv", "opencde.signin") == "Logga in"
+    assert i18n.translate("sv", "dataregium.signin") == "Logga in"
     assert i18n.translate("sv", "no.such.key") == "no.such.key", "unknown keys stay visible"
     assert i18n.translate("en", "js.rows_match", shown=3, total=10) == "3 of 10 rows match"
     assert i18n.translate("en", "js.rows_match") == "{shown} of {total} rows match", "no parameters, no formatting"
     assert i18n.translate("en", "js.rows_match", shown=1) == "1 of {total} rows match", "missing parameters stay"
-    assert i18n.translate("xx", "opencde.signin") == "Sign in", "an unknown language reads the English source"
+    assert i18n.translate("xx", "dataregium.signin") == "Sign in", "an unknown language reads the English source"
 
 
 def test_user_facing_errors_speak_the_request_language() -> None:
     from starlette.requests import Request
 
-    from opencde.auth.passwords import PasswordProblem
-    from opencde.store.accounts.users import AccountError
+    from dataregium.auth.passwords import PasswordProblem
+    from dataregium.store.accounts.users import AccountError
 
     def request(lang: str) -> Request:
         return Request(

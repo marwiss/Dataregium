@@ -8,8 +8,8 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.documents.changes import OPS_FORM, OPS_TOOLS, SCHEMA_PATH, SNIPPET_TYPE
-from opencde.settings import Settings
+from dataregium.documents.changes import OPS_FORM, OPS_TOOLS, SCHEMA_PATH, SNIPPET_TYPE
+from dataregium.settings import Settings
 from tests.integration.conftest_accounts import World, build_world, login_as
 from tests.integration.test_bcf_links_documents import make_topic
 from tests.unit.test_ifc_changes import change_set

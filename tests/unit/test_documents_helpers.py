@@ -6,9 +6,9 @@ from __future__ import annotations
 import pytest
 from jsonschema import ValidationError
 
-from opencde.documents.links import part_ranges, version_links, with_query
-from opencde.documents.schemas import CallbackLink, SelectDocuments
-from opencde.web.dependencies import safe_next
+from dataregium.documents.links import part_ranges, version_links, with_query
+from dataregium.documents.schemas import CallbackLink, SelectDocuments
+from dataregium.web.dependencies import safe_next
 from tests.conformance.schemas import validate_documents
 
 

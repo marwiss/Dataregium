@@ -12,16 +12,16 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner
 
-from opencde import bootstrap
-from opencde.admin import doctor
-from opencde.cde import seed as seeding
-from opencde.cli import app
-from opencde.postgres import cleanup, schema, tables
-from opencde.store.accounts import postgres as accounts
-from opencde.store.accounts.postgres import PostgresProjectRepository, PostgresUserRepository
-from opencde.store.jobs import postgres as jobs
-from opencde.store.oauth2 import postgres as oauth2
-from opencde.store.oauth2.postgres import PostgresClientRepository, PostgresTokenRepository
+from dataregium import bootstrap
+from dataregium.admin import doctor
+from dataregium.cde import seed as seeding
+from dataregium.cli import app
+from dataregium.postgres import cleanup, schema, tables
+from dataregium.store.accounts import postgres as accounts
+from dataregium.store.accounts.postgres import PostgresProjectRepository, PostgresUserRepository
+from dataregium.store.jobs import postgres as jobs
+from dataregium.store.oauth2 import postgres as oauth2
+from dataregium.store.oauth2.postgres import PostgresClientRepository, PostgresTokenRepository
 from tests.conftest import test_settings as make_settings
 from tests.unit.test_postgres_backup import SHIPPED, a_database
 from tests.unit.test_postgres_store import FakePostgres
@@ -77,7 +77,7 @@ def world(request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.Mo
         world.migrated += 1
         return 0
 
-    monkeypatch.setattr("opencde.cli._settings", lambda: settings)
+    monkeypatch.setattr("dataregium.cli._settings", lambda: settings)
     monkeypatch.setattr(bootstrap, "make_graph", lambda settings: world.ifc)
     monkeypatch.setattr(bootstrap, "make_store", lambda settings: None)
     monkeypatch.setattr(bootstrap, "make_postgres", lambda settings: world.database)
@@ -241,7 +241,7 @@ async def test_the_store_session_chooses_the_repositories_of_postgresql(world: W
 
 
 def test_migrate_applies_the_migrations_and_stops(world: World) -> None:
-    """Servern's point 3: `opencde migrate` before the new server starts."""
+    """Servern's point 3: `dataregium migrate` before the new server starts."""
     done = CliRunner().invoke(app, ["migrate"])
     assert done.exit_code == 0, done.output
     assert world.migrated == 1 and "OK      PostgreSQL has its 45 migrations" in done.output
@@ -281,9 +281,9 @@ def test_the_upgrade_check_names_the_migrations_and_the_way_back(world: World) -
 
 
 async def test_a_server_that_does_not_migrate_refuses_a_database_behind_or_ahead() -> None:
-    """OPENCDE_MIGRATE_AT_START=false: the start only compares, and says what to run."""
+    """DATAREGIUM_MIGRATE_AT_START=false: the start only compares, and says what to run."""
     for ledger, words in (
-        (SHIPPED[:44], "lacks the migrations ['0045_open_files']: run `opencde migrate` first"),
+        (SHIPPED[:44], "lacks the migrations ['0045_open_files']: run `dataregium migrate` first"),
         ([*SHIPPED, {"version": 46, "name": "0046_later"}], "does not know: [46]"),
     ):
         database = Database()
@@ -299,8 +299,8 @@ async def test_a_server_that_does_not_migrate_refuses_a_database_behind_or_ahead
 
 async def test_the_upgrade_check_tells_a_reading_role_from_a_writing_one(tmp_path: Path) -> None:
     """Servern: the geodata module's process beside the OpenCDE server only reads /data, mounted read-only."""
-    from opencde.admin.upgrade import upgrade_checks
-    from opencde.storage import LocalStorage
+    from dataregium.admin.upgrade import upgrade_checks
+    from dataregium.storage import LocalStorage
 
     for roles, modules, words in (
         (["geo"], ["cde", "geo"], "serves geo and only reads the stored files"),

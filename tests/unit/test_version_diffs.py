@@ -15,11 +15,11 @@ pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
 
 from ifc_db.validation import pack_report
 
-from opencde.ifcgraph import histories
-from opencde.ifcgraph.diff import MAX_ENTRIES, first
-from opencde.ifcgraph.service import IfcGraphService
-from opencde.storage import LocalStorage
-from opencde.store.jobs import version_diffs
+from dataregium.ifcgraph import histories
+from dataregium.ifcgraph.diff import MAX_ENTRIES, first
+from dataregium.ifcgraph.service import IfcGraphService
+from dataregium.storage import LocalStorage
+from dataregium.store.jobs import version_diffs
 from tests.conftest import FIXTURES_DIR
 from tests.conftest import test_settings as make_settings
 

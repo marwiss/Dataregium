@@ -15,7 +15,7 @@ import pytest
 ifcopenshell = pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
 pytest.importorskip("ifcmcp", reason="IfcMCP is not installed")
 
-from opencde.ifcgraph import mcp_worker  # noqa: E402
+from dataregium.ifcgraph import mcp_worker  # noqa: E402
 from tests.conftest import FIXTURES_DIR  # noqa: E402
 
 MODEL = FIXTURES_DIR / "three_walls_gtin.ifc"
@@ -58,7 +58,15 @@ def test_the_worker_answers_one_line_and_cuts_a_long_list(tmp_path: Path) -> Non
     arguments = tmp_path / "arguments.json"
     arguments.write_text(json.dumps({"query": "IfcWall"}), encoding="utf-8")
     run = subprocess.run(  # noqa: S603
-        [sys.executable, "-m", "opencde.ifcgraph.mcp_worker", str(MODEL), "ifc_select", str(arguments), "--budget=400"],
+        [
+            sys.executable,
+            "-m",
+            "dataregium.ifcgraph.mcp_worker",
+            str(MODEL),
+            "ifc_select",
+            str(arguments),
+            "--budget=400",
+        ],
         capture_output=True,
         text=True,
         check=False,
@@ -68,7 +76,7 @@ def test_the_worker_answers_one_line_and_cuts_a_long_list(tmp_path: Path) -> Non
     assert answer["truncated"] is True and answer["count"] == 3 and len(answer["result"]) < 3
     arguments.write_text(json.dumps({"element_id": 999999}), encoding="utf-8")
     missing = subprocess.run(  # noqa: S603
-        [sys.executable, "-m", "opencde.ifcgraph.mcp_worker", str(MODEL), "ifc_info", str(arguments)],
+        [sys.executable, "-m", "dataregium.ifcgraph.mcp_worker", str(MODEL), "ifc_info", str(arguments)],
         capture_output=True,
         text=True,
         check=False,

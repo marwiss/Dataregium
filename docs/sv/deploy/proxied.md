@@ -16,7 +16,7 @@ PostgreSQL och den nattliga säkerhetskopian, och Neo4j i nivå 3), porten
 ## 1. Kontrollera
 
 ```sh
-ss -ltn | grep -q ':8010 ' && echo "8010 is taken: choose another OPENCDE_PROXIED_PORT"
+ss -ltn | grep -q ':8010 ' && echo "8010 is taken: choose another DATAREGIUM_PROXIED_PORT"
 free -h            # 2 GB free or more
 docker compose version
 ```
@@ -32,7 +32,7 @@ sudo docker run --rm --user 0:0 -v /opt/dataregium:/work -w /work ghcr.io/marwis
   init --public-url https://cde.example.org --path /work/.env
 sudo sed -i 's#^COMPOSE_FILE=.*#COMPOSE_FILE=docker/compose.yaml:docker/compose.prod.yaml:docker/compose.proxied.yaml#' .env
 echo "COMPOSE_PROJECT_NAME=dataregium" | sudo tee -a .env
-echo "OPENCDE_PROXIED_PORT=8010" | sudo tee -a .env
+echo "DATAREGIUM_PROXIED_PORT=8010" | sudo tee -a .env
 sudo chmod 600 .env
 sudo docker compose up -d --wait
 curl -s http://127.0.0.1:8010/readyz
@@ -65,15 +65,15 @@ server {
 sudo ln -s /etc/nginx/sites-available/dataregium /etc/nginx/sites-enabled/dataregium
 sudo nginx -t && sudo systemctl reload nginx
 sudo certbot --nginx -d cde.example.org
-sudo docker compose exec api opencde user create admin --admin
+sudo docker compose exec api dataregium user create admin --admin
 ```
 
 `certbot --nginx` lägger till certifikatet och HTTPS-servern för den här
 webbplatsen enbart. Det sista kommandot skriver ut första administratörens
 lösenord en gång; logga in på `https://cde.example.org/signin`. Servern litar
-på de vidarebefordrade huvudena från Docker-nätverken (`OPENCDE_TRUSTED_PROXIES`
+på de vidarebefordrade huvudena från Docker-nätverken (`DATAREGIUM_TRUSTED_PROXIES`
 i `.env`); använder Docker på maskinen andra adressområden, lägg till dem där.
-När nginx själv körs i en container, sätt `OPENCDE_PROXIED_ADDRESS` till
+När nginx själv körs i en container, sätt `DATAREGIUM_PROXIED_ADDRESS` till
 Docker-bryggans adress (ofta `172.17.0.1`) och använd den i `proxy_pass`.
 
 ## Ta bort det igen

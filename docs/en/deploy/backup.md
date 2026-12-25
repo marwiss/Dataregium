@@ -1,6 +1,6 @@
 # Backup and restore
 
-`opencde backup DIR` writes a folder `DIR/opencde-backup-<UTC time>/` with
+`dataregium backup DIR` writes a folder `DIR/dataregium-backup-<UTC time>/` with
 
 | File | Content |
 |---|---|
@@ -8,7 +8,7 @@
 | `relationships.jsonl.gz` | every relationship, with start and end node named by their unique keys |
 | `store.jsonl.gz` | with PostgreSQL: every row of the server's own data, one JSON object per line |
 | `storage.tar.gz` | the storage directory: documents, snapshots, bitmaps, snippets |
-| `git/<project id>.bundle` | with `OPENCDE_GIT_ENABLED`: each project's repository, every ref |
+| `git/<project id>.bundle` | with `DATAREGIUM_GIT_ENABLED`: each project's repository, every ref |
 | `manifest.json` | format, time, server version, dialect, counts, SHA-256 of each file |
 
 Nodes are identified by the unique keys of the schema (`id`, `guid`,
@@ -18,20 +18,20 @@ during the backup; a backup taken while uploads are in progress may miss the
 parts of those uploads, which the clients simply redo. A precheck, its file
 and its report, is gone after a day and is never in a backup.
 
-With the server's own data in PostgreSQL (`OPENCDE_STORE_URL`), as
-`opencde init` and the Compose files set it up, its rows are in
+With the server's own data in PostgreSQL (`DATAREGIUM_STORE_URL`), as
+`dataregium init` and the Compose files set it up, its rows are in
 `store.jsonl.gz`, each line `{"table": ..., "row": {...}}`, table after table
 in the order of their foreign keys and all from one snapshot of the database.
 `nodes.jsonl.gz` and `relationships.jsonl.gz` then hold IFC-DB's models alone,
 and nothing on a server without a graph (tiers 1 and 2). `manifest.json` names
 `postgres` in `store_dialect`, the number of rows in `rows`, the database's
 last migration in `store_migration`, and `none` in `dialect` when there is no
-graph. A server that keeps a repository per project (`OPENCDE_GIT_ENABLED`)
+graph. A server that keeps a repository per project (`DATAREGIUM_GIT_ENABLED`)
 writes each as a bundle after the rows, so that it holds every commit they
 name, with its SHA-256 among the others and their number in `repos`; the
 restore verifies each and makes the project's repository from it, and refuses
-a backup with repositories unless `OPENCDE_GIT_ENABLED` is set. With
-`OPENCDE_GIT_FILES_KEPT_DAYS` the cleaner's round takes the file of an old
+a backup with repositories unless `DATAREGIUM_GIT_ENABLED` is set. With
+`DATAREGIUM_GIT_FILES_KEPT_DAYS` the cleaner's round takes the file of an old
 version out of the storage once its repository holds the same bytes and it has
 not been read for that many days (never the latest version of a document or a
 published one), and reads it back out of git when it is wanted: the backup
@@ -40,7 +40,7 @@ the repositories. The archive of a published version that nobody has signed
 goes in the same way, when making it again gives the same bytes, and is made
 again when it is downloaded.
 
-With the server's own data in a graph of its own (`OPENCDE_STORE_GRAPH_URI`,
+With the server's own data in a graph of its own (`DATAREGIUM_STORE_GRAPH_URI`,
 [ifc-db.md](../ifc-db.md)), one backup holds both graphs in the same files,
 IFC-DB's nodes from the IFC graph and the rest from the store, and
 `manifest.json` names the store's dialect in `store_dialect`. A restore puts
@@ -52,14 +52,14 @@ between the two kinds, which only a database from before ADR 0027 can hold.
 ## Restore
 
 ```sh
-opencde restore DIR/opencde-backup-20261105T031700Z           # into an empty database
-opencde restore DIR/opencde-backup-20261105T031700Z --force   # replace the current contents
+dataregium restore DIR/dataregium-backup-20261105T031700Z           # into an empty database
+dataregium restore DIR/dataregium-backup-20261105T031700Z --force   # replace the current contents
 ```
 
 `restore` verifies the checksums, refuses a non-empty database unless `--force`,
 recreates nodes and relationships in batches and unpacks the files into the
 storage directory. Sessions and tokens are restored too; run
-`opencde revoke --all` afterwards if the backup is old or came from another
+`dataregium revoke --all` afterwards if the backup is old or came from another
 server.
 
 Into PostgreSQL, a backup of PostgreSQL goes into the empty tables of a
@@ -73,9 +73,9 @@ graph (tier 3), and a backup of PostgreSQL does not restore into a graph.
 
 ## Encrypted backups
 
-With `OPENCDE_BACKUP_AGE_RECIPIENTS`, one or more [age](https://age-encryption.org)
-public keys separated by commas, `opencde backup` writes each backup as one
-file, `opencde-backup-<UTC time>.tar.age`, encrypted to those keys, and removes
+With `DATAREGIUM_BACKUP_AGE_RECIPIENTS`, one or more [age](https://age-encryption.org)
+public keys separated by commas, `dataregium backup` writes each backup as one
+file, `dataregium-backup-<UTC time>.tar.age`, encrypted to those keys, and removes
 the folder it wrote first. The server holds the public keys only: it can write
 a backup but not read one, so neither a copy of the volume nor a stolen server
 gives the backups away. Make a key pair away from the server and keep the
@@ -90,7 +90,7 @@ To restore, give the private key; the file is unpacked into a working folder
 (`--work-dir`, else the system's temporary folder) that is removed afterwards:
 
 ```sh
-opencde restore DIR/opencde-backup-20261105T031700Z.tar.age --identity backup-key.txt
+dataregium restore DIR/dataregium-backup-20261105T031700Z.tar.age --identity backup-key.txt
 ```
 
 The image carries `age`. Without the setting the backups are plain folders, as
@@ -98,7 +98,7 @@ before; encrypt the volume then.
 
 ## In Docker Compose
 
-`docker/compose.prod.yaml` runs a `backup` service that calls `opencde backup /backups`
+`docker/compose.prod.yaml` runs a `backup` service that calls `dataregium backup /backups`
 once a day and keeps the newest 14 folders, or encrypted files, in the `backups` volume. It waits for
 PostgreSQL and backs it up with the stored files and, in tier 3, the graph's
 models. Copy that volume somewhere else (another host, object storage); a backup
@@ -113,7 +113,7 @@ An installation that kept the old project name has the volume as `kontroll_backu
 
 To restore on a fresh host, start the stack, copy a backup folder into the
 `api` container (or mount it) and run
-`docker compose exec api opencde restore /path --force`.
+`docker compose exec api dataregium restore /path --force`.
 
 ## From the graph to PostgreSQL
 
@@ -127,29 +127,29 @@ many nodes it left (`WARN … nodes without a key were not exported`). So update
 the checkout and get this release's image first (`build api` instead of `pull api`
 for a checkout that builds its own), and, with the old `.env` and the old stack's
 graph still running, write the backup to the data volume, which the new stack
-keeps, with this release's `opencde backup` in a one-off container. It needs
-`OPENCDE_TIER=experimental` for that command, since this release keeps the
+keeps, with this release's `dataregium backup` in a one-off container. It needs
+`DATAREGIUM_TIER=experimental` for that command, since this release keeps the
 server's own data in a graph in tier 3 alone. The image's entrypoint is
-`opencde`, so the command is given without it, and the container runs as the
+`dataregium`, so the command is given without it, and the container runs as the
 user 10001, who must be able to write the folder (`/data` is theirs). Name the
-release in `OPENCDE_IMAGE_TAG`, as the old `.env` may hold the old one:
+release in `DATAREGIUM_IMAGE_TAG`, as the old `.env` may hold the old one:
 
 ```sh
-OPENCDE_IMAGE_TAG=<release> docker compose pull api
-OPENCDE_IMAGE_TAG=<release> docker compose run --rm --no-deps -e OPENCDE_TIER=experimental api backup /data/migration
+DATAREGIUM_IMAGE_TAG=<release> docker compose pull api
+DATAREGIUM_IMAGE_TAG=<release> docker compose run --rm --no-deps -e DATAREGIUM_TIER=experimental api backup /data/migration
 ```
 
-Then remove `OPENCDE_STORE_GRAPH_URI` from `.env` if it is
-set, and add `OPENCDE_STORE_PASSWORD` (a long random value) and `OPENCDE_TIER`
+Then remove `DATAREGIUM_STORE_GRAPH_URI` from `.env` if it is
+set, and add `DATAREGIUM_STORE_PASSWORD` (a long random value) and `DATAREGIUM_TIER`
 to `.env`, and `COMPOSE_PROFILES=graph` to keep IFC-DB's models in tier 3
-(`OPENCDE_TIER=experimental`); or move the old `.env` aside, write a new one
-with `opencde init` (`--tier experimental` to keep IFC-DB's models) and carry
-the secrets over, such as `OPENCDE_SECRET_KEY` and `OPENCDE_GRAPH_PASSWORD`.
+(`DATAREGIUM_TIER=experimental`); or move the old `.env` aside, write a new one
+with `dataregium init` (`--tier experimental` to keep IFC-DB's models) and carry
+the secrets over, such as `DATAREGIUM_SECRET_KEY` and `DATAREGIUM_GRAPH_PASSWORD`.
 Start the new stack and restore the backup:
 
 ```sh
 docker compose up -d
-docker compose exec api opencde restore /data/migration/opencde-backup-<UTC time>
+docker compose exec api dataregium restore /data/migration/dataregium-backup-<UTC time>
 ```
 
 Add `--force` if it says the database is not empty. A backup of a graph

@@ -19,8 +19,8 @@ import pytest
 from fastapi.testclient import TestClient
 from ifc_db.validation import pack_report
 
-from opencde.ifcgraph import queries as server_queries
-from opencde.ifcgraph.queries import QUERIES
+from dataregium.ifcgraph import queries as server_queries
+from dataregium.ifcgraph.queries import QUERIES
 from tests.mcp_support import CLOUD, DOCUMENT, FakeGraph, endpoint
 
 MODEL = "model-of-version-3"

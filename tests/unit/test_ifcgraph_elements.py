@@ -13,8 +13,8 @@ import pytest
 
 pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
 
-from opencde.ifcgraph import elements
-from opencde.ifcgraph.elements import answer, main, steps_of
+from dataregium.ifcgraph import elements
+from dataregium.ifcgraph.elements import answer, main, steps_of
 from tests.conftest import FIXTURES_DIR
 
 WALL = "1Xezbq735AdBO_4DerG66G"  # #242, whose body's profile is the polyline #202
@@ -69,7 +69,7 @@ def test_the_worker_reads_the_ids_the_server_wrote_and_answers_on_stdout(tmp_pat
     steps.write_text(json.dumps([202, 202, True, -1, "7"]), encoding="utf-8")
     assert steps_of(steps) == [202], "each id once, and only ids"
     done = subprocess.run(  # noqa: S603 - this interpreter and the worker, with fixed arguments
-        [sys.executable, "-m", "opencde.ifcgraph.elements", str(broken(tmp_path)), str(steps)],
+        [sys.executable, "-m", "dataregium.ifcgraph.elements", str(broken(tmp_path)), str(steps)],
         capture_output=True,
         text=True,
         check=False,

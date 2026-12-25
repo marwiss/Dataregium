@@ -16,7 +16,7 @@ nginx-nettsted og ett sertifikat for det nye navnet.
 ## 1. Kontroller
 
 ```sh
-ss -ltn | grep -q ':8010 ' && echo "8010 is taken: choose another OPENCDE_PROXIED_PORT"
+ss -ltn | grep -q ':8010 ' && echo "8010 is taken: choose another DATAREGIUM_PROXIED_PORT"
 free -h            # 2 GB free or more
 docker compose version
 ```
@@ -32,7 +32,7 @@ sudo docker run --rm --user 0:0 -v /opt/dataregium:/work -w /work ghcr.io/marwis
   init --public-url https://cde.example.org --path /work/.env
 sudo sed -i 's#^COMPOSE_FILE=.*#COMPOSE_FILE=docker/compose.yaml:docker/compose.prod.yaml:docker/compose.proxied.yaml#' .env
 echo "COMPOSE_PROJECT_NAME=dataregium" | sudo tee -a .env
-echo "OPENCDE_PROXIED_PORT=8010" | sudo tee -a .env
+echo "DATAREGIUM_PROXIED_PORT=8010" | sudo tee -a .env
 sudo chmod 600 .env
 sudo docker compose up -d --wait
 curl -s http://127.0.0.1:8010/readyz
@@ -65,16 +65,16 @@ server {
 sudo ln -s /etc/nginx/sites-available/dataregium /etc/nginx/sites-enabled/dataregium
 sudo nginx -t && sudo systemctl reload nginx
 sudo certbot --nginx -d cde.example.org
-sudo docker compose exec api opencde user create admin --admin
+sudo docker compose exec api dataregium user create admin --admin
 ```
 
 `certbot --nginx` legger til sertifikatet og HTTPS-serveren for dette
 nettstedet alene. Den siste kommandoen skriver ut passordet til den første
 administratoren én gang; logg inn på `https://cde.example.org/signin`. Serveren
 stoler på de videresendte hodene fra Docker-nettverkene
-(`OPENCDE_TRUSTED_PROXIES` i `.env`); bruker Docker på maskinen andre
+(`DATAREGIUM_TRUSTED_PROXIES` i `.env`); bruker Docker på maskinen andre
 adresseområder, legg dem til der. Når nginx selv kjører i en container, sett
-`OPENCDE_PROXIED_ADDRESS` til Docker-broens adresse (ofte `172.17.0.1`) og
+`DATAREGIUM_PROXIED_ADDRESS` til Docker-broens adresse (ofte `172.17.0.1`) og
 bruk den i `proxy_pass`.
 
 ## Fjerne det igjen

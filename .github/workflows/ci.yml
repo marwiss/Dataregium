@@ -31,7 +31,7 @@ jobs:
       - run: uv sync --extra ifc-db
       - run: uv run ruff format --check .
       - run: uv run ruff check .
-      - run: uv run ty check opencde client/opencde_client
+      - run: uv run ty check dataregium client/opencde_client
 
   test:
     name: Tests (Python ${{ matrix.python }}${{ matrix.extras && ', IFC-DB' || '' }})
@@ -88,9 +88,9 @@ jobs:
           exit 1
       - run: uv run pytest -q -m "integration or e2e"
         env:
-          OPENCDE_TEST_GRAPH: "0"
-          OPENCDE_TEST_GHERKIN_ENV: ${{ runner.temp }}/gherkin
-          OPENCDE_TEST_PART: ${{ matrix.part }}/3  # a file of tests whole, in one of the three (tests/conftest.py)
+          DATAREGIUM_TEST_GRAPH: "0"
+          DATAREGIUM_TEST_GHERKIN_ENV: ${{ runner.temp }}/gherkin
+          DATAREGIUM_TEST_PART: ${{ matrix.part }}/3  # a file of tests whole, in one of the three (tests/conftest.py)
       # IfcOpenShell's EXPRESS rules import pytest at run time. The image has it from the extra alone, without the dev group.
       - if: matrix.part == 1
         run: uv run --no-dev --extra ifc-db python -m ifc_db.validation tests/fixtures/three_walls_gtin.ifc
@@ -118,13 +118,13 @@ jobs:
           changed=true
           base=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty')
           if [ "$EVENT" != workflow_dispatch ] && [ -n "$base" ] && git cat-file -e "$base^{commit}"; then
-            git diff --quiet "$base" HEAD -- opencde/graph opencde/ifcgraph/{queries,maintenance,service}.py \
-              opencde/store ':!opencde/store/*/postgres.py' ':!opencde/store/jobs/check_results.py' \
-              opencde/admin/graph_query.py opencde/backup.py opencde/bcf/events.py opencde/cde/seed.py \
+            git diff --quiet "$base" HEAD -- dataregium/graph dataregium/ifcgraph/{queries,maintenance,service}.py \
+              dataregium/store ':!dataregium/store/*/postgres.py' ':!dataregium/store/jobs/check_results.py' \
+              dataregium/admin/graph_query.py dataregium/backup.py dataregium/bcf/events.py dataregium/cde/seed.py \
               tests/integration/conftest.py ':(glob)tests/integration/test_*graph*.py' tests/integration/test_workcopy.py \
               tests/integration/test_store_apart.py tests/integration/test_mcp_server_query.py \
               tests/integration/test_ifc_{queries,geometry,unreachable,merge}.py \
-              opencde/documents/routes_{queries,geometry,unreachable}.py opencde/mcp/queries.py && changed=false
+              dataregium/documents/routes_{queries,geometry,unreachable}.py dataregium/mcp/queries.py && changed=false
             # A new driver or IFC-DB too.
             git diff "$base" HEAD -- pyproject.toml | grep -E '^[+-].*("neo4j|ifc-db)' && changed=true
           fi
@@ -154,7 +154,7 @@ jobs:
           exit 1
       - run: uv run pytest -q -m "integration or e2e" -k "not postgres and not test_geo_ and not test_geodata or in_tier_3"
         env:
-          OPENCDE_TEST_GHERKIN_ENV: ${{ runner.temp }}/gherkin
+          DATAREGIUM_TEST_GHERKIN_ENV: ${{ runner.temp }}/gherkin
 
   memgraph:
     name: Tier 3 (the graph, Memgraph in Docker)
@@ -179,8 +179,8 @@ jobs:
           exit 1
       - run: uv run pytest -q -m "integration or e2e" -k memgraph
         env:
-          OPENCDE_TEST_MEMGRAPH: "1"
-          OPENCDE_TEST_GHERKIN_ENV: ${{ runner.temp }}/gherkin
+          DATAREGIUM_TEST_MEMGRAPH: "1"
+          DATAREGIUM_TEST_GHERKIN_ENV: ${{ runner.temp }}/gherkin
 
   merge:
     # IFC Three-Way Merge (ADR 0030, F227 b): the server's merges from the pinned package in the ifc-db extra, with
@@ -226,7 +226,7 @@ jobs:
           enable-cache: true
       - run: uv sync
       - name: Bandit
-        run: uv run bandit -q -r opencde client/opencde_client -c pyproject.toml
+        run: uv run bandit -q -r dataregium client/opencde_client -c pyproject.toml
       - name: pip-audit (known vulnerabilities in locked dependencies)
         run: uv run pip-audit --skip-editable
       - name: pip-audit (the environment of buildingSMART's rules, from the requirements in IFC-DB)

@@ -16,8 +16,8 @@ import pytest
 ifcopenshell = pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
 pytest.importorskip("ifcmcp", reason="IfcMCP is not installed")
 
-from opencde.ifcgraph import mcp_worker, residents  # noqa: E402
-from opencde.ifcgraph.residents import CopyLost, Residents  # noqa: E402
+from dataregium.ifcgraph import mcp_worker, residents  # noqa: E402
+from dataregium.ifcgraph.residents import CopyLost, Residents  # noqa: E402
 from tests.conftest import FIXTURES_DIR  # noqa: E402
 
 MODEL = FIXTURES_DIR / "three_walls_gtin.ifc"

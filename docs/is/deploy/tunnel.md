@@ -12,38 +12,38 @@ opna gáttir eða leigja þjón.
 2. Í `.env`:
 
    ```
-   OPENCDE_ENVIRONMENT=production
-   OPENCDE_PUBLIC_URL=https://cde.example.org
+   DATAREGIUM_ENVIRONMENT=production
+   DATAREGIUM_PUBLIC_URL=https://cde.example.org
    TUNNEL_TOKEN=<tókinn>
    ```
 
    Rekstrarhamurinn krefst https-vistfangsins, lykilorðs gagnagrunnsins og
-   leynilykils; `opencde init --public-url https://cde.example.org` skrifar
+   leynilykils; `dataregium init --public-url https://cde.example.org` skrifar
    þau.
 3. Ræstu:
 
    ```sh
    # .env: COMPOSE_FILE=docker/compose.yaml:docker/compose.tunnel.yaml
    docker compose up -d
-   docker compose exec api opencde seed
+   docker compose exec api dataregium seed
    ```
 
 Jaðar gangsins lýkur TLS; þjónninn treystir compose-netinu sem milliþjóni
-sínum (`OPENCDE_TRUSTED_PROXIES`) og sér vistfang biðlarans í
+sínum (`DATAREGIUM_TRUSTED_PROXIES`) og sér vistfang biðlarans í
 `X-Forwarded-For`. Skráðu redirect-URI prófunarbiðlarans í stjórnuninni.
 
 ## Tailscale Funnel
 
 Með Tailscale á tölvunni birta `tailscale serve --bg 8000` og síðan
 `tailscale funnel 443 on` þróunarstaflann á
-`https://<tölva>.<tailnet>.ts.net`. Settu `OPENCDE_PUBLIC_URL` á það vistfang
-og `OPENCDE_ENVIRONMENT=production` (eða haltu `development` og sættu þig við
+`https://<tölva>.<tailnet>.ts.net`. Settu `DATAREGIUM_PUBLIC_URL` á það vistfang
+og `DATAREGIUM_ENVIRONMENT=production` (eða haltu `development` og sættu þig við
 að þjónninn telji sig vera á http: tenglar virka samt því að opinbera
 vistfangið er notað í þá).
 
 ## ngrok (fljótlegt, breytilegt hýsilheiti)
 
-`ngrok http 8000` prentar https-vistfang; settu það í `OPENCDE_PUBLIC_URL` og
+`ngrok http 8000` prentar https-vistfang; settu það í `DATAREGIUM_PUBLIC_URL` og
 endurræstu API-ið. Fínt fyrir eina prófun, ekki fyrir neitt sem geymir
 vistfangið.
 

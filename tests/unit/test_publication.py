@@ -9,9 +9,9 @@ import os
 import zipfile
 from pathlib import Path
 
-from opencde.documents.archives import archive_names, write_archive
-from opencde.ids import new_id
-from opencde.storage import LocalStorage, make_key
+from dataregium.documents.archives import archive_names, write_archive
+from dataregium.ids import new_id
+from dataregium.storage import LocalStorage, make_key
 
 
 def test_an_ifc_file_becomes_an_ifczip_and_another_file_a_zip() -> None:

@@ -12,16 +12,16 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde import audit, requestlog
-from opencde.auth import throttle
-from opencde.deps import get_audit_log, get_request_log, get_sign_in_throttle
-from opencde.logging import REDACTED
-from opencde.main import create_app
-from opencde.postgres import schema
-from opencde.postgres.database import Postgres
-from opencde.store.logbook import postgres as logbook
-from opencde.store.logbook.audit import AuditLogRepository
-from opencde.store.logbook.postgres import (
+from dataregium import audit, requestlog
+from dataregium.auth import throttle
+from dataregium.deps import get_audit_log, get_request_log, get_sign_in_throttle
+from dataregium.logging import REDACTED
+from dataregium.main import create_app
+from dataregium.postgres import schema
+from dataregium.postgres.database import Postgres
+from dataregium.store.logbook import postgres as logbook
+from dataregium.store.logbook.audit import AuditLogRepository
+from dataregium.store.logbook.postgres import (
     PostgresAuditLogRepository,
     PostgresRequestLogRepository,
     PostgresSignInThrottleRepository,
@@ -29,8 +29,8 @@ from opencde.store.logbook.postgres import (
     request_log_store,
     sign_in_throttle_store,
 )
-from opencde.store.logbook.requests import RequestLogRepository
-from opencde.store.logbook.throttle import SignInThrottleRepository
+from dataregium.store.logbook.requests import RequestLogRepository
+from dataregium.store.logbook.throttle import SignInThrottleRepository
 from tests.conftest import test_settings as make_settings
 from tests.unit.test_postgres_store import URL, WEAK, FakePostgres
 
@@ -155,7 +155,7 @@ def test_the_routes_the_writer_and_the_mcp_endpoint_keep_the_logbook_where_the_s
 
 
 async def test_an_mcp_event_goes_to_the_logbook_where_the_store_is(tmp_path: Path) -> None:
-    from opencde.mcp.registry import ToolContext
+    from dataregium.mcp.registry import ToolContext
     from tests.mcp_support import principal
 
     fake = FakePostgres()

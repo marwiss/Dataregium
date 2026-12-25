@@ -10,8 +10,8 @@ import random
 
 import pytest
 
-from opencde.documents import patch as step_patch
-from opencde.documents.patch_out import MAX_LINES, NoPatch, make, written
+from dataregium.documents import patch as step_patch
+from dataregium.documents.patch_out import MAX_LINES, NoPatch, make, written
 
 DOCUMENT = "33333333-3333-4333-8333-333333333333"
 HEAD = (
@@ -77,7 +77,7 @@ def test_what_the_form_cannot_say_exactly_has_no_patch(after: bytes) -> None:
 def test_a_patch_is_never_larger_than_the_file_nor_of_too_many_lines(monkeypatch: pytest.MonkeyPatch) -> None:
     every = BASE.replace(b"IFCWALL", b"IFCDOOR")
     assert refused(BASE, every) == "too_large"
-    monkeypatch.setattr("opencde.documents.patch_out.MAX_LINES", 5)
+    monkeypatch.setattr("dataregium.documents.patch_out.MAX_LINES", 5)
     assert refused(BASE, every) == "too_many_lines"
     assert MAX_LINES <= step_patch.MAX_PATCH_LINES
     with pytest.raises(NoPatch):

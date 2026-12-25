@@ -40,23 +40,23 @@ digits only.
 
 ```ini
 COMPOSE_PROFILES=graph
-OPENCDE_TIER=experimental
-OPENCDE_STORE_PASSWORD=YourOwnPassword5678
-OPENCDE_GRAPH_PASSWORD=YourOwnPassword1234
-OPENCDE_DYNAMIC_CLIENT_REGISTRATION=true
-OPENCDE_REQUEST_LOG_ENABLED=true
-OPENCDE_IFC_DB_ENABLED=true
+DATAREGIUM_TIER=experimental
+DATAREGIUM_STORE_PASSWORD=YourOwnPassword5678
+DATAREGIUM_GRAPH_PASSWORD=YourOwnPassword1234
+DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION=true
+DATAREGIUM_REQUEST_LOG_ENABLED=true
+DATAREGIUM_IFC_DB_ENABLED=true
 ```
 
 | Line | What it does | Without it |
 |---|---|---|
 | `COMPOSE_PROFILES` | Starts the graph database beside PostgreSQL | No graph database, and the server does not start |
-| `OPENCDE_TIER` | Chooses tier 3, Experimental, which IFC-DB's graph belongs to | Left at `bim-gis`: the server refuses to start, and `docker compose logs api` says why |
-| `OPENCDE_STORE_PASSWORD` | The password of PostgreSQL, which holds the server's own data | Missing or empty: Compose starts nothing |
-| `OPENCDE_GRAPH_PASSWORD` | The password of the graph database | Shorter than 16 characters: the database does not start |
-| `OPENCDE_DYNAMIC_CLIENT_REGISTRATION` | Lets Dataspatium register itself with the server | Step 3 stops, and the app asks for a client id |
-| `OPENCDE_REQUEST_LOG_ENABLED` | Records the app's calls | The request log in step 5 stays empty |
-| `OPENCDE_IFC_DB_ENABLED` | Turns uploaded models into a graph | No graph in step 5 |
+| `DATAREGIUM_TIER` | Chooses tier 3, Experimental, which IFC-DB's graph belongs to | Left at `bim-gis`: the server refuses to start, and `docker compose logs api` says why |
+| `DATAREGIUM_STORE_PASSWORD` | The password of PostgreSQL, which holds the server's own data | Missing or empty: Compose starts nothing |
+| `DATAREGIUM_GRAPH_PASSWORD` | The password of the graph database | Shorter than 16 characters: the database does not start |
+| `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION` | Lets Dataspatium register itself with the server | Step 3 stops, and the app asks for a client id |
+| `DATAREGIUM_REQUEST_LOG_ENABLED` | Records the app's calls | The request log in step 5 stays empty |
+| `DATAREGIUM_IFC_DB_ENABLED` | Turns uploaded models into a graph | No graph in step 5 |
 
 These settings are for trying Dataregium on your own machine, not for a server that
 others use.
@@ -65,7 +65,7 @@ Start the server and load the demonstration data:
 
 ```sh
 docker compose up -d --build --wait
-docker compose exec api opencde seed
+docker compose exec api dataregium seed
 ```
 
 The first command takes a few minutes the first time and returns when the server
@@ -132,7 +132,7 @@ source remains.
 ## 4. Create an issue from the 3D view
 
 1. In the source's view, find *Files in the project* and press *Show files*.
-   `opencde seed` stored `three_walls_gtin.ifc` there (three walls with the GTINs 3,
+   `dataregium seed` stored `three_walls_gtin.ifc` there (three walls with the GTINs 3,
    2 and 1). Press *Fetch*: the file becomes a model dataset.
 2. Choose the mode *Process*; the model opens in 3D. Click a wall to mark it.
 3. Press *Issues* above the 3D view and then *New issue* in the right column. Write
@@ -144,16 +144,16 @@ source remains.
 
 Signed in as `admin`, open <http://127.0.0.1:8000/admin>:
 
-- *Projects* shows *Building permit* with two topics (the one from `opencde seed` and
+- *Projects* shows *Building permit* with two topics (the one from `dataregium seed` and
   yours) and one document.
 - *Audit log* lists the sign-in and the registration of the app.
 - *Request log* shows every call the app made, with the same `X-Request-ID` values
   as the card *Log* at the bottom of the source's view in *Import*, so a failing
   call can be found on both sides.
 
-The sample model is a graph already, since `OPENCDE_IFC_DB_ENABLED=true` was in
-`.env` when you ran `opencde seed`. Neo4j Browser at <http://127.0.0.1:7484> (connect
-to `bolt://127.0.0.1:7697` as `neo4j` with the password of `OPENCDE_GRAPH_PASSWORD`)
+The sample model is a graph already, since `DATAREGIUM_IFC_DB_ENABLED=true` was in
+`.env` when you ran `dataregium seed`. Neo4j Browser at <http://127.0.0.1:7484> (connect
+to `bolt://127.0.0.1:7697` as `neo4j` with the password of `DATAREGIUM_GRAPH_PASSWORD`)
 answers this query with the model's three walls and their GTINs:
 
 ```cypher
@@ -181,24 +181,24 @@ Each row quotes the screen as it reads with the English names.
 |---|---|---|
 | `Cannot connect to the Docker daemon`, `error during connect` or `docker: command not found` | Docker is not running | Start Docker Desktop, wait until it says it is running, and run the command again |
 | `dependency failed to start: container dataregium-graph-1 is unhealthy` | A password of fewer than 16 characters, which Neo4j refuses (`docker compose logs graph` says `A password must be at least 16 characters`), or a database volume left by an earlier installation with another password | Correct the password and run the `up` command again. For the old volume, see [Start over](#start-over) |
-| `required variable OPENCDE_STORE_PASSWORD is missing a value` | `.env` has no password for PostgreSQL, perhaps an `.env` from an earlier try | Add the lines `COMPOSE_PROFILES=graph` and `OPENCDE_STORE_PASSWORD` as in step 1 (an `.env` from an earlier try has neither) and run the command again |
-| `port is already allocated`, `Ports are not available` or `address already in use` | Another program holds 8000, 5442, 7484 or 7697, perhaps an earlier Dataregium (`docker ps` shows it) | Stop it, or set other ports with `OPENCDE_DEV_PORT`, `OPENCDE_DEV_POSTGRES_PORT`, `OPENCDE_DEV_NEO4J_HTTP_PORT` and `OPENCDE_DEV_NEO4J_BOLT_PORT` in `.env` and use your port instead of 8000 from then on |
-| The containers of another folder are replaced | Two checkouts on one machine share the Compose project name `dataregium` | Give the second one `COMPOSE_PROJECT_NAME=dataregium-2` and other `OPENCDE_DEV_*` ports in its `.env` |
-| `the IFC graph is not empty` or `the database is not empty` | `opencde seed` has already run and printed the passwords then | Get a new password with `docker compose exec api opencde user set-password inspection_manager`, or [start over](#start-over) |
+| `required variable DATAREGIUM_STORE_PASSWORD is missing a value` | `.env` has no password for PostgreSQL, perhaps an `.env` from an earlier try | Add the lines `COMPOSE_PROFILES=graph` and `DATAREGIUM_STORE_PASSWORD` as in step 1 (an `.env` from an earlier try has neither) and run the command again |
+| `port is already allocated`, `Ports are not available` or `address already in use` | Another program holds 8000, 5442, 7484 or 7697, perhaps an earlier Dataregium (`docker ps` shows it) | Stop it, or set other ports with `DATAREGIUM_DEV_PORT`, `DATAREGIUM_DEV_POSTGRES_PORT`, `DATAREGIUM_DEV_NEO4J_HTTP_PORT` and `DATAREGIUM_DEV_NEO4J_BOLT_PORT` in `.env` and use your port instead of 8000 from then on |
+| The containers of another folder are replaced | Two checkouts on one machine share the Compose project name `dataregium` | Give the second one `COMPOSE_PROJECT_NAME=dataregium-2` and other `DATAREGIUM_DEV_*` ports in its `.env` |
+| `the IFC graph is not empty` or `the database is not empty` | `dataregium seed` has already run and printed the passwords then | Get a new password with `docker compose exec api dataregium user set-password inspection_manager`, or [start over](#start-over) |
 | `python` is not found, or the Microsoft Store opens | The command has another name on this machine | Use `py` or `python3` |
 | A list of files instead of the app | The web server runs in the outer folder | Stop it with Ctrl+C and start it in the folder that holds `index.html` |
 | An old version of the app, or something else entirely | Something else answers on port 8080; on Windows a second web server can start on the same port without an error | Use another port, `python -m http.server 8090 --bind 127.0.0.1`, and open `http://127.0.0.1:8090/` |
 | *The app can register itself with the server only when it runs from a web server …* | The app was opened from the folder | Open `http://127.0.0.1:8080/` |
 | *Could not reach 127.0.0.1:8000 …* | Dataregium is not running, or the address is mistyped | <http://127.0.0.1:8000/readyz> must answer. The address is `http://127.0.0.1:8000` with nothing after it |
-| *The server does not let the app register itself …* | `OPENCDE_DYNAMIC_CLIENT_REGISTRATION` is not `true` | Change `.env`, run the `up` command again, and press *Add source* again |
+| *The server does not let the app register itself …* | `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION` is not `true` | Change `.env`, run the `up` command again, and press *Add source* again |
 | *The registration failed:* … `Redirect URIs to http://localhost are not allowed here` | The app was opened on `localhost`, which the server does not accept as the way back | Open `http://127.0.0.1:8080/` and add the source there |
 | *The registration failed:* … `rate_limited` | More than 60 registrations within an hour; every *Add source* with an empty *Client id* is one | `docker compose restart api` empties the counter |
 | *Internet access for … is not allowed.* | *Deny* was pressed | Allow it under *Manage*, *Workspace*, *Internet access*, and try again |
 | *The browser blocked the sign-in window …* | The browser's pop-up blocker | Allow pop-ups for `http://127.0.0.1:8080` and press *Sign in* again |
 | In the pop-up: *Cannot continue* and *Unknown client.* | The server has forgotten the app's registration, usually after `down -v` | Close the pop-up and reload the app, since *Sign in* otherwise keeps spinning for five minutes. Delete the source with the cross beside it under *Added sources* and add it again |
-| In the pop-up: *Cannot continue* and *The redirect URI is not registered for this client.* | *Client id* was filled in, for instance from the output of `opencde seed` | Close the pop-up and reload the app. Delete the source with the cross beside it under *Added sources* and add it again with *Client id* empty |
-| In the pop-up: *The user name or password is not correct.* | Every user has their own password from `opencde seed` | Use the right one, or get a new one as above |
-| *Too many failed attempts for this user name …* | Five wrong passwords in a row make the server wait, at most 15 minutes | Wait for as long as it says, and use the password from `opencde seed` |
+| In the pop-up: *Cannot continue* and *The redirect URI is not registered for this client.* | *Client id* was filled in, for instance from the output of `dataregium seed` | Close the pop-up and reload the app. Delete the source with the cross beside it under *Added sources* and add it again with *Client id* empty |
+| In the pop-up: *The user name or password is not correct.* | Every user has their own password from `dataregium seed` | Use the right one, or get a new one as above |
+| *Too many failed attempts for this user name …* | Five wrong passwords in a row make the server wait, at most 15 minutes | Wait for as long as it says, and use the password from `dataregium seed` |
 | *The form has expired. Please try again.* on `/signin`, or in the pop-up *Cannot continue* and *The sign-in form has expired or was tampered with. Start again.*, although you just opened the page. `docker compose logs api` shows `foreign_service_worker_removed` | A service worker in your browser from another web app that once ran on `http://127.0.0.1:8000`, for instance one started with `python -m http.server` without a port. It answers with old copies of Dataregium's pages | Wait a few seconds, until the page has reloaded by itself, and try again, since Dataregium removes such a worker. If the message stays, remove it by hand: `about:debugging#/runtime/this-firefox` in Firefox, `edge://serviceworker-internals` in Edge, `chrome://serviceworker-internals` in Chrome; find `127.0.0.1:8000` and choose *Unregister*. Every browser has its own, also one built into an editor. A private window has none, which shows quickly whether this is the cause. Keep other apps off port 8000 |
 | *You are not a member of any project on the server.* | You signed in as `admin`, who is in no project | Press *Sign out* and then *Sign in* as `inspection_manager` |
 | *Sign in* keeps spinning | The pop-up was closed before the sign-in was finished | Reload the page |

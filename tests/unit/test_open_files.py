@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import io
 
-from opencde.documents import open_files
-from opencde.documents.routes_open_files import Licence
+from dataregium.documents import open_files
+from dataregium.documents.routes_open_files import Licence
 
 HEADER = b"ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\nFILE_NAME('a.ifc','2026-12-25T10:00:00',\n (%s),(''),'p','o','');\n"
 

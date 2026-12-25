@@ -13,11 +13,11 @@ from urllib.parse import urlsplit, urlunsplit
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.main import create_app
-from opencde.postgres.database import Postgres
-from opencde.postgres.schema import migrate
-from opencde.repos.git import Git
-from opencde.settings import Settings
+from dataregium.main import create_app
+from dataregium.postgres.database import Postgres
+from dataregium.postgres.schema import migrate
+from dataregium.repos.git import Git
+from dataregium.settings import Settings
 from tests.integration.conftest import PostgresTarget
 from tests.integration.conftest_accounts import World, build_world, login_as, login_with_scope
 from tests.integration.helpers import Session

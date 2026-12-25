@@ -18,15 +18,15 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.auth import pkce, resources
-from opencde.auth.dependencies import get_tokens
-from opencde.auth.forms import FormTokens
-from opencde.auth.routes import FORM_PURPOSE
-from opencde.auth.scopes import DEFAULT_SCOPES, ScopeError, offered_scopes, parse_scope
-from opencde.deps import get_clients, get_graph
-from opencde.main import create_app
-from opencde.store.oauth2.clients import Client
-from opencde.store.oauth2.tokens import TokenPair
+from dataregium.auth import pkce, resources
+from dataregium.auth.dependencies import get_tokens
+from dataregium.auth.forms import FormTokens
+from dataregium.auth.routes import FORM_PURPOSE
+from dataregium.auth.scopes import DEFAULT_SCOPES, ScopeError, offered_scopes, parse_scope
+from dataregium.deps import get_clients, get_graph
+from dataregium.main import create_app
+from dataregium.store.oauth2.clients import Client
+from dataregium.store.oauth2.tokens import TokenPair
 from tests.conftest import test_settings as make_settings
 
 MCP = "http://testserver/mcp"

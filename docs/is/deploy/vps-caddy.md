@@ -10,14 +10,14 @@ opnar. Caddy sækir og endurnýjar TLS-skírteinið; API-ið, gagnagrunnurinn og
 ```sh
 git clone https://github.com/marwiss/Dataregium.git /opt/dataregium
 cd /opt/dataregium
-uv run opencde init --public-url https://cde.example.org
+uv run dataregium init --public-url https://cde.example.org
 ```
 
-Án `--public-url` spyr `opencde init` um gildin og prentar síðan skipanirnar sem koma næst, einnig fyrir stjórnandann og fyrsta biðlarann.
+Án `--public-url` spyr `dataregium init` um gildin og prentar síðan skipanirnar sem koma næst, einnig fyrir stjórnandann og fyrsta biðlarann.
 
-`init` skrifar `.env` með `OPENCDE_ENVIRONMENT=production`, leynilykli,
-lykilorði gagnagrunnsins og `OPENCDE_DOMAIN`. Bættu við
-`OPENCDE_ACME_EMAIL=you@example.org` svo að Let's Encrypt geti náð í þig vegna
+`init` skrifar `.env` með `DATAREGIUM_ENVIRONMENT=production`, leynilykli,
+lykilorði gagnagrunnsins og `DATAREGIUM_DOMAIN`. Bættu við
+`DATAREGIUM_ACME_EMAIL=you@example.org` svo að Let's Encrypt geti náð í þig vegna
 skírteina. Haltu `.env` leyndri (git hunsar hana); hún er eina skráin með
 leyndarmálum.
 
@@ -30,8 +30,8 @@ fyrir leynilykilinn).
 ```sh
 docker compose pull
 docker compose up -d
-docker compose exec api opencde doctor
-docker compose exec api opencde user create admin --admin
+docker compose exec api dataregium doctor
+docker compose exec api dataregium user create admin --admin
 ```
 
 Síðasta skipunin prentar lykilorð stjórnandans einu sinni. Skráðu þig inn á
@@ -43,12 +43,12 @@ notendur og OAuth2-biðlara sem forritin þín þurfa.
 | Verk | Skipun |
 |---|---|
 | Uppfæra í nýjasta image | `docker compose pull && docker compose up -d` |
-| Festa útgáfu | `OPENCDE_IMAGE_TAG=0.2.0` í `.env` (merkin fylgja GitHub-útgáfunum) |
-| Bjóða aðeins sum forritaskil | `OPENCDE_APIS=["bcf-2.1"]` í `.env` fyrir þjón sem býður aðeins BCF API 2.1, `["documents"]` fyrir skjalaþjón; öll þrjú sjálfgefið |
+| Festa útgáfu | `DATAREGIUM_IMAGE_TAG=0.2.0` í `.env` (merkin fylgja GitHub-útgáfunum) |
+| Bjóða aðeins sum forritaskil | `DATAREGIUM_APIS=["bcf-2.1"]` í `.env` fyrir þjón sem býður aðeins BCF API 2.1, `["documents"]` fyrir skjalaþjón; öll þrjú sjálfgefið |
 | Atvikaskrár | `docker compose logs -f api` (JSON-línur) |
 | Heilsa | `https://cde.example.org/readyz`; síðan Stillingar í stjórnuninni |
 | Öryggisafrit | á hverri nóttu í geymsluna `backups` af þjónustunni `backup`; sjá [backup.md](backup.md) |
-| Afturkalla aðgang í öryggisatviki | `docker compose ... exec api opencde revoke --all` (eða `--user`, `--client`) |
+| Afturkalla aðgang í öryggisatviki | `docker compose ... exec api dataregium revoke --all` (eða `--user`, `--client`) |
 
 ## 4. Gátlisti fyrir herðingu
 
@@ -58,7 +58,7 @@ notendur og OAuth2-biðlara sem forritin þín þurfa.
   aðgang að gagnagrunninum.
 - API-gámurinn er skrifvarinn, keyrir ekki sem root og án capabilities;
   geymslan er nefnd gagnageymsla.
-- `OPENCDE_TRUSTED_PROXIES` nær yfir compose-netið svo að vistfang biðlarans í
+- `DATAREGIUM_TRUSTED_PROXIES` nær yfir compose-netið svo að vistfang biðlarans í
   endurskoðunarskránni sé hið rétta; láttu það vera nema þú breytir netinu.
 - Stjórnunina má takmarka við innri vistföng. Bættu þessu við vefsvæðisblokkina í `Caddyfile` og aðlagaðu vistföngin; `/admin/api` fylgir með, svo að stjórnun Dataspatium virkar aðeins frá þeim vistföngum:
 
@@ -70,8 +70,8 @@ notendur og OAuth2-biðlara sem forritin þín þurfa.
   respond @admin_outside 404
   ```
 
-- API-ið leyfir 600 beiðnir á mínútu á hvert vistfang. Allir á bak við sama vistfang deila þeim, svo að hækkaðu mörkin fyrir stóra skrifstofu, til dæmis `OPENCDE_RATE_LIMIT_API=3000/minute`. Hið sama gildir um 10 innskráningartilraunir á mínútu, `OPENCDE_RATE_LIMIT_SIGN_IN=60/minute`; biðin á hvert notandanafn stöðvar ágiskanir hvort sem er.
-- Haltu `OPENCDE_DYNAMIC_CLIENT_REGISTRATION=false` nema þú þurfir
+- API-ið leyfir 600 beiðnir á mínútu á hvert vistfang. Allir á bak við sama vistfang deila þeim, svo að hækkaðu mörkin fyrir stóra skrifstofu, til dæmis `DATAREGIUM_RATE_LIMIT_API=3000/minute`. Hið sama gildir um 10 innskráningartilraunir á mínútu, `DATAREGIUM_RATE_LIMIT_SIGN_IN=60/minute`; biðin á hvert notandanafn stöðvar ágiskanir hvort sem er.
+- Haltu `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION=false` nema þú þurfir
   sjálfsafgreidda biðlaraskráningu (Foundation API 2.2.3); skráðu biðlara í
   `/admin`.
 - Skiptu um leynilykilinn og lykilorð gagnagrunnsins samkvæmt þinni stefnu, endurræstu og skráðu þig inn aftur.
@@ -94,9 +94,9 @@ docker compose up -d
 
 | Mörk | Fyrir 4 GB | Í `.env` |
 |---|---|---|
-| Þak Memgraph: grafinn og fyrirspurnir hans | 1536 MiB | `OPENCDE_MEMGRAPH_MEMORY_MIB` |
-| Grafgámurinn | 2048 MiB | `OPENCDE_GRAPH_CONTAINER_MIB` |
-| Api-gámurinn: þjónninn og IFC-vinnuferli hans | 1024 MiB | `OPENCDE_API_CONTAINER_MIB` |
+| Þak Memgraph: grafinn og fyrirspurnir hans | 1536 MiB | `DATAREGIUM_MEMGRAPH_MEMORY_MIB` |
+| Grafgámurinn | 2048 MiB | `DATAREGIUM_GRAPH_CONTAINER_MIB` |
+| Api-gámurinn: þjónninn og IFC-vinnuferli hans | 1024 MiB | `DATAREGIUM_API_CONTAINER_MIB` |
 | Eftir handa kerfinu, Caddy og öryggisafrituninni | um 1 GB | |
 
 Svona velurðu þau fyrir aðra vél:
@@ -110,7 +110,7 @@ Svona velurðu þau fyrir aðra vél:
 - Þjónninn notar um 150 MiB í hvíld og 350 MiB meðan hann flytur inn líkan með
   40.000 einingum. IFC-vinnuferlið þarf 10 til 20 sinnum stærð stórrar skrár,
   svo að 1024 MiB duga fyrir IFC-skrár upp að um 40 MB.
-- Hafðu `OPENCDE_IFC_DB_MEMORY_MB` (4096 sjálfgefið) að minnsta kosti 512 yfir
+- Hafðu `DATAREGIUM_IFC_DB_MEMORY_MB` (4096 sjálfgefið) að minnsta kosti 512 yfir
   mörkum api-gámsins. Stillingin takmarkar vistfangarými vinnuferlisins, sem er
   um 0,5 GiB yfir minninu sem vinnuferlið notar, og vinnuferli sem stöðvast þar
   getur frosið þar til tímamörk þess renna út. Við mörk gámsins stöðvar

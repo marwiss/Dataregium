@@ -1,11 +1,11 @@
 # This file was generated with the assistance of an AI coding tool.
 """The whole stack in Docker: what people stored outlives the containers (the verification scenario, step 5), in
-tier 3 as ``opencde init --tier experimental`` sets it up: the server's own data in PostgreSQL, IFC-DB's model in
+tier 3 as ``dataregium init --tier experimental`` sets it up: the server's own data in PostgreSQL, IFC-DB's model in
 Neo4j and the files on their volume.
 
 The image is built from the last commit, in a copy of its own, so that a ``.env`` in the working tree stays out
 of it. The Compose project and the ports are its own too. It takes minutes, so it belongs to the nightly job;
-``OPENCDE_TEST_COMPOSE=1`` runs it anywhere.
+``DATAREGIUM_TEST_COMPOSE=1`` runs it anywhere.
 """
 
 from __future__ import annotations
@@ -27,7 +27,9 @@ from tests.conftest import FIXTURES_DIR
 
 pytestmark = [
     pytest.mark.e2e,
-    pytest.mark.skipif(os.environ.get("OPENCDE_TEST_COMPOSE") != "1", reason="the long run belongs to the nightly job"),
+    pytest.mark.skipif(
+        os.environ.get("DATAREGIUM_TEST_COMPOSE") != "1", reason="the long run belongs to the nightly job"
+    ),
 ]
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -40,15 +42,15 @@ REDIRECT = "http://127.0.0.1/callback"
 CALLBACK = "http://127.0.0.1:9/callback"
 ENV = f"""\
 COMPOSE_PROFILES=graph
-OPENCDE_TIER=experimental
-OPENCDE_STORE_PASSWORD={PASSWORD}
-OPENCDE_GRAPH_PASSWORD={PASSWORD}
-OPENCDE_IFC_DB_ENABLED=true
-OPENCDE_DEV_PORT={PORT}
-OPENCDE_DEV_POSTGRES_PORT=5611
-OPENCDE_DEV_NEO4J_HTTP_PORT=7611
-OPENCDE_DEV_NEO4J_BOLT_PORT=7711
-OPENCDE_TWO_STEP_FOR_ALL=false
+DATAREGIUM_TIER=experimental
+DATAREGIUM_STORE_PASSWORD={PASSWORD}
+DATAREGIUM_GRAPH_PASSWORD={PASSWORD}
+DATAREGIUM_IFC_DB_ENABLED=true
+DATAREGIUM_DEV_PORT={PORT}
+DATAREGIUM_DEV_POSTGRES_PORT=5611
+DATAREGIUM_DEV_NEO4J_HTTP_PORT=7611
+DATAREGIUM_DEV_NEO4J_BOLT_PORT=7711
+DATAREGIUM_TWO_STEP_FOR_ALL=false
 """
 
 Compose = Callable[..., str]
@@ -95,12 +97,12 @@ def _count(compose: Compose, query: str) -> int:
 
 def _rows(compose: Compose, query: str) -> int:
     """A count in PostgreSQL, which holds the server's own data; the container's own socket needs no password."""
-    return int(compose("exec", "-T", "store", "psql", "-U", "opencde", "-d", "opencde", "-tAc", query).strip())
+    return int(compose("exec", "-T", "store", "psql", "-U", "dataregium", "-d", "dataregium", "-tAc", query).strip())
 
 
 def test_what_people_stored_outlives_the_containers(compose: Compose) -> None:
     compose("up", "-d", "--build", "--wait")
-    seeded = compose("exec", "-T", "api", "opencde", "seed", "--password", PASSWORD)
+    seeded = compose("exec", "-T", "api", "dataregium", "seed", "--password", PASSWORD)
     client_id = re.search(r"client\s+public\s+(\S+)", seeded).group(1)  # type: ignore[union-attr]
     project_id = re.search(r"project\s+Building permit\s+(\S+)", seeded).group(1)  # type: ignore[union-attr]
     model = (FIXTURES_DIR / "three_walls_gtin.ifc").read_bytes()

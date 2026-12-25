@@ -10,14 +10,14 @@ varmuuskopiointityö toimivat yksityisessä verkossa.
 ```sh
 git clone https://github.com/marwiss/Dataregium.git /opt/dataregium
 cd /opt/dataregium
-uv run opencde init --public-url https://cde.example.org
+uv run dataregium init --public-url https://cde.example.org
 ```
 
-Ilman asetusta `--public-url` `opencde init` kysyy arvot ja tulostaa sitten seuraavat komennot, myös ylläpitäjälle ja ensimmäiselle asiakkaalle.
+Ilman asetusta `--public-url` `dataregium init` kysyy arvot ja tulostaa sitten seuraavat komennot, myös ylläpitäjälle ja ensimmäiselle asiakkaalle.
 
-`init` kirjoittaa `.env`-tiedoston, jossa on `OPENCDE_ENVIRONMENT=production`,
-salainen avain, tietokannan salasana ja `OPENCDE_DOMAIN`. Lisää
-`OPENCDE_ACME_EMAIL=you@example.org`, jotta Let's Encrypt voi tavoittaa
+`init` kirjoittaa `.env`-tiedoston, jossa on `DATAREGIUM_ENVIRONMENT=production`,
+salainen avain, tietokannan salasana ja `DATAREGIUM_DOMAIN`. Lisää
+`DATAREGIUM_ACME_EMAIL=you@example.org`, jotta Let's Encrypt voi tavoittaa
 sinut varmenteista. Pidä `.env` yksityisenä (git ohittaa sen); se on ainoa
 tiedosto, jossa on salaisuuksia.
 
@@ -30,8 +30,8 @@ käsin (salaiselle avaimelle
 ```sh
 docker compose pull
 docker compose up -d
-docker compose exec api opencde doctor
-docker compose exec api opencde user create admin --admin
+docker compose exec api dataregium doctor
+docker compose exec api dataregium user create admin --admin
 ```
 
 Viimeinen komento tulostaa järjestelmänvalvojan salasanan kerran. Kirjaudu
@@ -43,12 +43,12 @@ käyttäjät ja OAuth2-asiakkaat, joita sovelluksesi tarvitsevat.
 | Tehtävä | Komento |
 |---|---|
 | Päivitä uusimpaan imageen | `docker compose pull && docker compose up -d` |
-| Kiinnitä versio | `OPENCDE_IMAGE_TAG=0.2.0` `.env`-tiedostossa (tagit seuraavat GitHub-julkaisuja) |
-| Tarjoa vain osa rajapinnoista | `OPENCDE_APIS=["bcf-2.1"]` tiedostossa `.env` palvelimelle, joka tarjoaa vain BCF API 2.1:n, `["documents"]` dokumenttipalvelimelle; oletuksena kaikki kolme |
+| Kiinnitä versio | `DATAREGIUM_IMAGE_TAG=0.2.0` `.env`-tiedostossa (tagit seuraavat GitHub-julkaisuja) |
+| Tarjoa vain osa rajapinnoista | `DATAREGIUM_APIS=["bcf-2.1"]` tiedostossa `.env` palvelimelle, joka tarjoaa vain BCF API 2.1:n, `["documents"]` dokumenttipalvelimelle; oletuksena kaikki kolme |
 | Lokit | `docker compose logs -f api` (JSON-rivejä) |
 | Kuntotarkistus | `https://cde.example.org/readyz`; hallinnan Asetukset-sivu |
 | Varmuuskopiot | joka yö `backups`-taltioon `backup`-palvelun toimesta; katso [backup.md](backup.md) |
-| Peru käyttöoikeudet tietoturvapoikkeamassa | `docker compose ... exec api opencde revoke --all` (tai `--user`, `--client`) |
+| Peru käyttöoikeudet tietoturvapoikkeamassa | `docker compose ... exec api dataregium revoke --all` (tai `--user`, `--client`) |
 
 ## 4. Kovennuksen tarkistuslista
 
@@ -58,7 +58,7 @@ käyttäjät ja OAuth2-asiakkaat, joita sovelluksesi tarvitsevat.
   tietokantaoikeudet salasanan haltijalle.
 - API-kontti on vain luku -tilassa, ei aja roottina eikä
   capability-oikeuksilla; tallennustila on nimetty taltio.
-- `OPENCDE_TRUSTED_PROXIES` kattaa compose-verkon, jotta tapahtumalokin
+- `DATAREGIUM_TRUSTED_PROXIES` kattaa compose-verkon, jotta tapahtumalokin
   asiakasosoite on oikea; jätä se ennalleen, ellet muuta verkkoa.
 - Hallinnan voi rajata sisäisiin osoitteisiin. Lisää tämä `Caddyfile`-tiedoston sivustolohkoon ja mukauta osoitteet; `/admin/api` kuuluu mukaan, joten Dataspatiumin hallinta toimii vain niistä osoitteista:
 
@@ -70,8 +70,8 @@ käyttäjät ja OAuth2-asiakkaat, joita sovelluksesi tarvitsevat.
   respond @admin_outside 404
   ```
 
-- API sallii 600 pyyntöä minuutissa osoitetta kohden. Kaikki saman osoitteen takana jakavat ne, joten nosta rajaa suurelle toimistolle, esimerkiksi `OPENCDE_RATE_LIMIT_API=3000/minute`. Sama koskee 10 kirjautumisyritystä minuutissa, `OPENCDE_RATE_LIMIT_SIGN_IN=60/minute`; käyttäjänimikohtainen odotus pysäyttää arvailun joka tapauksessa.
-- Pidä `OPENCDE_DYNAMIC_CLIENT_REGISTRATION=false`, ellet tarvitse
+- API sallii 600 pyyntöä minuutissa osoitetta kohden. Kaikki saman osoitteen takana jakavat ne, joten nosta rajaa suurelle toimistolle, esimerkiksi `DATAREGIUM_RATE_LIMIT_API=3000/minute`. Sama koskee 10 kirjautumisyritystä minuutissa, `DATAREGIUM_RATE_LIMIT_SIGN_IN=60/minute`; käyttäjänimikohtainen odotus pysäyttää arvailun joka tapauksessa.
+- Pidä `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION=false`, ellet tarvitse
   itsepalveluna tapahtuvaa asiakasrekisteröintiä (Foundation API 2.2.3);
   rekisteröi asiakkaat `/admin`-sivulla.
 - Kierrätä salainen avain ja tietokannan salasana käytäntösi mukaan, käynnistä uudelleen ja kirjaudu taas.
@@ -95,9 +95,9 @@ docker compose up -d
 
 | Raja | 4 Gt:lle | `.env`-tiedostossa |
 |---|---|---|
-| Memgraphin katto: graafi ja sen kyselyt | 1536 MiB | `OPENCDE_MEMGRAPH_MEMORY_MIB` |
-| Graafikontti | 2048 MiB | `OPENCDE_GRAPH_CONTAINER_MIB` |
-| Api-kontti: palvelin ja sen IFC-työprosessi | 1024 MiB | `OPENCDE_API_CONTAINER_MIB` |
+| Memgraphin katto: graafi ja sen kyselyt | 1536 MiB | `DATAREGIUM_MEMGRAPH_MEMORY_MIB` |
+| Graafikontti | 2048 MiB | `DATAREGIUM_GRAPH_CONTAINER_MIB` |
+| Api-kontti: palvelin ja sen IFC-työprosessi | 1024 MiB | `DATAREGIUM_API_CONTAINER_MIB` |
 | Järjestelmälle, Caddylle ja varmuuskopioinnille jäävä osa | noin 1 Gt | |
 
 Näin valitset ne toiselle koneelle:
@@ -112,7 +112,7 @@ Näin valitset ne toiselle koneelle:
 - Palvelin käyttää levossa noin 150 MiB ja 350 MiB tuodessaan mallia, jossa on
   40 000 entiteettiä. IFC-työprosessi tarvitsee 10–20 kertaa suuren tiedoston
   koon verran, joten 1024 MiB riittää noin 40 Mt:n IFC-tiedostoihin asti.
-- Pidä `OPENCDE_IFC_DB_MEMORY_MB` (oletuksena 4096) vähintään 512 api-kontin
+- Pidä `DATAREGIUM_IFC_DB_MEMORY_MB` (oletuksena 4096) vähintään 512 api-kontin
   rajan yläpuolella. Se rajoittaa työprosessin osoiteavaruutta, joka on noin
   0,5 GiB suurempi kuin työprosessin käyttämä muisti, ja siihen pysähtyvä
   työprosessi voi jumiutua, kunnes sen aikaraja täyttyy. Kontin rajalla ydin

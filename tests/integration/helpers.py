@@ -14,9 +14,9 @@ from urllib.parse import parse_qs, urlsplit
 
 from fastapi.testclient import TestClient
 
-from opencde.auth import pkce
-from opencde.bootstrap import Store, store_session
-from opencde.settings import Settings
+from dataregium.auth import pkce
+from dataregium.bootstrap import Store, store_session
+from dataregium.settings import Settings
 
 FORM_TOKEN = re.compile(r'name="form_token" value="([^"]+)"')
 

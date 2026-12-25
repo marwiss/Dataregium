@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from opencde.ifcgraph.type_preview import GREY, glb, primitives
+from dataregium.ifcgraph.type_preview import GREY, glb, primitives
 
 
 def _read(data: bytes) -> tuple[dict[str, Any], bytes]:

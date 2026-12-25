@@ -7,8 +7,8 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.auth import pkce
-from opencde.settings import Settings
+from dataregium.auth import pkce
+from dataregium.settings import Settings
 from tests.integration.conftest_accounts import World, build_world
 from tests.integration.helpers import FORM_TOKEN, authorize, basic_auth, exchange, with_store
 
@@ -225,7 +225,7 @@ def test_disabled_user_cannot_sign_in_and_loses_tokens(client: TestClient, world
 
 
 def test_sign_in_is_rate_limited(settings: Settings, clean_database: None) -> None:
-    from opencde.main import create_app
+    from dataregium.main import create_app
 
     settings = settings.model_copy(update={"rate_limits_enabled": True})
     world = build_world(settings)

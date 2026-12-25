@@ -4,17 +4,13 @@ Valkvæða IFC-DB-einingin breytir upphlöðnu IFC-líkani í grafgögn, svo að
 einingar BCF-viewpoints megi tengja við byggingarhlutana sem þær vísa á, og
 svo að spyrja megi um líkanið í Cypher við hlið málanna og skjalanna.
 
-Kveiktu á henni með `OPENCDE_IFC_DB_ENABLED=true` og settu upp aukapakkann
+Kveiktu á henni með `DATAREGIUM_IFC_DB_ENABLED=true` og settu upp aukapakkann
 `ifc-db` (`uv sync --extra ifc-db`). Docker-myndin inniheldur aukapakkann
-sjálfgefið (`ARG OPENCDE_EXTRAS` í Dockerfile), sem meira en tvöfaldar stærð
-hennar (um 680 MB, eða 1,1 GB með reglum buildingSMART, á móti 300 MB); byggðu með `--build-arg OPENCDE_EXTRAS=`
+sjálfgefið (`ARG DATAREGIUM_EXTRAS` í Dockerfile), sem meira en tvöfaldar stærð
+hennar (um 680 MB, eða 1,1 GB með reglum buildingSMART, á móti 300 MB); byggðu með `--build-arg DATAREGIUM_EXTRAS=`
 fyrir grennri mynd án IfcOpenShell þegar einingin er áfram óvirk.
 
-Stillingar hennar heita `OPENCDE_IFC_DB_*`. Fram í nóvember 2026 hét einingin
-IFC-graph og síðan IFC-LPG: stillingarnar `OPENCDE_IFCGRAPH_*` og síðan
-`OPENCDE_IFC_LPG_*`, skipunin `opencde ifcgraph` og síðan `opencde ifc-lpg`,
-og aukapakkinn `ifcgraph` og síðan `ifc-lpg`. Öll gömlu heitin virka enn;
-atvikaskrá þjónsins og `opencde doctor` nefna gömlu stillingarnar sem hann fær.
+Stillingar hennar heita `DATAREGIUM_IFC_DB_*`.
 
 Umbreytingin, ritun skrár og prófanirnar koma úr safninu
 [IFC-DB](https://github.com/marwiss/IFC-DB), sem Dataregium setur upp úr
@@ -29,9 +25,9 @@ IfcOpenShell; aukapakkinn `ifc-db` bætir við vinnsluferlunum sem þurfa það.
 2. Þjónninn býr til `Conversion`-færslu (staða `queued`) tengda verkefninu og
    hefur umbreytingu í bakgrunni, eina í einu.
 3. Sérstakt vinnuferli (`python -m ifc_db.worker`) les skrána. Það keyrir með tímamörkum
-   (`OPENCDE_IFC_DB_TIMEOUT_SECONDS`, 15 mínútur), vistfangarýmismörkum á
-   POSIX (`OPENCDE_IFC_DB_MEMORY_MB`, 4 GiB) og hámarki eininga
-   (`OPENCDE_IFC_DB_MAX_ENTITIES`). Hrun eða frysting drepur vinnuferlið,
+   (`DATAREGIUM_IFC_DB_TIMEOUT_SECONDS`, 15 mínútur), vistfangarýmismörkum á
+   POSIX (`DATAREGIUM_IFC_DB_MEMORY_MB`, 4 GiB) og hámarki eininga
+   (`DATAREGIUM_IFC_DB_MAX_ENTITIES`). Hrun eða frysting drepur vinnuferlið,
    ekki þjóninn. `.ifczip` er pakkað upp innan stærðarmarka upphalsins.
 4. Færslurnar eru fluttar inn í lotum með `UNWIND … CREATE` (flytjanlegt
    Cypher, ekkert APOC). `Conversion` endar í stöðunni `done` með talningum og
@@ -39,7 +35,7 @@ IfcOpenShell; aukapakkinn `ifc-db` bætir við vinnsluferlunum sem þurfa það.
 5. Umbreyting sem stöðvaður þjónn skildi eftir byrjar upp á nýtt: sú sem bíður í röð um leið og þjónninn er
    kominn aftur, sú sem var í gangi þegar tvöföld tímamörk eru liðin, því að hún gæti verið í gangi í öðru þjónsferli.
 
-`opencde seed` umbreytir sýnilíkaninu á sama hátt þegar einingin er virk.
+`dataregium seed` umbreytir sýnilíkaninu á sama hátt þegar einingin er virk.
 
 ## Prófun upphalaðra skráa gagnvart IFC-skemanu
 
@@ -51,7 +47,7 @@ keyrir í bakgrunni á undan umbreytingunni, í vinnsluferli með sömu mörkum.
 stöðvar hún aldrei upphal: skráin er vistuð eins og hún kom, hvað sem prófunin
 finnur; verkefni getur valið annað ([neðar](#að-hafna-skrám-með-villum-og-prófa-skrá-fyrirfram)).
 Verkefnisskjal BCF er ekki prófað, þar sem það hefur engin lýsigögn.
-`OPENCDE_IFC_DB_VALIDATE_UPLOADS=false` slekkur á prófuninni.
+`DATAREGIUM_IFC_DB_VALIDATE_UPLOADS=false` slekkur á prófuninni.
 
 Niðurstaðan er í lýsigögnum útgáfunnar, sem sérhver biðlari Documents API getur lesið:
 
@@ -118,7 +114,7 @@ skrifað afrit þess tók 3 til 66 sekúndur samanlagt.
 
 ### ifc-gherkin-rules frá buildingSMART
 
-Þegar `OPENCDE_IFC_DB_GHERKIN_ENV` vísar á umhverfi fyrir þær eru upphöl
+Þegar `DATAREGIUM_IFC_DB_GHERKIN_ENV` vísar á umhverfi fyrir þær eru upphöl
 einnig prófuð gagnvart `ifc-gherkin-rules` frá buildingSMART: þeim
 staðalbundnu reglum og þeirri venju greinarinnar sem sannprófunarþjónusta
 buildingSMART prófar umfram skemað (ADR 0012).
@@ -137,9 +133,9 @@ reglusafnsins, sem skrifa aðeins niðurstöður í gagnagrunn
 sannprófunarþjónustunnar.
 Útgefna myndin sleppir þeim, þar sem þær bæta við um 425 MB. Myndin með merkið
 `-gherkin`, eins og `latest-gherkin` eða `0.2.0-gherkin`, hefur umhverfið í
-`/opt/gherkin` og lætur `OPENCDE_IFC_DB_GHERKIN_ENV` vísa á það, eins og mynd
-sem er smíðuð með `--build-arg OPENCDE_GHERKIN=1`. Með docker compose velur
-`OPENCDE_IMAGE_TAG` eða `OPENCDE_GHERKIN=1` í `.env`.
+`/opt/gherkin` og lætur `DATAREGIUM_IFC_DB_GHERKIN_ENV` vísa á það, eins og mynd
+sem er smíðuð með `--build-arg DATAREGIUM_GHERKIN=1`. Með docker compose velur
+`DATAREGIUM_IMAGE_TAG` eða `DATAREGIUM_GHERKIN=1` í `.env`.
 
 Það sem regla finnur er athugasemd af tegundinni `gherkin`, með kóða reglunnar,
 eins og `IFC106`, og alvarleikanum `error` eða `warning`. Reglur um venju
@@ -190,7 +186,7 @@ sérstakri töflu.
 
 ### buildingSMART Data Dictionary (bSDD)
 
-Með `OPENCDE_BSDD_ENABLED=true` er upphal líka prófað gegn Data Dictionary frá buildingSMART, á eftir IDS-prófuninni.
+Með `DATAREGIUM_BSDD_ENABLED=true` er upphal líka prófað gegn Data Dictionary frá buildingSMART, á eftir IDS-prófuninni.
 Vinnsluferli les tilvísanir skrárinnar þangað: hverja `IfcClassificationReference` þar sem `Location` er bSDD-URI,
 eins og `https://identifier.buildingsmart.org/uri/molio/cciconstruction/1.0/class/L-BD`, eða þar sem `Identification`
 (`ItemReference` í IFC2X3) er kóði í orðabókinni sem URI í `Location` hennar eða í flokkun hennar vísar á, ásamt
@@ -199,10 +195,10 @@ skema, er URI eiginleika í bSDD, eins og
 `https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/FireRating`, ásamt hlutunum sem safnið er á; og
 eiginleika hvers eiginleikasafns sem heitir `Pset_…` eða `Qto_…`. Annað vinnsluferli les bSDD-URI sem IDS-skjöl
 verkefnisins gefa í `uri` á flokkunar- og eiginleikaþáttum sínum (facets), einu sinni fyrir hverja útgáfu skjals og á
-sama hátt og IDS-prófunin les það. Þjónninn spyr síðan API bSDD á `OPENCDE_BSDD_API_URL`
-(`https://api.bsdd.buildingsmart.org`) um hvert URI, með tímamörkum á hverri spurningu (`OPENCDE_BSDD_TIMEOUT_SECONDS`,
+sama hátt og IDS-prófunin les það. Þjónninn spyr síðan API bSDD á `DATAREGIUM_BSDD_API_URL`
+(`https://api.bsdd.buildingsmart.org`) um hvert URI, með tímamörkum á hverri spurningu (`DATAREGIUM_BSDD_TIMEOUT_SECONDS`,
 10 sekúndur) og tveimur endurtekningum þegar bSDD svarar 429 eða 5xx, og geymir hvert svar í minni í sólarhring
-(`OPENCDE_BSDD_CACHE_SECONDS`, 86400; 0 spyr í hvert sinn), svo að aðeins er spurt einu sinni um URI sem fleiri skrár
+(`DATAREGIUM_BSDD_CACHE_SECONDS`, 86400; 0 spyr í hvert sinn), svo að aðeins er spurt einu sinni um URI sem fleiri skrár
 eða IDS-skjöl nefna. Ekkert sem skráin nefnir er sótt: URI fer til API bSDD sem færibreyta, og URI á öðrum hýsli en
 `identifier.buildingsmart.org` er tilkynnt í staðinn. Prófunin er sjálfgefið af, þar sem hún sendir URI skrárinnar og
 IDS-skjalanna, og heiti eiginleikasafna skrárinnar, til bSDD; í framleiðslu verður vistfangið að vera https.
@@ -233,7 +229,7 @@ villa í líkaninu. Forprófunin og prófun breytingasafns gera líka prófunina
 
 ### Herbergin á hverri hæð
 
-Með `OPENCDE_ROOMS_ENABLED=true` fær skýrsla upphals, forprófunar og prófunar líka herbergin á hverri hæð, fundin út
+Með `DATAREGIUM_ROOMS_ENABLED=true` fær skýrsla upphals, forprófunar og prófunar líka herbergin á hverri hæð, fundin út
 frá veggjum hennar eins og Dataspatium finnur þau: vinnsluferli keyrir afrit af kóða appsins með IfcOpenShell og
 shapely, á eftir prófununum og með sömu mörkum. Miðlína veggjar er `Axis`-framsetning hans, sem veggirnir sem
 Dataspatium býr til hafa, eða annars langás fótspors búks hans; endarnir eru tengdir saman innan helmings þykkasta
@@ -329,7 +325,7 @@ Andhverf eigindi verða líka vensl, svo báðar áttir lesist eðlilega:
 `(:IfcWall)-[:IS_DEFINED_BY]->(:IfcRelDefinesByProperties)`.
 Select-gildi eru tekin úr umbúðum (`IfcLabel('3')` verður `"3"`).
 
-Engir hnútar sjálfgefið (`OPENCDE_IFC_DB_INCLUDE_GEOMETRY=false`):
+Engir hnútar sjálfgefið (`DATAREGIUM_IFC_DB_INCLUDE_GEOMETRY=false`):
 framsetningaratriði, framsetningar, snið, staðsetningar og stílar; þau eru
 meirihluti líkans og sjaldan það sem CDE-fyrirspurn þarf, og þau eru geymd sem
 texti í grafinu, sjá Að skrifa líkan til baka. `IfcOwnerHistory` er aðeins hnútur
@@ -371,15 +367,15 @@ Grafið rúmar allt líkanið og hægt er að skrifa skrána til baka úr því:
 sömu auðkenni og sömu gildi í sömu röð, og þar með sömu landfræðilegu upplýsingar.
 
 ```sh
-uv run opencde ifc-db export <líkansauðkenni> model.ifc            # skrifa skrána og sannprófa hana
-uv run opencde ifc-db export <líkansauðkenni> model.ifc --verify   # og bera hana saman við þá sem var hlaðið upp
+uv run dataregium ifc-db export <líkansauðkenni> model.ifc            # skrifa skrána og sannprófa hana
+uv run dataregium ifc-db export <líkansauðkenni> model.ifc --verify   # og bera hana saman við þá sem var hlaðið upp
 ```
 
 Hnútarnir eru þeir sem fyrirspurnir þurfa. Það sem þeir sleppa er skrifað út sem STEP og
 þjappað í texta á `StepBlock`-hnúta sem hanga á `Model`: það er í grafinu en utan
 seilingar Cypher, og því er ekki hægt að breyta þar. Það getur ekki verið eiginleikar
 vörunna, því að stór hluti þess er sameiginlegur með þeim. Með
-`OPENCDE_IFC_DB_INCLUDE_GEOMETRY=true` verður hvert tilvik hnútur í staðinn, með
+`DATAREGIUM_IFC_DB_INCLUDE_GEOMETRY=true` verður hvert tilvik hnútur í staðinn, með
 margfaldri stærð og innflutningstíma; fyrirspurnir tóku álíka langan tíma í
 mælingunum.
 Stílað atriði (`IfcStyledItem`) er alltaf hnútur, svo að hægt er að breyta hverjum stíl, og `form_version` á `Model` segir hvaða lögun netið hefur (2 frá útgáfu IFC-DB 2026-11-10).
@@ -418,7 +414,7 @@ nefnda í skýrslunni. Með `--geometry` er möskvi hverrar vöru líka byggður
 bita fyrir bita. Hvaða tvær skrár sem er má bera saman með
 `python -m ifc_db.equivalence first.ifc second.ifc`.
 
-Með `OPENCDE_IFC_DB_LOSSLESS=false` er líkani umbreytt með eldri aðferðinni: það er lesið með
+Með `DATAREGIUM_IFC_DB_LOSSLESS=false` er líkani umbreytt með eldri aðferðinni: það er lesið með
 IfcOpenShell og því sem ekki eru hnútar er sleppt alveg. Slíkt líkan, eins og líkan sem fyrri
 útgáfa umbreytti, er ekki hægt að skrifa til baka.
 
@@ -429,10 +425,10 @@ sem fær nýjar útgáfur safnar gröfum sem enginn spyr um. Skipanalínan telur
 þau upp og grisjar; skjölin og skrár þeirra haldast alltaf:
 
 ```sh
-uv run opencde ifc-db list --project <verkefnisauðkenni>
-uv run opencde ifc-db prune                     # misheppnuð líkön, og lokin líkön sem nýrri lokin útgáfa
+uv run dataregium ifc-db list --project <verkefnisauðkenni>
+uv run dataregium ifc-db prune                     # misheppnuð líkön, og lokin líkön sem nýrri lokin útgáfa
                                                 # sama skjals hefur leyst af hólmi
-uv run opencde ifc-db prune --project <id> --all   # hvert líkan eins verkefnis (prófunarstafli, til dæmis)
+uv run dataregium ifc-db prune --project <id> --all   # hvert líkan eins verkefnis (prófunarstafli, til dæmis)
 ```
 
 Líkön í bið eða í keyrslu eru aldrei grisjuð. Fyrirspurnir sem vilja eitt
@@ -453,7 +449,7 @@ RETURN latest.file_name AS model, count(e) AS products
 Þegar viewpoint er búið til með einingum fær hver eining, þar sem `ifc_guid`
 passar við `GlobalId` byggingarhluta í einu af innfluttum líkönum
 verkefnisins, gildi stilltu eigindarinnar
-(`OPENCDE_IFC_DB_GTIN_PROPERTY_SET=Reuse`, `OPENCDE_IFC_DB_GTIN_PROPERTY=GTIN`)
+(`DATAREGIUM_IFC_DB_GTIN_PROPERTY_SET=Reuse`, `DATAREGIUM_IFC_DB_GTIN_PROPERTY=GTIN`)
 sem `gtin`, þegar byggingarhlutinn hefur það: þjónninn flettir GlobalId-unum
 upp í líkaninu með `property_values` í IFC-DB og geymir gildið á einingunni, og
 býr engin vensl til inn í líkanið; byggingarhlutinn finnst með `GlobalId` sínu.
@@ -585,7 +581,7 @@ Breytingasafn sem gert er með skrifverkfærum Dataspatium ber líka aðgerðir 
 sem `tool` og hefur rök verkfærisins við hliðina, lengdir í metrum: `create_storeys_and_grid`, `define_type`,
 `create_wall`, `create_slab`, `create_roof`, `create_opening`, `create_element`, `create_spaces`, `set_properties`,
 `set_classification`, `assign`, `edit_element`, `transform_elements`, `delete_elements`, `set_site` og `set_responsible_party`. Þjónninn
-keyrir þær með afriti af eigin kóða appsins (`opencde/ifcgraph/ops.py`), svo að sömu aðgerðir gefa sama líkan í
+keyrir þær með afriti af eigin kóða appsins (`dataregium/ifcgraph/ops.py`), svo að sömu aðgerðir gefa sama líkan í
 appinu og á þjóninum, í einingu skrárinnar, með þann sem lagði til og þjóninn í eigendasögunum sem IfcOpenShell býr
 til. Það sem gerða-, vegg-, plötu-, þak-, ops- og einingaaðgerðirnar búa til heitir `new-1`, `new-2` … í röð þeirra,
 og það gerir líka hvert herbergi sem `create_spaces` telur upp. Aðgerð nefnir einingu eða gerð með GlobalId hennar,
@@ -723,7 +719,7 @@ málsins) og breytingarnar sjálfar, sem
 `GET /documents/1.0/documents/{id}/versions/{index}/ifc-changes` gefur í formi
 skemans, með grunninum og hver lagði til og samþykkti; útgáfa sem hlaðið var
 upp sem heilli skrá svarar `404` þar. Hver útgáfa er enn heil skrá, sótt eins
-og áður; `opencde ifc-db prune` fjarlægir gröf eldri útgáfna, því að
+og áður; `dataregium ifc-db prune` fjarlægir gröf eldri útgáfna, því að
 aðalútgáfan og keðja breytingasettanna segja hvað breyttist.
 
 ## Að bera saman tvær útgáfur
@@ -762,8 +758,8 @@ hann var mældur, á því formi sem árekstrarkjarni Dataspatium sjálfs skrifa
 forritið sýnir niðurstöðu þjónsins eins og sína eigin.
 `POST …/ifc-clash/{id}/topics` gerir valda árekstra að BCF-málum með sitt hvert
 viewpoint, aðeins að beiðni. Getuskjalið tilkynnir prófunina sem `ifc_clash`
-þegar rekstraraðilinn hefur sett `OPENCDE_IFC_DB_CLASH_ENABLED=true`; skýrsla
-heldur í mesta lagi `OPENCDE_IFC_DB_CLASH_MAX_CLASHES` árekstrum.
+þegar rekstraraðilinn hefur sett `DATAREGIUM_IFC_DB_CLASH_ENABLED=true`; skýrsla
+heldur í mesta lagi `DATAREGIUM_IFC_DB_CLASH_MAX_CLASHES` árekstrum.
 
 ```http
 POST /documents/1.0/projects/{project_id}/ifc-clash
@@ -828,7 +824,7 @@ minni, þangað sem líkan aðalútgáfu hvers skjals er líka flutt inn (ADR 00
 Safnið heldur hverri útgáfu og er áfram sannleikurinn; vinnueintakið heldur
 einu líkani á hvert skjal, því síðast umbreytta, og svarar nefndu
 fyrirspurnunum fyrir það, svo að stórt líkan sé lesið úr minni.
-`OPENCDE_WORKCOPY_GRAPH_URI` nefnir það (`OPENCDE_WORKCOPY_GRAPH_DIALECT`,
+`DATAREGIUM_WORKCOPY_GRAPH_URI` nefnir það (`DATAREGIUM_WORKCOPY_GRAPH_DIALECT`,
 `_USER`, `_PASSWORD` og `_DATABASE` við hliðina); yfirlagið
 `docker/compose.workcopy.yaml` bætir Memgraph við hvaða stafla sem er, óbirtu.
 Umbreyting flytur sömu færslur inn í bæði gröfin í máltækishlutlausu formi
@@ -852,8 +848,8 @@ athugunum, forathugunum, prófunum, árekstraprófunum, sameiningum og
 umbreytingum) aðskildum frá IFC-grafinu, sem heldur líkönum IFC-DB (`Model`,
 `Entity`, `StepBlock`); þau tvö mætast aðeins gegnum gildi, eins og `model_id`
 umbreytingar og GlobalId íhlutar (ADR 0027). Sjálfgefið deila þau tengingu
-IFC-grafsins. `OPENCDE_STORE_GRAPH_URI` gefur eigin gögnum þjónsins eigið
-graf, með `OPENCDE_STORE_GRAPH_DIALECT` (sjálfgefið `neo4j`), `_USER`,
+IFC-grafsins. `DATAREGIUM_STORE_GRAPH_URI` gefur eigin gögnum þjónsins eigið
+graf, með `DATAREGIUM_STORE_GRAPH_DIALECT` (sjálfgefið `neo4j`), `_USER`,
 `_PASSWORD` og `_DATABASE` við hliðina; framleiðsla og staðbundna umhverfið
 krefjast lykilorðsins. Geymslan og IFC-grafið geta verið ólíkir gagnagrunnar í
 sömu vöru, tveir Neo4j eða tveir Memgraph, eða í ólíkum vörum, eins og eigin
@@ -862,28 +858,28 @@ einum gagnagrunni á hvern þjón, svo að þar eru tveir gagnagrunnar tveir
 þjónar. IFC-DB-þjónustan skrifar líkönin í IFC-grafið og færslur sínar í
 geymsluna, og hver önnur leið les og skrifar geymsluna. Skipanalínan opnar
 geymsluna fyrir það sem snertir eigin gögn þjónsins og bæði fyrir `seed`,
-`backup`, `restore`, `ifc-db prune` og `ifc-db export`; `opencde doctor` og
+`backup`, `restore`, `ifc-db prune` og `ifc-db export`; `dataregium doctor` og
 síðan Stillingar athuga bæði, og `/readyz` segir í `store` hvort geymslan sé
 `shared`, `ok` eða `unavailable`, og er tilbúinn aðeins þegar bæði svara.
 Birt Bolt-gátt ([deploy/bolt.md](deploy/bolt.md)) og graffyrirspurn
 stjórnunarinnar ná hvor sínu grafi: gáttin IFC-grafinu, fyrirspurnin
 geymslunni. Þjónninn flytur ekki það sem gagnagrunnur heldur þegar: settu
-geymsluna á nýja uppsetningu, eða fluttu gögnin með `opencde backup` og
-`opencde restore` ([deploy/backup.md](deploy/backup.md)).
+geymsluna á nýja uppsetningu, eða fluttu gögnin með `dataregium backup` og
+`dataregium restore` ([deploy/backup.md](deploy/backup.md)).
 
 ```sh
 # .env
-OPENCDE_STORE_GRAPH_URI=bolt://store:7687
-OPENCDE_STORE_GRAPH_DIALECT=neo4j
-OPENCDE_STORE_GRAPH_USER=neo4j
-OPENCDE_STORE_GRAPH_PASSWORD=<eigið lykilorð>
-OPENCDE_STORE_GRAPH_DATABASE=neo4j
+DATAREGIUM_STORE_GRAPH_URI=bolt://store:7687
+DATAREGIUM_STORE_GRAPH_DIALECT=neo4j
+DATAREGIUM_STORE_GRAPH_USER=neo4j
+DATAREGIUM_STORE_GRAPH_PASSWORD=<eigið lykilorð>
+DATAREGIUM_STORE_GRAPH_DATABASE=neo4j
 ```
 
 ## Hvar byggingarhlutarnir eru, og rúmfræðin
 
 Eftir umbreytingu keyrir þjónninn rúmfræðivinnslu IFC-DB einu sinni yfir
-skrána (`python -m ifc_db.spatial`; `OPENCDE_IFC_DB_SPATIAL`, sjálfgefið á
+skrána (`python -m ifc_db.spatial`; `DATAREGIUM_IFC_DB_SPATIAL`, sjálfgefið á
 með viðbótinni): IfcOpenShell byggir lögun hvers byggingarhluta og vinnslan
 skrifar kassa á hvern byggingarhluta í verkefnishnitum og möskvana, hvern
 samnýttan möskva einu sinni. Kassarnir fara inn í netið sem punktarnir
@@ -926,7 +922,7 @@ rekstraraðilinn opnar gagnagrunninn, eins og þróunaryfirlagið gerir á
 flokka, einingar með `GlobalId`, nýjasta lokna líkanið á hvert skjal);
 fyrirspurnirnar eru í skjölun Dataspatium (`docs/grafer.md`).
 Framleiðsluþjónn birtir ekki Bolt; graffyrirspurn stjórnunarforritaskilanna
-(`OPENCDE_GRAPH_QUERY_ENABLED`, [client-guide.md §7](client-guide.md)) gefur
+(`DATAREGIUM_GRAPH_QUERY_ENABLED`, [client-guide.md §7](client-guide.md)) gefur
 stjórnendum lesandi Cypher án gáttarinnar. Forritið teiknar líka grafið, í
 spjaldinu IFC-DB, í gegnum þá fyrirspurn eða yfir Bolt.
 

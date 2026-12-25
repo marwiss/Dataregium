@@ -9,7 +9,7 @@ programmet, dets model og dets budget er klientens.
 
 ## At slå det til
 
-Endepunktet er slået fra, indtil `OPENCDE_MCP_ENABLED=true`. `opencde init --local`
+Endepunktet er slået fra, indtil `DATAREGIUM_MCP_ENABLED=true`. `dataregium init --local`
 slår det til i den lokale motor, hvor `http://127.0.0.1:8000/mcp` kun svarer på
 loopback. På en teamserver går det gennem proxyen som API'et, med https. Mens det
 er slået til, annoncerer kapabilitetsdokumentet det som `mcp`
@@ -22,7 +22,7 @@ Endepunktet tager kun en token, der er udstedt til det, og intet REST-API tager
 sådan en token:
 
 1. Registrér programmet som klient, som enhver klient registreres: selv, hvor
-   `OPENCDE_DYNAMIC_CLIENT_REGISTRATION` er slået til (den lokale motor), eller
+   `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION` er slået til (den lokale motor), eller
    af en administrator.
 2. Programmet finder selv vejen ind: `401` fra `/mcp` nævner
    `/.well-known/oauth-protected-resource/mcp`, som nævner
@@ -107,7 +107,7 @@ Mcp-Name: list_models
 | `404`, `-32601` | En metode, som endepunktet ikke har |
 | `202` | En notifikation |
 | `401`, `403` | Ingen token bundet til endepunktet, eller et værktøjs scope mangler |
-| `403` | En `Origin`, der hverken er serverens egen eller nævnt i `OPENCDE_CORS_ORIGINS`; `null` og `*` tæller ikke |
+| `403` | En `Origin`, der hverken er serverens egen eller nævnt i `DATAREGIUM_CORS_ORIGINS`; `null` og `*` tæller ikke |
 | `405` | `GET`, `DELETE` og enhver metode undtagen `POST` |
 | `413` | En krop, der er større end 1 MB |
 
@@ -158,7 +158,7 @@ tager) er et værktøjsresultat med `isError: true`, som AI'en kan læse; svaret
   og `clash_id`, og venter højst `wait_seconds` (højst 20) på en, der er i kø
   eller kører: dens `state`, anmodningen, `count`, `set_a`, `set_b`, `missing`,
   `seconds` og højst 200 `clashes`, med `truncated`, når der var flere. Begge
-  kollisionsværktøjer afviser, medmindre `OPENCDE_IFC_DB_CLASH_ENABLED=true`.
+  kollisionsværktøjer afviser, medmindre `DATAREGIUM_IFC_DB_CLASH_ENABLED=true`.
   De tre vises kun, mens IFC-DB-modulet er slået til. En bruger har højst to
   kontroller, der venter eller kører, i alle sine projekter tilsammen; en tredje
   afvises, og revisionsloggen registrerer `mcp.denied` med grunden `limit`.
@@ -171,7 +171,7 @@ tager) er et værktøjsresultat med `isError: true`, som AI'en kan læse; svaret
 
 ## Ændringssættene
 
-Mens IFC-DB-modulet er slået til (`OPENCDE_IFC_DB_ENABLED`), som afprøver
+Mens IFC-DB-modulet er slået til (`DATAREGIUM_IFC_DB_ENABLED`), som afprøver
 ændringssættene, har listen også de værktøjer, der foreslår ændringer i en
 model, i Dataspatiums rækkefølge. De kræver scopet `mcp:propose`, rollen
 `editor` eller `manager` i projektet, prøvet ved hvert kald, som REST-API'et
@@ -261,7 +261,7 @@ til en model i skyen.
   tekst i en forespørgsels rækker ved 1.000. `get_clash_check` venter højst 20
   sekunder.
 - En bruger laver højst 120 værktøjskald i minuttet, uanset token, ud over grænsen pr. adresse,
-  som alle programmer deler (`OPENCDE_RATE_LIMIT_API`); derudover svarer
+  som alle programmer deler (`DATAREGIUM_RATE_LIMIT_API`); derudover svarer
   værktøjet `isError` med det antal sekunder, der skal ventes.
 - Forespørgselsloggen beholder metoden og værktøjets navn, aldrig kroppen.
   Revisionsloggen beholder `mcp.denied` med grunden (`policy`, `role`, `scope` eller `limit`) og

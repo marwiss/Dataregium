@@ -13,9 +13,9 @@ import pytest
 from fastapi.testclient import TestClient
 from neo4j import GraphDatabase
 
-from opencde.ifcgraph.gltf import read_glb
-from opencde.ifcgraph.maintenance import prune_models
-from opencde.main import create_app
+from dataregium.ifcgraph.gltf import read_glb
+from dataregium.ifcgraph.maintenance import prune_models
+from dataregium.main import create_app
 from tests.integration.conftest import GraphTarget
 from tests.integration.conftest_accounts import World, build_world, login_as
 from tests.integration.test_ifc_validation import MODEL, settings_for, upload

@@ -24,18 +24,18 @@ import pytest
 from fastapi.testclient import TestClient
 from ifc_db.ids import MAX_RULE
 
-from opencde.bcf.binary import sanitize_filename
-from opencde.bcf.events import TEXT_VALUE_LIMIT, TITLE_VALUE_LIMIT
-from opencde.bcf.schemas import TITLE_MAX, URL_MAX, VALUE_MAX
-from opencde.documents.archives import archive_names
-from opencde.documents.changes import SCHEMA_PATH, SNIPPET_TYPE
-from opencde.documents.schemas import MAX_VERSION_NUMBER
-from opencde.ids import is_uuid
-from opencde.main import create_app
-from opencde.mcp.queries import MAX_TEXT
-from opencde.mcp.registry import MAX_NAME as MCP_NAME
-from opencde.settings import Settings
-from opencde.store.accounts.projects import MAX_NAME
+from dataregium.bcf.binary import sanitize_filename
+from dataregium.bcf.events import TEXT_VALUE_LIMIT, TITLE_VALUE_LIMIT
+from dataregium.bcf.schemas import TITLE_MAX, URL_MAX, VALUE_MAX
+from dataregium.documents.archives import archive_names
+from dataregium.documents.changes import SCHEMA_PATH, SNIPPET_TYPE
+from dataregium.documents.schemas import MAX_VERSION_NUMBER
+from dataregium.ids import is_uuid
+from dataregium.main import create_app
+from dataregium.mcp.queries import MAX_TEXT
+from dataregium.mcp.registry import MAX_NAME as MCP_NAME
+from dataregium.settings import Settings
+from dataregium.store.accounts.projects import MAX_NAME
 from tests.integration.conftest import bim_settings
 from tests.integration.conftest_accounts import World, build_world, login_as, login_with_scope
 from tests.integration.helpers import Session, audited, set_policy

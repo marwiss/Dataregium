@@ -13,7 +13,7 @@ import pytest
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
-from opencde.repos.github_app import AppRefused, installation_token, jwt, repository_of, revoke
+from dataregium.repos.github_app import AppRefused, installation_token, jwt, repository_of, revoke
 from tests.conftest import test_settings as make_settings  # aliased so pytest does not collect it as a test
 
 APP_ID = 5970423  # the app's id is not a secret; its key is the test's own

@@ -8,9 +8,9 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.auth import pkce
-from opencde.settings import Settings
-from opencde.timeutil import later_iso
+from dataregium.auth import pkce
+from dataregium.settings import Settings
+from dataregium.timeutil import later_iso
 from tests.conformance.schemas import validate
 from tests.integration.conftest_accounts import World, build_world
 from tests.integration.helpers import authorize, basic_auth, exchange, in_database, sign_in
@@ -243,7 +243,7 @@ def test_a_replay_is_told_by_what_happened_and_not_by_words_the_client_sends(
 ) -> None:
     """The audit log's auth.replay_detected is of a token used twice; a client that sends the refusal's words as its
     grant_type is refused and writes none."""
-    from opencde.auth import routes
+    from dataregium.auth import routes
 
     events: list[str] = []
 
@@ -271,7 +271,7 @@ def test_a_replay_is_told_by_what_happened_and_not_by_words_the_client_sends(
 
 @pytest.mark.both_stores
 def test_dynamic_registration_when_enabled(settings: Settings, clean_database: None) -> None:
-    from opencde.main import create_app
+    from dataregium.main import create_app
 
     settings = settings.model_copy(update={"dynamic_client_registration": True})
     world = build_world(settings)
@@ -341,7 +341,7 @@ def test_dynamic_registration_when_enabled(settings: Settings, clean_database: N
         assert stored(registered["client_id"])["sid"] == "dataspatium"
         assert stored(registered["client_id"])["sv"] == "2.33.0"
         before = expiry(registered["client_id"])
-        assert before > later_iso(29 * 86400), "about 30 days (OPENCDE_DYNAMIC_CLIENT_UNUSED_DAYS)"
+        assert before > later_iso(29 * 86400), "about 30 days (DATAREGIUM_DYNAMIC_CLIENT_UNUSED_DAYS)"
         time.sleep(0.01)
         code, _query, verifier = authorize(
             client, client_id=registered["client_id"], redirect_uri=redirect, username="editor", password=world.password

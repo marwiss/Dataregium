@@ -12,38 +12,38 @@ Cloud -instanssissa.
 - Luo instanssi ja merkitse muistiin URI `neo4j+s://xxxx.databases.neo4j.io`,
   käyttäjä ja salasana.
 - **Memgraph Cloud** toimii samalla tavalla `bolt+s://`-osoitteella ja
-  asetuksella `OPENCDE_GRAPH_DIALECT=memgraph`.
+  asetuksella `DATAREGIUM_GRAPH_DIALECT=memgraph`.
 
 ## API-kontti
 
 Ota käyttöön `ghcr.io/marwiss/dataregium:<version>` näillä muuttujilla:
 
 ```
-OPENCDE_ENVIRONMENT=production
-OPENCDE_PUBLIC_URL=https://<palvelun https-osoite>
-OPENCDE_SECRET_KEY=<48 satunnaista merkkiä>
-OPENCDE_GRAPH_DIALECT=neo4j
-OPENCDE_GRAPH_URI=neo4j+s://xxxx.databases.neo4j.io
-OPENCDE_GRAPH_USER=neo4j
-OPENCDE_GRAPH_PASSWORD=<Aurasta>
-OPENCDE_DATA_DIR=/data
-OPENCDE_TRUSTED_PROXIES=["0.0.0.0/0"]
+DATAREGIUM_ENVIRONMENT=production
+DATAREGIUM_PUBLIC_URL=https://<palvelun https-osoite>
+DATAREGIUM_SECRET_KEY=<48 satunnaista merkkiä>
+DATAREGIUM_GRAPH_DIALECT=neo4j
+DATAREGIUM_GRAPH_URI=neo4j+s://xxxx.databases.neo4j.io
+DATAREGIUM_GRAPH_USER=neo4j
+DATAREGIUM_GRAPH_PASSWORD=<Aurasta>
+DATAREGIUM_DATA_DIR=/data
+DATAREGIUM_TRUSTED_PROXIES=["0.0.0.0/0"]
 ```
 
 - Liitä pysyvä taltio polkuun `/data`: ladatut asiakirjat ja kuvat ovat
   siellä. Ilman taltiota ne katoavat seuraavassa käyttöönotossa.
-- `OPENCDE_TRUSTED_PROXIES` on laaja, koska alustan kuormantasaajien osoitteet
+- `DATAREGIUM_TRUSTED_PROXIES` on laaja, koska alustan kuormantasaajien osoitteet
   eivät ole kiinteitä; alusta takaa, että vain sen välityspalvelin pääsee
   konttiin.
 - Kontti kuuntelee porttia 8000 ja vastaa osoitteissa `/healthz` (elossaolo)
   ja `/readyz` (valmius, tarkistaa tietokannan).
 - Luo ensimmäinen järjestelmänvalvoja alustan komentotulkista:
-  `opencde user create admin --admin`.
+  `dataregium user create admin --admin`.
 
 ## Varmuuskopiot
 
 `docker/compose.prod.yaml`-tiedoston `backup`-apukontti ei päde tässä. Ajasta
-`opencde backup /data/backups` (cron-työ tai alustan ajastettu tehtävä) ja
+`dataregium backup /data/backups` (cron-työ tai alustan ajastettu tehtävä) ja
 kopioi kansio objektitallennukseen; Auralla on lisäksi omat
 tilannevedoksensa.
 
@@ -53,9 +53,9 @@ Jos ajat muun pinon itse, kuten [omalla palvelimella](vps-caddy.md), ja vain tie
 muualla, kerro tiedostossa `.env`, missä se on, ja jätä tietokantakontti pois:
 
 ```
-OPENCDE_STACK_GRAPH_URI=neo4j+s://xxxx.databases.neo4j.io
-OPENCDE_GRAPH_USER=neo4j
-OPENCDE_GRAPH_PASSWORD=<Aurasta>
+DATAREGIUM_STACK_GRAPH_URI=neo4j+s://xxxx.databases.neo4j.io
+DATAREGIUM_GRAPH_USER=neo4j
+DATAREGIUM_GRAPH_PASSWORD=<Aurasta>
 ```
 
 ```bash
@@ -64,4 +64,4 @@ docker compose up -d
 ```
 
 API ja varmuuskopiointi käyttävät silloin tätä tietokantaa. Memgraphille aseta myös
-`OPENCDE_GRAPH_DIALECT=memgraph`.
+`DATAREGIUM_GRAPH_DIALECT=memgraph`.

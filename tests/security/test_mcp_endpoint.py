@@ -17,12 +17,12 @@ from typing import Any
 import pytest
 import structlog
 
-from opencde.auth.dependencies import get_tokens
-from opencde.auth.scopes import MCP_PROPOSE
-from opencde.logging import configure_logging
-from opencde.mcp import routes
-from opencde.mcp.registry import Arguments, Tool
-from opencde.postgres.database import PostgresUnavailable
+from dataregium.auth.dependencies import get_tokens
+from dataregium.auth.scopes import MCP_PROPOSE
+from dataregium.logging import configure_logging
+from dataregium.mcp import routes
+from dataregium.mcp.registry import Arguments, Tool
+from dataregium.postgres.database import PostgresUnavailable
 from tests.mcp_support import (
     BEARER,
     CLOUD,
@@ -121,7 +121,7 @@ def test_a_tool_that_proposes_needs_mcp_propose_and_names_both_scopes_for_the_st
     [
         (None, 200),
         ("http://testserver", 200),  # the server's own pages
-        ("https://dataspatium.example", 200),  # named in OPENCDE_CORS_ORIGINS
+        ("https://dataspatium.example", 200),  # named in DATAREGIUM_CORS_ORIGINS
         ("HTTPS://DATASPATIUM.EXAMPLE", 200),
         ("null", 403),  # a file or a sandbox, even when named
         ("https://evil.example", 403),
@@ -329,7 +329,7 @@ def test_no_argument_and_no_text_reaches_the_log(tmp_path: Path) -> None:
             call(client, "list_models", {"project_id": LOCAL})
             call(client, "list_models", {"project_id": None})
             rpc(client, "tools/call", {"name": INSTRUCTION[:60]}, sent=headers("tools/call", INSTRUCTION[:60]))
-            structlog.get_logger("opencde.tests").info("marker")
+            structlog.get_logger("dataregium.tests").info("marker")
     finally:
         configure_logging("WARNING", json_output=False)
     logged = buffer.getvalue()
@@ -372,7 +372,9 @@ def test_a_database_that_does_not_answer_is_503_as_on_the_api(tmp_path: Path) ->
 
     class Gone(FakeGraph):
         async def run(self, query: str, **params: Any) -> list[dict[str, Any]]:
-            raise PostgresUnavailable("PostgreSQL at postgresql://opencde@db.internal:5432/opencde does not answer")
+            raise PostgresUnavailable(
+                "PostgreSQL at postgresql://dataregium@db.internal:5432/dataregium does not answer"
+            )
 
     with endpoint(tmp_path, Gone()) as client:
         answer = call(client, "list_models", {"project_id": None})

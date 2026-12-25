@@ -1,5 +1,5 @@
 # This file was generated with the assistance of an AI coding tool.
-"""OPENCDE_APIS: a server can offer all its APIs, BCF API 2.1 alone, or the Documents API alone."""
+"""DATAREGIUM_APIS: a server can offer all its APIs, BCF API 2.1 alone, or the Documents API alone."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from opencde.main import create_app
+from dataregium.main import create_app
 from tests.conftest import test_settings as make_settings  # aliased so pytest does not collect it as a test
 
 
@@ -93,8 +93,8 @@ def test_the_setting_must_name_known_apis_and_at_least_one(tmp_path: Path) -> No
 
 
 def test_the_setting_is_read_from_the_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from opencde.settings import Settings
+    from dataregium.settings import Settings
 
-    monkeypatch.setenv("OPENCDE_APIS", '["bcf-2.1"]')
+    monkeypatch.setenv("DATAREGIUM_APIS", '["bcf-2.1"]')
     settings = Settings(_env_file=None, environment="test", tier="experimental", data_dir=tmp_path / "data")  # type: ignore[call-arg]
     assert settings.apis == ["bcf-2.1"]

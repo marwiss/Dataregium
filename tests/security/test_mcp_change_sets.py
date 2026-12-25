@@ -13,8 +13,8 @@ from typing import Any
 
 import pytest
 
-from opencde.documents import draft_proposal
-from opencde.mcp import change_sets
+from dataregium.documents import draft_proposal
+from dataregium.mcp import change_sets
 from tests.mcp_drafts_support import TOPIC, DraftGraph, FakeProposing, FakeTopics, FakeTrials, trial
 from tests.mcp_support import CLOUD, DOCUMENT, call, endpoint, principal, rpc
 from tests.security.test_prompt_injection import INJECTIONS

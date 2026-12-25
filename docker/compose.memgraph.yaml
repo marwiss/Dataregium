@@ -1,24 +1,24 @@
 # Memgraph instead of Neo4j as the graph of tier 3 (COMPOSE_PROFILES=graph). The server speaks
-# dialect-neutral Cypher (ADR 0003), so only the database container and OPENCDE_GRAPH_DIALECT change.
+# dialect-neutral Cypher (ADR 0003), so only the database container and DATAREGIUM_GRAPH_DIALECT change.
 #
 #   docker compose -f compose.yaml -f compose.memgraph.yaml -f compose.dev.yaml up -d
 #
 # Memgraph Community authenticates with the user created from MEMGRAPH_USER and
-# MEMGRAPH_PASSWORD on first start; the server reuses OPENCDE_GRAPH_USER/PASSWORD.
+# MEMGRAPH_PASSWORD on first start; the server reuses DATAREGIUM_GRAPH_USER/PASSWORD.
 
 services:
   graph:
     image: docker.io/memgraph/memgraph:3.14.0
     environment:
       NEO4J_AUTH: ""
-      MEMGRAPH_USER: "${OPENCDE_GRAPH_USER:-memgraph}"
-      MEMGRAPH_PASSWORD: "${OPENCDE_GRAPH_PASSWORD:?Set OPENCDE_GRAPH_PASSWORD in .env}"
+      MEMGRAPH_USER: "${DATAREGIUM_GRAPH_USER:-memgraph}"
+      MEMGRAPH_PASSWORD: "${DATAREGIUM_GRAPH_PASSWORD:?Set DATAREGIUM_GRAPH_PASSWORD in .env}"
     # No usage statistics to the vendor (the server sends none either), and every transaction in the write-ahead
     # log on disk before it is answered, not after 100,000 (Memgraph's defaults; found by Hemsidor, 2026-11-12).
-    # OPENCDE_MEMGRAPH_MEMORY_MIB caps the memory it may use; 0 leaves it to Memgraph (90 % of the machine's).
+    # DATAREGIUM_MEMGRAPH_MEMORY_MIB caps the memory it may use; 0 leaves it to Memgraph (90 % of the machine's).
     command:
       - "--log-level=WARNING"
-      - "--memory-limit=${OPENCDE_MEMGRAPH_MEMORY_MIB:-0}"
+      - "--memory-limit=${DATAREGIUM_MEMGRAPH_MEMORY_MIB:-0}"
       - "--storage-snapshot-interval-sec=300"
       - "--storage-wal-enabled=true"
       - "--storage-wal-file-flush-every-n-tx=1"
@@ -36,5 +36,5 @@ services:
 
   api:
     environment:
-      OPENCDE_GRAPH_DIALECT: memgraph
-      OPENCDE_GRAPH_USER: "${OPENCDE_GRAPH_USER:-memgraph}"
+      DATAREGIUM_GRAPH_DIALECT: memgraph
+      DATAREGIUM_GRAPH_USER: "${DATAREGIUM_GRAPH_USER:-memgraph}"

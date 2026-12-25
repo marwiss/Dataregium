@@ -68,15 +68,15 @@ reglur verkefnisins um persónuupplýsingar krefjast.
    á `/signin`, skiptu um lykilorð á `/account` og búðu til notendur og verkefni
    í `/admin`.
 3. Skráðu Dataspatium sem biðlara undir *Biðlarar*, eða kveiktu á
-   `OPENCDE_DYNAMIC_CLIENT_REGISTRATION` svo að það skrái sig sjálft. Hvert
+   `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION` svo að það skrái sig sjálft. Hvert
    Dataspatium, hvar sem það keyrir, bætir þá þjóninum við sem uppsprettu og
    skráir sig inn með eigin notanda; þjónninn leyfir vefforrit frá öllum
    upprunum, með bearer-tókum og aldrei vafrakökum.
 
 ## Þitt eigið nafn
 
-Beindu DNS-færslu af gerðinni `A` á vistfang vélarinnar, settu `OPENCDE_PUBLIC_URL=https://<nafnið>`
-og `OPENCDE_DOMAIN=<nafnið>` í `/opt/dataregium/.env` og keyrðu
+Beindu DNS-færslu af gerðinni `A` á vistfang vélarinnar, settu `DATAREGIUM_PUBLIC_URL=https://<nafnið>`
+og `DATAREGIUM_DOMAIN=<nafnið>` í `/opt/dataregium/.env` og keyrðu
 `sudo docker compose up -d` í `/opt/dataregium`. Caddy sækir skírteini fyrir
 nýja nafnið; biðlararnir skrá sig inn aftur með nýja vistfanginu.
 
@@ -92,7 +92,7 @@ nýja nafnið; biðlararnir skrá sig inn aftur með nýja vistfanginu.
 - Þjónninn sendir enga fjarmælingu. Eigin tengingar hans út eru myndirnar
   (images) sem hann sækir (ghcr.io og docker.io), Let's Encrypt fyrir
   skírteinið, sem sér aðeins nafnið, og NTP fyrir klukkuprófunina
-  (`OPENCDE_NTP_SERVER`; autt slekkur á henni). sslip.io svarar DNS-fyrirspurnum
+  (`DATAREGIUM_NTP_SERVER`; autt slekkur á henni). sslip.io svarar DNS-fyrirspurnum
   um nafnið og engin umferð fer um það; notaðu eigið nafn í rekstri.
 - Sá sem rekur þjóninn fyrir aðra er ábyrgðaraðili þess sem hann geymir; kafli
   README um persónuupplýsingar telur upp hvað það er.
@@ -102,6 +102,6 @@ nýja nafnið; biðlararnir skrá sig inn aftur með nýja vistfanginu.
 ```sh
 cd /opt/dataregium
 sudo git fetch --depth 1 origin tag v<version> && sudo git checkout v<version>
-sudo sed -i 's/^OPENCDE_IMAGE_TAG=.*/OPENCDE_IMAGE_TAG=<version>/' .env
+sudo sed -i 's/^DATAREGIUM_IMAGE_TAG=.*/DATAREGIUM_IMAGE_TAG=<version>/' .env
 sudo docker compose up -d
 ```

@@ -11,9 +11,9 @@ from fastapi.testclient import TestClient
 from limits.errors import ConfigurationError
 from pydantic import ValidationError
 
-from opencde import ratelimit
-from opencde.main import create_app
-from opencde.ratelimit import limiter, registration_limit
+from dataregium import ratelimit
+from dataregium.main import create_app
+from dataregium.ratelimit import limiter, registration_limit
 from tests.conftest import test_settings as settings_for_tests
 
 pytestmark = pytest.mark.security
@@ -98,7 +98,7 @@ def test_a_server_people_try_out_lets_them_register_more_often(tmp_path: Path) -
 def test_an_address_of_a_store_that_cannot_work_stops_the_start_without_being_repeated(tmp_path: Path) -> None:
     with pytest.raises(ValidationError) as refused:
         settings_for_tests(tmp_path, rate_limit_storage="redsi://:a-password@redis:6379/0")
-    assert "OPENCDE_RATE_LIMIT_STORAGE" in str(refused.value) and "a-password" not in str(refused.value)
+    assert "DATAREGIUM_RATE_LIMIT_STORAGE" in str(refused.value) and "a-password" not in str(refused.value)
 
 
 def test_a_redis_address_without_the_extra_stops_the_start(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -119,7 +119,7 @@ def test_the_store_address_is_not_shown_with_the_settings(tmp_path: Path) -> Non
 
 @pytest.mark.parametrize("value", ["", "many", "600", "600 per fortnight"])
 def test_a_limit_that_cannot_be_read_stops_the_start(tmp_path: Path, value: str) -> None:
-    with pytest.raises(ValidationError, match="OPENCDE_RATE_LIMIT_API"):
+    with pytest.raises(ValidationError, match="DATAREGIUM_RATE_LIMIT_API"):
         settings_for_tests(tmp_path, rate_limit_api=value)
-    with pytest.raises(ValidationError, match="OPENCDE_RATE_LIMIT_SIGN_IN"):
+    with pytest.raises(ValidationError, match="DATAREGIUM_RATE_LIMIT_SIGN_IN"):
         settings_for_tests(tmp_path, rate_limit_sign_in=value)

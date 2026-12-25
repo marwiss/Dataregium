@@ -11,8 +11,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde import handover
-from opencde.main import create_app
+from dataregium import handover
+from dataregium.main import create_app
 from tests.conftest import test_settings as make_settings
 
 pytestmark = pytest.mark.security

@@ -11,10 +11,10 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.documents import routes_api
-from opencde.ifcgraph.service import IfcGraphService
-from opencde.main import create_app
-from opencde.settings import Settings
+from dataregium.documents import routes_api
+from dataregium.ifcgraph.service import IfcGraphService
+from dataregium.main import create_app
+from dataregium.settings import Settings
 from tests.integration.conftest import bim_settings
 from tests.integration.conftest_accounts import World, build_world, login_as, login_with_scope
 from tests.integration.helpers import Session

@@ -7,7 +7,7 @@ import base64
 
 import pytest
 
-from opencde.auth import totp
+from dataregium.auth import totp
 
 pytest.importorskip("cryptography", reason="the postgres extra is not installed")
 

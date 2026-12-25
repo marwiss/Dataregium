@@ -7,8 +7,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from opencde.documents import step_lines
-from opencde.mcp import write_tools
+from dataregium.documents import step_lines
+from dataregium.mcp import write_tools
 
 GUID = "1kTvXnbbzCWw8lcMd1dR4o"
 

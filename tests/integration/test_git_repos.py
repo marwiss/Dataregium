@@ -14,8 +14,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.main import create_app
-from opencde.settings import Settings
+from dataregium.main import create_app
+from dataregium.settings import Settings
 from tests.integration.conftest_accounts import World, build_world, login_as, login_with_scope
 from tests.integration.test_documents_api import completion_status, save_metadata, start_upload, upload_file
 from tests.integration.test_web_signin import web_sign_in
@@ -115,11 +115,11 @@ def test_a_server_whose_data_is_in_the_graph_keeps_no_repositories(settings: Set
 def test_a_backup_holds_the_repositories_and_restores_them(
     git_client: tuple[TestClient, World, Settings], tmp_path: Path
 ) -> None:
-    from opencde import backup as backups
-    from opencde.bootstrap import make_postgres, make_storage
-    from opencde.postgres import tables
-    from opencde.repos.git import Git
-    from opencde.storage import LocalStorage
+    from dataregium import backup as backups
+    from dataregium.bootstrap import make_postgres, make_storage
+    from dataregium.postgres import tables
+    from dataregium.repos.git import Git
+    from dataregium.storage import LocalStorage
 
     client, world, settings = git_client
     editor = login_as(client, world, "editor")
@@ -149,12 +149,12 @@ def test_a_backup_holds_the_repositories_and_restores_them(
 
 
 def test_the_versions_from_before_the_repositories_get_their_history(settings: Settings, clean_database: None) -> None:
-    """``opencde git migrate`` builds main from a project's versions of text files in the order they were made, and
+    """``dataregium git migrate`` builds main from a project's versions of text files in the order they were made, and
     the next upload goes on from it; a second run leaves the project as it is."""
-    from opencde.bootstrap import make_postgres, make_storage
-    from opencde.repos.doctor import git_history_check
-    from opencde.repos.git import Git
-    from opencde.repos.migrate import migrate
+    from dataregium.bootstrap import make_postgres, make_storage
+    from dataregium.repos.doctor import git_history_check
+    from dataregium.repos.git import Git
+    from dataregium.repos.migrate import migrate
 
     world = build_world(settings)
     with TestClient(create_app(settings, startup_wait_seconds=30)) as client:

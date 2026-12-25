@@ -1,8 +1,8 @@
 # This file was generated with the assistance of an AI coding tool.
 from fastapi.testclient import TestClient
 
-from opencde import __version__
-from opencde.ui.i18n import LANGUAGES
+from dataregium import __version__
+from dataregium.ui.i18n import LANGUAGES
 
 
 def test_healthz_reports_version(client: TestClient) -> None:

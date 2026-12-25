@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from opencde.documents.routes_clash import _topic_body, camera_looking_at
+from dataregium.documents.routes_clash import _topic_body, camera_looking_at
 from tests.conftest import FIXTURES_DIR
 
 
@@ -73,7 +73,7 @@ def shifted_walls(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]
 
 def test_the_worker_finds_the_wall_that_was_moved_into_another(shifted_walls: tuple[Path, Path]) -> None:
     pytest.importorskip("ifcclash", reason="the ifc-db extra is not installed")
-    from opencde.ifcgraph.clash import check
+    from dataregium.ifcgraph.clash import check
 
     a, b = shifted_walls
     report = check(a, b, mode="intersection", tolerance=0.001, clearance=0.05, types_a=[], types_b=[], max_clashes=10)
@@ -92,7 +92,7 @@ def test_the_same_part_twice_is_marked(shifted_walls: tuple[Path, Path], tmp_pat
     import ifcopenshell
     import ifcopenshell.guid
 
-    from opencde.ifcgraph.clash import check
+    from dataregium.ifcgraph.clash import check
 
     a, _ = shifted_walls
     model = ifcopenshell.open(str(a))
@@ -125,7 +125,7 @@ def _beam(size: tuple[float, float, float], turned: float = 0.0, middle: tuple[f
 
 def test_a_twin_shares_the_space_and_not_only_the_box() -> None:
     pytest.importorskip("numpy")
-    from opencde.ifcgraph.overlap import twins
+    from dataregium.ifcgraph.overlap import twins
 
     wall = _beam((4.0, 0.2, 3.0))
     assert twins(wall, wall) and twins(wall, _beam((4.0, 0.2, 3.0), middle=(0.05, 0, 0)))
@@ -137,7 +137,7 @@ def test_a_twin_shares_the_space_and_not_only_the_box() -> None:
 
 def test_the_worker_counts_clearance_and_keeps_only_so_many(shifted_walls: tuple[Path, Path]) -> None:
     pytest.importorskip("ifcclash", reason="the ifc-db extra is not installed")
-    from opencde.ifcgraph.clash import check
+    from dataregium.ifcgraph.clash import check
 
     a, b = shifted_walls
     report = check(
@@ -158,7 +158,7 @@ def test_what_is_to_be_demolished_does_not_clash(
     import ifcopenshell.api.root
     import ifcopenshell.api.type
 
-    from opencde.ifcgraph.clash import check
+    from dataregium.ifcgraph.clash import check
 
     a, shifted = shifted_walls
     model = ifcopenshell.open(str(shifted))
@@ -199,7 +199,7 @@ def test_a_status_is_read_as_the_app_reads_it() -> None:
     import ifcopenshell.api.root
     import ifcopenshell.api.type
 
-    from opencde.ifcgraph.clash import _demolished
+    from dataregium.ifcgraph.clash import _demolished
 
     model = ifcopenshell.file(schema="IFC4")
 
@@ -259,7 +259,7 @@ def test_the_worker_runs_as_a_process_and_answers_on_stdout(shifted_walls: tuple
 
     a, b = shifted_walls
     done = subprocess.run(  # noqa: S603  # the arguments are this test's own
-        [sys.executable, "-m", "opencde.ifcgraph.clash", str(a), str(b), "--tolerance", "0.001"],
+        [sys.executable, "-m", "dataregium.ifcgraph.clash", str(a), str(b), "--tolerance", "0.001"],
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -269,7 +269,7 @@ def test_the_worker_runs_as_a_process_and_answers_on_stdout(shifted_walls: tuple
     report = json.loads(done.stdout.strip().splitlines()[-1])
     assert report["count"] >= 1
     missing = subprocess.run(  # noqa: S603
-        [sys.executable, "-m", "opencde.ifcgraph.clash", str(a), str(b / "nowhere.ifc")],
+        [sys.executable, "-m", "dataregium.ifcgraph.clash", str(a), str(b / "nowhere.ifc")],
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -306,7 +306,7 @@ def _box(low: tuple[float, float, float], high: tuple[float, float, float], turn
 )
 def test_bodies_that_share_faces_overlap(low: Any, high: Any, depth: float | None, turn: float) -> None:
     wall = _box((0, 0, 0), (4, 0.2, 3), turn)
-    from opencde.ifcgraph.overlap import overlap
+    from dataregium.ifcgraph.overlap import overlap
 
     for one, other in ((wall, _box(low, high, turn)), (_box(low, high, turn), wall)):
         found = overlap(one, other, 0.001)
@@ -319,7 +319,7 @@ def test_the_worker_finds_walls_in_the_same_place(shifted_walls: tuple[Path, Pat
     import ifcopenshell
     import ifcopenshell.guid
 
-    from opencde.ifcgraph.clash import check
+    from dataregium.ifcgraph.clash import check
 
     a = shifted_walls[0]
     model = ifcopenshell.open(str(a))
@@ -344,7 +344,7 @@ def test_a_covering_does_not_clash_with_what_it_covers(related: str | None, mode
     import ifcopenshell
     import ifcopenshell.guid
 
-    from opencde.ifcgraph.clash import check
+    from dataregium.ifcgraph.clash import check
 
     a = FIXTURES_DIR / "three_walls_gtin.ifc"
     model = ifcopenshell.open(str(a))
@@ -370,7 +370,7 @@ def test_a_wall_in_parts_counts_once_against_the_same_element(
     import ifcopenshell
     import ifcopenshell.guid
 
-    from opencde.ifcgraph.clash import check
+    from dataregium.ifcgraph.clash import check
 
     a, shifted = shifted_walls
     asked: dict[str, Any] = {"tolerance": 0.001, "clearance": 0.05, "types_a": [], "types_b": [], "max_clashes": 50}
@@ -466,7 +466,7 @@ def _built() -> tuple[Any, dict[str, str]]:
 
 def test_a_whole_and_its_parts_count_once_by_the_rule_the_app_has() -> None:
     pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
-    from opencde.ifcgraph.clash import _coverings, _once, _selected, _Wholes
+    from dataregium.ifcgraph.clash import _coverings, _once, _selected, _Wholes
 
     model, guids = _built()
     names = {guid: name for name, guid in guids.items()}
@@ -531,7 +531,7 @@ def test_a_whole_and_its_parts_count_once_by_the_rule_the_app_has() -> None:
 
 
 def test_a_report_from_before_the_parts_does_not_say_how_many_were_left_out() -> None:
-    from opencde.documents.routes_clash import parts_left_out
+    from dataregium.documents.routes_clash import parts_left_out
 
     assert parts_left_out(None) is None and parts_left_out([{}]) is None and parts_left_out([]) == 0
     assert parts_left_out([{"parts_left_out": 2}, {"parts_left_out": 0}]) == 2

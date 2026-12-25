@@ -72,7 +72,7 @@ def test_the_sign_in_popup_comes_back_to_the_client(live_server: LiveServer) -> 
     so the authorization page must name the client's origin; the owner's quick-start run found
     that Chrome and Edge never left the sign-in page while Firefox did.
     """
-    from opencde.auth import pkce
+    from dataregium.auth import pkce
 
     world = live_server.world
     # The client lives on a real local server: a redirect the browser follows is not answered by a

@@ -1,5 +1,5 @@
 # This file was generated with the assistance of an AI coding tool.
-"""The local engine without containers (F294 a, ADR 0042): what ``opencde local`` refuses, and the bundle the start
+"""The local engine without containers (F294 a, ADR 0042): what ``dataregium local`` refuses, and the bundle the start
 files fetch. The engine itself is started in ``local-engine.yml``, on the systems a person has."""
 
 # ruff: noqa: S603, S607  -- Windows' own shell, on a file of the test's
@@ -16,8 +16,8 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from opencde import local
-from opencde.cli import app
+from dataregium import local
+from dataregium.cli import app
 
 RELEASE = Path(__file__).resolve().parents[2] / ".github" / "release"
 
@@ -50,7 +50,7 @@ def test_a_port_another_program_has_stops_the_start(tmp_path: Path, monkeypatch:
 
 
 def test_the_first_start_says_the_password_on_its_own_and_names_the_first_project() -> None:
-    from opencde.local import ADDRESS, welcome
+    from dataregium.local import ADDRESS, welcome
 
     for swedish, words in ((True, ("Lösenord:", "Mitt projekt")), (False, ("Password:", "My project"))):
         told = welcome("s3cret-word", swedish)
@@ -82,7 +82,7 @@ def test_the_browser_opens_signed_in_or_at_the_password(
     monkeypatch.setattr(local.subprocess, "run", lambda *a, **_k: subprocess.CompletedProcess(a[0], code, said, ""))
     left = tmp_path / f"{local.PAGE_PREFIX}old.html"
     left.touch()
-    timer = local._open_browser(["opencde"], {}, tmp_path)
+    timer = local._open_browser(["dataregium"], {}, tmp_path)
     assert not left.exists(), "what a start that was cut off left"
     if code == 0 and "s" * 43 in said:
         assert timer is not None
@@ -146,7 +146,7 @@ def test_the_container_start_file_starts_and_stops_on_windows(bundle, tmp_path: 
     with tarfile.open(packed, "w:gz") as archive:
         archive.add(bundle.ROOT / "docker" / "compose.yaml", "docker/compose.yaml")
     (tmp_path / "docker.cmd").write_text(
-        f'@echo off\r\n(echo %*)>>"{tmp_path / "asked.txt"}"\r\nif "%1"=="run" echo OPENCDE_TIER=bim-gis\r\n',
+        f'@echo off\r\n(echo %*)>>"{tmp_path / "asked.txt"}"\r\nif "%1"=="run" echo DATAREGIUM_TIER=bim-gis\r\n',
         newline="",
     )
     text = (bundle.START / "dataregium-containers.cmd").read_text(encoding="utf-8")
@@ -178,7 +178,7 @@ def test_the_container_start_file_starts_and_stops_on_windows(bundle, tmp_path: 
     finally:
         server.shutdown()
     kept = home / "containers"
-    assert (kept / ".env").read_text().split() == ["OPENCDE_TIER=bim-gis", "COMPOSE_PROJECT_NAME=dataregium-local"]
+    assert (kept / ".env").read_text().split() == ["DATAREGIUM_TIER=bim-gis", "COMPOSE_PROJECT_NAME=dataregium-local"]
     assert (kept / "docker" / "compose.yaml").is_file() and not (kept / "bundle.tar.gz").exists()
     asked = (tmp_path / "asked.txt").read_text().splitlines()
     assert asked.count("compose up -d --no-build") == 2 and asked[-1] == "compose stop"

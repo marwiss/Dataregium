@@ -16,7 +16,7 @@ varmenne uudelle nimelle.
 ## 1. Tarkista
 
 ```sh
-ss -ltn | grep -q ':8010 ' && echo "8010 is taken: choose another OPENCDE_PROXIED_PORT"
+ss -ltn | grep -q ':8010 ' && echo "8010 is taken: choose another DATAREGIUM_PROXIED_PORT"
 free -h            # 2 GB free or more
 docker compose version
 ```
@@ -32,7 +32,7 @@ sudo docker run --rm --user 0:0 -v /opt/dataregium:/work -w /work ghcr.io/marwis
   init --public-url https://cde.example.org --path /work/.env
 sudo sed -i 's#^COMPOSE_FILE=.*#COMPOSE_FILE=docker/compose.yaml:docker/compose.prod.yaml:docker/compose.proxied.yaml#' .env
 echo "COMPOSE_PROJECT_NAME=dataregium" | sudo tee -a .env
-echo "OPENCDE_PROXIED_PORT=8010" | sudo tee -a .env
+echo "DATAREGIUM_PROXIED_PORT=8010" | sudo tee -a .env
 sudo chmod 600 .env
 sudo docker compose up -d --wait
 curl -s http://127.0.0.1:8010/readyz
@@ -65,15 +65,15 @@ server {
 sudo ln -s /etc/nginx/sites-available/dataregium /etc/nginx/sites-enabled/dataregium
 sudo nginx -t && sudo systemctl reload nginx
 sudo certbot --nginx -d cde.example.org
-sudo docker compose exec api opencde user create admin --admin
+sudo docker compose exec api dataregium user create admin --admin
 ```
 
 `certbot --nginx` lisää varmenteen ja HTTPS-palvelimen vain tälle sivustolle.
 Viimeinen komento tulostaa ensimmäisen ylläpitäjän salasanan kerran; kirjaudu
 osoitteessa `https://cde.example.org/signin`. Palvelin luottaa Docker-verkoista
-välitettyihin otsakkeisiin (`OPENCDE_TRUSTED_PROXIES` tiedostossa `.env`); jos
+välitettyihin otsakkeisiin (`DATAREGIUM_TRUSTED_PROXIES` tiedostossa `.env`); jos
 koneen Docker käyttää muita osoitealueita, lisää ne sinne. Kun nginx itse
-toimii kontissa, aseta `OPENCDE_PROXIED_ADDRESS` Docker-sillan osoitteeksi
+toimii kontissa, aseta `DATAREGIUM_PROXIED_ADDRESS` Docker-sillan osoitteeksi
 (usein `172.17.0.1`) ja käytä sitä kohdassa `proxy_pass`.
 
 ## Poistaminen

@@ -1,7 +1,7 @@
 # Varmuuskopiointi ja palautus
 
-`opencde backup HAKEMISTO` kirjoittaa kansion
-`HAKEMISTO/opencde-backup-<UTC-aika>/`, jossa on
+`dataregium backup HAKEMISTO` kirjoittaa kansion
+`HAKEMISTO/dataregium-backup-<UTC-aika>/`, jossa on
 
 | Tiedosto | Sisältö |
 |---|---|
@@ -17,7 +17,7 @@ Tietokanta jatkaa toimintaansa varmuuskopioinnin aikana; latausten ollessa
 kesken otetusta kopiosta voivat puuttua niiden latausten osat, jotka asiakkaat
 yksinkertaisesti tekevät uudelleen.
 
-Kun palvelimen omat tiedot ovat omassa graafissaan (`OPENCDE_STORE_GRAPH_URI`,
+Kun palvelimen omat tiedot ovat omassa graafissaan (`DATAREGIUM_STORE_GRAPH_URI`,
 [ifc-db.md](../ifc-db.md)), yksi varmuuskopio pitää molemmat graafit
 samoissa tiedostoissa, IFC-DB:n solmut IFC-graafista ja muut varastosta, ja
 `manifest.json` nimeää varaston dialektin kentässä `store_dialect`. Palautus
@@ -30,20 +30,20 @@ syntynyt tietokanta voi pitää.
 ## Palautus
 
 ```sh
-opencde restore HAKEMISTO/opencde-backup-20261105T031700Z           # tyhjään tietokantaan
-opencde restore HAKEMISTO/opencde-backup-20261105T031700Z --force   # korvaa nykyisen sisällön
+dataregium restore HAKEMISTO/dataregium-backup-20261105T031700Z           # tyhjään tietokantaan
+dataregium restore HAKEMISTO/dataregium-backup-20261105T031700Z --force   # korvaa nykyisen sisällön
 ```
 
 `restore` tarkistaa tarkistussummat, kieltäytyy ei-tyhjästä tietokannasta
 ilman `--force`-valitsinta, luo solmut ja suhteet uudelleen erissä ja purkaa
 tiedostot tallennushakemistoon. Myös istunnot ja tokenit palautetaan; aja
-`opencde revoke --all` jälkeenpäin, jos kopio on vanha tai tulee toiselta
+`dataregium revoke --all` jälkeenpäin, jos kopio on vanha tai tulee toiselta
 palvelimelta.
 
 ## Docker Composessa
 
 `docker/compose.prod.yaml` ajaa `backup`-palvelua, joka kutsuu
-`opencde backup /backups` kerran päivässä ja säilyttää 14 uusinta kansiota
+`dataregium backup /backups` kerran päivässä ja säilyttää 14 uusinta kansiota
 `backups`-taltiossa. Kopioi tuo taltio muualle (toiselle isännälle,
 objektitallennukseen); samalla levyllä kuin data oleva varmuuskopio on vain
 puoli varmuuskopiota:
@@ -57,7 +57,7 @@ Asennuksella, joka on säilyttänyt vanhan projektinimen, taltio on `kontroll_ba
 
 Palauttaaksesi uudelle isännälle käynnistä pino, kopioi varmuuskopiokansio
 `api`-konttiin (tai liitä se) ja aja
-`docker compose exec api opencde restore /polku --force`.
+`docker compose exec api dataregium restore /polku --force`.
 
 ## Testaa palautuksesi
 

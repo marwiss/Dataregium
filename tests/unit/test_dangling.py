@@ -7,8 +7,8 @@ import importlib.util
 from pathlib import Path
 from typing import Any
 
-from opencde.documents.dangling import checked, find, refused
-from opencde.errors import CODE_DANGLING_REFERENCE
+from dataregium.documents.dangling import checked, find, refused
+from dataregium.errors import CODE_DANGLING_REFERENCE
 from tests.conftest import FIXTURES_DIR
 
 MODEL = FIXTURES_DIR / "three_walls_gtin.ifc"

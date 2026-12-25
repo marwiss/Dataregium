@@ -16,8 +16,8 @@ import pytest
 import uvicorn
 from fastapi import FastAPI
 
-from opencde.main import create_app
-from opencde.settings import Settings
+from dataregium.main import create_app
+from dataregium.settings import Settings
 from tests.conftest import test_settings
 from tests.integration import conftest as integration
 from tests.integration.conftest import GraphTarget

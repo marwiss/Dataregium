@@ -9,10 +9,10 @@ import pytest
 from fastapi import HTTPException
 from pydantic import ValidationError
 
-from opencde.bcf import events
-from opencde.bcf.binary import attachment_header, filename_from_content_disposition, sanitize_filename
-from opencde.bcf.images import decode_image
-from opencde.bcf.schemas import (
+from dataregium.bcf import events
+from dataregium.bcf.binary import attachment_header, filename_from_content_disposition, sanitize_filename
+from dataregium.bcf.images import decode_image
+from dataregium.bcf.schemas import (
     CommentPOST,
     Component,
     Direction,

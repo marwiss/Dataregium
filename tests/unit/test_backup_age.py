@@ -13,9 +13,9 @@ from pathlib import Path
 
 import pytest
 
-from opencde import backup_age
-from opencde.backup import BackupError
-from opencde.settings import Settings
+from dataregium import backup_age
+from dataregium.backup import BackupError
+from dataregium.settings import Settings
 
 NEEDS_AGE = pytest.mark.skipif(
     shutil.which("age") is None or shutil.which("age-keygen") is None, reason="age is not installed here"
@@ -48,7 +48,7 @@ def _key(folder: Path, name: str) -> tuple[Path, str]:
 
 
 def _backup(root: Path) -> Path:
-    folder = root / ".opencde-backup-20261207T120000Z"
+    folder = root / ".dataregium-backup-20261207T120000Z"
     (folder / "storage").mkdir(parents=True)
     (folder / "manifest.json").write_text('{"format": 1}', encoding="utf-8")
     (folder / "storage" / "model.ifc").write_bytes(b"ISO-10303-21;\n" * 1000)
@@ -60,7 +60,7 @@ def test_a_backup_comes_back_whole_with_the_private_key_alone(tmp_path: Path) ->
     identity, public = _key(tmp_path, "key.txt")
     other, other_public = _key(tmp_path, "other.txt")
     folder = _backup(tmp_path)
-    sealed = tmp_path / ("opencde-backup-20261207T120000Z" + backup_age.SUFFIX)
+    sealed = tmp_path / ("dataregium-backup-20261207T120000Z" + backup_age.SUFFIX)
     backup_age.seal(folder, sealed, [public, other_public])
     assert sealed.read_bytes().startswith(b"age-encryption.org/v1")
     assert b"ISO-10303-21" not in sealed.read_bytes()
@@ -70,7 +70,7 @@ def test_a_backup_comes_back_whole_with_the_private_key_alone(tmp_path: Path) ->
         into = tmp_path / f"into-{key.stem}"
         into.mkdir()
         opened = backup_age.unseal(sealed, key, into)
-        assert opened.name == "opencde-backup-20261207T120000Z", "named without the hidden dot"
+        assert opened.name == "dataregium-backup-20261207T120000Z", "named without the hidden dot"
         assert (opened / "storage" / "model.ifc").read_bytes() == (folder / "storage" / "model.ifc").read_bytes()
 
     stranger, _ = _key(tmp_path, "stranger.txt")
@@ -82,10 +82,10 @@ def test_a_backup_comes_back_whole_with_the_private_key_alone(tmp_path: Path) ->
 
 @NEEDS_AGE
 def test_a_bad_recipient_leaves_no_file(tmp_path: Path) -> None:
-    sealed = tmp_path / ("opencde-backup-x" + backup_age.SUFFIX)
+    sealed = tmp_path / ("dataregium-backup-x" + backup_age.SUFFIX)
     with pytest.raises(BackupError, match="age could not encrypt"):
         backup_age.seal(_backup(tmp_path), sealed, [KEY])  # not a point on the curve
-    assert list(tmp_path.glob("opencde-backup-x*")) == []
+    assert list(tmp_path.glob("dataregium-backup-x*")) == []
 
 
 def _sealed_archive(tmp_path: Path, public: str, members: list[tuple[str, bytes]]) -> Path:
@@ -124,9 +124,9 @@ def test_nothing_lands_outside_the_working_folder(tmp_path: Path) -> None:
 def test_restore_asks_for_the_private_key_of_an_encrypted_backup(tmp_path: Path) -> None:
     from typer.testing import CliRunner
 
-    from opencde.cli import app
+    from dataregium.cli import app
 
-    sealed = tmp_path / ("opencde-backup-x" + backup_age.SUFFIX)
+    sealed = tmp_path / ("dataregium-backup-x" + backup_age.SUFFIX)
     sealed.write_bytes(b"age-encryption.org/v1\n")
     refused = CliRunner().invoke(app, ["restore", str(sealed)])
     assert refused.exit_code == 1 and "--identity" in refused.output

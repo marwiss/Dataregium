@@ -31,7 +31,7 @@ jobs:
       - run: uv sync --extra ifc-db
       - run: uv run pytest -q tests/e2e/test_schemathesis.py -m "integration or e2e" -k postgres
         env:
-          OPENCDE_SCHEMATHESIS_EXAMPLES: "50"
+          DATAREGIUM_SCHEMATHESIS_EXAMPLES: "50"
 
   zap-signed-in:
     name: OWASP ZAP signed in (API and administration)
@@ -46,13 +46,13 @@ jobs:
       - run: uv sync
       - name: Start the server with demo data
         run: |
-          uv run opencde init --dev
+          uv run dataregium init --dev
           # The scan is to see every page it asks for, and the same answer to the same question.
-          echo "OPENCDE_RATE_LIMITS_ENABLED=false" >> .env
-          echo "OPENCDE_SIGN_IN_THROTTLE_ENABLED=false" >> .env
-          echo "OPENCDE_TWO_STEP_FOR_ADMINS=false" >> .env  # the scan signs in with a password alone
+          echo "DATAREGIUM_RATE_LIMITS_ENABLED=false" >> .env
+          echo "DATAREGIUM_SIGN_IN_THROTTLE_ENABLED=false" >> .env
+          echo "DATAREGIUM_TWO_STEP_FOR_ADMINS=false" >> .env  # the scan signs in with a password alone
           docker compose up -d --build --wait
-          docker compose exec -T api opencde seed --password demo-password-for-zap-only > seed.txt
+          docker compose exec -T api dataregium seed --password demo-password-for-zap-only > seed.txt
           echo "CLIENT_ID=$(awk '/client +public/ {print $3}' seed.txt)" >> "$GITHUB_ENV"
       - name: Sign in
         run: uv run python tests/security/zap/credentials.py http://127.0.0.1:8000 "$CLIENT_ID" demo-password-for-zap-only
@@ -91,13 +91,13 @@ jobs:
       - run: uv sync
       - name: Start the server with demo data and the MCP endpoint on
         run: |
-          uv run opencde init --dev
+          uv run dataregium init --dev
           # The suite comes through the proxy below, on its port; the endpoint takes a browser origin it names.
-          sed -i 's|^OPENCDE_CORS_ORIGINS=.*|OPENCDE_CORS_ORIGINS=["http://127.0.0.1:8001", "http://localhost:8001"]|' .env
-          echo "OPENCDE_MCP_ENABLED=true" >> .env
-          echo "OPENCDE_RATE_LIMITS_ENABLED=false" >> .env
+          sed -i 's|^DATAREGIUM_CORS_ORIGINS=.*|DATAREGIUM_CORS_ORIGINS=["http://127.0.0.1:8001", "http://localhost:8001"]|' .env
+          echo "DATAREGIUM_MCP_ENABLED=true" >> .env
+          echo "DATAREGIUM_RATE_LIMITS_ENABLED=false" >> .env
           docker compose up -d --build --wait
-          docker compose exec -T api opencde seed --password demo-password-for-mcp-only > seed.txt
+          docker compose exec -T api dataregium seed --password demo-password-for-mcp-only > seed.txt
           echo "CLIENT_ID=$(awk '/client +public/ {print $3}' seed.txt)" >> "$GITHUB_ENV"
       - name: A token bound to the endpoint, and a proxy that adds it to the suite's requests
         run: |
@@ -144,7 +144,7 @@ jobs:
       - run: uv sync
       - run: uv run pytest -q -m e2e tests/e2e/test_restart.py
         env:
-          OPENCDE_TEST_COMPOSE: "1"
+          DATAREGIUM_TEST_COMPOSE: "1"
 
   image:
     name: Image vulnerability scan
@@ -181,14 +181,14 @@ jobs:
       - run: uv sync
       - name: Start the server with demo data
         run: |
-          uv run opencde init --dev
-          echo "OPENCDE_RATE_LIMITS_ENABLED=false" >> .env  # the scan is to see every page it asks for
+          uv run dataregium init --dev
+          echo "DATAREGIUM_RATE_LIMITS_ENABLED=false" >> .env  # the scan is to see every page it asks for
           docker compose up -d --build
           for i in $(seq 1 60); do
             curl -fsS http://127.0.0.1:8000/readyz && break
             sleep 2
           done
-          docker compose exec -T api opencde seed --password demo-password-for-zap-only
+          docker compose exec -T api dataregium seed --password demo-password-for-zap-only
       - name: ZAP baseline (pages and public API surface)
         uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25 # v0.15.0
         with:

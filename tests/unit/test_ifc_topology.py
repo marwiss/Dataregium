@@ -1,6 +1,6 @@
 # This file was generated with the assistance of an AI coding tool.
 """The rooms of each storey (F36 a, the server makes the client's room check) from the copy of Dataspatium's topology
-(``opencde/ifcgraph/ops.py``), through the worker (``opencde/ifcgraph/topology.py``), on small files made here with
+(``dataregium/ifcgraph/ops.py``), through the worker (``dataregium/ifcgraph/topology.py``), on small files made here with
 the copied write tools: a closed room of four walls, a room with a door, a storey with a dangling wall and an open
 one, walls with and without an Axis, a wall that cannot be read, north from the map conversion, the storeys of an
 IFC4X3 file by their placements, and the answer's limits. The section in the reports is tried in
@@ -25,9 +25,9 @@ import ifcopenshell.api.root
 import ifcopenshell.api.spatial
 import ifcopenshell.util.element
 
-from opencde.ifcgraph import ops
-from opencde.ifcgraph import topology as worker
-from opencde.ifcgraph.ops import run
+from dataregium.ifcgraph import ops
+from dataregium.ifcgraph import topology as worker
+from dataregium.ifcgraph.ops import run
 from tests.unit.test_ifc_ops import DOOR, FOUR_WALLS, STOREYS, new_model
 
 FACINGS = {"new-1": "S", "new-2": "E", "new-3": "N", "new-4": "W"}  # the walls of FOUR_WALLS, by their refs
@@ -183,7 +183,7 @@ def test_the_worker_answers_on_stdout_and_its_errors_without_the_files_words(
     path = tmp_path / "walls.ifc"
     model.write(str(path))
     done = subprocess.run(  # noqa: S603  # the arguments are this test's own
-        [sys.executable, "-m", "opencde.ifcgraph.topology", str(path), "--memory-mb", "2048"],
+        [sys.executable, "-m", "dataregium.ifcgraph.topology", str(path), "--memory-mb", "2048"],
         capture_output=True,
         text=True,
         check=False,

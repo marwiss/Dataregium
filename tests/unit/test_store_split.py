@@ -17,16 +17,16 @@ import pytest
 from ifc_db.graph import UNIQUE as LIBRARY_UNIQUE
 from ifc_db.validation import pack_report
 
-from opencde.graph.schema import EXPIRING_LABELS, UNIQUE
-from opencde.ids import new_id
-from opencde.ifcgraph import maintenance, merging
-from opencde.ifcgraph import service as service_module
-from opencde.ifcgraph.maintenance import prune_models
-from opencde.ifcgraph.service import IfcGraphService
-from opencde.modules import delete_project
-from opencde.storage import LocalStorage, delete_geometry, make_key
-from opencde.store.accounts.postgres import PostgresProjectRepository
-from opencde.store.accounts.projects import ProjectRepository
+from dataregium.graph.schema import EXPIRING_LABELS, UNIQUE
+from dataregium.ids import new_id
+from dataregium.ifcgraph import maintenance, merging
+from dataregium.ifcgraph import service as service_module
+from dataregium.ifcgraph.maintenance import prune_models
+from dataregium.ifcgraph.service import IfcGraphService
+from dataregium.modules import delete_project
+from dataregium.storage import LocalStorage, delete_geometry, make_key
+from dataregium.store.accounts.postgres import PostgresProjectRepository
+from dataregium.store.accounts.projects import ProjectRepository
 from tests.conftest import test_settings as make_settings
 
 LIBRARY_LABELS = {label for label, _ in LIBRARY_UNIQUE}  # Model, Entity, StepBlock, Object
@@ -80,10 +80,10 @@ async def answer(command: list[str], what: str, answers: tuple[int, ...] = (0,))
     module = command[2]
     if module == "ifc_db.worker":
         return json.dumps({"schema": "IFC4", "entities": 1})
-    if module == "opencde.ifcgraph.apply":
+    if module == "dataregium.ifcgraph.apply":
         await asyncio.to_thread(Path(command[5]).write_bytes, b"ISO-10303-21;")  # the changed file
         return json.dumps({"count": 1, "applied": 1, "problems": []})
-    if module == "opencde.ifcgraph.clash":
+    if module == "dataregium.ifcgraph.clash":
         report = {
             "clashes": [],
             "count": 0,
@@ -568,7 +568,7 @@ def test_a_geometry_file_held_open_stays_and_the_models_other_files_go(
     for key in (held, records, another):
         storage.write_bytes(key, b"{}")
     log = _Log()
-    monkeypatch.setattr("opencde.storage.log", log)
+    monkeypatch.setattr("dataregium.storage.log", log)
     _holding(storage, held, monkeypatch)
     assert delete_geometry(storage, model) == 1
     assert storage.exists(held) and not storage.exists(records), "the records come after it and go all the same"

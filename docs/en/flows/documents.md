@@ -30,10 +30,10 @@ sequenceDiagram
     S-->>C: DocumentVersion
 ```
 
-* The UI link is valid for `OPENCDE_DOCUMENTS_SESSION_TTL_SECONDS` (10 minutes);
-  once instructions are issued the session lives `OPENCDE_UPLOAD_SESSION_TTL_SECONDS`
+* The UI link is valid for `DATAREGIUM_DOCUMENTS_SESSION_TTL_SECONDS` (10 minutes);
+  once instructions are issued the session lives `DATAREGIUM_UPLOAD_SESSION_TTL_SECONDS`
   (24 hours) so large files can be uploaded.
-* Parts are `OPENCDE_UPLOAD_PART_BYTES` (50 MiB) each, uploaded in any order,
+* Parts are `DATAREGIUM_UPLOAD_PART_BYTES` (50 MiB) each, uploaded in any order,
   concurrently if the client likes. A part must be exactly the announced range.
 * Completion assembles the parts, verifies the total size, computes the
   SHA-256 and creates the version. If this takes more than 15 seconds the

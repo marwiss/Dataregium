@@ -218,7 +218,7 @@ class _CallbackListener(HTTPServer):
         self.port = int(self.server_address[1])
         self.received: str | None = None
         self.done = threading.Event()
-        self._thread = threading.Thread(target=self.serve_forever, name="opencde-callback", daemon=True)
+        self._thread = threading.Thread(target=self.serve_forever, name="dataregium-callback", daemon=True)
         self._thread.start()
 
     def wait(self, timeout: float) -> str:

@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 from httpx import Response
 
-from opencde.settings import GraphDialect, Settings
+from dataregium.settings import GraphDialect, Settings
 from tests.conftest import test_settings as make_settings
 from tests.integration.conftest import GraphTarget
 from tests.integration.conftest_accounts import World, build_world, login_as, login_with_scope

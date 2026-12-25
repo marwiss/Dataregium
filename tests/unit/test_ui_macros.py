@@ -1,12 +1,12 @@
 # This file was generated with the assistance of an AI coding tool.
-"""The form building blocks write each attribute apart from the next (opencde/ui/templates)."""
+"""The form building blocks write each attribute apart from the next (dataregium/ui/templates)."""
 
 import re
 from html.parser import HTMLParser
 
 import pytest
 
-from opencde.ui.templating import _env
+from dataregium.ui.templating import _env
 
 IMPORTS = (
     '{% from "components.html" import button, field with context %}'

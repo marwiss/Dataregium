@@ -26,7 +26,7 @@ HERE = Path(__file__).parent
 def main(server: str, client_id: str, password: str) -> None:
     browser = HeadlessBrowser(server)
     browser.sign_in("admin", password)
-    session = browser.http.cookies["opencde_session"]
+    session = browser.http.cookies["dataregium_session"]
     browser.close()
     with OpenCdeClient(server, client_id=client_id) as cde:
         manager = headless_authorize(cde.oauth, username="officer", password=password, redirect_uri=REDIRECT)

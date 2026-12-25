@@ -65,13 +65,13 @@ write_files:
       fi
       cd /opt/dataregium
       if [ ! -f .env ]; then
-        # The image's entrypoint is `opencde`; root inside the container, since /opt/dataregium is root's.
+        # The image's entrypoint is `dataregium`; root inside the container, since /opt/dataregium is root's.
         docker run --rm --user 0:0 -v /opt/dataregium:/work -w /work "ghcr.io/marwiss/dataregium:$version" \
           init --public-url "https://$domain" --path /work/.env >/dev/null
         # The machine's memory, not the 512 MB of a laptop, for a graph in tier 3 (nothing to change otherwise).
         sed -i 's/^NEO4J_HEAP=.*/NEO4J_HEAP=1g/; s/^NEO4J_PAGECACHE=.*/NEO4J_PAGECACHE=1g/' .env
-        echo "OPENCDE_IMAGE_TAG=$version" >> .env
-        if [ -n "${DATAREGIUM_ACME_EMAIL:-}" ]; then echo "OPENCDE_ACME_EMAIL=$DATAREGIUM_ACME_EMAIL" >> .env; fi
+        echo "DATAREGIUM_IMAGE_TAG=$version" >> .env
+        if [ -n "${DATAREGIUM_ACME_EMAIL:-}" ]; then echo "DATAREGIUM_ACME_EMAIL=$DATAREGIUM_ACME_EMAIL" >> .env; fi
         chmod 600 .env
       fi
       # Start everything, then wait for the API alone: the backup sidecar of a release before this file has the
@@ -80,7 +80,7 @@ write_files:
       docker compose up -d --wait api
 
       if [ ! -f /root/dataregium-admin.txt ]; then
-        docker compose exec -T api opencde user create admin --admin > /root/dataregium-admin.txt
+        docker compose exec -T api dataregium user create admin --admin > /root/dataregium-admin.txt
         chmod 600 /root/dataregium-admin.txt
       fi
       echo "Dataregium answers on https://$domain; the administrator's password is in /root/dataregium-admin.txt"

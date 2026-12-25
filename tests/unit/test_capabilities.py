@@ -5,7 +5,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from opencde.main import create_app
+from dataregium.main import create_app
 from tests.conftest import test_settings as make_settings
 
 
@@ -367,7 +367,7 @@ def test_a_server_without_a_graph_announces_none_and_mounts_no_graph_query(tmp_p
 
 
 def test_a_server_of_tier_1_offers_the_documents_api_and_says_so(tmp_path: Path) -> None:
-    """OB-46 b: tier 1 (documents) offers the Foundation and Documents APIs unless OPENCDE_APIS says less, and the
+    """OB-46 b: tier 1 (documents) offers the Foundation and Documents APIs unless DATAREGIUM_APIS says less, and the
     capabilities name the tier, as Dataspatium reads it (SA-105)."""
     settings = make_settings(tmp_path, tier="documents", store_url="postgresql://cde@127.0.0.1:9/cde")
     with TestClient(create_app(settings, startup_wait_seconds=0)) as client:
@@ -422,7 +422,7 @@ def test_the_proposals_against_a_document_are_announced_beside_the_trial(client:
 
 
 def test_the_named_queries_are_announced_with_the_module(tmp_path: Path) -> None:
-    from opencde.ifcgraph.queries import MAX_ROWS, QUERIES
+    from dataregium.ifcgraph.queries import MAX_ROWS, QUERIES
 
     with TestClient(create_app(make_settings(tmp_path, ifcgraph_enabled=True), startup_wait_seconds=0)) as client:
         announced = client.get("/.well-known/dataregium").json()["extensions"]["ifc_queries"]

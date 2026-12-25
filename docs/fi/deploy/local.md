@@ -13,12 +13,12 @@ Kaikki toimii Dockerissa omalla koneellasi; mihinkään ei pääse ulkopuolelta.
 ```sh
 git clone https://github.com/marwiss/Dataregium.git
 cd Dataregium
-uv run opencde init --dev                                 # kirjoittaa .env-tiedoston uusilla salaisuuksilla
+uv run dataregium init --dev                                 # kirjoittaa .env-tiedoston uusilla salaisuuksilla
 docker compose up -d --build
-docker compose exec api opencde seed
+docker compose exec api dataregium seed
 ```
 
-`opencde seed` luo demokäyttäjät (järjestelmänvalvojan sekä yhden käyttäjän
+`dataregium seed` luo demokäyttäjät (järjestelmänvalvojan sekä yhden käyttäjän
 kullekin roolille manager, editor, contributor ja viewer), kaksi projektia
 ja julkisen OAuth2-asiakkaan ja tulostaa salasanat kerran.
 
@@ -32,7 +32,7 @@ ja julkisen OAuth2-asiakkaan ja tulostaa salasanat kerran.
 
 Kehityskerros (`docker/compose.dev.yaml`) julkaisee Neo4j:n porteissa 7484/7697
 oletusporttien 7474/7687 sijaan, jotka toinen samalla koneella oleva Neo4j
-usein varaa. Vaihda portit `.env`-tiedoston `OPENCDE_DEV_*`-muuttujilla. Kaksi
+usein varaa. Vaihda portit `.env`-tiedoston `DATAREGIUM_DEV_*`-muuttujilla. Kaksi
 lähdekoodikopiota samalla koneella jakavat Compose-projektinimen `dataregium`
 (`docker/compose.yaml` asettaa sen); anna toiselle `.env`-tiedostossa
 `COMPOSE_PROJECT_NAME=dataregium-2` ja eri portit.
@@ -49,11 +49,11 @@ palvelin lähdekoodista:
 
 ```sh
 uv sync
-uv run opencde doctor
-uv run opencde serve --reload
+uv run dataregium doctor
+uv run dataregium serve --reload
 ```
 
-`opencde init --dev`:n kirjoittama `.env` osoittaa osoitteeseen
+`dataregium init --dev`:n kirjoittama `.env` osoittaa osoitteeseen
 `bolt://127.0.0.1:7697`, kehityskerroksen Bolt-porttiin.
 
 ## Memgraph Neo4j:n sijaan
@@ -63,11 +63,11 @@ uv run opencde serve --reload
 docker compose up -d --build
 ```
 
-Aseta `.env`-tiedostoon `OPENCDE_GRAPH_DIALECT=memgraph` ja
-`OPENCDE_GRAPH_USER=memgraph`, kun palvelin ajetaan Dockerin ulkopuolella.
+Aseta `.env`-tiedostoon `DATAREGIUM_GRAPH_DIALECT=memgraph` ja
+`DATAREGIUM_GRAPH_USER=memgraph`, kun palvelin ajetaan Dockerin ulkopuolella.
 Memgraph Labin (`memgraph/lab`) voi osoittaa osoitteeseen `127.0.0.1:7697`.
 
-Memgraph pitää graafin muistissa. `.env`-tiedoston `OPENCDE_MEMGRAPH_MEMORY_MIB`
+Memgraph pitää graafin muistissa. `.env`-tiedoston `DATAREGIUM_MEMGRAPH_MEMORY_MIB`
 asettaa sille katon (Memgraphin `--memory-limit`; oletusarvo `0` jättää sen
 Memgraphille: 90 % koneen muistista, tai kaiken, jos swap on käytössä). Katon
 kohdalla Memgraph torjuu sen, mikä tarvitsee enemmän: palvelin vastaa 503
@@ -84,12 +84,12 @@ Dataspatiumiin (*Inhämta*) osoitteella `http://127.0.0.1:8000` ja tällä
 asiakastunnuksella:
 
 ```sh
-uv run opencde client create "Dataspatium" --public --redirect-uri http://127.0.0.1:8080/oauth-callback.html
+uv run dataregium client create "Dataspatium" --public --redirect-uri http://127.0.0.1:8080/oauth-callback.html
 ```
 
-Kun `.env`-tiedostossa on `OPENCDE_DYNAMIC_CLIENT_REGISTRATION=true`, sovellus
+Kun `.env`-tiedostossa on `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION=true`, sovellus
 rekisteröi itsensä. CORS sallii oletuksena kaikki alkuperät, joten muita
-asetuksia ei tarvita; `OPENCDE_REQUEST_LOG_ENABLED=true` antaa
+asetuksia ei tarvita; `DATAREGIUM_REQUEST_LOG_ENABLED=true` antaa
 `/admin/requests`-sivun näyttää sovelluksen kutsujen palvelinpuolen.
 [Pika-aloituksessa](../quickstart.md) on kaikki vaiheet ja vianmääritystaulukko.
 
@@ -97,11 +97,11 @@ asetuksia ei tarvita; `OPENCDE_REQUEST_LOG_ENABLED=true` antaa
 
 Dataregium voi toimia omalla tietokoneella Dataspatiumin takana olevana
 moottorina malleille, jotka ovat suurempia kuin selaimen välilehti kantaa
-(ADR 0023). `opencde init --local` kirjoittaa sitä varten `.env`-tiedoston, ja
-`OPENCDE_ENVIRONMENT=local` saa palvelimen pysymään siinä: julkisen osoitteen on
+(ADR 0023). `dataregium init --local` kirjoittaa sitä varten `.env`-tiedoston, ja
+`DATAREGIUM_ENVIRONMENT=local` saa palvelimen pysymään siinä: julkisen osoitteen on
 oltava loopback, tietokannan salasana ja salainen avain vaaditaan,
 CORS-alkuperät on nimettävä (`*` hylätään), tietokannan osoitetta ei saa
-julkaista, ja `opencde serve` kieltäytyy muista liitännöistä kuin loopbackista.
+julkaista, ja `dataregium serve` kieltäytyy muista liitännöistä kuin loopbackista.
 Pyyntöön, jonka `Host` ei ole `127.0.0.1`, `localhost` tai `::1`, vastataan
 `421` ennen kaikkea muuta, jotta internetissä oleva sivu ei tavoita moottoria
 omalla nimellään, joka osoittaa loopbackiin. Julkinen sivu, joka kysyy
@@ -113,7 +113,7 @@ avattuna tiedostosta), `http://127.0.0.1:8080` (paikallinen http-palvelin) ja
 http-alkuperästä.
 
 ```sh
-uv run opencde init --local   # .env: OPENCDE_ENVIRONMENT=local, random passwords, the origins Dataspatium comes from
+uv run dataregium init --local   # .env: DATAREGIUM_ENVIRONMENT=local, random passwords, the origins Dataspatium comes from
 docker compose up -d          # the API on http://127.0.0.1:8000 only; the database is never published
 ```
 

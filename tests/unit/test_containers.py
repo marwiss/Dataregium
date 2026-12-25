@@ -11,9 +11,9 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from opencde.documents import containers, revisions
-from opencde.documents.containers import Template, TemplateError
-from opencde.main import create_app
+from dataregium.documents import containers, revisions
+from dataregium.documents.containers import Template, TemplateError
+from dataregium.main import create_app
 from tests.conftest import test_settings as make_settings
 
 

@@ -16,10 +16,10 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.auth import pkce
-from opencde.settings import Settings
-from opencde.store.oauth2.clients import Client, ClientError
-from opencde.store.protocols import ClientStore
+from dataregium.auth import pkce
+from dataregium.settings import Settings
+from dataregium.store.oauth2.clients import Client, ClientError
+from dataregium.store.protocols import ClientStore
 from tests.integration.conftest_accounts import REDIRECT, World, build_world, login_with_scope
 from tests.integration.helpers import FORM_TOKEN, basic_auth, must_change_password, with_store
 from tests.integration.test_admin_ui import notice_of, post

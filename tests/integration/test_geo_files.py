@@ -20,12 +20,12 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from opencde.geo import imports
-from opencde.graph.cleanup import ExpiryCleaner
-from opencde.main import create_app
-from opencde.postgres.database import Postgres
-from opencde.settings import GraphDialect, Settings
-from opencde.storage import LocalStorage
+from dataregium.geo import imports
+from dataregium.graph.cleanup import ExpiryCleaner
+from dataregium.main import create_app
+from dataregium.postgres.database import Postgres
+from dataregium.settings import GraphDialect, Settings
+from dataregium.storage import LocalStorage
 from tests.conftest import test_settings
 from tests.geo_support import LAYER, make_geojson, make_gpkg
 from tests.integration.conftest import NO_GRAPH, PostgresTarget
@@ -217,7 +217,7 @@ def test_only_an_editor_of_the_project_adds_or_removes_and_delete_follows_if_mat
     assert client.get(f"{base}/collections", headers=editor).json()["collections"] == [], "its layers went too"
 
 
-def test_with_the_opencde_module_the_documents_api_is_the_way_in(
+def test_with_the_dataregium_module_the_documents_api_is_the_way_in(
     postgis_target: PostgresTarget, tmp_path: Path
 ) -> None:
     asyncio.run(_emptied(postgis_target))

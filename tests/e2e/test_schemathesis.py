@@ -5,7 +5,7 @@ Every documented operation is called over HTTP with generated inputs as an
 editor of the test project (bearer token). The checks: no 5xx ever, responses
 match the documented response schemas, and malformed input is rejected with a
 4xx (Foundation API 1.5), and an operation that declares a token refuses to
-answer without one. ``OPENCDE_SCHEMATHESIS_EXAMPLES`` raises the number of
+answer without one. ``DATAREGIUM_SCHEMATHESIS_EXAMPLES`` raises the number of
 generated examples per operation for the nightly long run, which also runs the
 phases that only the command line has.
 
@@ -41,7 +41,7 @@ from tests.ui.conftest import LiveServer
 
 pytestmark = [pytest.mark.e2e, pytest.mark.security, pytest.mark.slow, pytest.mark.both_stores]
 
-EXAMPLES = int(os.environ.get("OPENCDE_SCHEMATHESIS_EXAMPLES", "5"))
+EXAMPLES = int(os.environ.get("DATAREGIUM_SCHEMATHESIS_EXAMPLES", "5"))
 VIEWPOINT = {
     "perspective_camera": {
         "camera_view_point": {"x": 1.0, "y": 2.0, "z": 3.0},
@@ -107,7 +107,9 @@ def test_operations_never_fail_and_reject_bad_input(
     case.call_and_validate(headers=bearer, checks=checks if only_our_ids else [*checks, negative_data_rejection])
 
 
-@pytest.mark.skipif("OPENCDE_SCHEMATHESIS_EXAMPLES" not in os.environ, reason="the long run belongs to the nightly job")
+@pytest.mark.skipif(
+    "DATAREGIUM_SCHEMATHESIS_EXAMPLES" not in os.environ, reason="the long run belongs to the nightly job"
+)
 def test_the_coverage_and_stateful_phases(
     live_server: LiveServer, bearer: dict[str, str], cde: OpenCdeClient, tmp_path: Path
 ) -> None:

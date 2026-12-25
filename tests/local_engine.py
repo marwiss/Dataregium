@@ -42,7 +42,7 @@ def signs_in(made: subprocess.CompletedProcess[bytes]) -> None:
     form = urllib.parse.urlencode({"token": made.stdout.split()[-1].decode()}).encode()
     request = urllib.request.Request("http://127.0.0.1:8000/signin/link", form, {"Origin": "null"})
     with urllib.request.urlopen(request, timeout=30) as answer:
-        if "opencde_session=" not in (answer.headers["set-cookie"] or ""):
+        if "dataregium_session=" not in (answer.headers["set-cookie"] or ""):
             raise SystemExit("the start file's secret did not sign in")
     try:
         urllib.request.urlopen(request, timeout=30).close()
@@ -94,15 +94,15 @@ def main(folder: Path, file: Path) -> None:
         said("the engine answers", started)
         venv = next(folder.glob("app-*")) / "venv"
         python = str(venv / "Scripts" / "python.exe" if WINDOWS else venv / "bin" / "python")
-        env = {**os.environ, "OPENCDE_ENV_FILE": str(folder / ".env"), "OPENCDE_DATA_DIR": str(folder / "files")}
-        opencde = [str(Path(python).with_name("opencde.exe" if WINDOWS else "opencde"))]
-        subprocess.run([*opencde, "doctor"], check=True, timeout=SECONDS, cwd=folder, env=env)
+        env = {**os.environ, "DATAREGIUM_ENV_FILE": str(folder / ".env"), "DATAREGIUM_DATA_DIR": str(folder / "files")}
+        dataregium = [str(Path(python).with_name("dataregium.exe" if WINDOWS else "dataregium"))]
+        subprocess.run([*dataregium, "doctor"], check=True, timeout=SECONDS, cwd=folder, env=env)
         said("the doctor finds nothing wrong", started)
         signs_in(
-            subprocess.run([*opencde, "user", "sign-in-link"], cwd=folder, env=env, capture_output=True, check=True)
+            subprocess.run([*dataregium, "user", "sign-in-link"], cwd=folder, env=env, capture_output=True, check=True)
         )
         said("the start file's secret signs in, once", started)
-        check = [python, "-m", "opencde.ifcgraph.confined", f"--read={MODEL}", f"--write={folder}", "--"]
+        check = [python, "-m", "dataregium.ifcgraph.confined", f"--read={MODEL}", f"--write={folder}", "--"]
         check += ["ifc_db.validation", str(MODEL), "--report", "--memory-mb", "2048"]
         report = subprocess.run(check, timeout=SECONDS, cwd=folder, env=env, capture_output=True, check=False)
         if report.returncode not in (0, 1) or b'"issue_count"' not in report.stdout:
@@ -112,7 +112,7 @@ def main(folder: Path, file: Path) -> None:
         said("the engine has stopped", started)
         engine = start(file, folder)
         users = subprocess.run(
-            [*opencde, "user", "list"], timeout=SECONDS, cwd=folder, env=env, capture_output=True, check=True
+            [*dataregium, "user", "list"], timeout=SECONDS, cwd=folder, env=env, capture_output=True, check=True
         )
         if b"admin" not in users.stdout:
             raise SystemExit("the administrator of the first start is gone")

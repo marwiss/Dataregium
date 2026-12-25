@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.wait_strategies import LogMessageWaitStrategy
 
-from opencde.main import create_app
+from dataregium.main import create_app
 from tests.conftest import test_settings as settings_for_tests
 
 pytestmark = [pytest.mark.integration, pytest.mark.security]

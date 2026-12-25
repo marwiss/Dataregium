@@ -1,12 +1,12 @@
 # This file was generated with the assistance of an AI coding tool.
-"""The QR code of the second step (opencde/ui/qr.py). Every version was read back with OpenCV's reader when it was
+"""The QR code of the second step (dataregium/ui/qr.py). Every version was read back with OpenCV's reader when it was
 written; the digests below hold the modules to what it read."""
 
 import hashlib
 
 import pytest
 
-from opencde.ui import qr
+from dataregium.ui import qr
 
 ADDRESS = "otpauth://totp/server.example:anna?secret=JBSWY3DPEHPK3PXP&issuer=server.example"
 

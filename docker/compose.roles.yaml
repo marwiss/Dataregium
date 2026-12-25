@@ -5,15 +5,15 @@
 # `api` serves the core (sign-in, OAuth2, the account, the administration, the capabilities, the cleaner's round for
 # the core's rows) and `cde` the OpenCDE server's APIs, against the same PostgreSQL and the same files; Caddy sends
 # each path to its process on one address, so that a token and a session cookie from the one hold in the other. They
-# share OPENCDE_SECRET_KEY through .env. With the server's own data in PostgreSQL only: tiers 1 and 2.
+# share DATAREGIUM_SECRET_KEY through .env. With the server's own data in PostgreSQL only: tiers 1 and 2.
 services:
   api:
     command: ["serve", "--host", "0.0.0.0", "--port", "8000", "--role", "core"]
     environment:
-      OPENCDE_ROLES: '["core"]'  # also for `opencde doctor` and `upgrade-check` run in the container
+      DATAREGIUM_ROLES: '["core"]'  # also for `dataregium doctor` and `upgrade-check` run in the container
 
   cde:
-    image: ghcr.io/marwiss/dataregium:${OPENCDE_IMAGE_TAG:-0.2.0}
+    image: ghcr.io/marwiss/dataregium:${DATAREGIUM_IMAGE_TAG:-0.2.0}
     pull_policy: always
     restart: unless-stopped
     command: ["serve", "--host", "0.0.0.0", "--port", "8000", "--role", "cde"]
@@ -25,12 +25,12 @@ services:
     env_file:
       - ../.env
     environment:
-      OPENCDE_ENVIRONMENT: production
-      OPENCDE_TRUSTED_PROXIES: '["172.16.0.0/12", "10.0.0.0/8", "192.168.0.0/16"]'
-      OPENCDE_STORE_URL: "${OPENCDE_STACK_STORE_URL-postgresql://opencde@store:5432/opencde}"
-      OPENCDE_DATA_DIR: /data
-      OPENCDE_ROLES: '["cde"]'
-      OPENCDE_MIGRATE_AT_START: "false"  # the service migrate ran them before this one starts
+      DATAREGIUM_ENVIRONMENT: production
+      DATAREGIUM_TRUSTED_PROXIES: '["172.16.0.0/12", "10.0.0.0/8", "192.168.0.0/16"]'
+      DATAREGIUM_STORE_URL: "${DATAREGIUM_STACK_STORE_URL-postgresql://dataregium@store:5432/dataregium}"
+      DATAREGIUM_DATA_DIR: /data
+      DATAREGIUM_ROLES: '["cde"]'
+      DATAREGIUM_MIGRATE_AT_START: "false"  # the service migrate ran them before this one starts
     volumes:
       - api-data:/data  # the documents, the repositories and the working copies, as the core's process has them
     networks:
@@ -50,4 +50,4 @@ services:
       - api
       - cde
     environment:
-      OPENCDE_CDE_UPSTREAM: cde:8000
+      DATAREGIUM_CDE_UPSTREAM: cde:8000

@@ -13,11 +13,11 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.bootstrap import make_postgres
-from opencde.documents import requirements
-from opencde.documents.routes_organisations import MAX_IDS_BYTES
-from opencde.main import create_app
-from opencde.settings import Settings
+from dataregium.bootstrap import make_postgres
+from dataregium.documents import requirements
+from dataregium.documents.routes_organisations import MAX_IDS_BYTES
+from dataregium.main import create_app
+from dataregium.settings import Settings
 from tests.conftest import FIXTURES_DIR
 from tests.integration.conftest_accounts import World, build_world, login_as, login_with_scope
 from tests.integration.test_containers import _uploaded

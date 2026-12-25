@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.settings import Settings
+from dataregium.settings import Settings
 from tests.conformance.schemas import validate_documents
 from tests.integration.conftest_accounts import World, build_world, login_as
 from tests.integration.helpers import Session
@@ -136,7 +136,7 @@ def test_a_new_version_as_a_step_patch(client: TestClient, world: World, monkeyp
     assert client.get(given, params={"from": 1}).status_code == 401
     removed = client.get(given.replace("/2/", "/1/"), params={"from": 2}, headers=viewer.headers)
     assert removed.json()["lines"] == [[2, WALL_B.decode().rstrip()], [3, None]]
-    monkeypatch.setattr("opencde.documents.patch_out.MAX_LINES", 1)
+    monkeypatch.setattr("dataregium.documents.patch_out.MAX_LINES", 1)
     many = client.get(given, params={"from": 1}, headers=viewer.headers)
     assert (many.status_code, many.json()["code"], many.json()["reason"]) == (409, "no_patch", "too_many_lines")
 

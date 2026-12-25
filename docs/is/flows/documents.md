@@ -30,11 +30,11 @@ sequenceDiagram
     S-->>C: DocumentVersion
 ```
 
-* UI-tengillinn gildir í `OPENCDE_DOCUMENTS_SESSION_TTL_SECONDS` (10
+* UI-tengillinn gildir í `DATAREGIUM_DOCUMENTS_SESSION_TTL_SECONDS` (10
   mínútur); þegar fyrirmæli hafa verið gefin út lifir setan
-  `OPENCDE_UPLOAD_SESSION_TTL_SECONDS` (24 klukkustundir) svo hlaða megi upp
+  `DATAREGIUM_UPLOAD_SESSION_TTL_SECONDS` (24 klukkustundir) svo hlaða megi upp
   stórum skrám.
-* Hlutar eru `OPENCDE_UPLOAD_PART_BYTES` (50 MiB) hver, hlaðið upp í hvaða
+* Hlutar eru `DATAREGIUM_UPLOAD_PART_BYTES` (50 MiB) hver, hlaðið upp í hvaða
   röð sem er, samhliða ef biðlarinn vill. Hluti þarf að vera nákvæmlega
   tilkynnta bilið.
 * Lokun setur hlutana saman, sannreynir heildarstærðina, reiknar SHA-256 og

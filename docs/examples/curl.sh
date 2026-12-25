@@ -47,8 +47,8 @@ echo "# Conditional GET: the second request answers 304 Not Modified"
 ETAG=$(curl -sSI -H "$AUTH" "$SERVER/bcf/3.0/projects/$PROJECT" | tr -d '\r' | sed -n 's/^etag: *//Ip')
 curl -sS -o /dev/null -w '%{http_code}\n' -H "$AUTH" -H "If-None-Match: $ETAG" "$SERVER/bcf/3.0/projects/$PROJECT"
 echo "# Upload a BCF project document (binary body, file name in Content-Disposition)"
-printf 'hello' > /tmp/opencde-hello.txt
+printf 'hello' > /tmp/dataregium-hello.txt
 curl -sS -H "$AUTH" -H "Content-Type: application/octet-stream" \
   -H 'Content-Disposition: attachment; filename="hello.txt"' \
-  --data-binary @/tmp/opencde-hello.txt "$SERVER/bcf/3.0/projects/$PROJECT/documents"
+  --data-binary @/tmp/dataregium-hello.txt "$SERVER/bcf/3.0/projects/$PROJECT/documents"
 echo

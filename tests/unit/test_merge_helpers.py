@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from opencde.repos.merge import PREPROCESSOR, collapse_identities, emptied, file_name, shape, write_file_name
+from dataregium.repos.merge import PREPROCESSOR, collapse_identities, emptied, file_name, shape, write_file_name
 
 
 def model(*lines: str, schema: str = "IFC4") -> bytes:
@@ -113,7 +113,7 @@ def test_the_headers_file_name_is_read_and_written(tmp_path: Path) -> None:
 
 def test_the_conflicts_are_named_by_the_schemas_attributes() -> None:
     pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
-    from opencde.repos.conflicts import _change, attribute_name, entity_name
+    from dataregium.repos.conflicts import _change, attribute_name, entity_name
 
     assert (
         attribute_name("IFC4", "IFCWALL", 3) == "Name"
@@ -142,8 +142,8 @@ async def test_a_deleted_instance_still_referred_to_is_given_as_itself(tmp_path:
     its own line in each file, not the referring instance's; ``reason`` tells the two kinds of delete apart."""
     from types import SimpleNamespace
 
-    from opencde.repos.conflicts import details
-    from opencde.repos.threeway import server_conflict
+    from dataregium.repos.conflicts import details
+    from dataregium.repos.threeway import server_conflict
 
     pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
     head, tail = "ISO-10303-21;\nHEADER;\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n", "ENDSEC;\nEND-ISO-10303-21;\n"

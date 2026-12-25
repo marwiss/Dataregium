@@ -12,8 +12,8 @@ from typing import Any
 
 import pytest
 
-from opencde.geo import detaljplan, oversiktsplan, oversiktsplan_rules, requirements, worker
-from opencde.geo.gpkg import NotAGeoPackage
+from dataregium.geo import detaljplan, oversiktsplan, oversiktsplan_rules, requirements, worker
+from dataregium.geo.gpkg import NotAGeoPackage
 from tests.conftest import FIXTURES_DIR
 
 PLAN = json.loads((FIXTURES_DIR / "oversiktsplan_2.0.geojson").read_text(encoding="utf-8"))
@@ -252,8 +252,8 @@ def test_each_check_judges_its_own_kind_of_plan() -> None:
 
 def test_the_store_takes_every_check_the_server_offers() -> None:
     """The column's constraint lists the checks: one that a migration forgot answers 500 when a project asks for it."""
-    from opencde.documents.requirements import FILE_TYPES
-    from opencde.postgres import database
+    from dataregium.documents.requirements import FILE_TYPES
+    from dataregium.postgres import database
 
     migrations = sorted((Path(database.__file__).parent / "migrations").glob("*.sql"))
     lists = [re.findall(r"ADD CONSTRAINT information_requirements_check_kind_check CHECK \((.*?)\);", text, re.DOTALL)

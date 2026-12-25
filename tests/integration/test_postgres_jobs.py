@@ -22,18 +22,18 @@ from typing import Protocol
 import pytest
 from ifc_db.validation import pack_report
 
-from opencde.accounts.roles import Role
-from opencde.graph.graph import Graph
-from opencde.ids import new_id
-from opencde.odata import Compiled
-from opencde.postgres.cleanup import delete_expired
-from opencde.postgres.database import Postgres
-from opencde.postgres.schema import migrate, migrations
-from opencde.storage import LocalStorage
-from opencde.store.accounts.postgres import PostgresProjectRepository, PostgresUserRepository
-from opencde.store.accounts.projects import Project, ProjectRepository
-from opencde.store.accounts.users import User, UserRepository
-from opencde.store.cde import (
+from dataregium.accounts.roles import Role
+from dataregium.graph.graph import Graph
+from dataregium.ids import new_id
+from dataregium.odata import Compiled
+from dataregium.postgres.cleanup import delete_expired
+from dataregium.postgres.database import Postgres
+from dataregium.postgres.schema import migrate, migrations
+from dataregium.storage import LocalStorage
+from dataregium.store.accounts.postgres import PostgresProjectRepository, PostgresUserRepository
+from dataregium.store.accounts.projects import Project, ProjectRepository
+from dataregium.store.accounts.users import User, UserRepository
+from dataregium.store.cde import (
     ChangeSetDraftStore,
     ClashStore,
     ConversionStore,
@@ -41,13 +41,13 @@ from opencde.store.cde import (
     ProposalStore,
     ValidationStore,
 )
-from opencde.store.jobs import check_results
-from opencde.store.jobs import postgres as jobs_postgres
-from opencde.store.jobs.clashes import ClashRepository
-from opencde.store.jobs.conversions import ConversionRepository
-from opencde.store.jobs.drafts import MAX_OPEN, ChangeSetDraft, ChangeSetDraftRepository, DraftRefused
-from opencde.store.jobs.merges import MergeRepository
-from opencde.store.jobs.postgres import (
+from dataregium.store.jobs import check_results
+from dataregium.store.jobs import postgres as jobs_postgres
+from dataregium.store.jobs.clashes import ClashRepository
+from dataregium.store.jobs.conversions import ConversionRepository
+from dataregium.store.jobs.drafts import MAX_OPEN, ChangeSetDraft, ChangeSetDraftRepository, DraftRefused
+from dataregium.store.jobs.merges import MergeRepository
+from dataregium.store.jobs.postgres import (
     PostgresChangeSetDraftRepository,
     PostgresClashRepository,
     PostgresConversionRepository,
@@ -55,10 +55,10 @@ from opencde.store.jobs.postgres import (
     PostgresProposalRepository,
     PostgresValidationRepository,
 )
-from opencde.store.jobs.proposals import DEFAULT_ORDER, ProposalRepository
-from opencde.store.jobs.validations import ValidationRepository
-from opencde.store.protocols import ProjectStore, UserStore
-from opencde.timeutil import later_iso, now_iso
+from dataregium.store.jobs.proposals import DEFAULT_ORDER, ProposalRepository
+from dataregium.store.jobs.validations import ValidationRepository
+from dataregium.store.protocols import ProjectStore, UserStore
+from dataregium.timeutil import later_iso, now_iso
 
 pytestmark = pytest.mark.integration
 

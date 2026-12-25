@@ -36,8 +36,8 @@ def facts(version: str, **changes: Any) -> dict[str, Any]:
         "version": version,
         "postgres": ["0001_core", "0002_documents"],
         "geo": ["0001_geo"],
-        "settings": ["OPENCDE_A", "OPENCDE_B"],
-        "defaults": {"OPENCDE_A": 1, "OPENCDE_B": "x"},
+        "settings": ["DATAREGIUM_A", "DATAREGIUM_B"],
+        "defaults": {"DATAREGIUM_A": 1, "DATAREGIUM_B": "x"},
         "routes": ["GET /a", "POST /b"],
     }
     return {**base, **changes}
@@ -59,8 +59,8 @@ def test_a_release_with_a_migration_cannot_be_gone_back_from_without_the_backup(
     now = facts(
         "0.7.3",
         postgres=["0001_core", "0002_documents", "0003_more"],
-        settings=["OPENCDE_A", "OPENCDE_C"],
-        defaults={"OPENCDE_A": 2, "OPENCDE_C": True},
+        settings=["DATAREGIUM_A", "DATAREGIUM_C"],
+        defaults={"DATAREGIUM_A": 2, "DATAREGIUM_C": True},
         routes=["GET /a", "GET /c"],
     )
     built = build(now, facts("0.7.2"))
@@ -72,9 +72,9 @@ def test_a_release_with_a_migration_cannot_be_gone_back_from_without_the_backup(
     assert built["migrations"]["geo"] == {"before": 1, "after": 1, "added": []}
     assert built["reversible"] is False and built["previous_reads_database"] is False
     assert built["settings"] == {
-        "added": ["OPENCDE_C"],
-        "removed": ["OPENCDE_B"],
-        "changed_defaults": {"OPENCDE_A": {"before": 1, "after": 2}},
+        "added": ["DATAREGIUM_C"],
+        "removed": ["DATAREGIUM_B"],
+        "changed_defaults": {"DATAREGIUM_A": {"before": 1, "after": 2}},
     }
     assert built["routes"] == {"added": ["GET /c"], "removed": ["POST /b"]}
     assert "0003_more" in built["going_back"] and "needs the backup" in built["going_back"]
@@ -91,7 +91,7 @@ def test_the_first_release_has_none_before_it() -> None:
     built = build(facts("0.7.3"), None, previous_tag=None)
     assert built["previous"] is None and built["reversible"] is False
     assert built["migrations"]["postgres"] == {"before": 0, "after": 2, "added": ["0001_core", "0002_documents"]}
-    assert "first release" in built["going_back"] and "`opencde restore`" in built["going_back"]
+    assert "first release" in built["going_back"] and "`dataregium restore`" in built["going_back"]
     with pytest.raises(ValueError, match="go together"):
         build(facts("0.7.3"), None)
 
@@ -144,11 +144,13 @@ def test_the_facts_of_this_checkout_name_its_migrations_settings_and_routes() ->
     )
     assert done.returncode == 0, done.stderr
     found = json.loads(done.stdout)
-    from opencde import __version__
-    from opencde.postgres.schema import migrations
+    from dataregium import __version__
+    from dataregium.postgres.schema import migrations
 
     assert found["version"] == __version__ and found["postgres"] == [m.name for m in migrations()]
-    assert "OPENCDE_MIGRATE_AT_START" in found["settings"] and found["defaults"]["OPENCDE_MIGRATE_AT_START"] is True
-    assert "OPENCDE_SECRET_KEY" in found["settings"] and "OPENCDE_SECRET_KEY" not in found["defaults"]
+    assert (
+        "DATAREGIUM_MIGRATE_AT_START" in found["settings"] and found["defaults"]["DATAREGIUM_MIGRATE_AT_START"] is True
+    )
+    assert "DATAREGIUM_SECRET_KEY" in found["settings"] and "DATAREGIUM_SECRET_KEY" not in found["defaults"]
     assert "POST /documents/1.0/upload-sessions/{session_id}/patches/{session_file_id}" in found["routes"]
     assert "GET /geo/1.0/collections" in found["routes"] or any(r.startswith("GET /geo/") for r in found["routes"])

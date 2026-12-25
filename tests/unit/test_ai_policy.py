@@ -13,13 +13,13 @@ import jsonschema
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.accounts.roles import Role
-from opencde.auth.dependencies import current_principal
-from opencde.deps import get_projects
-from opencde.errors import ERROR_SCHEMA
-from opencde.store.accounts.projects import AI_POLICIES, DEFAULT_AI_POLICY, Project, ProjectRepository, _project
-from opencde.store.accounts.users import AccountError
-from opencde.store.oauth2.tokens import Principal
+from dataregium.accounts.roles import Role
+from dataregium.auth.dependencies import current_principal
+from dataregium.deps import get_projects
+from dataregium.errors import ERROR_SCHEMA
+from dataregium.store.accounts.projects import AI_POLICIES, DEFAULT_AI_POLICY, Project, ProjectRepository, _project
+from dataregium.store.accounts.users import AccountError
+from dataregium.store.oauth2.tokens import Principal
 
 PROJECT = "11111111-2222-4333-8444-555555555555"
 OTHER = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"

@@ -10,8 +10,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.main import create_app
-from opencde.settings import Settings
+from dataregium.main import create_app
+from dataregium.settings import Settings
 from tests.integration.conftest import bim_settings
 from tests.integration.conftest_accounts import World, build_world, login_as
 from tests.integration.test_documents_api import save_metadata, start_upload, upload_file
@@ -120,14 +120,14 @@ def test_two_versions_are_compared_through_the_api_and_on_the_page(
         return None
 
     with monkeypatch.context() as slow:
-        slow.setattr("opencde.documents.routes_ui.histories.kept", not_kept)
-        slow.setattr("opencde.documents.routes_ui.PAGE_WAITS_SECONDS", 0)
+        slow.setattr("dataregium.documents.routes_ui.histories.kept", not_kept)
+        slow.setattr("dataregium.documents.routes_ui.PAGE_WAITS_SECONDS", 0)
         client.app.state.ifcgraph.soon._work.clear()  # type: ignore[attr-defined]
         asked = first["links"]["document_details"]["url"] + "/ifc-diff?other=2"
         waiting = client.get(asked, headers={"Accept-Language": "en"})
         assert waiting.status_code == 200 and "being worked out" in waiting.text
         assert '<meta http-equiv="refresh" content="3">' in waiting.text and "Renamed" not in waiting.text
-        slow.setattr("opencde.documents.routes_ui.PAGE_WAITS_SECONDS", 60)
+        slow.setattr("dataregium.documents.routes_ui.PAGE_WAITS_SECONDS", 60)
         assert "From version 1 to version 2" in client.get(asked, headers={"Accept-Language": "en"}).text
     # From the newer version's page too, what was before stands under before.
     newer = client.get(

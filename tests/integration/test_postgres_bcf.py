@@ -19,9 +19,9 @@ import pytest
 from asyncpg.exceptions import ForeignKeyViolationError
 from fastapi import HTTPException
 
-from opencde.accounts.roles import Role
-from opencde.bcf import events
-from opencde.bcf.schemas import (
+from dataregium.accounts.roles import Role
+from dataregium.bcf import events
+from dataregium.bcf.schemas import (
     BimSnippet,
     CommentPOST,
     CommentPUT,
@@ -32,17 +32,17 @@ from opencde.bcf.schemas import (
     TopicPUT,
     ViewpointPOST,
 )
-from opencde.graph.graph import Graph
-from opencde.odata import Compiled, compile_odata
-from opencde.postgres.database import Postgres
-from opencde.storage import LocalStorage
-from opencde.store.accounts.postgres import PostgresProjectRepository, PostgresUserRepository
-from opencde.store.accounts.projects import ProjectRepository
-from opencde.store.accounts.users import UserRepository
-from opencde.store.bcf.comments import COMMENT_DEFAULT_ORDER, COMMENT_FIELDS, COMMENT_ORDERABLE, CommentRepository
-from opencde.store.bcf.documents import BcfDocumentRepository
-from opencde.store.bcf.events import BcfEventRepository
-from opencde.store.bcf.postgres import (
+from dataregium.graph.graph import Graph
+from dataregium.odata import Compiled, compile_odata
+from dataregium.postgres.database import Postgres
+from dataregium.storage import LocalStorage
+from dataregium.store.accounts.postgres import PostgresProjectRepository, PostgresUserRepository
+from dataregium.store.accounts.projects import ProjectRepository
+from dataregium.store.accounts.users import UserRepository
+from dataregium.store.bcf.comments import COMMENT_DEFAULT_ORDER, COMMENT_FIELDS, COMMENT_ORDERABLE, CommentRepository
+from dataregium.store.bcf.documents import BcfDocumentRepository
+from dataregium.store.bcf.events import BcfEventRepository
+from dataregium.store.bcf.postgres import (
     PostgresBcfDocumentRepository,
     PostgresBcfEventRepository,
     PostgresCommentRepository,
@@ -50,12 +50,19 @@ from opencde.store.bcf.postgres import (
     PostgresTopicRepository,
     PostgresViewpointRepository,
 )
-from opencde.store.bcf.topic_links import TopicLinkRepository
-from opencde.store.bcf.topics import TOPIC_DEFAULT_ORDER, TOPIC_FIELDS, TOPIC_ORDERABLE, TopicRepository
-from opencde.store.bcf.viewpoints import ViewpointRepository
-from opencde.store.cde import BcfDocumentStore, BcfEventStore, CommentStore, TopicLinkStore, TopicStore, ViewpointStore
-from opencde.store.documents.postgres import PostgresDocumentRepository
-from opencde.store.protocols import ProjectStore, UserStore
+from dataregium.store.bcf.topic_links import TopicLinkRepository
+from dataregium.store.bcf.topics import TOPIC_DEFAULT_ORDER, TOPIC_FIELDS, TOPIC_ORDERABLE, TopicRepository
+from dataregium.store.bcf.viewpoints import ViewpointRepository
+from dataregium.store.cde import (
+    BcfDocumentStore,
+    BcfEventStore,
+    CommentStore,
+    TopicLinkStore,
+    TopicStore,
+    ViewpointStore,
+)
+from dataregium.store.documents.postgres import PostgresDocumentRepository
+from dataregium.store.protocols import ProjectStore, UserStore
 from tests.integration.test_postgres_accounts import PASSWORD
 
 pytestmark = pytest.mark.integration

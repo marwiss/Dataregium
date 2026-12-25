@@ -12,9 +12,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.documents.changes import SCHEMA_PATH, SNIPPET_TYPE
-from opencde.main import create_app
-from opencde.settings import Settings
+from dataregium.documents.changes import SCHEMA_PATH, SNIPPET_TYPE
+from dataregium.main import create_app
+from dataregium.settings import Settings
 from tests.integration.conftest import bim_settings
 from tests.integration.conftest_accounts import World, build_world, login_as
 from tests.integration.helpers import Session
@@ -154,7 +154,7 @@ def test_a_quick_word_on_the_change_is_there_before_the_whole_check(
     async def too_large(*_: Any) -> Any:
         raise MemoryError
 
-    monkeypatch.setattr("opencde.ifcgraph.service.IfcGraphService._new_findings", too_large)
+    monkeypatch.setattr("dataregium.ifcgraph.service.IfcGraphService._new_findings", too_large)
     content = change_set(version["document_id"], rename)
     assert client.put(f"{url}/snippet", content=content, headers=editor.headers).status_code == 200
     report = tried(client, editor, f"{url}/ifc-proposal")

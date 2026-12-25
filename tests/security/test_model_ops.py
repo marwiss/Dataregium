@@ -13,8 +13,8 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from opencde.documents import routes_model_ops
-from opencde.documents.changes import OpRefused, take_ops
+from dataregium.documents import routes_model_ops
+from dataregium.documents.changes import OpRefused, take_ops
 from tests.security.test_prompt_injection import INJECTIONS
 
 pytestmark = pytest.mark.security

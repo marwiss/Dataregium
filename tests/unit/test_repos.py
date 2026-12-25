@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from opencde.repos.git import Git, GitError, Person, remove_tree, trash
-from opencde.repos.writer import clean, is_text, message_of, prepare, tree_path
+from dataregium.repos.git import Git, GitError, Person, remove_tree, trash
+from dataregium.repos.writer import clean, is_text, message_of, prepare, tree_path
 
 needs_git = pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
 DOCUMENT = "3f2504e0-4f89-41d3-9a0c-0305e82c3301"
@@ -54,7 +54,7 @@ def test_the_message_holds_the_clients_text_as_data() -> None:
 def test_a_change_sets_commit_is_headed_by_its_topics_title() -> None:
     """F283 a: the topic's title is the subject, on one line and cut to 72 characters, the old line and the
     description below it; a title or description that looks like a trailer is no trailer."""
-    from opencde.repos.writer import trailers
+    from dataregium.repos.writer import trailers
 
     message = message_of(
         title="Kurshus.ifc",
@@ -166,7 +166,7 @@ def test_a_version_commit_is_made_on_the_head_and_sets_main_back_after_a_lost_tr
 def test_the_doctor_says_why_no_repositories_are_written(tmp_path: Path) -> None:
     from pydantic import SecretStr
 
-    from opencde.repos.doctor import git_check
+    from dataregium.repos.doctor import git_check
     from tests.conftest import test_settings
 
     graph = test_settings(tmp_path, git_enabled=True)
@@ -259,7 +259,7 @@ def test_the_upkeep_takes_the_leftovers_and_packs_what_is_new(tmp_path: Path) ->
     import os
     import time
 
-    from opencde.repos import upkeep
+    from dataregium.repos import upkeep
 
     async def run() -> upkeep.Upkept:
         git = Git(tmp_path / "git")

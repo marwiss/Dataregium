@@ -8,17 +8,23 @@ before's image too, so it relies on nothing newer than what every release has:
 
 from __future__ import annotations
 
+import importlib
+import importlib.util
 import json
 import os
 import tempfile
 
-os.environ["OPENCDE_ENV_FILE"] = os.devnull  # the settings come from this file alone, not from a .env where it runs
+#: The server's module, called opencde until 0.3.0.
+SERVER = "dataregium" if importlib.util.find_spec("dataregium") else "opencde"
+os.environ[f"{SERVER.upper()}_ENV_FILE"] = (
+    os.devnull
+)  # the settings come from this file alone, not from a .env where it runs
 
-from pydantic import SecretStr
+from pydantic import SecretStr  # noqa: E402
 
-from opencde import __version__
-from opencde.postgres.schema import migrations
-from opencde.settings import Settings
+__version__ = importlib.import_module(SERVER).__version__
+migrations = importlib.import_module(f"{SERVER}.postgres.schema").migrations
+Settings = importlib.import_module(f"{SERVER}.settings").Settings
 
 # Every module and every optional set of routes on, so that the routes are all there; nothing is connected.
 WANTED = {
@@ -45,7 +51,7 @@ def main() -> None:
     os.chdir(tempfile.mkdtemp())  # the app makes its data folder where it stands
     fields = Settings.model_fields
     settings = Settings(**{name: value for name, value in WANTED.items() if name in fields})
-    from opencde.main import create_app
+    create_app = importlib.import_module(f"{SERVER}.main").create_app
 
     app = create_app(settings, startup_wait_seconds=0)
     methods = {"get", "put", "post", "delete", "patch", "options"}
@@ -56,13 +62,13 @@ def main() -> None:
         if method in methods
     }
     try:
-        from opencde.geo.schema import MIGRATIONS_DIR
+        MIGRATIONS_DIR = importlib.import_module(f"{SERVER}.geo.schema").MIGRATIONS_DIR
 
         geo = [migration.name for migration in migrations(MIGRATIONS_DIR)]
     except ImportError:
         geo = []
     defaults = {
-        f"OPENCDE_{name.upper()}": _default(field)
+        f"DATAREGIUM_{name.upper()}": _default(field)
         for name, field in fields.items()
         if field.annotation is not SecretStr and "SecretStr" not in str(field.annotation)
     }
@@ -70,7 +76,7 @@ def main() -> None:
         "version": __version__,
         "postgres": [migration.name for migration in migrations()],
         "geo": geo,
-        "settings": sorted(f"OPENCDE_{name.upper()}" for name in fields),
+        "settings": sorted(f"DATAREGIUM_{name.upper()}" for name in fields),
         "defaults": defaults,
         "routes": sorted(routes),
     }

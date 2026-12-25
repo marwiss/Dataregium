@@ -21,7 +21,7 @@ services:
     labels:
       # Dokploy / Coolify lukevat nämä reitittäessään verkkotunnuksen konttiin.
       traefik.enable: "true"
-      traefik.http.services.opencde.loadbalancer.server.port: "8000"
+      traefik.http.services.dataregium.loadbalancer.server.port: "8000"
 ```
 
 ja ota käyttöön `docker/compose.yaml docker/compose.prod.yaml docker/compose.paas.yaml` yhtenä
@@ -33,14 +33,14 @@ Aseta `.env.example`-tiedoston muuttujat alustan ympäristöeditorissa.
 Vähimmäisvaatimus tuotannolle:
 
 ```
-OPENCDE_ENVIRONMENT=production
-OPENCDE_PUBLIC_URL=https://cde.example.org
-OPENCDE_SECRET_KEY=<48 satunnaista merkkiä>
-OPENCDE_GRAPH_PASSWORD=<24 satunnaista merkkiä>
-OPENCDE_TRUSTED_PROXIES=["172.16.0.0/12", "10.0.0.0/8", "192.168.0.0/16"]
+DATAREGIUM_ENVIRONMENT=production
+DATAREGIUM_PUBLIC_URL=https://cde.example.org
+DATAREGIUM_SECRET_KEY=<48 satunnaista merkkiä>
+DATAREGIUM_GRAPH_PASSWORD=<24 satunnaista merkkiä>
+DATAREGIUM_TRUSTED_PROXIES=["172.16.0.0/12", "10.0.0.0/8", "192.168.0.0/16"]
 ```
 
-`OPENCDE_DOMAIN`-muuttujaa tarvitsee vain Caddy, ja sen voi jättää pois.
+`DATAREGIUM_DOMAIN`-muuttujaa tarvitsee vain Caddy, ja sen voi jättää pois.
 
 ## Huomioita
 
@@ -50,4 +50,4 @@ OPENCDE_TRUSTED_PROXIES=["172.16.0.0/12", "10.0.0.0/8", "192.168.0.0/16"]
 - Tietokannan taltio ja tallennustilan taltio ovat data; sisällytä ne alustan
   varmuuskopiointiin ja säilytä myös öisen `backup`-palvelun taltio.
 - Ensimmäinen järjestelmänvalvoja: avaa konsoli `api`-palveluun ja aja
-  `opencde user create admin --admin`.
+  `dataregium user create admin --admin`.

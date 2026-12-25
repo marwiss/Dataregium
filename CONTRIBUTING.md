@@ -38,7 +38,7 @@ of the server. They are those of IfcOpenShell:
   and start new files written that way with
   `# This file was generated with the assistance of an AI coding tool.`
 - `uv run ruff format .`, `uv run ruff check .` and
-  `uv run ty check opencde client/opencde_client` are clean; no cosmetic
+  `uv run ty check dataregium client/opencde_client` are clean; no cosmetic
   changes to unrelated code.
 - A new endpoint is route + schema + conformance test + security test + docs
   in one series of commits.
@@ -47,7 +47,7 @@ of the server. They are those of IfcOpenShell:
   and everything that expires carries `expires_at`.
 - Cypher stays portable between Neo4j and Memgraph (ADR 0003): no APOC, no
   `elementId()`/`id()` as keys, no Neo4j-only functions.
-- Web pages are server-rendered with the design system in `opencde/ui/`
+- Web pages are server-rendered with the design system in `dataregium/ui/`
   and work without JavaScript.
 
 Run the suites before you push:
@@ -80,7 +80,7 @@ Dataregium and Dataspatium are developed to work together but are separate
 projects with different licences (AGPL here, PolyForm Strict there). Both
 have the same copyright holder, who gave two permissions on 2026-11-05:
 Dataregium may use Dataspatium's design (tokens, type, spacing, component
-styles), which is why `opencde/ui/static/css/tokens.css` carries
+styles), which is why `dataregium/ui/static/css/tokens.css` carries
 Dataspatium's tokens under this project's licence and the components follow
 Dataspatium's; and Dataspatium may use all of Dataregium's own code and
 resources (the quick start, the sample model, anything else) under its own

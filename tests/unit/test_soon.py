@@ -7,7 +7,7 @@ import asyncio
 
 import pytest
 
-from opencde.ifcgraph import soon
+from dataregium.ifcgraph import soon
 
 
 def test_the_same_work_is_done_once_and_given_when_it_is_there() -> None:

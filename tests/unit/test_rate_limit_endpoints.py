@@ -27,7 +27,7 @@ def _returns_response(function: ast.AsyncFunctionDef | ast.FunctionDef) -> bool:
 
 def test_rate_limited_endpoints_can_carry_the_limit_headers() -> None:
     offenders: list[str] = []
-    for path in sorted(Path(REPO_ROOT, "opencde").rglob("*.py")):
+    for path in sorted(Path(REPO_ROOT, "dataregium").rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if not isinstance(node, ast.AsyncFunctionDef | ast.FunctionDef):

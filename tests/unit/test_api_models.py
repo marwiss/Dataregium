@@ -6,8 +6,8 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from opencde.bcf.schemas import TEXT_MAX, CommentPOST, TopicPOST, ViewpointPOST
-from opencde.documents.schemas import CallbackLink
+from dataregium.bcf.schemas import TEXT_MAX, CommentPOST, TopicPOST, ViewpointPOST
+from dataregium.documents.schemas import CallbackLink
 
 
 def test_whitespace_counts_towards_the_length_that_is_sent() -> None:

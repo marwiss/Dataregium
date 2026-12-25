@@ -4,11 +4,11 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.auth.dependencies import REAUTHENTICATION_WINDOW_SECONDS, fresh_admin_principal
-from opencde.errors import ApiError
-from opencde.settings import Settings
-from opencde.store.oauth2.tokens import Principal
-from opencde.timeutil import later_iso
+from dataregium.auth.dependencies import REAUTHENTICATION_WINDOW_SECONDS, fresh_admin_principal
+from dataregium.errors import ApiError
+from dataregium.settings import Settings
+from dataregium.store.oauth2.tokens import Principal
+from dataregium.timeutil import later_iso
 from tests.integration.conftest_accounts import World, build_world, login_as, login_with_scope
 
 pytestmark = [pytest.mark.integration, pytest.mark.security, pytest.mark.both_stores]
@@ -88,8 +88,8 @@ def test_administrators_read_the_server_through_the_api(client: TestClient, worl
 
     settings = client.get("/admin/api/settings", headers=admin.headers).json()
     assert settings["environment"] == "test" and settings["request_log"]["retention_hours"] == 72
-    assert "admin_api" in settings["modules"] and "OPENCDE_SECRET_KEY" not in settings["raw"]
-    assert "OPENCDE_GRAPH_PASSWORD" not in str(settings)
+    assert "admin_api" in settings["modules"] and "DATAREGIUM_SECRET_KEY" not in settings["raw"]
+    assert "DATAREGIUM_GRAPH_PASSWORD" not in str(settings)
     health = client.get("/admin/api/health", headers=admin.headers).json()
     assert health["checks"] and all({"name", "ok", "detail"} <= set(item) for item in health["checks"])
     assert health["ok"], [item for item in health["checks"] if not item["ok"]]

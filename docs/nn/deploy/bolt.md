@@ -7,7 +7,7 @@ Bolt, slik grafvisinga i Dataspatium gjer mot utviklingsstakken. Denne sida
 fortel korleis ein administrator publiserer porten med hensikt, kva det
 kostar, og korleis han blir lukka igjen. Alternativet som held databasen
 privat, er den skriveverna grafspørjinga i serveren for administratorar,
-`POST /admin/api/graph/query` bak `OPENCDE_GRAPH_QUERY_ENABLED`
+`POST /admin/api/graph/query` bak `DATAREGIUM_GRAPH_QUERY_ENABLED`
 ([client-guide.md §7](../client-guide.md)); publiser porten berre når ein
 klient treng sjølve Bolt.
 
@@ -21,7 +21,7 @@ klient treng sjølve Bolt.
   serveren nektar å annonsere ei ukryptert `bolt://`-adresse i produksjon.
   Nettlesarklientar som Dataspatium treng eit sertifikat nettlesaren stolar
   på, så sjølvsignerte sertifikat verkar ikkje for dei.
-- **Annonsert til klientar.** `OPENCDE_GRAPH_PUBLIC_BOLT_URL` blir publisert i
+- **Annonsert til klientar.** `DATAREGIUM_GRAPH_PUBLIC_BOLT_URL` blir publisert i
   kapabilitetsdokumentet (`/.well-known/dataregium`, `extensions.ifcgraph.bolt`),
   der Dataspatium les han, og vist på sida Innstillingar i administrasjonen.
   Lat han stå tom medan porten er lukka.
@@ -34,7 +34,7 @@ Bolt treng eit sertifikat for vertsnamnet klientane skal bruke, i PEM-format:
 kunne lesast av alle (`chmod 644`), og difor ligg dei i ei eiga mappe.
 
 Med produksjonsoverlegget har Caddy alt eit Let's Encrypt-sertifikat for
-`OPENCDE_DOMAIN`. Kopier det ut (stigane er oppsettet til Caddy):
+`DATAREGIUM_DOMAIN`. Kopier det ut (stigane er oppsettet til Caddy):
 
 ```sh
 D=cde.example.org
@@ -55,8 +55,8 @@ og start tenesta `graph` på nytt; Neo4j les filene ved start.
 I `.env`:
 
 ```sh
-OPENCDE_GRAPH_PUBLIC_BOLT_URL=bolt+s://cde.example.org:7687
-# OPENCDE_BOLT_PORT=7687          # vertsporten, om 7687 er oppteken
+DATAREGIUM_GRAPH_PUBLIC_BOLT_URL=bolt+s://cde.example.org:7687
+# DATAREGIUM_BOLT_PORT=7687          # vertsporten, om 7687 er oppteken
 ```
 
 Start deretter med overlegget lagt til i `COMPOSE_FILE` i `.env`:
@@ -79,7 +79,7 @@ dei offisielle drivarane koplar til med databasebrukaren og passordet.
 ## 3. Lukk han igjen
 
 Fjern `docker/compose.bolt.yaml` frå `COMPOSE_FILE`, tøm
-`OPENCDE_GRAPH_PUBLIC_BOLT_URL` i `.env`, og køyr `up -d` igjen. Porten
+`DATAREGIUM_GRAPH_PUBLIC_BOLT_URL` i `.env`, og køyr `up -d` igjen. Porten
 forsvinn frå verten, og `bolt` går tilbake til `null` i kapabilitetsdokumentet.
 Roter databasepassordet etterpå om det vart delt breiare enn tenkt.
 

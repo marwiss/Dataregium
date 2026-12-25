@@ -3,20 +3,20 @@
 # sidecar writes a dated backup folder every night, of PostgreSQL and, in tier 3,
 # of the graph's models.
 #
-#   uv run opencde init --public-url https://cde.example.org   (writes .env)
+#   uv run dataregium init --public-url https://cde.example.org   (writes .env)
 #   docker compose up -d                          (.env: COMPOSE_FILE=docker/compose.yaml:docker/compose.prod.yaml)
 #   docker compose pull && docker compose up -d    (update)
 #
 # An update runs the new release's migrations in the service migrate first, while the server before it still
-# answers, and only then replaces the api container, which starts without migrating (OPENCDE_MIGRATE_AT_START=false).
+# answers, and only then replaces the api container, which starts without migrating (DATAREGIUM_MIGRATE_AT_START=false).
 # `docker compose run --rm --no-deps api upgrade-check` after the pull says whether the upgrade is safe.
 #
 # Requirements: ports 80 and 443 reachable from the internet, DNS for
-# OPENCDE_DOMAIN pointing at this host. See docs/en/deploy/vps-caddy.md.
+# DATAREGIUM_DOMAIN pointing at this host. See docs/en/deploy/vps-caddy.md.
 
 services:
   migrate:
-    image: ghcr.io/marwiss/dataregium:${OPENCDE_IMAGE_TAG:-0.2.0}
+    image: ghcr.io/marwiss/dataregium:${DATAREGIUM_IMAGE_TAG:-0.2.0}
     pull_policy: always
     restart: "no"
     command: ["migrate"]
@@ -32,9 +32,9 @@ services:
     env_file:
       - ../.env
     environment:
-      OPENCDE_ENVIRONMENT: production
-      OPENCDE_STORE_URL: "${OPENCDE_STACK_STORE_URL-postgresql://opencde@store:5432/opencde}"
-      OPENCDE_GRAPH_URI: "${OPENCDE_STACK_GRAPH_URI:-bolt://graph:7687}"
+      DATAREGIUM_ENVIRONMENT: production
+      DATAREGIUM_STORE_URL: "${DATAREGIUM_STACK_STORE_URL-postgresql://dataregium@store:5432/dataregium}"
+      DATAREGIUM_GRAPH_URI: "${DATAREGIUM_STACK_GRAPH_URI:-bolt://graph:7687}"
     networks:
       - internal
     read_only: true
@@ -51,10 +51,10 @@ services:
       migrate:
         condition: service_completed_successfully
     environment:
-      OPENCDE_ENVIRONMENT: production
-      OPENCDE_MIGRATE_AT_START: "false"
+      DATAREGIUM_ENVIRONMENT: production
+      DATAREGIUM_MIGRATE_AT_START: "false"
       # Caddy's address on the compose network is the only trusted proxy.
-      OPENCDE_TRUSTED_PROXIES: '["172.16.0.0/12", "10.0.0.0/8", "192.168.0.0/16"]'
+      DATAREGIUM_TRUSTED_PROXIES: '["172.16.0.0/12", "10.0.0.0/8", "192.168.0.0/16"]'
 
   proxy:
     image: docker.io/library/caddy:2.11.9-alpine
@@ -62,8 +62,8 @@ services:
     depends_on:
       - api
     environment:
-      OPENCDE_DOMAIN: "${OPENCDE_DOMAIN:?Set OPENCDE_DOMAIN in .env (e.g. cde.example.org)}"
-      OPENCDE_CADDY_EMAIL: "${OPENCDE_ACME_EMAIL:+email ${OPENCDE_ACME_EMAIL:-}}"
+      DATAREGIUM_DOMAIN: "${DATAREGIUM_DOMAIN:?Set DATAREGIUM_DOMAIN in .env (e.g. cde.example.org)}"
+      DATAREGIUM_CADDY_EMAIL: "${DATAREGIUM_ACME_EMAIL:+email ${DATAREGIUM_ACME_EMAIL:-}}"
     ports:
       - "80:80"
       - "443:443"
@@ -82,7 +82,7 @@ services:
       - no-new-privileges:true
 
   backup:
-    image: ghcr.io/marwiss/dataregium:${OPENCDE_IMAGE_TAG:-0.2.0}
+    image: ghcr.io/marwiss/dataregium:${DATAREGIUM_IMAGE_TAG:-0.2.0}
     restart: unless-stopped
     # The image's health check asks the API on port 8000, which this container does not serve.
     healthcheck:
@@ -98,9 +98,9 @@ services:
     env_file:
       - ../.env
     environment:
-      OPENCDE_STORE_URL: "${OPENCDE_STACK_STORE_URL-postgresql://opencde@store:5432/opencde}"
-      OPENCDE_GRAPH_URI: "${OPENCDE_STACK_GRAPH_URI:-bolt://graph:7687}"
-      OPENCDE_DATA_DIR: /data
+      DATAREGIUM_STORE_URL: "${DATAREGIUM_STACK_STORE_URL-postgresql://dataregium@store:5432/dataregium}"
+      DATAREGIUM_GRAPH_URI: "${DATAREGIUM_STACK_GRAPH_URI:-bolt://graph:7687}"
+      DATAREGIUM_DATA_DIR: /data
     volumes:
       - api-data:/data:ro
       - backups:/backups
@@ -114,17 +114,17 @@ services:
     security_opt:
       - no-new-privileges:true
     # One backup a day into /backups, keeping the newest 14, and none at a start within 20 hours of the last, so
-    # that a restart makes no new one. With OPENCDE_BACKUP_AGE_RECIPIENTS each is one file encrypted with age
+    # that a restart makes no new one. With DATAREGIUM_BACKUP_AGE_RECIPIENTS each is one file encrypted with age
     # (ADR 0040), and a plain folder an interrupted run left behind is removed. Copy the volume off the host.
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
         while true; do
-          rm -rf /backups/.opencde-backup-*
-          if [ -z "$$(find /backups -maxdepth 1 -name 'opencde-backup-*' -mmin -1200 2>/dev/null)" ]; then
-            opencde backup /backups || echo "backup failed"
+          rm -rf /backups/.dataregium-backup-*
+          if [ -z "$$(find /backups -maxdepth 1 -name 'dataregium-backup-*' -mmin -1200 2>/dev/null)" ]; then
+            dataregium backup /backups || echo "backup failed"
           fi
-          ls -1dt /backups/opencde-backup-* 2>/dev/null | tail -n +15 | xargs -r rm -rf
+          ls -1dt /backups/dataregium-backup-* 2>/dev/null | tail -n +15 | xargs -r rm -rf
           sleep 86400
         done
 

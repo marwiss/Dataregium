@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from opencde.documents.changes import (
+from dataregium.documents.changes import (
     MAX_CHANGES,
     MAX_OPS,
     OPS_FORM,

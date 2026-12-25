@@ -14,9 +14,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.main import create_app
-from opencde.settings import Settings
-from opencde.store.jobs.drafts import MAX_OPEN
+from dataregium.main import create_app
+from dataregium.settings import Settings
+from dataregium.store.jobs.drafts import MAX_OPEN
 from tests.integration.conftest import bim_settings
 from tests.integration.conftest_accounts import World, build_world, login_as
 from tests.integration.helpers import Session

@@ -9,7 +9,7 @@ eigen AI; programmet, modellen og budsjettet er klienten sine.
 
 ## Å slå det på
 
-Endepunktet er slått av til `OPENCDE_MCP_ENABLED=true`. `opencde init --local`
+Endepunktet er slått av til `DATAREGIUM_MCP_ENABLED=true`. `dataregium init --local`
 slår det på i den lokale motoren, der `http://127.0.0.1:8000/mcp` berre svarar
 på loopback. På ein teamserver går det gjennom proxyen som API-et, med https.
 Medan det er slått på, kunngjer kapabilitetsdokumentet det som `mcp`
@@ -22,7 +22,7 @@ Endepunktet tek berre eit token som er skrive ut for det, og ingen REST-API tek
 eit slikt token:
 
 1. Registrer programmet som klient, slik kvar klient blir registrert: sjølv, der
-   `OPENCDE_DYNAMIC_CLIENT_REGISTRATION` er slått på (den lokale motoren), eller
+   `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION` er slått på (den lokale motoren), eller
    av ein administrator.
 2. Programmet finn vegen inn sjølv: `401` frå `/mcp` nemner
    `/.well-known/oauth-protected-resource/mcp`, som nemner
@@ -108,7 +108,7 @@ Mcp-Name: list_models
 | `404`, `-32601` | Ein metode endepunktet ikkje har |
 | `202` | Ei melding (notification) |
 | `401`, `403` | Ikkje noko token bunde til endepunktet, eller scopet til eit verktøy manglar |
-| `403` | Ein `Origin` som verken er den eigne til serveren eller nemnd i `OPENCDE_CORS_ORIGINS`; `null` og `*` tel ikkje |
+| `403` | Ein `Origin` som verken er den eigne til serveren eller nemnd i `DATAREGIUM_CORS_ORIGINS`; `null` og `*` tel ikkje |
 | `405` | `GET`, `DELETE` og kvar metode utanom `POST` |
 | `413` | Ein kropp som er større enn 1 MB |
 
@@ -159,7 +159,7 @@ er `structuredContent` og den same JSON-en som tekst.
   og `clash_id`, og ventar høgst `wait_seconds` (høgst 20) på ein som står i kø
   eller køyrer: `state`, førespurnaden, `count`, `set_a`, `set_b`, `missing`,
   `seconds` og høgst 200 `clashes`, med `truncated` når det fanst fleire. Begge
-  kollisjonsverktøya avslår utan `OPENCDE_IFC_DB_CLASH_ENABLED=true`.
+  kollisjonsverktøya avslår utan `DATAREGIUM_IFC_DB_CLASH_ENABLED=true`.
   Dei tre blir viste berre medan IFC-DB-modulen er på. Ein brukar har høgst to
   kontrollar som ventar eller køyrer, i alle prosjekta sine til saman; ein
   tredje blir avslått, og revisjonsloggen fører `mcp.denied` med grunnen `limit`.
@@ -172,7 +172,7 @@ er `structuredContent` og den same JSON-en som tekst.
 
 ## Endringssetta
 
-Medan IFC-DB-modulen er slått på (`OPENCDE_IFC_DB_ENABLED`), som prøver
+Medan IFC-DB-modulen er slått på (`DATAREGIUM_IFC_DB_ENABLED`), som prøver
 endringssetta, har lista òg verktøya som føreslår endringar i ein modell, i
 rekkjefølgja til Dataspatium. Dei krev scopet `mcp:propose`, rolla `editor` eller
 `manager` i prosjektet, prøvd ved kvart kall slik REST-API-et prøver ho, og
@@ -261,7 +261,7 @@ eit anna program på same maskin kan likevel sende svara til ein modell i skya.
   tekst i radene frå ei spørjing ved 1 000. `get_clash_check` ventar høgst 20
   sekund.
 - Ein brukar gjer høgst 120 verktøykall i minuttet, same kva token, i tillegg til grensa per
-  adresse som alle program deler (`OPENCDE_RATE_LIMIT_API`); utover henne svarar
+  adresse som alle program deler (`DATAREGIUM_RATE_LIMIT_API`); utover henne svarar
   verktøyet `isError` med kor mange sekund det må ventast.
 - Førespurnadsloggen held på metoden og namnet på verktøyet, aldri kroppen.
   Revisjonsloggen held på `mcp.denied` med grunnen (`policy`, `role`, `scope` eller `limit`) og

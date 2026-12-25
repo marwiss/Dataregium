@@ -43,7 +43,7 @@ rem The releases before this one; the data lies beside them and stays.
 for /d %%d in ("%home%\app-*") do if /i not "%%~fd"=="%app%" rmdir /s /q "%%~fd"
 
 :start
-"%app%\venv\Scripts\opencde.exe" local --folder "%home%" %*
+"%app%\venv\Scripts\dataregium.exe" local --folder "%home%" %*
 if not errorlevel 1 exit /b 0
 
 :failed

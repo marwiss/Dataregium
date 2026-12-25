@@ -9,8 +9,8 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.main import create_app
-from opencde.settings import Settings
+from dataregium.main import create_app
+from dataregium.settings import Settings
 from tests.integration.conftest_accounts import PASSWORD, World, build_world, login_as, login_with_scope
 from tests.integration.test_git_repos import _git, _metadata, _upload
 from tests.integration.test_trash import _put

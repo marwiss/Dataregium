@@ -14,16 +14,16 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.accounts.roles import Role
-from opencde.main import create_app
-from opencde.postgres.cleanup import delete_expired
-from opencde.repos import remote
-from opencde.repos import routes as routes_remote
-from opencde.repos.doctor import git_remotes_check
-from opencde.settings import Settings
-from opencde.store.accounts.postgres import PostgresProjectRepository
-from opencde.store.accounts.remotes import PostgresRemotes
-from opencde.store.logbook.postgres import audit_log_store
+from dataregium.accounts.roles import Role
+from dataregium.main import create_app
+from dataregium.postgres.cleanup import delete_expired
+from dataregium.repos import remote
+from dataregium.repos import routes as routes_remote
+from dataregium.repos.doctor import git_remotes_check
+from dataregium.settings import Settings
+from dataregium.store.accounts.postgres import PostgresProjectRepository
+from dataregium.store.accounts.remotes import PostgresRemotes
+from dataregium.store.logbook.postgres import audit_log_store
 from tests.conftest import FIXTURES_DIR
 from tests.integration.conftest_accounts import World, build_world, login_as, login_with_scope
 from tests.integration.test_ai_policy import audited
@@ -237,7 +237,7 @@ def test_an_administrator_mirrors_a_project_through_the_github_app(
 def test_a_token_sealed_before_a_rotation_of_the_secret_is_sealed_again_at_its_push(
     mirroring: tuple[TestClient, World, Settings], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """OPENCDE_SECRET_KEY_PREVIOUS: the token sealed with the old secret still opens, and is sealed with the new."""
+    """DATAREGIUM_SECRET_KEY_PREVIOUS: the token sealed with the old secret still opens, and is sealed with the new."""
     client, world, settings = mirroring
     address = f"/manage/1.0/projects/{world.project_id}/remote"
     manager = login_with_scope(client, world, "manager", "profile bcf documents project")

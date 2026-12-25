@@ -19,7 +19,7 @@ services:
     labels:
       # Dokploy / Coolify read these to route the domain to the container.
       traefik.enable: "true"
-      traefik.http.services.opencde.loadbalancer.server.port: "8000"
+      traefik.http.services.dataregium.loadbalancer.server.port: "8000"
 ```
 
 and deploy `docker/compose.yaml docker/compose.prod.yaml docker/compose.paas.yaml` as one stack.
@@ -27,28 +27,28 @@ and deploy `docker/compose.yaml docker/compose.prod.yaml docker/compose.paas.yam
 ## Environment
 
 Set the variables of `.env.example` in the platform's environment editor. The
-minimum for production in tier 2, the tier `opencde init` writes by default:
+minimum for production in tier 2, the tier `dataregium init` writes by default:
 
 ```
-OPENCDE_ENVIRONMENT=production
-OPENCDE_PUBLIC_URL=https://cde.example.org
-OPENCDE_TIER=bim-gis
-OPENCDE_SECRET_KEY=<48 random characters>
-OPENCDE_STORE_PASSWORD=<24 random characters>
-OPENCDE_TRUSTED_PROXIES=["172.16.0.0/12", "10.0.0.0/8", "192.168.0.0/16"]
+DATAREGIUM_ENVIRONMENT=production
+DATAREGIUM_PUBLIC_URL=https://cde.example.org
+DATAREGIUM_TIER=bim-gis
+DATAREGIUM_SECRET_KEY=<48 random characters>
+DATAREGIUM_STORE_PASSWORD=<24 random characters>
+DATAREGIUM_TRUSTED_PROXIES=["172.16.0.0/12", "10.0.0.0/8", "192.168.0.0/16"]
 ```
 
 The server's own data is in PostgreSQL, the stack's `store` service: Compose
-gives the API its address in `OPENCDE_STORE_URL`, and its password is
-`OPENCDE_STORE_PASSWORD`. `OPENCDE_STACK_STORE_URL` names another PostgreSQL,
+gives the API its address in `DATAREGIUM_STORE_URL`, and its password is
+`DATAREGIUM_STORE_PASSWORD`. `DATAREGIUM_STACK_STORE_URL` names another PostgreSQL,
 such as the platform's own, without the password. The image needs the
 `postgres` extra, which `docker/Dockerfile` installs by default
-(`OPENCDE_EXTRAS="--extra postgres --extra ifc-db"`); an image without
-IfcOpenShell is built with `--build-arg OPENCDE_EXTRAS="--extra postgres"`.
-`OPENCDE_GRAPH_PASSWORD` is needed only with a graph: in tier 3, where
+(`DATAREGIUM_EXTRAS="--extra postgres --extra ifc-db"`); an image without
+IfcOpenShell is built with `--build-arg DATAREGIUM_EXTRAS="--extra postgres"`.
+`DATAREGIUM_GRAPH_PASSWORD` is needed only with a graph: in tier 3, where
 `COMPOSE_PROFILES=graph` starts Neo4j for IFC-DB's models.
 
-`OPENCDE_DOMAIN` is only needed by Caddy and can be omitted.
+`DATAREGIUM_DOMAIN` is only needed by Caddy and can be omitted.
 
 ## Notes
 
@@ -59,4 +59,4 @@ IfcOpenShell is built with `--build-arg OPENCDE_EXTRAS="--extra postgres"`.
   graph's volume too; include them in the platform's backup, and keep the
   nightly `backup` service's volume as well.
 - First administrator: open a console on the `api` service and run
-  `opencde user create admin --admin`.
+  `dataregium user create admin --admin`.

@@ -63,7 +63,7 @@ jobs:
           sh start/dataregium-containers.sh stop
           ! curl -fsS -m 5 http://127.0.0.1:8000/healthz
           sh start/dataregium-containers.sh
-          cd "$DATAREGIUM_HOME/containers" && docker compose exec -T api opencde user list | grep -w admin
+          cd "$DATAREGIUM_HOME/containers" && docker compose exec -T api dataregium user list | grep -w admin
 
   engine:
     name: ${{ matrix.os }}

@@ -11,9 +11,9 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.repos.reading import prune
-from opencde.settings import Settings
-from opencde.store.documents.postgres import prunable_versions
+from dataregium.repos.reading import prune
+from dataregium.settings import Settings
+from dataregium.store.documents.postgres import prunable_versions
 from tests.conftest import FIXTURES_DIR
 from tests.integration.conftest_accounts import World, login_as
 from tests.integration.test_git_repos import _upload

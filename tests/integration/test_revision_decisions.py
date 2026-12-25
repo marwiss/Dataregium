@@ -10,9 +10,9 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.kpl import signing
-from opencde.main import create_app
-from opencde.settings import Settings
+from dataregium.kpl import signing
+from dataregium.main import create_app
+from dataregium.settings import Settings
 from tests.integration.conftest_accounts import World, build_world, login_as
 from tests.integration.test_containers import _uploaded
 

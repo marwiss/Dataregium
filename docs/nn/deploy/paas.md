@@ -19,7 +19,7 @@ services:
     labels:
       # Dokploy / Coolify les desse for å rute domenet til containeren.
       traefik.enable: "true"
-      traefik.http.services.opencde.loadbalancer.server.port: "8000"
+      traefik.http.services.dataregium.loadbalancer.server.port: "8000"
 ```
 
 og distribuer `docker/compose.yaml docker/compose.prod.yaml docker/compose.paas.yaml` som éin stakk.
@@ -30,14 +30,14 @@ Set variablane frå `.env.example` i miljøredigeringa til plattforma. Minimum
 for produksjon:
 
 ```
-OPENCDE_ENVIRONMENT=production
-OPENCDE_PUBLIC_URL=https://cde.example.org
-OPENCDE_SECRET_KEY=<48 tilfeldige teikn>
-OPENCDE_GRAPH_PASSWORD=<24 tilfeldige teikn>
-OPENCDE_TRUSTED_PROXIES=["172.16.0.0/12", "10.0.0.0/8", "192.168.0.0/16"]
+DATAREGIUM_ENVIRONMENT=production
+DATAREGIUM_PUBLIC_URL=https://cde.example.org
+DATAREGIUM_SECRET_KEY=<48 tilfeldige teikn>
+DATAREGIUM_GRAPH_PASSWORD=<24 tilfeldige teikn>
+DATAREGIUM_TRUSTED_PROXIES=["172.16.0.0/12", "10.0.0.0/8", "192.168.0.0/16"]
 ```
 
-`OPENCDE_DOMAIN` trengst berre av Caddy og kan sløyfast.
+`DATAREGIUM_DOMAIN` trengst berre av Caddy og kan sløyfast.
 
 ## Merknader
 
@@ -48,4 +48,4 @@ OPENCDE_TRUSTED_PROXIES=["172.16.0.0/12", "10.0.0.0/8", "192.168.0.0/16"]
   tryggingskopieringa til plattforma, og hald òg på volumet til den nattlege
   tenesta `backup`.
 - Første administrator: opne ein konsoll på tenesta `api` og køyr
-  `opencde user create admin --admin`.
+  `dataregium user create admin --admin`.

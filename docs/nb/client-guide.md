@@ -21,7 +21,7 @@ dette; eksemplene i [examples/](../examples/) viser det i bruk.
 }
 ```
 
-En server kan stilles inn til å tilby bare noen av dem (`OPENCDE_APIS`). Da
+En server kan stilles inn til å tilby bare noen av dem (`DATAREGIUM_APIS`). Da
 inneholder listene bare det den tilbyr, og et API den ikke tilbyr, svarer 404.
 En server for bare BCF API 2.1 har ikke Foundation API: en klient finner den
 gjennom `GET /bcf/versions` og logger inn gjennom `GET /bcf/2.1/auth`. En
@@ -68,12 +68,12 @@ en klient tilpasser seg i stedet for å prøve seg fram:
 En `404` betyr en server uten utvidelser (en annen OpenCDE-server, eller en
 eldre Dataregium). Behandle ukjente nøkler som om de manglet. `ifcgraph.bolt`
 er satt bare når operatøren bevisst har publisert grafdatabasen
-(`OPENCDE_GRAPH_PUBLIC_BOLT_URL`); `graph_query` er på bare når operatøren
-har satt `OPENCDE_GRAPH_QUERY_ENABLED` (§7); `links.dataspatium` bærer
+(`DATAREGIUM_GRAPH_PUBLIC_BOLT_URL`); `graph_query` er på bare når operatøren
+har satt `DATAREGIUM_GRAPH_QUERY_ENABLED` (§7); `links.dataspatium` bærer
 adressen til en Dataspatium-installasjon når operatøren har satt
-`OPENCDE_DATASPATIUM_URL`. Ingenting i dokumentet er hemmelig.
+`DATAREGIUM_DATASPATIUM_URL`. Ingenting i dokumentet er hemmelig.
 
-`mcp` er på bare når operatøren har satt `OPENCDE_MCP_ENABLED`, og gir da
+`mcp` er på bare når operatøren har satt `DATAREGIUM_MCP_ENABLED`, og gir da
 MCP-endepunktet, der AI-programmer leser prosjektenes modeller og foreslår
 endringssett som en person godkjenner (ADR 0028), revisjonene av protokollen som
 det svarer på, nyeste først, og scopene for tokenene dets; `default_ai_policy`
@@ -109,7 +109,7 @@ Serveren støtter aldri implicit- eller password-grant.
 
 ### Registrere en klient dynamisk
 
-Når serveren kjører med `OPENCDE_DYNAMIC_CLIENT_REGISTRATION=true`, bærer
+Når serveren kjører med `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION=true`, bærer
 `GET /foundation/1.0/auth` `oauth2_dynamic_client_reg_url`, og en klient kan
 registrere seg selv (Foundation API 2.2.3, RFC 7591). En nettleser- eller
 native applikasjon ber om en offentlig klient:
@@ -136,10 +136,10 @@ lagrer dem på klienten og viser dem for administratorer ved siden av
 registreringen, som er slik en operatør skiller installasjoner og versjoner
 av applikasjonen din fra hverandre.
 
-En server kan begrense dette ytterligere. Med `OPENCDE_DYNAMIC_CLIENT_REGISTRATION_TOKEN` satt tar kallet den verdien som `Authorization: Bearer …` (RFC 7591 §3) og svarer 401 uten den. Med `OPENCDE_DYNAMIC_CLIENT_APPROVAL=true` kan den nye klienten ikke logge inn noen før en administrator godkjenner den, og innloggingssiden sier det. Kapabilitetsdokumentet forteller hva som gjelder.
+En server kan begrense dette ytterligere. Med `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION_TOKEN` satt tar kallet den verdien som `Authorization: Bearer …` (RFC 7591 §3) og svarer 401 uten den. Med `DATAREGIUM_DYNAMIC_CLIENT_APPROVAL=true` kan den nye klienten ikke logge inn noen før en administrator godkjenner den, og innloggingssiden sier det. Kapabilitetsdokumentet forteller hva som gjelder.
 
 Registrer én gang per installasjon og lagre `client_id`: en selvregistrert
-klient som ikke utsteder noe token på `OPENCDE_DYNAMIC_CLIENT_UNUSED_DAYS`
+klient som ikke utsteder noe token på `DATAREGIUM_DYNAMIC_CLIENT_UNUSED_DAYS`
 (30 som standard) slettes sammen med tokenene sine. Når token-endepunktet
 deretter svarer `invalid_client`, registrer igjen.
 
@@ -168,7 +168,7 @@ og `refresh_token`, og `scopes_supported`, som bare nevner `mcp` og
 `mcp:propose` mens MCP-endepunktet er slått på.
 
 MCP-endepunktet, der AI-verktøy foreslår og et menneske godkjenner, er slått
-av til operatøren setter `OPENCDE_MCP_ENABLED=true`. Tokenene for endepunktet
+av til operatøren setter `DATAREGIUM_MCP_ENABLED=true`. Tokenene for endepunktet
 er bundet til det:
 
 - Klienten oppgir endepunktet som `resource` (RFC 8707) både i
@@ -254,14 +254,14 @@ ene, kan leses og endres gjennom den andre.
 OAuth2-eksemplet i 2.1 kjenner ikke til PKCE, så en klient som er skrevet etter det,
 kan ikke sende noen `code_challenge`. En administrator kan merke en konfidensiell
 klient som kan utelate det: *Kan logge inn uten PKCE* på siden til klienten,
-`pkce_optional` i administrasjons-API-et eller `opencde client create --without-pkce`.
+`pkce_optional` i administrasjons-API-et eller `dataregium client create --without-pkce`.
 Da er det hemmeligheten dens som beskytter innloggingene, oppgitt med HTTP Basic på
 token-adressen. En klient som registrerer seg selv på `oauth2_dynamic_client_reg_url` i
-`GET /bcf/2.1/auth`, når `OPENCDE_DYNAMIC_CLIENT_REGISTRATION=true`, merkes på samme måte,
+`GET /bcf/2.1/auth`, når `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION=true`, merkes på samme måte,
 mens registreringen i Foundation API ikke merker noen klient. En offentlig klient kan
 aldri utelate PKCE, og en merket klient som sender en `code_challenge`, holdes til den.
 Bruk PKCE hvis du kan. En redirect-URI på `http://localhost` krever
-`OPENCDE_ALLOW_LOCALHOST_REDIRECTS=true`. Mens MCP-endepunktet er på, kan en klient også registrere `http://localhost` (vilkårlig port) for en innlogging mot endepunktet alene.
+`DATAREGIUM_ALLOW_LOCALHOST_REDIRECTS=true`. Mens MCP-endepunktet er på, kan en klient også registrere `http://localhost` (vilkårlig port) for en innlogging mot endepunktet alene.
 
 ## 4. Documents API
 
@@ -314,7 +314,7 @@ forespørsel, så ekkoer serveren den i svaret og binder den til sine egne
 logglinjer; uten en slik lager serveren en id og returnerer den. Headeren er
 tillatt i CORS-preflights og eksponert for nettleserklienter.
 
-Når operatøren har slått på forespørselsloggen (`OPENCDE_REQUEST_LOG_ENABLED`,
+Når operatøren har slått på forespørselsloggen (`DATAREGIUM_REQUEST_LOG_ENABLED`,
 en utvidelse utenfor spesifikasjonene), kan en administrator se serversiden
 av hvert kall på `/admin/requests`, og en administrasjonsklient kan lese de
 samme postene som JSON:
@@ -328,7 +328,7 @@ Tokenet må bære scopet `admin`, som en klient ber om eksplisitt
 (`scope=profile bcf documents admin`), og brukeren må være administrator.
 Postene inneholder metode, sti, operasjon, status, tid, request-id, bytetall
 og kalleren, aldri kropper eller tokens. JSON-administrasjons-API-et serveres
-så lenge `OPENCDE_ADMIN_API_ENABLED` er sann (standard), uavhengig av
+så lenge `DATAREGIUM_ADMIN_API_ENABLED` er sann (standard), uavhengig av
 HTML-administrasjonen; kapabilitetsdokumentet (§1) forteller om det er på.
 
 ## 6. Feil
@@ -348,7 +348,7 @@ serveren ikke kan lese, slik serveren svarer, der FastAPI selv ville oppgi `422`
 | `code` | Status | Når | Hva en klient gjør |
 |---|---|---|---|
 | `validation_error` | 400 | Kroppen eller spørringen besto ikke valideringen, et OData-uttrykk kunne ikke kompileres, en verdi finnes ikke i prosjektets extensions, en `Content-Range` eller en opplastingsinstruksjon er feil, et snapshot eller en bitmap er ikke PNG eller JPEG; `message` navngir feltet | Rett forespørselen |
-| `localhost_redirect` | 400 | En registrering oppga `http://localhost` som redirect-URI, noe denne serveren ikke tillater | Registrer `http://127.0.0.1` i stedet, eller fortell operatøren om `OPENCDE_ALLOW_LOCALHOST_REDIRECTS` |
+| `localhost_redirect` | 400 | En registrering oppga `http://localhost` som redirect-URI, noe denne serveren ikke tillater | Registrer `http://127.0.0.1` i stedet, eller fortell operatøren om `DATAREGIUM_ALLOW_LOCALHOST_REDIRECTS` |
 | `unauthenticated` | 401 | Ingen bearer-token | Logg inn |
 | `invalid_token` | 401 | Tokenet er ukjent, utløpt eller trukket tilbake, eller bundet til MCP-endepunktet (`WWW-Authenticate: Bearer error="invalid_token"`) | Forny, logg deretter inn igjen |
 | `insufficient_scope` | 403 | Tokenet mangler scopet ruten krever, for eksempel `admin` | Autoriser igjen med det scopet |
@@ -395,7 +395,7 @@ angitt; feil bruker kroppen i §6.
 | `GET /admin/api/sessions?user=&limit=` | én liste av to slag, `kind: "oauth2"` (en refresh-token-familie, `id` = familie-id) og `kind: "web"` (en nettlesersesjon), hver med `user_id`, `username`, `created_at`, `expires_at`, og `client_id`/`client_name`/`scope` eller `ip` der de gjelder |
 | `GET /admin/api/audit?type=&since=&limit=` | revisjonshendelser med `at`, `type`, `actor` (bruker-id), `client_id`, `ip`, `request_id` og tolkede `details` |
 | `GET /admin/api/requests?...` | forespørselsloggen (§5) |
-| `GET /admin/api/settings` | `public_url`, `environment`, `dynamic_client_registration`, `request_log`, `ifcgraph`, `cors_origins`, `dataspatium_url`, `graph_public_bolt_url`, de aktiverte `modules`, og hver `OPENCDE_*`-verdi fra innstillingssiden under `raw`; hemmeligheter utelatt |
+| `GET /admin/api/settings` | `public_url`, `environment`, `dynamic_client_registration`, `request_log`, `ifcgraph`, `cors_origins`, `dataspatium_url`, `graph_public_bolt_url`, de aktiverte `modules`, og hver `DATAREGIUM_*`-verdi fra innstillingssiden under `raw`; hemmeligheter utelatt |
 | `GET /admin/api/health` | `ok` og innstillingssidens `checks` (`name`, `ok`, `detail`) |
 
 Skrivinger, med de samme kroppene som sidene bruker (`PUT` og `PATCH` godtas
@@ -427,7 +427,7 @@ og kallets `X-Request-ID`.
 
 ### Grafspørring (av som standard)
 
-Når operatøren setter `OPENCDE_GRAPH_QUERY_ENABLED=true`, kunngjør
+Når operatøren setter `DATAREGIUM_GRAPH_QUERY_ENABLED=true`, kunngjør
 kapabilitetsdokumentet `graph_query` med `url`, `max_rows` og
 `timeout_seconds`, og administratorer med scopet `admin` kan kjøre
 **lesende** Cypher mot hele grafen, IFC-grafen inkludert, uten at
@@ -516,7 +516,7 @@ BCF-tabeller, Documents API, grafspørringer, request-id-er) er et
 gjennomarbeidet eksempel på alt ovenfor, og dens live-testsuiter kjører mot
 utviklingsstakken.
 
-- `uv run opencde seed` fyller en tom database med demobrukere og prosjekter
+- `uv run dataregium seed` fyller en tom database med demobrukere og prosjekter
   (passordene skrives ut én gang), eksempelmodellen `three_walls_gtin.ifc`
   som et dokument og én sak med et viewpoint og en kommentar, alt med faste
   id-er som en testsuite kan stole på:
@@ -535,6 +535,6 @@ utviklingsstakken.
   server på `http://127.0.0.1:8000` med Neo4j Browser på `:7484`.
 - Registrer en klient for appen din i admin-grensesnittet (`/admin` →
   Klienter) eller med
-  `uv run opencde client create "My app" --redirect-uri http://127.0.0.1/callback --public`.
+  `uv run dataregium client create "My app" --redirect-uri http://127.0.0.1/callback --public`.
 - `opencde_client.testing` kan fullføre innloggingen og Documents API-sidene
   uten nettleser i automatiserte tester.

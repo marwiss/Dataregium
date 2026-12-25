@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-import opencde
+import dataregium
 
 pytestmark = pytest.mark.security
 
@@ -22,18 +22,18 @@ VERSION_DATA = re.compile(
 ASKS = ("version_visible", "index_visible", "side_visible", "container_visible", "container_insider")
 #: Statements that read for a member and need not ask, and why.
 EXEMPT = {
-    ("opencde.geo.files", "UPLOAD"): "the user's own upload, found again by its idempotency key",
-    ("opencde.postgres.tables", "WIPE"): "the backup's restore empties the tables",
-    ("opencde.store.jobs.postgres", "CLASHES_OPEN"): "counts the user's own running checks",
-    ("opencde.store.jobs.postgres", "COPY_OPEN"): "the route has read the version for the user first",
-    ("opencde.store.jobs.postgres", "DRAFT_OPEN"): "the route has read the version for the user first",
-    ("opencde.store.jobs.postgres", "MERGE_PREPARED"): "the user's own prepared copy, both sides read at the start",
+    ("dataregium.geo.files", "UPLOAD"): "the user's own upload, found again by its idempotency key",
+    ("dataregium.postgres.tables", "WIPE"): "the backup's restore empties the tables",
+    ("dataregium.store.jobs.postgres", "CLASHES_OPEN"): "counts the user's own running checks",
+    ("dataregium.store.jobs.postgres", "COPY_OPEN"): "the route has read the version for the user first",
+    ("dataregium.store.jobs.postgres", "DRAFT_OPEN"): "the route has read the version for the user first",
+    ("dataregium.store.jobs.postgres", "MERGE_PREPARED"): "the user's own prepared copy, both sides read at the start",
 }
 
 
 def _statements() -> list[tuple[str, str, str]]:
     """Every string constant of the server's modules, read from the source, so that nothing is imported."""
-    root = Path(opencde.__file__).parent
+    root = Path(dataregium.__file__).parent
     found = []
     for path in sorted(root.rglob("*.py")):
         module = ".".join(path.relative_to(root.parent).with_suffix("").parts)

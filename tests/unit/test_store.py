@@ -11,23 +11,23 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from opencde.bootstrap import make_store
-from opencde.graph.dialect import GraphDialect
-from opencde.store import cde, protocols
-from opencde.store.accounts.postgres import (
+from dataregium.bootstrap import make_store
+from dataregium.graph.dialect import GraphDialect
+from dataregium.store import cde, protocols
+from dataregium.store.accounts.postgres import (
     PostgresProjectRepository,
     PostgresTeamRepository,
     PostgresUserRepository,
     PostgresWebSessionRepository,
 )
-from opencde.store.accounts.projects import ProjectRepository
-from opencde.store.accounts.sessions import WebSessionRepository
-from opencde.store.accounts.teams import TeamRepository
-from opencde.store.accounts.users import UserRepository
-from opencde.store.bcf.comments import CommentRepository
-from opencde.store.bcf.documents import BcfDocumentRepository
-from opencde.store.bcf.events import BcfEventRepository
-from opencde.store.bcf.postgres import (
+from dataregium.store.accounts.projects import ProjectRepository
+from dataregium.store.accounts.sessions import WebSessionRepository
+from dataregium.store.accounts.teams import TeamRepository
+from dataregium.store.accounts.users import UserRepository
+from dataregium.store.bcf.comments import CommentRepository
+from dataregium.store.bcf.documents import BcfDocumentRepository
+from dataregium.store.bcf.events import BcfEventRepository
+from dataregium.store.bcf.postgres import (
     PostgresBcfDocumentRepository,
     PostgresBcfEventRepository,
     PostgresCommentRepository,
@@ -35,21 +35,21 @@ from opencde.store.bcf.postgres import (
     PostgresTopicRepository,
     PostgresViewpointRepository,
 )
-from opencde.store.bcf.topic_links import TopicLinkRepository
-from opencde.store.bcf.topics import TopicRepository
-from opencde.store.bcf.viewpoints import ViewpointRepository
-from opencde.store.documents.postgres import (
+from dataregium.store.bcf.topic_links import TopicLinkRepository
+from dataregium.store.bcf.topics import TopicRepository
+from dataregium.store.bcf.viewpoints import ViewpointRepository
+from dataregium.store.documents.postgres import (
     PostgresDocumentRepository,
     PostgresSelectionSessionRepository,
     PostgresUploadSessionRepository,
 )
-from opencde.store.documents.sessions import SelectionSessionRepository, UploadSessionRepository
-from opencde.store.documents.versions import DocumentRepository
-from opencde.store.jobs.clashes import ClashRepository
-from opencde.store.jobs.conversions import ConversionRepository
-from opencde.store.jobs.drafts import ChangeSetDraftRepository
-from opencde.store.jobs.merges import MergeRepository
-from opencde.store.jobs.postgres import (
+from dataregium.store.documents.sessions import SelectionSessionRepository, UploadSessionRepository
+from dataregium.store.documents.versions import DocumentRepository
+from dataregium.store.jobs.clashes import ClashRepository
+from dataregium.store.jobs.conversions import ConversionRepository
+from dataregium.store.jobs.drafts import ChangeSetDraftRepository
+from dataregium.store.jobs.merges import MergeRepository
+from dataregium.store.jobs.postgres import (
     PostgresChangeSetDraftRepository,
     PostgresClashRepository,
     PostgresConversionRepository,
@@ -57,19 +57,19 @@ from opencde.store.jobs.postgres import (
     PostgresProposalRepository,
     PostgresValidationRepository,
 )
-from opencde.store.jobs.proposals import ProposalRepository
-from opencde.store.jobs.validations import ValidationRepository
-from opencde.store.logbook.audit import AuditLogRepository
-from opencde.store.logbook.postgres import (
+from dataregium.store.jobs.proposals import ProposalRepository
+from dataregium.store.jobs.validations import ValidationRepository
+from dataregium.store.logbook.audit import AuditLogRepository
+from dataregium.store.logbook.postgres import (
     PostgresAuditLogRepository,
     PostgresRequestLogRepository,
     PostgresSignInThrottleRepository,
 )
-from opencde.store.logbook.requests import RequestLogRepository
-from opencde.store.logbook.throttle import SignInThrottleRepository
-from opencde.store.oauth2.clients import ClientRepository
-from opencde.store.oauth2.postgres import PostgresClientRepository, PostgresTokenRepository
-from opencde.store.oauth2.tokens import TokenRepository
+from dataregium.store.logbook.requests import RequestLogRepository
+from dataregium.store.logbook.throttle import SignInThrottleRepository
+from dataregium.store.oauth2.clients import ClientRepository
+from dataregium.store.oauth2.postgres import PostgresClientRepository, PostgresTokenRepository
+from dataregium.store.oauth2.tokens import TokenRepository
 from tests.conftest import test_settings as make_settings
 
 REPOSITORIES = (
@@ -136,13 +136,13 @@ def test_the_store_shares_the_ifc_graphs_connection_unless_configured(tmp_path: 
     named = make_settings(tmp_path, store_graph_uri="neo4j://127.0.0.1:9", store_graph_database="cde")
     assert named.store_database_name == "cde", "another database of the same product"
 
-    with pytest.raises(ValidationError, match="OPENCDE_STORE_GRAPH_URI must use one of"):
+    with pytest.raises(ValidationError, match="DATAREGIUM_STORE_GRAPH_URI must use one of"):
         make_settings(tmp_path, store_graph_uri="http://127.0.0.1:9")
 
 
 def test_production_wants_the_stores_password_too(tmp_path: Path) -> None:
     production = {"environment": "production", "public_url": "https://cde.example.org", "graph_password": "x" * 20}
-    with pytest.raises(ValidationError, match="OPENCDE_STORE_GRAPH_PASSWORD is required"):
+    with pytest.raises(ValidationError, match="DATAREGIUM_STORE_GRAPH_PASSWORD is required"):
         make_settings(tmp_path, store_graph_uri="bolt://store:7687", **production)
     settings = make_settings(tmp_path, store_graph_uri="bolt://store:7687", store_graph_password="y" * 20, **production)
     assert settings.has_store
@@ -163,13 +163,13 @@ def test_a_protocol_names_every_public_method_of_its_repository_as_it_is(reposit
 
 
 def test_the_store_can_be_postgresql_alone(tmp_path: Path) -> None:
-    """``OPENCDE_STORE_URL`` (ADR 0029): a PostgreSQL URL without the password, not beside a graph of its own, in
+    """``DATAREGIUM_STORE_URL`` (ADR 0029): a PostgreSQL URL without the password, not beside a graph of its own, in
     every environment, and then the server uses no graph unless IFC-DB is on (tiers 1 and 2, F58 a)."""
     settings = make_settings(tmp_path, store_url=" postgresql://cde@db:5432/cde ", store_password="p" * 20)
     assert settings.store_url == "postgresql://cde@db:5432/cde" and not settings.has_store
     assert make_settings(tmp_path, store_url="  ").store_url is None, "an empty value is none"
     for url, words in (
-        ("mysql://cde@db/cde", "OPENCDE_STORE_URL must use one of"),
+        ("mysql://cde@db/cde", "DATAREGIUM_STORE_URL must use one of"),
         ("postgresql://cde:secret@db/cde", "must not hold the password"),
         ("postgres://cde@db/cde?password=secret", "must not hold the password"),
     ):
@@ -181,4 +181,4 @@ def test_the_store_can_be_postgresql_alone(tmp_path: Path) -> None:
     development = make_settings(tmp_path, store_url="postgresql://cde@db/cde", environment="development")
     assert development.store_url == "postgresql://cde@db/cde" and not development.uses_graph
     assert make_settings(tmp_path, store_url="postgresql://cde@db/cde", ifcgraph_enabled=True).uses_graph
-    assert make_settings(tmp_path).uses_graph, "the graph holds it all without OPENCDE_STORE_URL"
+    assert make_settings(tmp_path).uses_graph, "the graph holds it all without DATAREGIUM_STORE_URL"

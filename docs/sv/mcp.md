@@ -9,7 +9,7 @@ programmet, dess modell och dess budget är klientens.
 
 ## Att slå på den
 
-Ändpunkten är avstängd tills `OPENCDE_MCP_ENABLED=true`. `opencde init --local`
+Ändpunkten är avstängd tills `DATAREGIUM_MCP_ENABLED=true`. `dataregium init --local`
 slår på den i den lokala motorn, där `http://127.0.0.1:8000/mcp` bara svarar på
 loopback. På en teamserver går den genom proxyn som API:t, med https. Medan den
 är på tillkännager kapabilitetsdokumentet den som `mcp`
@@ -22,7 +22,7 @@ loopback. På en teamserver går den genom proxyn som API:t, med https. Medan de
 sådan token:
 
 1. Registrera programmet som klient, som varje klient registreras: själv, där
-   `OPENCDE_DYNAMIC_CLIENT_REGISTRATION` är på (den lokala motorn), eller av en
+   `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION` är på (den lokala motorn), eller av en
    administratör.
 2. Programmet hittar vägen in själv: `401` från `/mcp` nämner
    `/.well-known/oauth-protected-resource/mcp`, som nämner
@@ -106,13 +106,13 @@ Mcp-Name: list_models
 | `404`, `-32601` | En metod som ändpunkten inte har |
 | `202` | En notifiering |
 | `401`, `403` | Ingen token bunden till ändpunkten, eller ett verktygs scope saknas |
-| `403` | En `Origin` som varken är serverns egen eller nämns i `OPENCDE_CORS_ORIGINS`; `null` och `*` räknas inte |
+| `403` | En `Origin` som varken är serverns egen eller nämns i `DATAREGIUM_CORS_ORIGINS`; `null` och `*` räknas inte |
 | `405` | `GET`, `DELETE` och varje metod utom `POST` |
 | `413` | En kropp som är större än 1 MB |
 
 Handskakningsrevisionerna besvarar felen i en begäran med `200`, som deras
 servrar gjorde. En klient i webbläsaren når `/mcp` med CORS
-från ett ursprung som `OPENCDE_CORS_ORIGINS` nämner, utan kakor; `*` öppnar
+från ett ursprung som `DATAREGIUM_CORS_ORIGINS` nämner, utan kakor; `*` öppnar
 resten av API:t men inte `/mcp`.
 
 ## Verktygen
@@ -160,7 +160,7 @@ namnen på alla verktyg och REST-ändpunkter, för program som jämför dem.
   `clash_id`, och väntar högst `wait_seconds` (som mest 20) på ett som är köat
   eller körs: dess `state`, begäran, `count`, `set_a`, `set_b`, `missing`,
   `demolished`, `seconds` och högst 200 `clashes`, med `truncated` när det fanns fler. Båda
-  krockverktygen vägrar om inte `OPENCDE_IFC_DB_CLASH_ENABLED=true`.
+  krockverktygen vägrar om inte `DATAREGIUM_IFC_DB_CLASH_ENABLED=true`.
   De tre listas bara när IFC-DB-modulen är på. En användare har högst två
   krocktester som väntar eller körs, i alla sina projekt tillsammans; ett tredje
   vägras, och granskningsloggen antecknar `mcp.denied` med skälet `limit`.
@@ -182,7 +182,7 @@ namnen på alla verktyg och REST-ändpunkter, för program som jämför dem.
 
 ## Ändringsseten
 
-Medan IFC-DB-modulen är på (`OPENCDE_IFC_DB_ENABLED`), som prövar
+Medan IFC-DB-modulen är på (`DATAREGIUM_IFC_DB_ENABLED`), som prövar
 ändringsseten, har listan också verktygen som föreslår ändringar i en modell, i
 Dataspatiums ordning. De kräver scopet `mcp:propose`, rollen `editor` eller
 `manager` i projektet, prövad vid varje anrop som REST-API:t prövar den, och
@@ -333,9 +333,9 @@ mellan anropen (F210 c): det första anropet läser in modellen, och anropen
 efter det svarar ur minnet. Ändringarna skrivs till kopian när dess anrop har
 gjort uppehåll i 30 sekunder, före `ifc_propose` och när processen släpps,
 efter 15 minuter utan användning; en process som tar slut svarar att en ändring
-som inte hunnit skrivas kan vara förlorad. `OPENCDE_IFCMCP_RESIDENTS` (2) anger
+som inte hunnit skrivas kan vara förlorad. `DATAREGIUM_IFCMCP_RESIDENTS` (2) anger
 hur många servern håller, var och en upp till några GB, och
-`OPENCDE_IFCMCP_RESIDENT_MB` (50) storleken; en kopia utöver dem, och en
+`DATAREGIUM_IFCMCP_RESIDENT_MB` (50) storleken; en kopia utöver dem, och en
 versions fil, får en arbetsprocess per anrop.
 
 Det finns inga ritverktyg: Dataspatiums AI-panel ritar ur sin egen 3D-vy (F205
@@ -359,7 +359,7 @@ molnet.
   fråga och 200 krockar; namn och titlar kapas vid 200 tecken och en text i en
   frågas rader vid 1 000. `get_clash_check` väntar högst 20 sekunder.
 - En användare gör högst 120 verktygsanrop i minuten, vilken token det än är, utöver gränsen per adress som
-  alla program delar (`OPENCDE_RATE_LIMIT_API`); därutöver svarar verktyget
+  alla program delar (`DATAREGIUM_RATE_LIMIT_API`); därutöver svarar verktyget
   `isError` med hur många sekunder som återstår att vänta.
 - Begärandeloggen behåller metoden och verktygets namn, aldrig kroppen.
   Granskningsloggen behåller `mcp.denied` med skälet (`policy`, `role`, `scope` eller `limit`)

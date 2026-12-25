@@ -1,11 +1,11 @@
-# Caddy in front of the API (compose.prod.yaml). Automatic HTTPS for OPENCDE_DOMAIN.
-# OPENCDE_CADDY_EMAIL is the whole line "email <address>" from OPENCDE_ACME_EMAIL, or empty without one: an empty
+# Caddy in front of the API (compose.prod.yaml). Automatic HTTPS for DATAREGIUM_DOMAIN.
+# DATAREGIUM_CADDY_EMAIL is the whole line "email <address>" from DATAREGIUM_ACME_EMAIL, or empty without one: an empty
 # `email` would stop Caddy from starting.
 {
-	{$OPENCDE_CADDY_EMAIL}
+	{$DATAREGIUM_CADDY_EMAIL}
 }
 
-{$OPENCDE_DOMAIN} {
+{$DATAREGIUM_DOMAIN} {
 	encode zstd gzip
 
 	# Documents can be large; the application enforces its own limits as well.
@@ -19,19 +19,19 @@
 	}
 
 	# The OpenCDE module's paths go to its process when it runs apart (compose.roles.yaml, ADR 0033); without the
-	# overlay OPENCDE_CDE_UPSTREAM is unset, and one process serves every role.
+	# overlay DATAREGIUM_CDE_UPSTREAM is unset, and one process serves every role.
 	@cde {
 		path /foundation/* /bcf/* /documents/* /open/* /mcp /mcp/* /.well-known/oauth-protected-resource/mcp
 		path /manage/1.0/projects/*/teams /manage/1.0/projects/*/teams/* /manage/1.0/projects/*/remote /manage/1.0/projects/*/remote/*
 		path /admin/api/type-libraries /admin/api/type-libraries/* /admin/cde/*
 		not path /foundation/oauth2/*
 	}
-	# The geodata module's API to its process (compose.geo.yaml); without it OPENCDE_GEO_UPSTREAM is unset.
+	# The geodata module's API to its process (compose.geo.yaml); without it DATAREGIUM_GEO_UPSTREAM is unset.
 	handle /geo/* {
-		reverse_proxy {$OPENCDE_GEO_UPSTREAM:api:8000}
+		reverse_proxy {$DATAREGIUM_GEO_UPSTREAM:api:8000}
 	}
 	handle @cde {
-		reverse_proxy {$OPENCDE_CDE_UPSTREAM:api:8000} {
+		reverse_proxy {$DATAREGIUM_CDE_UPSTREAM:api:8000} {
 			transport http {
 				read_timeout 10m
 				write_timeout 10m

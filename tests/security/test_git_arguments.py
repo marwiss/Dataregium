@@ -12,9 +12,9 @@ from typing import Any
 
 import pytest
 
-from opencde.repos import git as git_module
-from opencde.repos.git import Git
-from opencde.repos.writer import prepare
+from dataregium.repos import git as git_module
+from dataregium.repos.git import Git
+from dataregium.repos.writer import prepare
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
 HOSTILE = "--upload-pack=touch /tmp/x ../../etc/passwd\nrefs/heads/main HEAD~1 @{-1} -c core.pager=sh"
@@ -65,8 +65,8 @@ def test_the_clients_values_never_reach_gits_arguments(tmp_path: Path, monkeypat
 def test_a_proposals_branch_is_named_by_the_servers_id_alone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Fas 5.4: the branch of a trial is named by the proposal's UUID, never by a topic's guid; the proposer, the
     title and the approver go into the commits as data."""
-    from opencde.repos.git import proposal_ref
-    from opencde.repos.writer import propose
+    from dataregium.repos.git import proposal_ref
+    from dataregium.repos.writer import propose
 
     for hostile in ("../main", "main", "x\ny", HOSTILE, ""):
         with pytest.raises(ValueError):

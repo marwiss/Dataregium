@@ -4,7 +4,7 @@ import logging
 
 import structlog
 
-from opencde.logging import REDACTED, configure_logging, redact_secrets
+from dataregium.logging import REDACTED, configure_logging, redact_secrets
 
 
 def test_driver_logger_never_goes_below_info() -> None:
@@ -57,7 +57,7 @@ def test_a_traceback_in_the_json_log_has_no_locals() -> None:
         try:
             fail("a-refresh-token-0f3e")
         except RuntimeError:
-            structlog.get_logger("opencde.tests").exception("token_failed")
+            structlog.get_logger("dataregium.tests").exception("token_failed")
     finally:
         configure_logging("WARNING", json_output=False)
     logged = buffer.getvalue()

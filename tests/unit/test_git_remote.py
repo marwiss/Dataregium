@@ -14,11 +14,11 @@ from typing import Any
 
 import pytest
 
-from opencde.repos import remote
-from opencde.repos.git import MAIN, Git, proposal_ref
-from opencde.repos.remote import RemoteRefused, check_url, held, mirror, opened, push, seal, sources, unseal
-from opencde.repos.writer import prepare, trailers
-from opencde.settings import Settings
+from dataregium.repos import remote
+from dataregium.repos.git import MAIN, Git, proposal_ref
+from dataregium.repos.remote import RemoteRefused, check_url, held, mirror, opened, push, seal, sources, unseal
+from dataregium.repos.writer import prepare, trailers
+from dataregium.settings import Settings
 
 GIT = shutil.which("git")
 needs_git = pytest.mark.skipif(GIT is None, reason="git is not installed")

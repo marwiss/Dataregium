@@ -17,10 +17,10 @@ import pytest
 from ifc_db.validation import pack_report, unpack_report
 from pydantic import ValidationError
 
-from opencde.ids import new_id
-from opencde.ifcgraph import bsdd as bsdd_module
-from opencde.ifcgraph import service as service_module
-from opencde.ifcgraph.bsdd import (
+from dataregium.ids import new_id
+from dataregium.ifcgraph import bsdd as bsdd_module
+from dataregium.ifcgraph import service as service_module
+from dataregium.ifcgraph.bsdd import (
     IFC_DICTIONARY,
     BsddClient,
     BsddUnavailable,
@@ -31,9 +31,9 @@ from opencde.ifcgraph.bsdd import (
     ifc_dictionary,
     parse_uri,
 )
-from opencde.ifcgraph.service import IfcGraphService, _issue_key, _made
-from opencde.settings import Settings
-from opencde.storage import LocalStorage, make_key
+from dataregium.ifcgraph.service import IfcGraphService, _issue_key, _made
+from dataregium.settings import Settings
+from dataregium.storage import LocalStorage, make_key
 from tests.conftest import test_settings as make_settings  # aliased so pytest does not collect it as a test
 from tests.unit.test_ifcgraph_service import LINE, SCHEMA_ANSWER, Graph, Log
 
@@ -214,7 +214,7 @@ async def test_an_answer_is_kept_until_it_expires() -> None:
     client, _ = client_for(uncached, cache_seconds=0)
     await client.lookup(WALL)
     await client.lookup(WALL)
-    assert len(uncached.requests) == 2, "OPENCDE_BSDD_CACHE_SECONDS=0 asks every time"
+    assert len(uncached.requests) == 2, "DATAREGIUM_BSDD_CACHE_SECONDS=0 asks every time"
     await client.aclose()
 
 
@@ -444,7 +444,7 @@ def answering(found: dict[str, Any], commands: list[list[str]]) -> Any:
 
     async def answer(command: list[str], what: str, answers: tuple[int, ...] = (0,)) -> str:
         commands.append(command)
-        if command[2] == "opencde.ifcgraph.bsdd_refs":
+        if command[2] == "dataregium.ifcgraph.bsdd_refs":
             assert answers == (0,) and command[-2:] == ["--memory-mb", "4096"]
             return json.dumps(found) + "\n"
         return json.dumps(SCHEMA_ANSWER)
@@ -462,7 +462,7 @@ async def test_the_check_joins_the_report_of_an_upload_with_only_warnings(
     await service._validate("check-1", "documents/x", "model.ifc")
     await service.shutdown()
 
-    assert commands[-1][2:4] == ["opencde.ifcgraph.bsdd_refs", str(tmp_path / "model.ifc")], "after the others"
+    assert commands[-1][2:4] == ["dataregium.ifcgraph.bsdd_refs", str(tmp_path / "model.ifc")], "after the others"
     fields = graph.writes[-1][1]["fields"]
     assert graph.writes[-1][1]["state"] == "done"
     assert fields["issue_count"] == 6 and fields["error_count"] == 1, "the schema's error, and bSDD's five warnings"
@@ -542,12 +542,12 @@ def answering_with_ids(commands: list[list[str]], read: dict[str, dict[str, Any]
         commands.append(command)
         if command[2] == "ifc_db.ids":
             return json.dumps(IDS_REPORT)
-        if command[2:4] == ["opencde.ifcgraph.bsdd_refs", "--ids"]:
+        if command[2:4] == ["dataregium.ifcgraph.bsdd_refs", "--ids"]:
             if fail:
                 raise RuntimeError(f"could not read {LINE}")
             paths = command[command.index("--") + 1 :]
             return json.dumps({"ids": [read.get(Path(path).name, {"error": "it has a DTD"}) for path in paths]})
-        if command[2] == "opencde.ifcgraph.bsdd_refs":
+        if command[2] == "dataregium.ifcgraph.bsdd_refs":
             return json.dumps(NOTHING_FOUND)
         return json.dumps(SCHEMA_ANSWER)
 
@@ -577,10 +577,10 @@ async def test_an_ids_version_is_read_once_and_its_unknown_uris_warn_in_every_re
     await service._validate("check-1", "documents/x", "model.ifc", with_ids=True)
     await service._validate("check-2", "documents/y", "other.ifc", with_ids=True)
 
-    readings = [command for command in commands if command[2:4] == ["opencde.ifcgraph.bsdd_refs", "--ids"]]
+    readings = [command for command in commands if command[2:4] == ["dataregium.ifcgraph.bsdd_refs", "--ids"]]
     paths = [str(service.storage.path(str(document["storage_key"]))) for document in IDS_DOCUMENTS]
     assert readings == [
-        [sys.executable, "-m", "opencde.ifcgraph.bsdd_refs", "--ids", "--memory-mb", "4096", "--", *paths]
+        [sys.executable, "-m", "dataregium.ifcgraph.bsdd_refs", "--ids", "--memory-mb", "4096", "--", *paths]
     ], "every IDS version read once, the one that cannot be read too"
     assert len(bsdd.requests) == 4, "and every URI asked about once, however many reports name it"
     for fields in reports(graph):
@@ -598,7 +598,7 @@ async def test_an_ids_version_is_read_once_and_its_unknown_uris_warn_in_every_re
     read["ids-a-3"] = {"title": None, "uris": [], "cut": False}
     await service._validate("check-3", "documents/x", "model.ifc", with_ids=True)
     await service.shutdown()
-    readings = [command for command in commands if command[2:4] == ["opencde.ifcgraph.bsdd_refs", "--ids"]]
+    readings = [command for command in commands if command[2:4] == ["dataregium.ifcgraph.bsdd_refs", "--ids"]]
     assert readings[-1][-1:] == [str(service.storage.path("documents/ids-a-3"))], "only the new version is read"
     assert not [issue for issue in unpack_report(reports(graph)[-1]["report"]) if issue.get("document_id")]
     assert not any(event == "ifc_bsdd_ids_failed" for event, _ in log.events)
@@ -633,11 +633,11 @@ def test_bsdd_is_asked_over_https_in_production_and_only_at_an_http_address(tmp_
         return Settings(_env_file=None, data_dir=tmp_path / "data", **{"tier": "experimental", **values})  # type: ignore[call-arg]
 
     production = {"public_url": "https://cde.example.com", "graph_password": "secret-enough", "secret_key": "k" * 40}
-    with pytest.raises(ValidationError, match="OPENCDE_BSDD_API_URL"):
+    with pytest.raises(ValidationError, match="DATAREGIUM_BSDD_API_URL"):
         settings(environment="production", **production, bsdd_enabled=True, bsdd_api_url="http://bsdd.example.com")
     off = settings(environment="production", **production, bsdd_api_url="http://bsdd.example.com")
     assert off.bsdd_enabled is False, "an address that is never asked refuses nothing"
-    with pytest.raises(ValidationError, match="OPENCDE_BSDD_API_URL"):
+    with pytest.raises(ValidationError, match="DATAREGIUM_BSDD_API_URL"):
         settings(environment="development", bsdd_api_url="ftp://bsdd.example.com")
     tidy = settings(environment="development", bsdd_api_url=" https://test.bsdd.buildingsmart.org/ ")
     assert tidy.bsdd_api_url == "https://test.bsdd.buildingsmart.org" and tidy.bsdd_enabled is False
@@ -677,10 +677,10 @@ async def test_a_trial_keeps_only_the_findings_its_change_set_brings(
     readings: list[str] = []
 
     async def answer(command: list[str], what: str, answers: tuple[int, ...] = (0,)) -> str:
-        if command[2] == "opencde.ifcgraph.apply":
+        if command[2] == "dataregium.ifcgraph.apply":
             await asyncio.to_thread(Path(command[5]).write_bytes, b"ISO-10303-21;")  # the changed file
             return json.dumps({"count": 1, "applied": 1, "problems": []})
-        if command[2] == "opencde.ifcgraph.bsdd_refs":
+        if command[2] == "dataregium.ifcgraph.bsdd_refs":
             readings.append(command[3])
             return json.dumps(FOUND)
         return json.dumps(SCHEMA_ANSWER)
@@ -711,7 +711,7 @@ async def test_a_trial_is_not_tried_against_the_ids_documents(tmp_path: Path, mo
     workers = answering_with_ids([], read)
 
     async def answer(command: list[str], what: str, answers: tuple[int, ...] = (0,)) -> str:
-        if command[2] == "opencde.ifcgraph.apply":
+        if command[2] == "dataregium.ifcgraph.apply":
             await asyncio.to_thread(Path(command[5]).write_bytes, b"ISO-10303-21;")  # the changed file
             return json.dumps({"count": 1, "applied": 1, "problems": []})
         return await workers(command, what, answers)

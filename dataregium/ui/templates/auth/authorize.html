@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "components.html" import field, alert, button %}
+{% block title %}{{ t("dataregium.signin") }} · {{ product }}{% endblock %}
+{% block body_class %}page--narrow{% endblock %}
+{% block content %}
+<section class="card card--auth">
+  <h1 class="card__title">{{ t("dataregium.signin") }}</h1>
+  <p class="card__lead">
+    <strong>{{ client.name }}</strong> {{ t("consent.asks") }}
+    {% if client.description %}<span class="muted">{{ client.description }}</span>{% endif %}
+  </p>
+
+  {% if error %}{{ alert("error", error) }}{% endif %}
+
+  <form method="post" action="/foundation/oauth2/auth" class="stack" autocomplete="on">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    {% if approver %}
+    <p>{{ t("consent.signed_in_as") }} <strong>{{ approver.display_name }}</strong>.</p>
+    {% else %}
+    {{ field("username", t("common.username"), autocomplete="username", required=true, autofocus=true, maxlength=128) }}
+    {{ field("password", t("common.password"), type="password", autocomplete="current-password", required=true, maxlength=256) }}
+    {{ field("code", t("signin.code"), autocomplete="one-time-code", maxlength=32, hint=t("signin.code_hint")) }}
+    {% endif %}
+
+    <div class="consent">
+      <h2 class="consent__title">{{ t("consent.will") }}</h2>
+      <ul class="consent__list">
+        {% for scope in scopes %}
+        <li>{{ t("scope." ~ scope.name) }} <code class="muted">{{ scope.name }}</code></li>
+        {% endfor %}
+      </ul>
+      <p class="muted">{{ t("consent.redirect_approved") if approver else t("consent.redirect") }} <code>{{ redirect_host }}</code>.</p>
+    </div>
+
+    <div class="cluster">
+      {{ button(t("consent.approve") if approver else t("consent.allow"), "primary", name="decision", value="allow") }}
+      {{ button(t("consent.deny"), "secondary", name="decision", value="deny", formnovalidate=true) }}
+    </div>
+  </form>
+</section>
+{% endblock %}

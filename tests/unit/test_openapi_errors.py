@@ -7,7 +7,7 @@ from __future__ import annotations
 import jsonschema
 from fastapi.testclient import TestClient
 
-from opencde.errors import ERROR_SCHEMA
+from dataregium.errors import ERROR_SCHEMA
 
 
 def test_the_document_says_400_with_the_error_body_where_fastapi_says_422(client: TestClient) -> None:

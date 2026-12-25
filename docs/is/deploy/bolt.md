@@ -7,7 +7,7 @@ Dataspatium gerir gegn þróunarstaflanum. Þessi síða lýsir því hvernig
 stjórnandi birtir gáttina af ásettu ráði, hvað það kostar og hvernig henni er
 lokað aftur. Kosturinn sem heldur gagnagrunninum lokuðum er skrifvarða
 graffyrirspurn þjónsins fyrir stjórnendur, `POST /admin/api/graph/query` að
-baki `OPENCDE_GRAPH_QUERY_ENABLED` ([client-guide.md §7](../client-guide.md));
+baki `DATAREGIUM_GRAPH_QUERY_ENABLED` ([client-guide.md §7](../client-guide.md));
 birtu gáttina aðeins þegar biðlari þarf Bolt sjálft.
 
 ## Hvað opin gátt þýðir
@@ -21,7 +21,7 @@ birtu gáttina aðeins þegar biðlari þarf Bolt sjálft.
   þjónninn neitar að tilkynna ódulkóðað `bolt://`-vistfang í rekstri.
   Vafrabiðlarar eins og Dataspatium þurfa skírteini sem vafrinn treystir, svo
   sjálfundirrituð skírteini virka ekki fyrir þá.
-- **Tilkynnt biðlurum.** `OPENCDE_GRAPH_PUBLIC_BOLT_URL` er birt í getuskjalinu
+- **Tilkynnt biðlurum.** `DATAREGIUM_GRAPH_PUBLIC_BOLT_URL` er birt í getuskjalinu
   (`/.well-known/dataregium`, `extensions.ifcgraph.bolt`), þar sem Dataspatium
   les hana, og sýnd á síðunni Stillingar í stjórnuninni. Láttu hana vera tóma
   meðan gáttin er lokuð.
@@ -34,7 +34,7 @@ Bolt þarf skírteini fyrir hýsilheitið sem biðlarar munu nota, á PEM-sniði
 að vera lesanleg öllum (`chmod 644`), og þess vegna eru þau í eigin möppu.
 
 Með rekstraryfirlaginu hefur Caddy þegar Let's Encrypt-skírteini fyrir
-`OPENCDE_DOMAIN`. Afritaðu það út (slóðirnar eru uppsetning Caddy):
+`DATAREGIUM_DOMAIN`. Afritaðu það út (slóðirnar eru uppsetning Caddy):
 
 ```sh
 D=cde.example.org
@@ -55,8 +55,8 @@ og endurræstu þjónustuna `graph`; Neo4j les skrárnar við ræsingu.
 Í `.env`:
 
 ```sh
-OPENCDE_GRAPH_PUBLIC_BOLT_URL=bolt+s://cde.example.org:7687
-# OPENCDE_BOLT_PORT=7687          # gátt hýsilsins, ef 7687 er upptekin
+DATAREGIUM_GRAPH_PUBLIC_BOLT_URL=bolt+s://cde.example.org:7687
+# DATAREGIUM_BOLT_PORT=7687          # gátt hýsilsins, ef 7687 er upptekin
 ```
 
 Ræstu síðan með yfirlaginu bætt við `COMPOSE_FILE` í `.env`:
@@ -79,7 +79,7 @@ opinberu reklarnir tengjast með gagnagrunnsnotandanum og lykilorðinu.
 ## 3. Loka henni aftur
 
 Fjarlægðu `docker/compose.bolt.yaml` úr `COMPOSE_FILE`, hreinsaðu
-`OPENCDE_GRAPH_PUBLIC_BOLT_URL` í `.env` og keyrðu `up -d` aftur. Gáttin
+`DATAREGIUM_GRAPH_PUBLIC_BOLT_URL` í `.env` og keyrðu `up -d` aftur. Gáttin
 hverfur af hýslinum og `bolt` verður aftur `null` í getuskjalinu. Skiptu um
 lykilorð gagnagrunnsins eftir á ef því var deilt víðar en ætlað var.
 

@@ -16,12 +16,12 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.auth.dependencies import get_tokens
-from opencde.main import create_app
-from opencde.repos.deps import get_git
-from opencde.repos.git import Git
-from opencde.repos.writer import prepare
-from opencde.store.documents.versions import VersionRecord, document_repository
+from dataregium.auth.dependencies import get_tokens
+from dataregium.main import create_app
+from dataregium.repos.deps import get_git
+from dataregium.repos.git import Git
+from dataregium.repos.writer import prepare
+from dataregium.store.documents.versions import VersionRecord, document_repository
 from tests.conftest import test_settings as make_settings
 from tests.mcp_support import BEARER, OneToken, principal
 

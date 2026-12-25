@@ -10,14 +10,14 @@ sikkerhetskopieringsjobben kjører på et privat nettverk.
 ```sh
 git clone https://github.com/marwiss/Dataregium.git /opt/dataregium
 cd /opt/dataregium
-uv run opencde init --public-url https://cde.example.org
+uv run dataregium init --public-url https://cde.example.org
 ```
 
-Uten `--public-url` spør `opencde init` etter verdiene og skriver deretter ut kommandoene som kommer etterpå, også for administratoren og den første klienten.
+Uten `--public-url` spør `dataregium init` etter verdiene og skriver deretter ut kommandoene som kommer etterpå, også for administratoren og den første klienten.
 
-`init` skriver `.env` med `OPENCDE_ENVIRONMENT=production`, en hemmelig nøkkel,
-et databasepassord og `OPENCDE_DOMAIN`. Legg til
-`OPENCDE_ACME_EMAIL=deg@example.org` slik at Let's Encrypt kan nå deg om
+`init` skriver `.env` med `DATAREGIUM_ENVIRONMENT=production`, en hemmelig nøkkel,
+et databasepassord og `DATAREGIUM_DOMAIN`. Legg til
+`DATAREGIUM_ACME_EMAIL=deg@example.org` slik at Let's Encrypt kan nå deg om
 sertifikatene. Hold `.env` privat (den er git-ignorert); det er den eneste
 filen med hemmeligheter.
 
@@ -30,8 +30,8 @@ hemmelige nøkkelen).
 ```sh
 docker compose pull
 docker compose up -d
-docker compose exec api opencde doctor
-docker compose exec api opencde user create admin --admin
+docker compose exec api dataregium doctor
+docker compose exec api dataregium user create admin --admin
 ```
 
 Den siste kommandoen skriver ut administratorens passord én gang. Logg inn på
@@ -43,12 +43,12 @@ brukerne og OAuth2-klientene programmene dine trenger.
 | Oppgave | Kommando |
 |---|---|
 | Oppdater til nyeste image | `docker compose pull && docker compose up -d` |
-| Lås en versjon | `OPENCDE_IMAGE_TAG=0.2.0` i `.env` (taggene følger GitHub-utgivelsene) |
-| Tilby bare noen API-er | `OPENCDE_APIS=["bcf-2.1"]` i `.env` for en server for bare BCF API 2.1, `["documents"]` for en dokumentserver; alle tre som standard |
+| Lås en versjon | `DATAREGIUM_IMAGE_TAG=0.2.0` i `.env` (taggene følger GitHub-utgivelsene) |
+| Tilby bare noen API-er | `DATAREGIUM_APIS=["bcf-2.1"]` i `.env` for en server for bare BCF API 2.1, `["documents"]` for en dokumentserver; alle tre som standard |
 | Logger | `docker compose logs -f api` (JSON-linjer) |
 | Helse | `https://cde.example.org/readyz`; siden Innstillinger i administrasjonen |
 | Sikkerhetskopier | hver natt til volumet `backups` av tjenesten `backup`; se [backup.md](backup.md) |
-| Trekk tilbake tilgang ved en hendelse | `docker compose ... exec api opencde revoke --all` (eller `--user`, `--client`) |
+| Trekk tilbake tilgang ved en hendelse | `docker compose ... exec api dataregium revoke --all` (eller `--user`, `--client`) |
 
 ## 4. Sjekkliste for herding
 
@@ -58,7 +58,7 @@ brukerne og OAuth2-klientene programmene dine trenger.
   passordet.
 - API-containeren er skrivebeskyttet, kjører uten root og uten capabilities;
   lagringen er et navngitt volum.
-- `OPENCDE_TRUSTED_PROXIES` dekker compose-nettverket slik at klientadressen i
+- `DATAREGIUM_TRUSTED_PROXIES` dekker compose-nettverket slik at klientadressen i
   revisjonsloggen er den virkelige; la den stå med mindre du endrer nettverket.
 - Administrasjonen kan holdes til interne adresser. Legg dette til i nettstedsblokken i `Caddyfile`, og tilpass adressene; `/admin/api` følger med, så Dataspatiums administrasjon virker bare fra de adressene:
 
@@ -70,8 +70,8 @@ brukerne og OAuth2-klientene programmene dine trenger.
   respond @admin_outside 404
   ```
 
-- API-et tillater 600 forespørsler i minuttet per adresse. Alle bak samme adresse deler dem, så hev grensen for et stort kontor, for eksempel `OPENCDE_RATE_LIMIT_API=3000/minute`. Det samme gjelder de 10 innloggingsforsøkene i minuttet, `OPENCDE_RATE_LIMIT_SIGN_IN=60/minute`; ventetiden per brukernavn stopper gjetting uansett.
-- Behold `OPENCDE_DYNAMIC_CLIENT_REGISTRATION=false` med mindre du trenger
+- API-et tillater 600 forespørsler i minuttet per adresse. Alle bak samme adresse deler dem, så hev grensen for et stort kontor, for eksempel `DATAREGIUM_RATE_LIMIT_API=3000/minute`. Det samme gjelder de 10 innloggingsforsøkene i minuttet, `DATAREGIUM_RATE_LIMIT_SIGN_IN=60/minute`; ventetiden per brukernavn stopper gjetting uansett.
+- Behold `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION=false` med mindre du trenger
   selvbetjent klientregistrering (Foundation API 2.2.3); registrer klienter i
   `/admin`.
 - Roter den hemmelige nøkkelen og databasepassordet etter din policy, start på nytt og logg inn igjen.
@@ -95,9 +95,9 @@ docker compose up -d
 
 | Grense | For 4 GB | I `.env` |
 |---|---|---|
-| Memgraphs tak: grafen og spørringene mot den | 1536 MiB | `OPENCDE_MEMGRAPH_MEMORY_MIB` |
-| Grafcontaineren | 2048 MiB | `OPENCDE_GRAPH_CONTAINER_MIB` |
-| Api-containeren: serveren og IFC-arbeidsprosessen dens | 1024 MiB | `OPENCDE_API_CONTAINER_MIB` |
+| Memgraphs tak: grafen og spørringene mot den | 1536 MiB | `DATAREGIUM_MEMGRAPH_MEMORY_MIB` |
+| Grafcontaineren | 2048 MiB | `DATAREGIUM_GRAPH_CONTAINER_MIB` |
+| Api-containeren: serveren og IFC-arbeidsprosessen dens | 1024 MiB | `DATAREGIUM_API_CONTAINER_MIB` |
 | Igjen til systemet, Caddy og sikkerhetskopieringen | omtrent 1 GB | |
 
 Slik velger du dem for en annen maskin:
@@ -112,7 +112,7 @@ Slik velger du dem for en annen maskin:
   modell med 40 000 entiteter. IFC-arbeidsprosessen trenger 10 til 20 ganger
   størrelsen på en stor fil, så 1024 MiB rekker til IFC-filer opp til omtrent
   40 MB.
-- Hold `OPENCDE_IFC_DB_MEMORY_MB` (4096 som standard) minst 512 over
+- Hold `DATAREGIUM_IFC_DB_MEMORY_MB` (4096 som standard) minst 512 over
   api-containerens grense. Den begrenser adresserommet til arbeidsprosessen,
   som ligger omtrent 0,5 GiB over minnet arbeidsprosessen bruker, og en
   arbeidsprosess som stoppes der, kan henge til tidsgrensen dens er nådd. Ved

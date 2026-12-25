@@ -9,8 +9,8 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from opencde.main import create_app
-from opencde.modules import load, served
+from dataregium.main import create_app
+from dataregium.modules import load, served
 from tests.conftest import test_settings as make_settings  # aliased so pytest does not collect it as a test
 
 STORE = "postgresql://cde@127.0.0.1:9/cde"
@@ -29,7 +29,7 @@ REMOTE = "/manage/1.0/projects/00000000-0000-4000-8000-000000000000/remote"
 PROBES = (SIGN_IN, CAPABILITIES, HEALTH, INDEX, BCF, FOUNDATION, ADMIN, REMOTE)
 
 
-def test_the_opencde_module_is_installed_under_its_entry_point() -> None:
+def test_the_dataregium_module_is_installed_under_its_entry_point() -> None:
     module = load("cde")
     assert module.name == "cde" and "/bcf/" in module.api_prefixes
     with pytest.raises(LookupError, match="no module named 'nothing'"):
@@ -47,7 +47,7 @@ def test_the_core_alone_has_the_sign_in_and_the_administration_but_no_api(tmp_pa
     assert found(tmp_path, roles=["core"], store_url=STORE) == {SIGN_IN, CAPABILITIES, HEALTH, INDEX, ADMIN}
 
 
-def test_the_opencde_module_alone_has_its_apis_but_no_sign_in(tmp_path: Path) -> None:
+def test_the_dataregium_module_alone_has_its_apis_but_no_sign_in(tmp_path: Path) -> None:
     # The mirror is the module's (ADR 0032): it asks for a token before it says whether it is on.
     assert found(tmp_path, roles=["cde"], store_url=STORE) == {HEALTH, BCF, FOUNDATION, REMOTE}
 
@@ -63,10 +63,10 @@ def test_a_role_must_be_installed_and_split_only_with_postgresql(tmp_path: Path)
 
 
 def test_the_geodata_module_is_off_until_installed_and_wants_postgresql(tmp_path: Path) -> None:
-    """F211 a, ADR 0033: geo is installed only when OPENCDE_MODULES names it, and only with PostgreSQL; its process
+    """F211 a, ADR 0033: geo is installed only when DATAREGIUM_MODULES names it, and only with PostgreSQL; its process
     has none of the core's or the OpenCDE module's routes."""
     assert not make_settings(tmp_path).serves("geo")
-    with pytest.raises(ValidationError, match="OPENCDE_MODULES names geo"):
+    with pytest.raises(ValidationError, match="DATAREGIUM_MODULES names geo"):
         make_settings(tmp_path, modules=["cde", "geo"])
     both = make_settings(tmp_path, modules=["cde", "geo"], store_url=STORE)
     assert both.serves("geo") and [module.name for module in served(both)] == ["cde", "geo"]
@@ -85,7 +85,7 @@ def test_in_tier_3_the_geodata_process_alone_waits_for_no_graph(
 
 def test_the_tiles_have_a_rate_limit_of_their_own(tmp_path: Path) -> None:
     """SA-145: a map asks for tens of tiles a view, so the geodata module's tiles count in a bucket of their own."""
-    from opencde.ratelimit import PathRateLimitMiddleware
+    from dataregium.ratelimit import PathRateLimitMiddleware
 
     settings = make_settings(tmp_path, modules=["cde", "geo"], store_url=STORE)
     (pattern, limit) = load("geo").rate_limits(settings)[0]  # type: ignore[misc]
@@ -98,7 +98,7 @@ def test_the_tiles_have_a_rate_limit_of_their_own(tmp_path: Path) -> None:
 def test_a_process_that_reads_geodata_files_refuses_the_github_apps_key(tmp_path: Path) -> None:
     """The security review's M3: the process of the geodata module, which reads users' files, must not be able to
     read the key that writes to every repository the app is installed on."""
-    from opencde.main import create_app
+    from dataregium.main import create_app
 
     key = tmp_path / "app.pem"
     key.write_bytes(b"a key the test never reads")

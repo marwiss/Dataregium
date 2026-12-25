@@ -1,5 +1,5 @@
 # This file was generated with the assistance of an AI coding tool.
-"""Where `opencde serve` lets the local engine listen (ADR 0023, F77 a): on the loopback, and on its container's
+"""Where `dataregium serve` lets the local engine listen (ADR 0023, F77 a): on the loopback, and on its container's
 own interfaces only when compose.local.yaml says it runs in one and it does, so that the engine is never open to
 the network by a setting on a person's own computer."""
 
@@ -11,8 +11,8 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner
 
-from opencde import cli
-from opencde.cli import app
+from dataregium import cli
+from dataregium.cli import app
 from tests.conftest import test_settings as make_settings
 
 LOCAL = {
@@ -54,7 +54,9 @@ def test_it_listens_on_every_interface_only_in_a_container_that_says_so(
 ) -> None:
     refused = serve(monkeypatch, tmp_path, "--host", EVERY)
     assert refused.exit_code != 0 and f"not on {EVERY}" in refused.output
-    assert "compose.local.yaml sets OPENCDE_LOCAL_IN_CONTAINER" in refused.output, "it names the way a container takes"
+    assert "compose.local.yaml sets DATAREGIUM_LOCAL_IN_CONTAINER" in refused.output, (
+        "it names the way a container takes"
+    )
     unasked = serve(monkeypatch, tmp_path, "--host", EVERY, contained=True)
     assert unasked.exit_code != 0 and f"not on {EVERY}" in unasked.output, "a container opens nothing by itself"
     outside = serve(monkeypatch, tmp_path, "--host", EVERY, local_in_container=True)

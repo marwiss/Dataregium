@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from ifc_db.queries import QUERIES
 
-from opencde.ifcgraph import facts
+from dataregium.ifcgraph import facts
 from tests.conftest import FIXTURES_DIR
 
 pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")

@@ -11,11 +11,11 @@ import pytest
 
 pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
 
-from opencde.ifcgraph import service as service_module
-from opencde.ifcgraph.service import IfcGraphService
-from opencde.storage import LocalStorage
-from opencde.store.jobs import check_results
-from opencde.store.jobs.validations import PRECHECK_SECONDS
+from dataregium.ifcgraph import service as service_module
+from dataregium.ifcgraph.service import IfcGraphService
+from dataregium.storage import LocalStorage
+from dataregium.store.jobs import check_results
+from dataregium.store.jobs.validations import PRECHECK_SECONDS
 from tests.conftest import test_settings as make_settings
 
 

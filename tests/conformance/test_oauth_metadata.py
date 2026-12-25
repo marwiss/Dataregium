@@ -13,7 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator
 
-from opencde.main import create_app
+from dataregium.main import create_app
 from tests.conftest import test_settings as make_settings
 
 pytestmark = pytest.mark.conformance

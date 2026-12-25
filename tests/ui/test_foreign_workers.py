@@ -19,8 +19,8 @@ from pathlib import Path
 import pytest
 from starlette.types import Receive, Scope, Send
 
-from opencde.auth import pkce
-from opencde.middleware import ForeignWorkerMiddleware
+from dataregium.auth import pkce
+from dataregium.middleware import ForeignWorkerMiddleware
 from tests.integration.conftest import GraphTarget
 from tests.ui.conftest import LiveServer, _free_port, running_server
 

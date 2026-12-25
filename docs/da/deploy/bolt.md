@@ -7,7 +7,7 @@ Dataspatiums grafvisning gør mod udviklingsstakken. Denne side beskriver,
 hvordan en administrator udgiver porten med vilje, hvad det koster, og hvordan
 den lukkes igen. Alternativet, der holder databasen privat, er serverens
 skrivebeskyttede grafforespørgsel for administratorer,
-`POST /admin/api/graph/query` bag `OPENCDE_GRAPH_QUERY_ENABLED`
+`POST /admin/api/graph/query` bag `DATAREGIUM_GRAPH_QUERY_ENABLED`
 ([client-guide.md §7](../client-guide.md)); udgiv kun porten, når en klient
 har brug for selve Bolt.
 
@@ -22,7 +22,7 @@ har brug for selve Bolt.
   serveren afviser at annoncere en ukrypteret `bolt://`-adresse i produktion.
   Browserklienter som Dataspatium har brug for et certifikat, browseren stoler
   på, så selvsignerede certifikater virker ikke for dem.
-- **Annonceret til klienter.** `OPENCDE_GRAPH_PUBLIC_BOLT_URL` udgives i
+- **Annonceret til klienter.** `DATAREGIUM_GRAPH_PUBLIC_BOLT_URL` udgives i
   kapabilitetsdokumentet (`/.well-known/dataregium`, `extensions.ifcgraph.bolt`),
   hvor Dataspatium læser den, og vises på administrationens side
   Indstillinger. Lad den være tom, mens porten er lukket.
@@ -35,7 +35,7 @@ PEM-format: `certs/bolt/public.crt` (certifikatet med sin kæde) og
 kunne læses af alle (`chmod 644`), og derfor ligger de i deres egen mappe.
 
 Med produktionsoverlejringen har Caddy allerede et Let's Encrypt-certifikat
-til `OPENCDE_DOMAIN`. Kopiér det ud (stierne er Caddys layout):
+til `DATAREGIUM_DOMAIN`. Kopiér det ud (stierne er Caddys layout):
 
 ```sh
 D=cde.example.org
@@ -56,8 +56,8 @@ måneden), og genstart tjenesten `graph`; Neo4j læser filerne ved start.
 I `.env`:
 
 ```sh
-OPENCDE_GRAPH_PUBLIC_BOLT_URL=bolt+s://cde.example.org:7687
-# OPENCDE_BOLT_PORT=7687          # værtsporten, hvis 7687 er optaget
+DATAREGIUM_GRAPH_PUBLIC_BOLT_URL=bolt+s://cde.example.org:7687
+# DATAREGIUM_BOLT_PORT=7687          # værtsporten, hvis 7687 er optaget
 ```
 
 Start derefter med overlejringen tilføjet til `COMPOSE_FILE` i `.env`:
@@ -80,7 +80,7 @@ officielle drivere forbinder med databasebrugeren og kodeordet.
 ## 3. Luk den igen
 
 Fjern `docker/compose.bolt.yaml` fra `COMPOSE_FILE`, ryd
-`OPENCDE_GRAPH_PUBLIC_BOLT_URL` i `.env`, og kør `up -d` igen. Porten
+`DATAREGIUM_GRAPH_PUBLIC_BOLT_URL` i `.env`, og kør `up -d` igen. Porten
 forsvinder fra værten, og `bolt` bliver igen `null` i kapabilitetsdokumentet.
 Rotér databasekodeordet bagefter, hvis det blev delt bredere end tiltænkt.
 

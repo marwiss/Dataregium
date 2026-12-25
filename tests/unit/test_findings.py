@@ -3,7 +3,7 @@
 
 from typing import Any
 
-from opencde.documents.findings import EXAMPLES, grouped
+from dataregium.documents.findings import EXAMPLES, grouped
 
 
 def _issue(**fields: Any) -> dict[str, Any]:

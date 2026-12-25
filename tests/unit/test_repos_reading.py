@@ -15,10 +15,10 @@ from typing import Any
 
 import pytest
 
-from opencde.repos.git import Git
-from opencde.repos.reading import prune, restore
-from opencde.repos.writer import prepare
-from opencde.storage import LocalStorage, make_key
+from dataregium.repos.git import Git
+from dataregium.repos.reading import prune, restore
+from dataregium.repos.writer import prepare
+from dataregium.storage import LocalStorage, make_key
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
 DATA = b"ISO-10303-21;\r\nHEADER;\r\nENDSEC;\r\nDATA;\r\n#1= IFCWALL($);\r\nENDSEC;\r\nEND-ISO-10303-21;\r\n"

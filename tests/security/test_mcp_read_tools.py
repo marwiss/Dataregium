@@ -17,8 +17,8 @@ from typing import Any
 import pytest
 import structlog
 
-from opencde.ifcgraph.queries import QUERIES
-from opencde.logging import configure_logging
+from dataregium.ifcgraph.queries import QUERIES
+from dataregium.logging import configure_logging
 from tests.mcp_read_support import (
     CLASH,
     PUBLISHED,
@@ -181,7 +181,7 @@ def test_no_argument_reaches_the_log_or_the_audit_log(tmp_path: Path) -> None:
             call(client, "start_clash_check", arguments("start_clash_check", CLOUD))
             call(client, "start_clash_check", arguments("start_clash_check", CLOUD) | {"mode": INSTRUCTION[:60]})
             call(client, "get_clash_check", arguments("get_clash_check", CLOUD) | {"clash_id": INSTRUCTION[:60]})
-            structlog.get_logger("opencde.tests").info("marker")
+            structlog.get_logger("dataregium.tests").info("marker")
     finally:
         configure_logging("WARNING", json_output=False)
     logged = buffer.getvalue()

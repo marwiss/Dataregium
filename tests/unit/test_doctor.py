@@ -1,5 +1,5 @@
 # This file was generated with the assistance of an AI coding tool.
-"""`opencde doctor`: the clock (SNTP parsing, no network needed), the headers, and the command itself."""
+"""`dataregium doctor`: the clock (SNTP parsing, no network needed), the headers, and the command itself."""
 
 import struct
 from pathlib import Path
@@ -8,8 +8,8 @@ import httpx
 import pytest
 from typer.testing import CliRunner
 
-from opencde.admin import doctor
-from opencde.admin.doctor import (
+from dataregium.admin import doctor
+from dataregium.admin.doctor import (
     NTP_EPOCH_OFFSET,
     Check,
     clock_check,
@@ -18,7 +18,7 @@ from opencde.admin.doctor import (
     ntp_offset_from_response,
     ntp_offset_seconds,
 )
-from opencde.cli import app
+from dataregium.cli import app
 from tests.conftest import test_settings as settings_for_tests
 
 
@@ -95,7 +95,7 @@ def test_the_command_reports_every_check_and_fails_without_a_database(
         "NTP_SERVER": "",
         "DATA_DIR": str(tmp_path),
     }.items():
-        monkeypatch.setenv(f"OPENCDE_{name}", value)
+        monkeypatch.setenv(f"DATAREGIUM_{name}", value)
     result = CliRunner().invoke(app, ["doctor"])
     assert result.exit_code == 1, result.output
     for line in (
@@ -131,19 +131,19 @@ def test_the_local_engine_is_told_where_it_listens(monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(doctor, "in_a_container", lambda: True)
     inside = listen_check(settings_for_tests(tmp_path, **local, local_in_container=True))
     assert inside.ok and inside.detail.startswith("on its container's own interfaces")
-    assert outside.detail_in("sv").startswith("OPENCDE_LOCAL_IN_CONTAINER är satt")
+    assert outside.detail_in("sv").startswith("DATAREGIUM_LOCAL_IN_CONTAINER är satt")
 
 
 def test_the_command_checks_only_what_its_process_serves(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """ADR 0033: the geodata module's process beside the OpenCDE server runs its own rows and reads the files it is
     given read-only, without the OpenCDE server's rows (L-216); without --role the process serves everything."""
-    monkeypatch.setenv("OPENCDE_ROLES", "[]")  # recorded, so that what --role sets is undone after the test
-    monkeypatch.delenv("OPENCDE_ROLES")
+    monkeypatch.setenv("DATAREGIUM_ROLES", "[]")  # recorded, so that what --role sets is undone after the test
+    monkeypatch.delenv("DATAREGIUM_ROLES")
     for name, value in {
         "ENVIRONMENT": "development",
         "TIER": "bim-gis",
         "PUBLIC_URL": "http://127.0.0.1:9",
-        "STORE_URL": "postgresql://opencde@127.0.0.1:9/opencde",
+        "STORE_URL": "postgresql://dataregium@127.0.0.1:9/dataregium",
         "GRAPH_CONNECT_TIMEOUT_SECONDS": "1",
         "MODULES": '["cde","geo"]',
         "GIT_ENABLED": "true",
@@ -151,11 +151,11 @@ def test_the_command_checks_only_what_its_process_serves(monkeypatch: pytest.Mon
         "NTP_SERVER": "",
         "DATA_DIR": str(tmp_path),
     }.items():
-        monkeypatch.setenv(f"OPENCDE_{name}", value)
+        monkeypatch.setenv(f"DATAREGIUM_{name}", value)
     geo = CliRunner().invoke(app, ["doctor", "--role", "geo"])
     assert "Geodata module" in geo.output and f"OK      Storage: {tmp_path} is readable" in geo.output, geo.output
     assert "APIs offered" not in geo.output and "Repositories of the projects" not in geo.output, geo.output
-    monkeypatch.delenv("OPENCDE_ROLES")
+    monkeypatch.delenv("DATAREGIUM_ROLES")
     every = CliRunner().invoke(app, ["doctor"])
     for row in ("APIs offered", "Repositories of the projects", "Geodata module", f"{tmp_path} is writable"):
         assert row in every.output, every.output

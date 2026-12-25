@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from opencde.documents.validation import Validation, metadata_entries, report
+from dataregium.documents.validation import Validation, metadata_entries, report
 from tests.conformance.schemas import validate_documents
 
 URL = "https://cde.example.test/documents/1.0/documents/d/versions/1/ifc-validation"
@@ -134,8 +134,8 @@ def test_a_rules_finding_carries_the_class_of_its_instance_and_the_element_it_is
 
 
 def test_the_versions_page_shows_the_class_and_the_element_a_finding_is_in(tmp_path: Path) -> None:
-    from opencde.documents.findings import grouped
-    from opencde.ui.templating import render
+    from dataregium.documents.findings import grouped
+    from dataregium.ui.templating import render
     from tests.conftest import test_settings as make_settings
     from tests.security.test_prompt_injection import _contexts, _request
 
@@ -228,7 +228,7 @@ def test_the_report_names_an_organisations_requirement_as_the_source_of_an_ids_f
 
 
 def test_the_graph_adds_its_findings_as_a_check_of_their_own() -> None:
-    from opencde.documents.validation import Validation, with_graph_findings
+    from dataregium.documents.validation import Validation, with_graph_findings
 
     checked = Validation(
         state="done",
@@ -244,7 +244,7 @@ def test_the_graph_adds_its_findings_as_a_check_of_their_own() -> None:
 
 
 def test_the_graph_adds_nothing_before_the_file_is_checked_or_the_model_converted() -> None:
-    from opencde.documents.validation import Validation, with_graph_findings
+    from dataregium.documents.validation import Validation, with_graph_findings
 
     pending = Validation(state="pending")
     assert with_graph_findings(pending, issue_count=3, error_count=0, ruleset="IFC-DB", issues=[]) is pending
@@ -253,7 +253,7 @@ def test_the_graph_adds_nothing_before_the_file_is_checked_or_the_model_converte
 
 
 def test_a_long_list_of_graph_findings_marks_the_report_cut() -> None:
-    from opencde.documents.validation import MAX_ISSUES, Validation, with_graph_findings
+    from dataregium.documents.validation import MAX_ISSUES, Validation, with_graph_findings
 
     done = Validation(state="done", issue_count=5, error_count=5)
     found = with_graph_findings(done, issue_count=MAX_ISSUES, error_count=0, ruleset="IFC-DB", issues=[])

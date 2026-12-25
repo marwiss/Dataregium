@@ -69,15 +69,15 @@ projektin henkilötietosäännöt edellyttävät.
    osoitteessa `/signin`, vaihda salasana osoitteessa `/account` ja luo
    käyttäjät ja projektit kohdassa `/admin`.
 3. Rekisteröi Dataspatium asiakkaaksi kohdassa *Asiakkaat* tai ota käyttöön
-   `OPENCDE_DYNAMIC_CLIENT_REGISTRATION`, jotta se rekisteröi itsensä. Jokainen
+   `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION`, jotta se rekisteröi itsensä. Jokainen
    Dataspatium, missä tahansa se toimii, lisää sitten palvelimen lähteeksi ja
    kirjautuu omalla käyttäjällään; palvelin sallii verkkosovellukset kaikista
    alkuperistä bearer-tunnisteilla, ei koskaan evästeillä.
 
 ## Oma nimi
 
-Osoita DNS-tietue tyyppiä `A` koneen osoitteeseen, aseta `OPENCDE_PUBLIC_URL=https://<nimi>`
-ja `OPENCDE_DOMAIN=<nimi>` tiedostoon `/opt/dataregium/.env` ja aja
+Osoita DNS-tietue tyyppiä `A` koneen osoitteeseen, aseta `DATAREGIUM_PUBLIC_URL=https://<nimi>`
+ja `DATAREGIUM_DOMAIN=<nimi>` tiedostoon `/opt/dataregium/.env` ja aja
 `sudo docker compose up -d` hakemistossa `/opt/dataregium`. Caddy hakee
 varmenteen uudelle nimelle; asiakkaat kirjautuvat uudelleen uudella
 osoitteella.
@@ -94,7 +94,7 @@ osoitteella.
   takaisin.
 - Palvelin ei lähetä telemetriaa. Sen omat yhteydet ulos ovat sen noutamat
   imaget (ghcr.io ja docker.io), Let's Encrypt varmennetta varten, joka näkee
-  vain nimen, ja NTP kellon tarkistukseen (`OPENCDE_NTP_SERVER`; tyhjä poistaa
+  vain nimen, ja NTP kellon tarkistukseen (`DATAREGIUM_NTP_SERVER`; tyhjä poistaa
   sen käytöstä). sslip.io vastaa nimeä koskeviin DNS-kyselyihin, eikä mikään
   liikenne kulje sen kautta; käytä tuotannossa omaa nimeä.
 - Se, joka ylläpitää palvelinta muille, on rekisterinpitäjä sille, mitä se
@@ -105,6 +105,6 @@ osoitteella.
 ```sh
 cd /opt/dataregium
 sudo git fetch --depth 1 origin tag v<version> && sudo git checkout v<version>
-sudo sed -i 's/^OPENCDE_IMAGE_TAG=.*/OPENCDE_IMAGE_TAG=<version>/' .env
+sudo sed -i 's/^DATAREGIUM_IMAGE_TAG=.*/DATAREGIUM_IMAGE_TAG=<version>/' .env
 sudo docker compose up -d
 ```

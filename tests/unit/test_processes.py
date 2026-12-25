@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from opencde import processes
+from dataregium import processes
 
 
 def test_an_expired_row_lasts_a_few_rounds() -> None:

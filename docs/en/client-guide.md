@@ -21,7 +21,7 @@ library in [client/](../../client/) does all of this; the examples in
 }
 ```
 
-A server can be set to offer only some of these (`OPENCDE_APIS`, within its
+A server can be set to offer only some of these (`DATAREGIUM_APIS`, within its
 tier). Then the lists hold only what it offers, and an API it does not offer
 answers 404. A server for BCF API 2.1 alone has no Foundation API: a client finds
 it through `GET /bcf/versions` and signs in through `GET /bcf/2.1/auth`. A
@@ -82,15 +82,15 @@ server's tier, and reads `apis` and `extensions` for what is on.
 A `404` means a server without extensions (another OpenCDE server, or an
 older Dataregium). Treat unknown keys as absent. `ifcgraph.bolt` is set only
 when the operator has deliberately published the graph database
-(`OPENCDE_GRAPH_PUBLIC_BOLT_URL`), and a server without a graph (tiers 1 and
+(`DATAREGIUM_GRAPH_PUBLIC_BOLT_URL`), and a server without a graph (tiers 1 and
 2) says `"graph_store": null` and `"bolt": null` in `ifcgraph`; `graph_query`
-is on only when the operator has set `OPENCDE_GRAPH_QUERY_ENABLED` and the
+is on only when the operator has set `DATAREGIUM_GRAPH_QUERY_ENABLED` and the
 server's own data is in the graph (§7); `links.dataspatium`
 carries the address of a Dataspatium installation when the operator has set
-`OPENCDE_DATASPATIUM_URL`, an http(s) address (the server refuses to start with another scheme). Nothing in the
+`DATAREGIUM_DATASPATIUM_URL`, an http(s) address (the server refuses to start with another scheme). Nothing in the
 document is secret.
 
-`mcp` is on only when the operator has set `OPENCDE_MCP_ENABLED`, and then gives
+`mcp` is on only when the operator has set `DATAREGIUM_MCP_ENABLED`, and then gives
 the MCP endpoint, where AI programs read the projects' models and propose change
 sets that a person approves (ADR 0028), the revisions of the protocol it
 answers, newest first, and the scopes of its tokens; `default_ai_policy` is the
@@ -125,7 +125,7 @@ The server never supports the implicit or password grants.
 
 ### Registering a client dynamically
 
-When the server runs with `OPENCDE_DYNAMIC_CLIENT_REGISTRATION=true`,
+When the server runs with `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION=true`,
 `GET /foundation/1.0/auth` carries `oauth2_dynamic_client_reg_url` and a client
 can register itself (Foundation API 2.2.3, RFC 7591). A browser or native
 application asks for a public client:
@@ -151,10 +151,10 @@ the authorization code and refresh token grants exist. Send `software_id` and
 shows them to administrators next to the registration, which is how an
 operator tells installations and versions of your application apart.
 
-A server can limit this further. With `OPENCDE_DYNAMIC_CLIENT_REGISTRATION_TOKEN` set, the request takes that value as `Authorization: Bearer …` (RFC 7591 §3) and answers 401 without it. With `OPENCDE_DYNAMIC_CLIENT_APPROVAL=true`, the new client can sign nobody in until an administrator approves it, and the sign-in page says so. The capabilities document tells which applies.
+A server can limit this further. With `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION_TOKEN` set, the request takes that value as `Authorization: Bearer …` (RFC 7591 §3) and answers 401 without it. With `DATAREGIUM_DYNAMIC_CLIENT_APPROVAL=true`, the new client can sign nobody in until an administrator approves it, and the sign-in page says so. The capabilities document tells which applies.
 
 Register once per installation and store the `client_id`: a self-registered
-client that issues no token for `OPENCDE_DYNAMIC_CLIENT_UNUSED_DAYS` (30 by
+client that issues no token for `DATAREGIUM_DYNAMIC_CLIENT_UNUSED_DAYS` (30 by
 default) is deleted together with its tokens. When the token endpoint then
 answers `invalid_client`, register again.
 
@@ -182,7 +182,7 @@ types `authorization_code` and `refresh_token`, and `scopes_supported`, which
 names `mcp` and `mcp:propose` only while the MCP endpoint is on.
 
 The MCP endpoint, through which AI tools propose and a person approves, is off
-unless the operator sets `OPENCDE_MCP_ENABLED=true`. Its tokens are bound to
+unless the operator sets `DATAREGIUM_MCP_ENABLED=true`. Its tokens are bound to
 it:
 
 - The client names the endpoint as `resource` (RFC 8707) in both the
@@ -310,13 +310,13 @@ changed through the other.
 2.1's OAuth2 example knows nothing of PKCE, so a client written from it cannot send
 a `code_challenge`. An administrator can mark a confidential client that may leave
 it out: *May sign in without PKCE* on the client's page, `pkce_optional` in the
-administration API, or `opencde client create --without-pkce`. Its secret then
+administration API, or `dataregium client create --without-pkce`. Its secret then
 protects its sign-ins, given with HTTP Basic at the token endpoint. A client that
 registers itself at the `oauth2_dynamic_client_reg_url` in `GET /bcf/2.1/auth`, when
-`OPENCDE_DYNAMIC_CLIENT_REGISTRATION=true`, is marked the same way, while the
+`DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION=true`, is marked the same way, while the
 Foundation API's registration marks no client. A public client can never leave PKCE
 out, and a marked client that sends a `code_challenge` is held to it. Use PKCE if you
-can. A redirect URI at `http://localhost` needs `OPENCDE_ALLOW_LOCALHOST_REDIRECTS=true`. While the MCP endpoint is on, a client may also register `http://localhost` (any port) for a sign-in to the endpoint alone.
+can. A redirect URI at `http://localhost` needs `DATAREGIUM_ALLOW_LOCALHOST_REDIRECTS=true`. While the MCP endpoint is on, a client may also register `http://localhost` (any port) for a sign-in to the endpoint alone.
 
 ## 4. Documents API
 
@@ -324,7 +324,7 @@ The flows involve the user's browser; see [flows/documents.md](flows/documents.m
 Your client needs a callback URL the browser can reach (a loopback listener
 for desktop apps). The server never calls that URL itself.
 
-With the BIM functions on (`OPENCDE_BIM_ENABLED` in tier 2, or the IFC-DB
+With the BIM functions on (`DATAREGIUM_BIM_ENABLED` in tier 2, or the IFC-DB
 module in tier 3), an IFC file uploaded as a version is
 checked against the IFC schema and, where the server has them, buildingSMART's
 ifc-gherkin-rules. Its metadata then carries `ifc_validation_status` and,
@@ -352,15 +352,15 @@ upload left that one out; the version's size and SHA-256 are those of the file
 kept.
 
 The same version's metadata carries `git_commit` when the server keeps a repository
-per project (`git` in the capabilities, `OPENCDE_GIT_ENABLED`): every version of a
+per project (`git` in the capabilities, `DATAREGIUM_GIT_ENABLED`): every version of a
 text file (`.ifc`, `.ids`, `.xml`, `.json`, `.geojson`, `.csv`, `.txt`, `.md`) is
 then a commit on its project's `main`, at `documents/<document id>/model.ifc` and
 so on, with the uploader as author. An upload's file entry may give `message`, at
 most 2000 characters, for the commit; the server leaves out control characters but
 line breaks. Other files, such as `.ifczip` or a PDF, have no commit. On a server
-that had versions before it kept repositories, `opencde git migrate` gives each
+that had versions before it kept repositories, `dataregium git migrate` gives each
 project without one its history from those versions, in the order they were made,
-and `opencde doctor` names how many projects still lack it.
+and `dataregium doctor` names how many projects still lack it.
 
 When the capabilities say `"ifcmerge": true` in `git`, an upload of an IFC file
 that names `base_version_index` when the document already has a newer version is
@@ -452,7 +452,7 @@ name, in parts of at most 1 MiB, with `order.txt` and `join.py`, which puts the 
 ends the mirror. A server without it answers `404`.
 
 When `git.remote.github_app` is `true`, the server has a GitHub App
-(`OPENCDE_GIT_GITHUB_APP_ID` and `OPENCDE_GIT_GITHUB_APP_KEY_FILE`), and an
+(`DATAREGIUM_GIT_GITHUB_APP_ID` and `DATAREGIUM_GIT_GITHUB_APP_KEY_FILE`), and an
 administrator who also manages the project, signed in within the last ten
 minutes with the `admin` scope, can connect it to a repository the app is
 installed on instead:
@@ -690,10 +690,10 @@ new `check` changes them. A check the server does not offer, or options that do 
 
 A detailed plan's requirements, their ids (`DP-Krav-0002`, `DP-0002`, `BAS-006` …), levels (`stop` or `warning`),
 words in Swedish and English and sources are in
-[`opencde/geo/natspec-detaljplan-4.1.json`](../../opencde/geo/natspec-detaljplan-4.1.json); `checked: false` marks
+[`dataregium/geo/natspec-detaljplan-4.1.json`](../../dataregium/geo/natspec-detaljplan-4.1.json); `checked: false` marks
 those the server does not check, and `needs: "catalogue"` the one it checks only where the installation has fetched
 Boverket's catalogue of plan provisions: `DP-Krav-0017`, a provision's reference and wording as the catalogue has them.
-The operator fetches the current release from Boverket's API with `opencde geo catalogue --accept-terms`, accepting
+The operator fetches the current release from Boverket's API with `dataregium geo catalogue --accept-terms`, accepting
 Boverket's terms for the installation, and runs it again for a newer one; the server never asks Boverket while it
 checks a plan. The plan's
 plans and provisions become the layers `detaljplan` and `planbestammelse` of the geodata module, and a finding names
@@ -705,7 +705,7 @@ its decisions without geometry, the contents with theirs. Contents in a second p
 `innehall_3006`. A catalogue value is given as its word. A geometry that is not the specification's makes
 `geodata_readable` fail with the object's place in the file. `innehallsgrupp` is the catalogue's group of a
 content's type. The requirements of `oversiktsplan_natspec` are in
-[`opencde/geo/natspec-oversiktsplan-1.0.json`](../../opencde/geo/natspec-oversiktsplan-1.0.json), in the same form;
+[`dataregium/geo/natspec-oversiktsplan-1.0.json`](../../dataregium/geo/natspec-oversiktsplan-1.0.json), in the same form;
 what they need of Boverket's ÖP catalogue, of earlier versions or of the municipality's other plans is not checked.
 
 With `organisations` in `parts`, requirements also come from the organisation a project is for (OIR) and from its
@@ -757,7 +757,7 @@ answer and each project of `GET /kpl/1.0/projects` carry `handover_state`: `open
 
 ### Open files (extension)
 
-With `open_files` enabled in the capabilities document (`OPENCDE_OPEN_FILES_ENABLED`, off by default, ADR 0046), a project's manager can make one version of a document openly available, as a file anyone may fetch. The decision holds for that version only, never for a later one, and nothing else of the project is told.
+With `open_files` enabled in the capabilities document (`DATAREGIUM_OPEN_FILES_ENABLED`, off by default, ADR 0046), a project's manager can make one version of a document openly available, as a file anyone may fetch. The decision holds for that version only, never for a later one, and nothing else of the project is told.
 
 | Call | What it does |
 |---|---|
@@ -823,7 +823,7 @@ an empty tile 204), its layer named as the collection's layer, `fid` as the id
 and the properties as in the items. A tile holds at most 20,000 objects and says
 `OGC-Tile-Thinned: true` when there were more. A tile of the latest version may
 be kept by the browser and asked again by its ETag; the tiles have their own
-rate limit, `OPENCDE_RATE_LIMIT_TILES` (3000 a minute and address).
+rate limit, `DATAREGIUM_RATE_LIMIT_TILES` (3000 a minute and address).
 
 A server without the OpenCDE module has no Documents API, and the geodata files
 come in through the module's own way in; `extensions.geo.files.enabled` says
@@ -857,7 +857,7 @@ request and the server echoes it in the response and binds it to its own log
 lines; without one the server mints an id and returns it. The header is allowed
 in CORS preflights and exposed to browser clients.
 
-When the operator has turned on the request log (`OPENCDE_REQUEST_LOG_ENABLED`,
+When the operator has turned on the request log (`DATAREGIUM_REQUEST_LOG_ENABLED`,
 an extension outside the specifications), an administrator can see the server
 side of every call at `/admin/requests`, and an administration client can read
 the same entries as JSON:
@@ -871,7 +871,7 @@ The token must carry the `admin` scope, which a client asks for explicitly
 (`scope=profile bcf documents admin`), and the user must be an administrator.
 Entries hold method, path, operation, status, timing, request id, byte counts
 and the caller, never bodies or tokens. The JSON administration API is served
-while `OPENCDE_ADMIN_API_ENABLED` is true (the default), independently of the
+while `DATAREGIUM_ADMIN_API_ENABLED` is true (the default), independently of the
 HTML administration; the capabilities document (§1) tells you whether it is on.
 
 ## 6. Errors
@@ -903,13 +903,13 @@ server cannot read, as the server answers, where FastAPI itself would say `422`.
 | `code` | Status | When | What a client does |
 |---|---|---|---|
 | `validation_error` | 400 | The body or query failed validation, an OData expression could not be compiled, a value is not in the project's extensions, a `Content-Range` or upload instruction is wrong, a snapshot or bitmap is not PNG or JPEG; `message` names the field | Fix the request |
-| `localhost_redirect` | 400 | A registration named `http://localhost` as a redirect URI, which this server does not allow | Register `http://127.0.0.1` instead, or tell the operator about `OPENCDE_ALLOW_LOCALHOST_REDIRECTS` |
+| `localhost_redirect` | 400 | A registration named `http://localhost` as a redirect URI, which this server does not allow | Register `http://127.0.0.1` instead, or tell the operator about `DATAREGIUM_ALLOW_LOCALHOST_REDIRECTS` |
 | `unauthenticated` | 401 | No bearer token | Sign in |
 | `invalid_token` | 401 | The token is unknown, expired or revoked, or bound to the MCP endpoint (`WWW-Authenticate: Bearer error="invalid_token"`) | Refresh, then sign in again |
 | `insufficient_scope` | 403 | The token lacks the scope the route needs, such as `admin` | Authorize again with that scope |
 | `forbidden` | 403 | The user's role in the project does not allow the action (Foundation API 1.5), or the user is not an administrator on the administration API | Show the message |
 | `reauthentication_required` | 403 | A dangerous administration action and the sign-in is older than ten minutes | Authorize again, then repeat the call |
-| `two_step_required` | 403 | An administration call by an administrator who has not turned two-step sign-in on, where the server asks it (`OPENCDE_TWO_STEP_FOR_ADMINS`, on by default except on the local engine) | Turn it on under `/account`, then repeat the call |
+| `two_step_required` | 403 | An administration call by an administrator who has not turned two-step sign-in on, where the server asks it (`DATAREGIUM_TWO_STEP_FOR_ADMINS`, on by default except on the local engine) | Turn it on under `/account`, then repeat the call |
 | `not_found` | 404 | No such resource, a resource outside the user's projects, or a feature that is off (registration, request log, administration API) | Show the message, refresh lists |
 | `conflict` | 409 | A guid that already exists, or a duplicate link | Fetch again |
 | `version_conflict` | 412 | The upload gave `base_version_index`, and the document already has a newer version, on a server that does not merge or with what both sides changed in `conflicts` and `conflict_details`; or a change set collides with what was changed since its base, in the same form, or cannot be merged on this server (`["*"]`) | Fetch the latest version, merge, and upload again |
@@ -963,7 +963,7 @@ The capabilities document says whether the API is on
 | `GET /admin/api/sessions?user=&limit=` | one list of two kinds, `kind: "oauth2"` (a refresh-token family, `id` = family id) and `kind: "web"` (a browser session), each with `user_id`, `username`, `created_at`, `expires_at`, and `client_id`/`client_name`/`scope` or `ip` where they apply |
 | `GET /admin/api/audit?type=&since=&limit=` | audit events with `at`, `type`, `actor` (user id), `client_id`, `ip`, `request_id` and parsed `details` |
 | `GET /admin/api/requests?...` | the request log (§5) |
-| `GET /admin/api/settings` | `public_url`, `environment`, `dynamic_client_registration`, `request_log`, `ifcgraph`, `cors_origins`, `dataspatium_url`, `graph_public_bolt_url`, the enabled `modules`, and every `OPENCDE_*` value of the Settings page under `raw`; secrets left out |
+| `GET /admin/api/settings` | `public_url`, `environment`, `dynamic_client_registration`, `request_log`, `ifcgraph`, `cors_origins`, `dataspatium_url`, `graph_public_bolt_url`, the enabled `modules`, and every `DATAREGIUM_*` value of the Settings page under `raw`; secrets left out |
 | `GET /admin/api/health` | `ok` and the `checks` (`name`, `ok`, `detail`) of the Settings page |
 
 Writes, with the same bodies the pages use (`PUT` and `PATCH` are accepted
@@ -1002,7 +1002,7 @@ client and the `X-Request-ID` of the call.
 
 ### Graph query (off by default)
 
-When the operator sets `OPENCDE_GRAPH_QUERY_ENABLED=true` and the server's own
+When the operator sets `DATAREGIUM_GRAPH_QUERY_ENABLED=true` and the server's own
 data is in the graph, not in PostgreSQL (ADR 0029), the capabilities
 document announces `graph_query` with `url`, `max_rows` and
 `timeout_seconds`, and administrators holding the `admin` scope may run
@@ -1093,7 +1093,7 @@ developed together with this server; its OpenCDE source (sign-in, BCF tables,
 Documents API, graph queries, request ids) is a worked example of everything
 above, and its live test suites run against the development stack.
 
-- `uv run opencde seed` fills an empty database with demo users and
+- `uv run dataregium seed` fills an empty database with demo users and
   projects (passwords are printed once), the sample model
   `three_walls_gtin.ifc` as a document and one topic with a viewpoint and a
   comment, all with fixed ids a test suite can rely on:
@@ -1112,6 +1112,6 @@ above, and its live test suites run against the development stack.
   server on `http://127.0.0.1:8000` with PostgreSQL on `127.0.0.1:5442` and, in
   tier 3 (`COMPOSE_PROFILES=graph`), Neo4j Browser on `:7484`.
 - Register a client for your app in the admin UI (`/admin` → Clients) or with
-  `uv run opencde client create "My app" --redirect-uri http://127.0.0.1/callback --public`.
+  `uv run dataregium client create "My app" --redirect-uri http://127.0.0.1/callback --public`.
 - `opencde_client.testing` can complete the sign-in and the Documents API
   pages without a browser in automated tests.

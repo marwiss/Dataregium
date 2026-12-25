@@ -10,11 +10,11 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.main import create_app
-from opencde.postgres import tables
-from opencde.postgres.database import Postgres
-from opencde.postgres.schema import migrate, migrations
-from opencde.settings import Settings
+from dataregium.main import create_app
+from dataregium.postgres import tables
+from dataregium.postgres.database import Postgres
+from dataregium.postgres.schema import migrate, migrations
+from dataregium.settings import Settings
 from tests.integration.conftest import PostgresTarget
 from tests.integration.conftest_accounts import World, build_world, login_as
 from tests.integration.test_containers import _document, _template

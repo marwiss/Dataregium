@@ -30,11 +30,11 @@ sequenceDiagram
     S-->>C: DocumentVersion
 ```
 
-* UI-lenken er gyldig i `OPENCDE_DOCUMENTS_SESSION_TTL_SECONDS` (10
+* UI-lenken er gyldig i `DATAREGIUM_DOCUMENTS_SESSION_TTL_SECONDS` (10
   minutter); når instruksjoner er utstedt, lever sesjonen
-  `OPENCDE_UPLOAD_SESSION_TTL_SECONDS` (24 timer) slik at store filer kan
+  `DATAREGIUM_UPLOAD_SESSION_TTL_SECONDS` (24 timer) slik at store filer kan
   lastes opp.
-* Delene er `OPENCDE_UPLOAD_PART_BYTES` (50 MiB) hver, lastes opp i vilkårlig
+* Delene er `DATAREGIUM_UPLOAD_PART_BYTES` (50 MiB) hver, lastes opp i vilkårlig
   rekkefølge, parallelt hvis klienten vil. En del må være nøyaktig det
   annonserte intervallet.
 * Fullføringen setter sammen delene, verifiserer den totale størrelsen,

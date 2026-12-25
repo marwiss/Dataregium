@@ -3,7 +3,7 @@
 # tunnel's edge terminates TLS and forwards to the API on the compose network.
 #
 #   1. Create a tunnel in Cloudflare Zero Trust, route your hostname to http://api:8000,
-#      and copy the token into .env as TUNNEL_TOKEN. Set OPENCDE_PUBLIC_URL=https://<hostname>.
+#      and copy the token into .env as TUNNEL_TOKEN. Set DATAREGIUM_PUBLIC_URL=https://<hostname>.
 #   2. docker compose -f compose.yaml -f compose.tunnel.yaml up -d
 #
 # See docs/en/deploy/tunnel.md (also for Tailscale Funnel and ngrok).
@@ -11,8 +11,8 @@
 services:
   api:
     environment:
-      OPENCDE_ENVIRONMENT: production
-      OPENCDE_TRUSTED_PROXIES: '["172.16.0.0/12", "10.0.0.0/8", "192.168.0.0/16"]'
+      DATAREGIUM_ENVIRONMENT: production
+      DATAREGIUM_TRUSTED_PROXIES: '["172.16.0.0/12", "10.0.0.0/8", "192.168.0.0/16"]'
 
   tunnel:
     image: docker.io/cloudflare/cloudflared:2026.10.7

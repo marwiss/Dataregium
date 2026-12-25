@@ -5,19 +5,14 @@ jotta BCF-viewpointin komponentit voidaan yhdistää rakennusosiin, joihin ne
 viittaavat, ja jotta mallista voidaan kysyä Cypherillä asioiden ja
 asiakirjojen rinnalla.
 
-Kytke se päälle asetuksella `OPENCDE_IFC_DB_ENABLED=true` ja asenna
+Kytke se päälle asetuksella `DATAREGIUM_IFC_DB_ENABLED=true` ja asenna
 `ifc-db`-lisäosa (`uv sync --extra ifc-db`). Docker-kuva sisältää
-lisäosan oletuksena (`ARG OPENCDE_EXTRAS` Dockerfilessa), mikä yli
+lisäosan oletuksena (`ARG DATAREGIUM_EXTRAS` Dockerfilessa), mikä yli
 kaksinkertaistaa sen koon (noin 680 MB, buildingSMARTin säännöillä 1,1 Gt, vastaan 300 MB); rakenna
-`--build-arg OPENCDE_EXTRAS=` saadaksesi kevyemmän kuvan ilman
+`--build-arg DATAREGIUM_EXTRAS=` saadaksesi kevyemmän kuvan ilman
 IfcOpenShelliä, kun moduuli pysyy pois päältä.
 
-Sen asetusten nimet ovat `OPENCDE_IFC_DB_*`. Marraskuuhun 2026 asti moduulin
-nimi oli ensin IFC-graph ja sitten IFC-LPG: asetusten nimet olivat
-`OPENCDE_IFCGRAPH_*` ja sitten `OPENCDE_IFC_LPG_*`, komennon
-`opencde ifcgraph` ja sitten `opencde ifc-lpg` ja lisäosan `ifcgraph` ja
-sitten `ifc-lpg`. Kaikki vanhat nimet toimivat yhä; palvelimen loki ja
-`opencde doctor` nimeävät vanhat asetukset, jotka se saa.
+Sen asetusten nimet ovat `DATAREGIUM_IFC_DB_*`.
 
 Muunnos, tiedoston kirjoittaminen ja tarkistukset tulevat kirjastosta
 [IFC-DB](https://github.com/marwiss/IFC-DB), jonka Dataregium asentaa sen
@@ -34,9 +29,9 @@ IfcOpenShelliä; `ifc-db`-lisäosa lisää työprosessit, jotka tarvitsevat sit�
    käynnistää muunnoksen taustalla, yhden kerrallaan.
 3. Erillinen työprosessi (`python -m ifc_db.worker`) lukee
    tiedoston. Se toimii aikarajalla
-   (`OPENCDE_IFC_DB_TIMEOUT_SECONDS`, 15 minuuttia), osoiteavaruusrajalla
-   POSIX-järjestelmissä (`OPENCDE_IFC_DB_MEMORY_MB`, 4 GiB) ja entiteettien
-   ylärajalla (`OPENCDE_IFC_DB_MAX_ENTITIES`). Kaatuminen tai jumiutuminen
+   (`DATAREGIUM_IFC_DB_TIMEOUT_SECONDS`, 15 minuuttia), osoiteavaruusrajalla
+   POSIX-järjestelmissä (`DATAREGIUM_IFC_DB_MEMORY_MB`, 4 GiB) ja entiteettien
+   ylärajalla (`DATAREGIUM_IFC_DB_MAX_ENTITIES`). Kaatuminen tai jumiutuminen
    tappaa työprosessin, ei palvelinta. `.ifczip` puretaan lähetyksen
    kokorajan puitteissa.
 4. Tietueet tuodaan erissä `UNWIND … CREATE` -lauseilla (siirrettävä Cypher,
@@ -45,7 +40,7 @@ IfcOpenShelliä; `ifc-db`-lisäosa lisää työprosessit, jotka tarvitsevat sit�
 5. Muunnos, jonka pysäytetty palvelin jätti kesken, alkaa alusta: jonossa oleva heti, kun palvelin on taas
    käynnissä, ja käynnissä ollut, kun kaksinkertainen aikaraja on kulunut, koska se voi olla käynnissä toisessa palvelinprosessissa.
 
-`opencde seed` muuntaa esimerkkimallin samalla tavalla, kun moduuli on käytössä.
+`dataregium seed` muuntaa esimerkkimallin samalla tavalla, kun moduuli on käytössä.
 
 ## Lähetysten tarkistus IFC-skeemaa vasten
 
@@ -58,7 +53,7 @@ erillisessä työprosessissa samoin rajoin. Oletuksena se ei koskaan estä lähe
 tallennetaan sellaisenaan, löysi tarkistus mitä tahansa; projekti voi valita
 toisin ([alla](#virheellisten-tiedostojen-hylkääminen-ja-tiedoston-tarkistaminen-etukäteen)). BCF-projektidokumenttia
 ei tarkisteta, koska sillä ei ole metatietoja.
-`OPENCDE_IFC_DB_VALIDATE_UPLOADS=false` poistaa tarkistuksen käytöstä.
+`DATAREGIUM_IFC_DB_VALIDATE_UPLOADS=false` poistaa tarkistuksen käytöstä.
 
 Tulos on version metatiedoissa, joita mikä tahansa Documents API -asiakas voi lukea:
 
@@ -126,7 +121,7 @@ sekuntia.
 
 ### buildingSMARTin ifc-gherkin-rules
 
-Kun `OPENCDE_IFC_DB_GHERKIN_ENV` osoittaa niille ympäristön, lähetykset
+Kun `DATAREGIUM_IFC_DB_GHERKIN_ENV` osoittaa niille ympäristön, lähetykset
 tarkistetaan myös buildingSMARTin `ifc-gherkin-rules`-sääntöjä vasten:
 normatiivisia sääntöjä ja alan käytäntöjä, jotka buildingSMARTin
 validointipalvelu tarkistaa skeeman lisäksi (ADR 0012).
@@ -146,9 +141,9 @@ validointipalvelun tietokantaan.
 Julkaistusta levykuvasta ne puuttuvat, koska ne kasvattavat sitä noin 425 Mt.
 Levykuvassa, jonka tunniste päättyy `-gherkin`, kuten `latest-gherkin` tai
 `0.2.0-gherkin`, ympäristö on hakemistossa `/opt/gherkin`, ja
-`OPENCDE_IFC_DB_GHERKIN_ENV` osoittaa siihen, samoin levykuvassa, joka on
-käännetty valinnalla `--build-arg OPENCDE_GHERKIN=1`. Docker composessa valinnan
-tekee `OPENCDE_IMAGE_TAG` tai `OPENCDE_GHERKIN=1` tiedostossa `.env`.
+`DATAREGIUM_IFC_DB_GHERKIN_ENV` osoittaa siihen, samoin levykuvassa, joka on
+käännetty valinnalla `--build-arg DATAREGIUM_GHERKIN=1`. Docker composessa valinnan
+tekee `DATAREGIUM_IMAGE_TAG` tai `DATAREGIUM_GHERKIN=1` tiedostossa `.env`.
 
 Säännön löydös on huomautus, jonka laji on `gherkin`, ja siinä on säännön koodi,
 kuten `IFC106`, ja vakavuus `error` tai `warning`. Alan käytäntöjen säännöt vain
@@ -200,7 +195,7 @@ tarkistetaan silti. Version sivu näyttää määrittelyt omassa taulukossaan.
 
 ### buildingSMART Data Dictionary (bSDD)
 
-Asetuksella `OPENCDE_BSDD_ENABLED=true` lähetys tarkistetaan myös buildingSMARTin Data Dictionarya vasten
+Asetuksella `DATAREGIUM_BSDD_ENABLED=true` lähetys tarkistetaan myös buildingSMARTin Data Dictionarya vasten
 IDS-tarkistuksen jälkeen. Työprosessi lukee tiedoston viittaukset siihen: jokaisen
 `IfcClassificationReference`-viittauksen, jonka `Location` on bSDD-URI, kuten
 `https://identifier.buildingsmart.org/uri/molio/cciconstruction/1.0/class/L-BD`, tai jonka `Identification`
@@ -211,9 +206,9 @@ luokituksessa, sekä objektit, joihin viittaus liittyy; jokaisen ominaisuusjouko
 liittyy; ja jokaisen `Pset_…`- tai `Qto_…`-nimisen joukon ominaisuudet. Toinen työprosessi lukee bSDD-URI:t, jotka
 projektin IDS-asiakirjat antavat luokitus- ja ominaisuusfasettiensa (facet) `uri`-attribuutissa, kerran asiakirjan
 kustakin versiosta ja samalla tavalla kuin IDS-tarkistus sen lukee. Palvelin kysyy sitten jokaisesta URI:sta bSDD:n
-API:lta osoitteessa `OPENCDE_BSDD_API_URL` (`https://api.bsdd.buildingsmart.org`), kullekin kysymykselle asetetulla
-aikarajalla (`OPENCDE_BSDD_TIMEOUT_SECONDS`, 10 sekuntia) ja kahdella uusintayrityksellä, kun bSDD vastaa 429 tai
-5xx, ja pitää jokaisen vastauksen muistissa vuorokauden (`OPENCDE_BSDD_CACHE_SECONDS`, 86400; 0 kysyy joka kerta),
+API:lta osoitteessa `DATAREGIUM_BSDD_API_URL` (`https://api.bsdd.buildingsmart.org`), kullekin kysymykselle asetetulla
+aikarajalla (`DATAREGIUM_BSDD_TIMEOUT_SECONDS`, 10 sekuntia) ja kahdella uusintayrityksellä, kun bSDD vastaa 429 tai
+5xx, ja pitää jokaisen vastauksen muistissa vuorokauden (`DATAREGIUM_BSDD_CACHE_SECONDS`, 86400; 0 kysyy joka kerta),
 joten URI:sta, jonka useampi tiedosto tai IDS-asiakirja nimeää, kysytään vain kerran. Mitään, mitä tiedosto nimeää,
 ei haeta: URI menee bSDD:n API:lle parametrina, ja muulla kuin `identifier.buildingsmart.org`-palvelimella oleva URI
 raportoidaan sen sijaan. Tarkistus on oletuksena pois päältä, koska se lähettää tiedoston ja IDS-asiakirjojen URI:t
@@ -247,7 +242,7 @@ se päällä, nimellä `bsdd` kohdassa `ifc_validation`.
 
 ### Kunkin kerroksen huoneet
 
-Asetuksella `OPENCDE_ROOMS_ENABLED=true` lähetyksen, ennakkotarkistuksen ja kokeilun raportti saa myös kunkin
+Asetuksella `DATAREGIUM_ROOMS_ENABLED=true` lähetyksen, ennakkotarkistuksen ja kokeilun raportti saa myös kunkin
 kerroksen huoneet, jotka löydetään sen seinistä samoin kuin Dataspatium ne löytää: työprosessi ajaa kopion sovelluksen
 koodista IfcOpenShellillä ja shapelyllä tarkistusten jälkeen ja samoin rajoin. Seinän keskilinja on sen
 `Axis`-esitys, joka Dataspatiumin tekemillä seinillä on, tai muuten sen kappaleen jalanjäljen pitkä akseli; päät
@@ -348,7 +343,7 @@ Käänteisistä attribuuteista tulee myös suhteita, joten molemmat suunnat
 luetaan luontevasti: `(:IfcWall)-[:IS_DEFINED_BY]->(:IfcRelDefinesByProperties)`.
 Select-arvot puretaan (`IfcLabel('3')` muuttuu `"3"`:ksi).
 
-Ei solmuja oletuksena (`OPENCDE_IFC_DB_INCLUDE_GEOMETRY=false`):
+Ei solmuja oletuksena (`DATAREGIUM_IFC_DB_INCLUDE_GEOMETRY=false`):
 esitysalkiot, esitykset, profiilit, sijoitukset ja tyylit; ne ovat suurin osa
 mallista ja harvoin sitä, mitä CDE-kysely tarvitsee, ja ne säilyvät graafissa
 tekstinä, kuten kohdassa Mallin kirjoittaminen takaisin. `IfcOwnerHistory` on
@@ -391,15 +386,15 @@ instanssit samoilla tunnuksilla ja samat arvot samassa järjestyksessä, siis my
 sijaintitieto.
 
 ```sh
-uv run opencde ifc-db export <mallin tunnus> model.ifc            # kirjoita tiedosto ja validoi se
-uv run opencde ifc-db export <mallin tunnus> model.ifc --verify   # ja vertaa sitä lähetettyyn
+uv run dataregium ifc-db export <mallin tunnus> model.ifc            # kirjoita tiedosto ja validoi se
+uv run dataregium ifc-db export <mallin tunnus> model.ifc --verify   # ja vertaa sitä lähetettyyn
 ```
 
 Solmut ovat ne, joita kyselyt tarvitsevat. Se, minkä ne jättävät pois, kirjoitetaan
 STEP-muotoon ja pakataan tekstiksi `StepBlock`-solmuihin, jotka riippuvat
 `Model`-solmussa: se on graafissa, mutta Cypherin ulottumattomissa, eikä sitä voi
 muuttaa siellä. Se ei voi olla tuotteiden ominaisuuksia, koska suuri osa siitä on
-tuotteiden yhteistä. Asetuksella `OPENCDE_IFC_DB_INCLUDE_GEOMETRY=true` jokaisesta
+tuotteiden yhteistä. Asetuksella `DATAREGIUM_IFC_DB_INCLUDE_GEOMETRY=true` jokaisesta
 instanssista tulee sen sijaan solmu, moninkertaisella koolla ja tuontiajalla; kyselyt
 kestivät suunnilleen yhtä kauan mittauksissa.
 Tyylitelty kohde (`IfcStyledItem`) on aina solmu, jotta jokaista tyyliä voidaan muuttaa, ja `Model`-solmun `form_version` kertoo graafin muodon (2 IFC-DB:n 2026-11-10 julkaisusta alkaen).
@@ -439,7 +434,7 @@ raportissa nimettynä. Valinnalla `--geometry` myös jokaisen tuotteen verkko ra
 ja niitä verrataan bitti bitiltä. Mitkä tahansa kaksi tiedostoa voi verrata komennolla
 `python -m ifc_db.equivalence first.ifc second.ifc`.
 
-Asetuksella `OPENCDE_IFC_DB_LOSSLESS=false` malli muunnetaan vanhemmalla
+Asetuksella `DATAREGIUM_IFC_DB_LOSSLESS=false` malli muunnetaan vanhemmalla
 tavalla: se luetaan IfcOpenShellillä, ja se, mikä ei ole solmuja, jätetään kokonaan pois.
 Tällaista mallia, kuten aiemman version muuntamaakaan, ei voi kirjoittaa takaisin.
 
@@ -451,10 +446,10 @@ kysele. Komentorivi luettelee ja karsii ne; asiakirjat ja niiden tiedostot
 säilyvät aina:
 
 ```sh
-uv run opencde ifc-db list --project <projektin tunnus>
-uv run opencde ifc-db prune                     # epäonnistuneet mallit sekä valmiit mallit, jotka saman asiakirjan
+uv run dataregium ifc-db list --project <projektin tunnus>
+uv run dataregium ifc-db prune                     # epäonnistuneet mallit sekä valmiit mallit, jotka saman asiakirjan
                                                 # uudempi valmis versio on korvannut
-uv run opencde ifc-db prune --project <id> --all   # yhden projektin jokainen malli (esimerkiksi testipino)
+uv run dataregium ifc-db prune --project <id> --all   # yhden projektin jokainen malli (esimerkiksi testipino)
 ```
 
 Jonossa olevia ja käynnissä olevia malleja ei karsita koskaan. Kyselyjen,
@@ -475,7 +470,7 @@ RETURN latest.file_name AS model, count(e) AS products
 Kun viewpoint luodaan komponenttien kanssa, jokainen komponentti, jonka
 `ifc_guid` vastaa jonkin projektin tuodun mallin rakennusosan
 `GlobalId`-arvoa, saa määritetyn ominaisuuden
-(`OPENCDE_IFC_DB_GTIN_PROPERTY_SET=Reuse`, `OPENCDE_IFC_DB_GTIN_PROPERTY=GTIN`)
+(`DATAREGIUM_IFC_DB_GTIN_PROPERTY_SET=Reuse`, `DATAREGIUM_IFC_DB_GTIN_PROPERTY=GTIN`)
 arvon kenttään `gtin`, kun rakennusosalla on sellainen: palvelin hakee
 GlobalId-tunnukset mallista IFC-DB:n `property_values`-funktiolla ja tallentaa
 arvon komponenttiin eikä tee suhdetta malliin; rakennusosa löytyy
@@ -607,7 +602,7 @@ Dataspatiumin kirjoitustyökaluilla tehty muutosjoukko kantaa myös niiden toimi
 työkalunsa kentässä `tool` ja pitää työkalun argumentit rinnallaan, pituudet metreinä: `create_storeys_and_grid`,
 `define_type`, `create_wall`, `create_slab`, `create_roof`, `create_opening`, `create_element`, `create_spaces`,
 `set_properties`, `set_classification`, `assign`, `edit_element`, `transform_elements`, `delete_elements`, `set_site`
-ja `set_responsible_party`. Palvelin ajaa ne kopiolla sovelluksen omasta koodista (`opencde/ifcgraph/ops.py`), joten samat toiminnot
+ja `set_responsible_party`. Palvelin ajaa ne kopiolla sovelluksen omasta koodista (`dataregium/ifcgraph/ops.py`), joten samat toiminnot
 antavat saman mallin sovelluksessa ja palvelimella, tiedoston yksikössä, ja IfcOpenShellin tekemissä
 omistajahistorioissa ovat ehdottaja ja palvelin. Tyyppi-, seinä-, laatta-, katto-, aukko- ja elementtitoimintojen
 luomat nimetään `new-1`, `new-2` … niiden järjestyksessä, ja niin nimetään myös jokainen huone, jonka `create_spaces`
@@ -750,7 +745,7 @@ Muutosjoukosta hyväksytty versio kantaa myös `approved_by`:n, `change_set_id`:
 `GET /documents/1.0/documents/{id}/versions/{index}/ifc-changes` antaa skeeman
 muodossa perustan sekä ehdottajan ja hyväksyjän kanssa; kokonaisena
 tiedostona lähetetty versio vastaa siellä `404`. Jokainen versio on yhä
-kokonainen tiedosto, ladattavissa kuten ennen; `opencde ifc-db prune` poistaa
+kokonainen tiedosto, ladattavissa kuten ennen; `dataregium ifc-db prune` poistaa
 vanhempien versioiden graafit, koska pääversio ja muutosjoukkojen ketju
 kertovat, mikä muuttui.
 
@@ -792,8 +787,8 @@ Dataspatiumin oma törmäysydin kirjoittaa, joten sovellus näyttää palvelimen
 tuloksen kuin omansa. `POST …/ifc-clash/{id}/topics` tekee valituista
 törmäyksistä BCF-aiheita, kullekin oma viewpoint, vain pyynnöstä.
 Kyvykkyysdokumentti ilmoittaa tarkastuksen nimellä `ifc_clash`, kun ylläpitäjä on
-asettanut `OPENCDE_IFC_DB_CLASH_ENABLED=true`; raportti säilyttää enintään
-`OPENCDE_IFC_DB_CLASH_MAX_CLASHES` törmäystä.
+asettanut `DATAREGIUM_IFC_DB_CLASH_ENABLED=true`; raportti säilyttää enintään
+`DATAREGIUM_IFC_DB_CLASH_MAX_CLASHES` törmäystä.
 
 ```http
 POST /documents/1.0/projects/{project_id}/ifc-clash
@@ -859,7 +854,7 @@ muistissa, johon jokaisen dokumentin pääversion malli tuodaan myös
 (ADR 0024). Arkisto säilyttää jokaisen version ja pysyy totuutena; työkopio
 pitää yhden mallin dokumenttia kohden, viimeksi muunnetun, ja vastaa sen
 nimettyihin kyselyihin, jotta suuri malli luetaan muistista.
-`OPENCDE_WORKCOPY_GRAPH_URI` nimeää sen (`OPENCDE_WORKCOPY_GRAPH_DIALECT`,
+`DATAREGIUM_WORKCOPY_GRAPH_URI` nimeää sen (`DATAREGIUM_WORKCOPY_GRAPH_DIALECT`,
 `_USER`, `_PASSWORD` ja `_DATABASE` sen rinnalla); peite
 `docker/compose.workcopy.yaml` lisää Memgraphin mihin tahansa pinoon
 julkaisematta sitä. Muunnos tuo samat tietueet molempiin graafeihin IFC-DB:n
@@ -884,9 +879,9 @@ ennakkotarkistukset, kokeilut, törmäystarkistukset, yhdistämiset ja
 muunnokset) erillään IFC-graafista, jossa ovat IFC-DB:n mallit (`Model`,
 `Entity`, `StepBlock`); nämä kaksi kohtaavat vain arvojen kautta, kuten
 muunnoksen `model_id` ja komponentin GlobalId (ADR 0027). Oletuksena ne
-jakavat IFC-graafin yhteyden. `OPENCDE_STORE_GRAPH_URI` antaa palvelimen
+jakavat IFC-graafin yhteyden. `DATAREGIUM_STORE_GRAPH_URI` antaa palvelimen
 omille tiedoille oman graafin, ja sen rinnalla ovat
-`OPENCDE_STORE_GRAPH_DIALECT` (oletuksena `neo4j`), `_USER`, `_PASSWORD` ja
+`DATAREGIUM_STORE_GRAPH_DIALECT` (oletuksena `neo4j`), `_USER`, `_PASSWORD` ja
 `_DATABASE`; tuotanto ja paikallinen ympäristö vaativat salasanan. Varasto ja
 IFC-graafi voivat olla saman tuotteen eri tietokantoja, kaksi Neo4j:tä tai
 kaksi Memgraphia, tai eri tuotteiden, kuten palvelimen omat tiedot Neo4j:ssä
@@ -896,28 +891,28 @@ IFC-DB-palvelu kirjoittaa mallit IFC-graafiin ja omat tietueensa varastoon,
 ja jokainen muu reitti lukee ja kirjoittaa varastoa. Komentorivi avaa
 varaston sille, mikä koskee palvelimen omia tietoja, ja molemmat komennoille
 `seed`, `backup`, `restore`, `ifc-db prune` ja `ifc-db export`;
-`opencde doctor` ja Asetukset-sivu tarkistavat molemmat, ja `/readyz` kertoo
+`dataregium doctor` ja Asetukset-sivu tarkistavat molemmat, ja `/readyz` kertoo
 kentässä `store`, onko varasto `shared`, `ok` vai `unavailable`, ja on valmis
 vain, kun molemmat vastaavat. Julkaistu Bolt-portti
 ([deploy/bolt.md](deploy/bolt.md)) ja hallinnan graafikysely ulottuvat
 kumpikin yhteen graafiin: portti IFC-graafiin, kysely varastoon. Palvelin ei
 siirrä sitä, mitä tietokannassa jo on: aseta varasto uuteen asennukseen, tai
-siirrä tiedot komennoilla `opencde backup` ja `opencde restore`
+siirrä tiedot komennoilla `dataregium backup` ja `dataregium restore`
 ([deploy/backup.md](deploy/backup.md)).
 
 ```sh
 # .env
-OPENCDE_STORE_GRAPH_URI=bolt://store:7687
-OPENCDE_STORE_GRAPH_DIALECT=neo4j
-OPENCDE_STORE_GRAPH_USER=neo4j
-OPENCDE_STORE_GRAPH_PASSWORD=<oma salasana>
-OPENCDE_STORE_GRAPH_DATABASE=neo4j
+DATAREGIUM_STORE_GRAPH_URI=bolt://store:7687
+DATAREGIUM_STORE_GRAPH_DIALECT=neo4j
+DATAREGIUM_STORE_GRAPH_USER=neo4j
+DATAREGIUM_STORE_GRAPH_PASSWORD=<oma salasana>
+DATAREGIUM_STORE_GRAPH_DATABASE=neo4j
 ```
 
 ## Missä rakennusosat ovat, ja geometria
 
 Muunnoksen jälkeen palvelin ajaa IFC-DB:n geometriatyöläisen kerran
-tiedoston yli (`python -m ifc_db.spatial`; `OPENCDE_IFC_DB_SPATIAL`,
+tiedoston yli (`python -m ifc_db.spatial`; `DATAREGIUM_IFC_DB_SPATIAL`,
 oletuksena päällä lisäosan kanssa): IfcOpenShell rakentaa jokaisen
 rakennusosan muodon, ja työläinen kirjoittaa laatikon rakennusosaa kohti
 projektikoordinaateissa sekä meshit, jokaisen jaetun meshin kerran. Laatikot
@@ -962,7 +957,7 @@ Sen Dataregium-työtila käyttää yllä olevia malleja (mallit, luokat,
 komponentit `GlobalId`-tunnuksella, uusin valmis malli asiakirjaa kohti);
 kyselyt ovat Dataspatiumin dokumentaatiossa (`docs/grafer.md`). Tuotantopalvelin
 ei julkaise Boltia; hallintarajapinnan graafikysely
-(`OPENCDE_GRAPH_QUERY_ENABLED`, [client-guide.md §7](client-guide.md)) antaa
+(`DATAREGIUM_GRAPH_QUERY_ENABLED`, [client-guide.md §7](client-guide.md)) antaa
 järjestelmänvalvojille lukevan Cypherin ilman porttia. Sovellus
 myös piirtää graafin korttiinsa IFC-DB tuon kyselyn kautta tai Boltilla.
 

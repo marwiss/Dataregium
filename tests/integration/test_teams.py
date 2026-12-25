@@ -7,7 +7,7 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.documents.changes import SCHEMA_PATH, SNIPPET_TYPE
+from dataregium.documents.changes import SCHEMA_PATH, SNIPPET_TYPE
 from tests.conftest import FIXTURES_DIR
 from tests.integration.conftest_accounts import World, login_as, login_with_scope
 from tests.integration.test_bcf_links_documents import make_topic

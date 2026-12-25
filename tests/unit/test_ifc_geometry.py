@@ -10,8 +10,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.ifcgraph.gltf import GeometryError, build_glb, read_glb
-from opencde.main import create_app
+from dataregium.ifcgraph.gltf import GeometryError, build_glb, read_glb
+from dataregium.main import create_app
 from tests.conftest import FIXTURES_DIR
 from tests.unit.test_capabilities import make_settings
 

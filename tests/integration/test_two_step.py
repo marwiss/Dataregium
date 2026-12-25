@@ -14,9 +14,9 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
-from opencde.auth import totp
-from opencde.main import create_app
-from opencde.settings import Settings
+from dataregium.auth import totp
+from dataregium.main import create_app
+from dataregium.settings import Settings
 from tests.integration.conftest_accounts import World, build_world
 from tests.integration.helpers import authorize, exchange
 from tests.integration.test_web_signin import form_token, web_sign_in

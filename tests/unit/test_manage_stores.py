@@ -10,10 +10,10 @@ from typing import Any
 import pytest
 from fastapi import HTTPException
 
-from opencde.accounts.roles import Role
-from opencde.accounts.routes_manage import _managed
-from opencde.bcf.routes_teams import TeamIn, _checked
-from opencde.store.oauth2.tokens import Principal
+from dataregium.accounts.roles import Role
+from dataregium.accounts.routes_manage import _managed
+from dataregium.bcf.routes_teams import TeamIn, _checked
+from dataregium.store.oauth2.tokens import Principal
 
 PROJECT = "6f3c2b5e-8d1a-4c2e-9f7b-1a2b3c4d5e6f"
 IDS = "0b7a4e52-3c1d-4f6e-8a9b-2c3d4e5f6a7b"

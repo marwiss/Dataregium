@@ -1,7 +1,7 @@
 # This file was generated with the assistance of an AI coding tool.
 """The boundary between the core and the modules (ADR 0033, F216 c): the core imports no module's package.
 
-The core is everything under ``opencde`` outside the modules' packages. Today's crossings are listed below, each to be
+The core is everything under ``dataregium`` outside the modules' packages. Today's crossings are listed below, each to be
 replaced by a hook a module gives; a new one fails, and so does a listed one that is gone, so that the list only
 shrinks. Step 8.0 is done when it is empty.
 """
@@ -13,25 +13,25 @@ from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2] / "opencde"
+ROOT = Path(__file__).resolve().parents[2] / "dataregium"
 
 #: The packages of the OpenCDE module (``cde``): the official APIs and the extensions beside them.
 MODULES = {
     "cde": (
-        "opencde.cde",
-        "opencde.kpl",
-        "opencde.foundation",
-        "opencde.bcf",
-        "opencde.documents",
-        "opencde.ifcgraph",
-        "opencde.mcp",
-        "opencde.repos",
-        "opencde.store.documents",
-        "opencde.store.bcf",
-        "opencde.store.jobs",
-        "opencde.store.cde",
+        "dataregium.cde",
+        "dataregium.kpl",
+        "dataregium.foundation",
+        "dataregium.bcf",
+        "dataregium.documents",
+        "dataregium.ifcgraph",
+        "dataregium.mcp",
+        "dataregium.repos",
+        "dataregium.store.documents",
+        "dataregium.store.bcf",
+        "dataregium.store.jobs",
+        "dataregium.store.cde",
     ),
-    "geo": ("opencde.geo",),
+    "geo": ("dataregium.geo",),
 }
 
 #: The core's imports of a module's package that are still there (file → imported modules).

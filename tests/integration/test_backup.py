@@ -9,15 +9,15 @@ from pathlib import Path
 
 import pytest
 
-from opencde import backup
-from opencde.accounts.roles import Role
-from opencde.bcf.schemas import TopicPOST
-from opencde.graph.cleanup import is_empty, wipe
-from opencde.graph.graph import Graph
-from opencde.storage import LocalStorage, make_key
-from opencde.store.accounts.projects import ProjectRepository
-from opencde.store.accounts.users import UserRepository
-from opencde.store.bcf.topics import TopicRepository
+from dataregium import backup
+from dataregium.accounts.roles import Role
+from dataregium.bcf.schemas import TopicPOST
+from dataregium.graph.cleanup import is_empty, wipe
+from dataregium.graph.graph import Graph
+from dataregium.storage import LocalStorage, make_key
+from dataregium.store.accounts.projects import ProjectRepository
+from dataregium.store.accounts.users import UserRepository
+from dataregium.store.bcf.topics import TopicRepository
 
 pytestmark = pytest.mark.integration
 

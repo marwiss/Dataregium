@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import pytest
 
-from opencde.admin.graph_query import check_statement
-from opencde.ifcgraph.queries import CHANGED_SINCE, CHANGED_SINCE_COLUMNS, QUERIES, catalogue
+from dataregium.admin.graph_query import check_statement
+from dataregium.ifcgraph.queries import CHANGED_SINCE, CHANGED_SINCE_COLUMNS, QUERIES, catalogue
 
 
 @pytest.mark.parametrize("name", list(QUERIES))

@@ -11,14 +11,14 @@ import pytest
 from fastapi.testclient import TestClient
 from neo4j import GraphDatabase
 
-from opencde.bootstrap import make_graph, make_storage
-from opencde.cde import seed as seeding
-from opencde.documents.assembly import store_stream
-from opencde.graph.schema import apply_schema
-from opencde.ids import new_id
-from opencde.main import create_app
-from opencde.storage import make_key
-from opencde.timeutil import later_iso, now_iso
+from dataregium.bootstrap import make_graph, make_storage
+from dataregium.cde import seed as seeding
+from dataregium.documents.assembly import store_stream
+from dataregium.graph.schema import apply_schema
+from dataregium.ids import new_id
+from dataregium.main import create_app
+from dataregium.storage import make_key
+from dataregium.timeutil import later_iso, now_iso
 from tests.conftest import FIXTURES_DIR, test_settings
 from tests.integration.conftest import GraphTarget
 from tests.integration.conftest_accounts import World, build_world, login_as
