@@ -154,7 +154,7 @@ namnen på alla verktyg och REST-ändpunkter, för program som jämför dem.
   mellan två versioner i ett projekt: `project_id`, `a` och `b` med
   `document_id`, `version_index` och `types` (IFC-klasser, `null` för varje
   element med en kropp), `mode` (`intersection` eller `clearance`), och
-  `tolerance` och `clearance` i meter (`null` för 0,001 och 0,05). Det svarar
+  `tolerance` och `clearance` i meter (`null` för 0,002 och 0,05). Det svarar
   `clash_id` och `state`, och granskningsloggen antecknar `mcp.clash.started`.
 - `get_clash_check` (scopet `mcp`): rapporten för ett test, med `project_id` och
   `clash_id`, och väntar högst `wait_seconds` (som mest 20) på ett som är köat
@@ -253,6 +253,25 @@ anropandes och ligger i ett av den anropandes projekt. Det stängs 24 timmar
 efter senaste användningen, och servern raderar det; ett okänt eller stängt
 handtag är ett verktygsfel som ber om ett nytt. En användare har högst 10
 öppna, och ett ändringsset högst 200 steg.
+
+## Läsa en modell med kärnans namn
+
+Med BIM-funktionerna och PostgreSQL erbjuder ändpunkten också läsverktygen i
+ifc-model-ops, med de namn och svar som kärnans katalog ger dem i `reads`, som
+Dataspatiums kommandon har dem (scopet `mcp`):
+
+- `find_elements` (`ifc_class`, `name`, `storey`, `type_name`, `limit`,
+  `offset`), `read_element` (`id`, ett STEP-id eller ett GlobalId),
+  `list_rooms` (`storey`, `contents`, `limit`, `offset`) och
+  `suspect_classes` (`rules`, `limit`), på `copy_id`, eller på `document_id`
+  och `version_index` (`null` för den senaste). Det de inte kan svara på är
+  `error`, vars text kan citera modellen.
+- `compare_versions` (`document_id`, `a`, `b`, `by_guid`, `entries`) jämför två
+  versioner av ett dokument, angivna med sina `version_index`. Varje lista
+  namnger högst 200 element när `entries` är `null`, och `truncated` säger när
+  det finns fler.
+
+IfcMCP:s verktyg nedan behåller sina namn och svar.
 
 ## IfcMCP:s verktyg
 

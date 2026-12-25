@@ -86,7 +86,6 @@ TITLES = {
     "set_responsible_party": "Name the responsible party",
     "set_document": "Refer elements to a document",
     "set_group": "Group spaces in a zone or elements in a system",
-    "set_approval": "Approve or release objects under a name",
     "append_type": "Take a type from a library",
     "update_type": "Update a type from its library",
     "change_type": "Give elements another type",
@@ -283,14 +282,15 @@ def _python(schema: dict[str, Any], name: str) -> Any:
     return functools.reduce(operator.or_, options)
 
 
-def arguments_of(spec: dict[str, Any]) -> type[ChangesetArguments]:
-    """A write tool's arguments: ``changeset_id``, and the app's parameters with their schema as the app gives it."""
+def arguments_of(spec: dict[str, Any], base: type[Arguments]) -> type[Any]:
+    """A tool's arguments: those of ``base`` (a write tool's ``changeset_id``), and the app's or the core's with
+    their schema as it gives it."""
     camel = "".join(part.title() for part in spec["name"].split("_"))
     fields: dict[str, Any] = {
         key: (_ANNOTATED[_python(sub, f"{camel}_{key}"), WithJsonSchema(copy.deepcopy(sub))], ...)
         for key, sub in spec["properties"].items()
     }
-    return create_model(f"{camel}Arguments", __base__=ChangesetArguments, **fields)
+    return create_model(f"{camel}Arguments", __base__=base, **fields)
 
 
 async def _step(context: ToolContext, changeset_id: str, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
@@ -330,7 +330,7 @@ def _write_tool(spec: dict[str, Any]) -> Tool:
         name=name,
         title=TITLES.get(name) or write_tools.summary(name),
         description=spec["description"],
-        arguments=arguments_of(spec),
+        arguments=arguments_of(spec, ChangesetArguments),
         run=run,
         scope=MCP_PROPOSE,
         read_only=False,
@@ -338,7 +338,10 @@ def _write_tool(spec: dict[str, Any]) -> Tool:
     )
 
 
-WRITE_TOOLS: tuple[Tool, ...] = tuple(_write_tool(spec) for spec in write_tools.TOOLS)
+#: An operation of the catalogue that is no tool: an approval is a person's to give, so an AI does not write one into a
+#: model even as a proposal. A person's client still can, over ``/model-ops/1.0``.
+A_PERSONS = ("set_approval",)
+WRITE_TOOLS: tuple[Tool, ...] = tuple(_write_tool(spec) for spec in write_tools.TOOLS if spec["name"] not in A_PERSONS)
 
 
 # -- change_attribute -------------------------------------------------------------------------------------------------

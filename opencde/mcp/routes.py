@@ -34,6 +34,7 @@ from opencde.mcp import protocol, registry
 from opencde.mcp.auth import McpPrincipal, require_mcp_scope
 from opencde.mcp.change_sets import CHANGE_SET_TOOLS
 from opencde.mcp.clash import GET_CLASH_CHECK, START_CLASH_CHECK
+from opencde.mcp.core_reads import CORE_READ_TOOLS
 from opencde.mcp.ifc_models import LIST_MODELS
 from opencde.mcp.ifcmcp_tools import IFCMCP_TOOLS
 from opencde.mcp.proposals import GET_PROPOSAL, LIST_PROPOSALS
@@ -73,7 +74,8 @@ TOOLS: tuple[registry.Tool, ...] = (
     START_CLASH_CHECK,
     GET_CLASH_CHECK,
     LIST_TYPE_LIBRARIES,
-    *IFCMCP_TOOLS,  # IfcMCP's, last, as what is added comes last (ADR 0031)
+    *IFCMCP_TOOLS,  # IfcMCP's, then the core's, as what is added comes last (ADR 0031, F824 a)
+    *CORE_READ_TOOLS,
 )
 _BY_NAME = {tool.name: tool for tool in TOOLS}
 _MODERN_METHODS = ("server/discover", "tools/list", "tools/call")

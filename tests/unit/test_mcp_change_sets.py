@@ -18,6 +18,8 @@ from fastapi.testclient import TestClient
 
 from opencde.documents import draft_proposal
 from opencde.mcp import change_sets, routes, write_tools
+from opencde.mcp.change_sets import WRITE_TOOLS
+from opencde.mcp.core_reads import CORE_READ_TOOLS
 from opencde.mcp.ifcmcp_tools import IFCMCP_TOOLS
 from opencde.store.jobs import drafts
 from opencde.store.jobs.drafts import ChangeSetDraftRepository, DraftRefused
@@ -84,7 +86,7 @@ def test_the_change_sets_follow_list_models_in_dataspatiums_order(client: TestCl
     assert [tool["name"] for tool in listed] == [
         "list_models",
         "open_changeset",
-        *(tool["name"] for tool in write_tools.TOOLS),
+        *(tool["name"] for tool in write_tools.TOOLS if tool["name"] != "set_approval"),  # a person's
         "change_attribute",
         "propose_changes",
         "get_proposal",
@@ -94,16 +96,19 @@ def test_the_change_sets_follow_list_models_in_dataspatiums_order(client: TestCl
         "start_clash_check",
         "get_clash_check",
         "list_type_libraries",
-        *(tool.name for tool in IFCMCP_TOOLS),  # IfcMCP's last (ADR 0031)
+        *(tool.name for tool in IFCMCP_TOOLS),  # IfcMCP's (ADR 0031)
+        *(tool.name for tool in CORE_READ_TOOLS),
     ]
     by_name = {tool["name"]: tool for tool in listed}
     for spec in write_tools.TOOLS:
+        if spec["name"] == "set_approval":
+            continue
         schema = by_name[spec["name"]]["inputSchema"]
         assert list(schema["properties"]) == ["changeset_id", *spec["properties"]], "the app's schema, the handle first"
         assert {key: schema["properties"][key] for key in spec["properties"]} == spec["properties"]
         assert schema["required"] == list(schema["properties"]) and schema["additionalProperties"] is False
         assert by_name[spec["name"]]["annotations"]["readOnlyHint"] is False
-    proposing = {"open_changeset", *(spec["name"] for spec in write_tools.TOOLS), "change_attribute", "propose_changes"}
+    proposing = {"open_changeset", *(tool.name for tool in WRITE_TOOLS), "change_attribute", "propose_changes"}
     proposing |= {
         "ifc_open",
         "ifc_edit",

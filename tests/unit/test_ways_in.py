@@ -14,4 +14,4 @@ def test_the_file_names_the_tools_and_endpoints_of_the_code() -> None:
 def test_no_tool_lets_an_ai_decide_for_a_person() -> None:
     names = {tool["name"] for tool in ways_in()["mcp_tools"]}
     words = {word for name in names for word in name.split("_")}
-    assert not words & {"approve", "accept", "reject", "publish", "sign"}, "a person decides these"
+    assert not words & {"approve", "approval", "accept", "reject", "publish", "sign"}, "a person decides these"

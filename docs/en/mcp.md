@@ -154,7 +154,7 @@ the names of all tools and REST endpoints, for programs that compare them.
   two versions of a project: `project_id`, `a` and `b` with `document_id`,
   `version_index` and `types` (IFC classes, `null` for every element with a
   body), `mode` (`intersection` or `clearance`), and `tolerance` and `clearance`
-  in metres (`null` for 0.001 and 0.05). It answers `clash_id` and `state`, and
+  in metres (`null` for 0.002 and 0.05). It answers `clash_id` and `state`, and
   the audit log records `mcp.clash.started`.
 - `get_clash_check` (scope `mcp`): the report of a check, by `project_id` and
   `clash_id`, waiting at most `wait_seconds` (20 at the most) for one that is
@@ -253,6 +253,25 @@ name, not a permission: every call checks that the draft is the caller's and in
 one of the caller's projects. It closes 24 hours after its last use, and the
 server deletes it; an unknown or closed handle is a tool error that asks for a
 new one. A user has at most 10 open, and a change set at most 200 steps.
+
+## Reading a model by the core's names
+
+With the BIM functions and PostgreSQL, the endpoint also offers the reading
+tools of ifc-model-ops, by the names and with the answers its catalogue gives
+them in `reads`, as Dataspatium's commands have them (scope `mcp`):
+
+- `find_elements` (`ifc_class`, `name`, `storey`, `type_name`, `limit`,
+  `offset`), `read_element` (`id`, a STEP id or a GlobalId), `list_rooms`
+  (`storey`, `contents`, `limit`, `offset`) and `suspect_classes` (`rules`,
+  `limit`), on `copy_id`, or on `document_id` and `version_index` (`null` for
+  the latest). What they cannot answer is `error`, whose text may quote the
+  model.
+- `compare_versions` (`document_id`, `a`, `b`, `by_guid`, `entries`) compares
+  two versions of a document, given by their `version_index`. Each list names
+  at most 200 elements when `entries` is `null`, and `truncated` says when
+  there are more.
+
+IfcMCP's tools below keep their names and answers.
 
 ## IfcMCP's tools
 

@@ -9,6 +9,11 @@ Dataspatium first. Every release lists what a client can see.
 
 - **ifc-model-ops 1.146.0**, catalogue 1.122.0. `set_type_solids` draws a type's form from extruded outlines, and
   `fill_to_parts` divides doors with several leaves and windows with several panes too.
+- **Reading a model over MCP** by the names Dataspatium and ifc-model-ops use: `find_elements`, `read_element`,
+  `list_rooms`, `suspect_classes` and `compare_versions`, beside IfcMCP's tools, which stay as they were.
+- **An AI writes no approvals.** `set_approval` is no longer an MCP tool; a person's client still has it over
+  `/model-ops/1.0`.
+- **Clashes** count from 2 mm deep when `tolerance` is not given, as in Dataspatium; it was 1 mm.
 - **The names in one file.** `docs/ways-in.json` lists the MCP tools with their arguments and the REST endpoints, written
   from the code, so that a client can compare them with its own.
 

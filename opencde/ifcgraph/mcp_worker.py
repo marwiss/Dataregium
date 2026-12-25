@@ -4,7 +4,7 @@
 ``python -m opencde.ifcgraph.mcp_worker <file> <tool> <arguments.json> [--write [--written OUT]] [--max-step-id N]
 [--proposer P]``
 opens the file in IfcOpenShell, hands it to IfcMCP's ``IfcSession`` as its model and runs one tool: a reading one
-(``READING``) or, on a working copy, an editing one (``EDITING``). ``--write`` writes the file back after an edit,
+(``READING``, or ``CORE_READING``, which ifc-model-ops answers) or, on a working copy, an editing one (``EDITING``). ``--write`` writes the file back after an edit,
 to ``OUT`` in the job's own folder, which the server then moves in, so that the worker, shut in with Landlock, writes
 nowhere else (or beside the file and renamed in, without ``--written``), with IfcOpenShell's counter raised to the document's highest STEP id first and the
 owner histories naming the proposer and this server, as the apply worker does. The answer is one line of JSON on
@@ -51,10 +51,12 @@ READING = (
     "ifc_cost",
     "ifc_schema",
 )
+#: ifc-model-ops's own reading functions, by the names its catalogue gives them in ``reads`` (F824 a).
+CORE_READING = ("find_elements", "read_element", "list_rooms", "suspect_classes")
 DISCOVERING = ("ifc_list", "ifc_docs", "ifc_shape_list", "ifc_shape_docs")  # need no model
 CHANGING = ("ifc_edit", "ifc_quantify", "ifc_shape")  # change the model, on a working copy alone
 EDITING = (*DISCOVERING, *CHANGING)
-TOOLS = (*READING, *EDITING)
+TOOLS = (*READING, *CORE_READING, *EDITING)
 MAX_ERROR = 300
 
 #: The ``ifcopenshell.api`` functions an AI may run with ``ifc_edit``: making and removing elements, their attributes,
@@ -283,6 +285,10 @@ def run(
         if tool == "ifc_shape" and not _shape_allowed(str(arguments.get("method"))):
             raise Refused("the method is not one an AI may run on this server; ifc_shape_list names them")
         return _change(session, model, written or path, tool, arguments, max_step_id, proposer, held)
+    if tool in CORE_READING:
+        import ifc_model_ops
+
+        return getattr(ifc_model_ops, tool)(model, **arguments)
     session.model = model
     return getattr(session, tool)(**arguments)
 

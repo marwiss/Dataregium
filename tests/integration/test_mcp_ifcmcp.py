@@ -17,6 +17,7 @@ from opencde.main import create_app
 from opencde.settings import Settings
 from tests.integration.conftest import bim_settings
 from tests.integration.conftest_accounts import World, build_world, login_as
+from tests.integration.test_documents_api import save_metadata, start_upload, upload_file
 from tests.integration.test_ifc_proposal import tried
 from tests.integration.test_ifc_validation import MODEL, WALLS, checked, upload
 from tests.integration.test_mcp_change_sets import _bound, _ok, _tool
@@ -134,3 +135,51 @@ def test_an_ai_reads_edits_a_copy_and_proposes_it_as_a_whole_file(ifcmcp_client:
     gone = _tool(client, editor, "ifc_info", {"copy_id": copy_id, "document_id": None, "version_index": None,
                                               "element_id": wall})  # fmt: skip
     assert gone["isError"] is True, "a closed copy is gone"
+
+
+def test_the_cores_reading_tools_read_a_version_a_copy_and_two_versions(
+    ifcmcp_client: tuple[TestClient, World],
+) -> None:
+    client, world = ifcmcp_client
+    editor_web = login_as(client, world, "editor")
+    web_sign_in(client, world, "editor")
+    data = MODEL.read_bytes()
+    document_id = upload(client, world, editor_web, MODEL.name, data)["document_id"]
+    editor, viewer = (_bound(client, world, name, "mcp mcp:propose") for name in ("editor", "viewer"))
+    outsider = _bound(client, world, "outsider", "mcp mcp:propose")
+
+    on_version = {"copy_id": None, "document_id": document_id, "version_index": None}
+    asked = {"ifc_class": "IfcWall", "name": None, "storey": None, "type_name": None, "limit": 2, "offset": None}
+    found = _ok(_tool(client, viewer, "find_elements", on_version | asked))
+    assert (found["count"], len(found["elements"]), found["more"]) == (3, 2, 1), found
+    wall = _ok(_tool(client, viewer, "read_element", on_version | {"id": WALLS[0]}))
+    assert wall["global_id"] == WALLS[0] and "properties" in wall
+    lost = _ok(_tool(client, viewer, "read_element", on_version | {"id": "0000000000000000000000"}))
+    assert set(lost) == {"error"}, "the core's own failure, as data"
+    assert _tool(client, outsider, "read_element", on_version | {"id": WALLS[0]})["isError"] is True
+
+    copy_id = _ok(_tool(client, editor, "ifc_open", {"document_id": document_id, "version_index": None}))["copy_id"]
+    on_copy = {"copy_id": copy_id, "document_id": None, "version_index": None}
+    assert _ok(_tool(client, editor, "find_elements", on_copy | asked))["count"] == 3
+
+    name = ifcopenshell.open(str(MODEL)).by_guid(WALLS[0]).Name
+    second = data.replace(f"'{name}'".encode(), b"'Renamed'", 1)
+    assert second != data
+    started = start_upload(
+        client, editor_web, [{"file_name": MODEL.name, "session_file_id": "m", "document_id": document_id}]
+    )
+    form = {"title_0": "walls", "version_0": "2"}
+    plan = client.post(
+        save_metadata(client, started["upload_ui_url"], world.project_id, form),
+        json={"files": [{"session_file_id": "m", "size_in_bytes": len(second)}]},
+        headers=editor_web.headers,
+    ).json()["documents_to_upload"][0]
+    assert upload_file(client, editor_web, plan, second)["version_index"] == 2
+    versions = {"document_id": document_id, "a": 1, "b": 2, "by_guid": None, "entries": None}
+    compared = _ok(_tool(client, viewer, "compare_versions", versions))
+    assert [entry["name"] for entry in compared["changed"]] == ["Renamed"], compared
+    assert compared["added"] == compared["removed"] == []
+    none = _ok(_tool(client, viewer, "compare_versions", versions | {"entries": 0}))
+    assert none["changed"] == [] and none["truncated"] is True
+    assert _tool(client, viewer, "compare_versions", versions | {"b": 1})["isError"] is True
+    assert _tool(client, outsider, "compare_versions", versions)["isError"] is True

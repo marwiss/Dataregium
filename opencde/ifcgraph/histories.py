@@ -81,11 +81,16 @@ async def kept(service: IfcGraphService, a: Any, b: Any) -> dict[str, Any] | Non
     if packed is None:
         return None
     (report,) = await asyncio.to_thread(unpack_report, packed)
+    return cut(report, MAX_ENTRIES)
+
+
+def cut(report: dict[str, Any], most: int) -> dict[str, Any]:
+    """The comparison with at most ``most`` entries in each list, as ``compare_versions`` cuts them."""
     for name in (*LISTS, "unplaced", "shared", "replaced"):
-        if len(report.get(name, ())) > MAX_ENTRIES:
+        if len(report.get(name, ())) > most:
             if name not in LISTS:
-                report[f"{name}_count"] = len(report[name])
-            report[name], report["truncated"] = report[name][:MAX_ENTRIES], True
+                report.setdefault(f"{name}_count", len(report[name]))
+            report[name], report["truncated"] = report[name][:most], True
     return report
 
 

@@ -26,7 +26,6 @@
     {"name": "set_responsible_party", "title": "Name the responsible party", "read_only": false, "arguments": ["changeset_id", "organization", "role", "user_role", "designation", "contact_role"]},
     {"name": "set_document", "title": "Refer elements to a document", "read_only": false, "arguments": ["changeset_id", "ids", "name", "identification", "location", "description", "revision", "created", "revised", "valid_from", "valid_until", "purpose", "remove"]},
     {"name": "set_group", "title": "Group spaces in a zone or elements in a system", "read_only": false, "arguments": ["changeset_id", "kind", "name", "ids", "predefined_type", "long_name", "remove", "id"]},
-    {"name": "set_approval", "title": "Approve or release objects under a name", "read_only": false, "arguments": ["changeset_id", "name", "identifier", "status", "level", "description", "date", "requested_by", "given_by", "objective", "metric", "ids", "remove"]},
     {"name": "append_type", "title": "Take a type from a library", "read_only": false, "arguments": ["changeset_id", "library", "type"]},
     {"name": "update_type", "title": "Update a type from its library", "read_only": false, "arguments": ["changeset_id", "id", "library"]},
     {"name": "change_type", "title": "Give elements another type", "read_only": false, "arguments": ["changeset_id", "ids", "type"]},
@@ -232,7 +231,12 @@
     {"name": "ifc_shape_docs", "title": "Document a shape method", "read_only": true, "arguments": ["method"]},
     {"name": "ifc_shape", "title": "Build geometry", "read_only": false, "arguments": ["copy_id", "method", "params"]},
     {"name": "ifc_propose", "title": "Propose the working copy", "read_only": false, "arguments": ["copy_id", "title", "description", "ai_model"]},
-    {"name": "ifc_close", "title": "Close a working copy", "read_only": false, "arguments": ["copy_id"]}
+    {"name": "ifc_close", "title": "Close a working copy", "read_only": false, "arguments": ["copy_id"]},
+    {"name": "find_elements", "title": "Find elements by class, name, storey and type", "read_only": true, "arguments": ["copy_id", "document_id", "version_index", "ifc_class", "name", "storey", "type_name", "limit", "offset"]},
+    {"name": "read_element", "title": "Read what the file says of one element", "read_only": true, "arguments": ["copy_id", "document_id", "version_index", "id"]},
+    {"name": "list_rooms", "title": "List the rooms with their area and height, and what lies in them", "read_only": true, "arguments": ["copy_id", "document_id", "version_index", "storey", "contents", "limit", "offset"]},
+    {"name": "suspect_classes", "title": "List what seems to have the wrong class, and the steps that would change it", "read_only": true, "arguments": ["copy_id", "document_id", "version_index", "rules", "limit"]},
+    {"name": "compare_versions", "title": "Compare two versions of a model, element by element", "read_only": true, "arguments": ["document_id", "a", "b", "by_guid", "entries"]}
   ],
   "endpoints": [
     {"method": "GET", "path": "/.well-known/dataregium", "summary": "Capabilities (extension): what this server offers beyond the specs", "group": "Capabilities (extension)"},
