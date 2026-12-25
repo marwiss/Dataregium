@@ -99,6 +99,12 @@ def test_the_search_narrows_what_the_member_sees(made: tuple[TestClient, World])
         refused = client.get(f"{base}/containers", params=wrong, headers=editor.headers)
         assert refused.status_code == 400 and refused.json()["field"] == "field", (wrong, refused.text)
     assert client.get(f"{base}/containers", params={"state": "draft"}, headers=editor.headers).status_code == 400
+    for name in ("container_type", "q"):  # no text in the database holds a NUL: not a 500
+        nul = client.get(f"{base}/containers", params={name: "a\x00b"}, headers=editor.headers)
+        assert nul.status_code == 400 and "NUL" in nul.json()["message"], nul.text
+    body = {"title": "a\x00b", "fields": {"project": "PRJ", "type": "D", "number": "003"}}
+    refused = client.post(f"{base}/containers", json=body, headers=editor.headers)
+    assert refused.status_code == 400, refused.text
 
 
 @pytest.mark.parametrize("store_kind", ["postgres"], indirect=True)

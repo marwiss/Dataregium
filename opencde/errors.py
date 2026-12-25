@@ -32,7 +32,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from opencde.graph.dialect import refused_for_memory
 from opencde.graph.graph import DatabaseFull
 from opencde.logging import get_logger
-from opencde.postgres.database import PostgresUnavailable
+from opencde.postgres.database import NotText, PostgresUnavailable
 
 log = get_logger(__name__)
 
@@ -232,6 +232,12 @@ def install_error_handlers(app: FastAPI) -> None:
         cause = type(exc.__cause__ or exc).__name__
         log.error("database_unavailable", path=request.url.path, error_type=cause)
         return error_response(status.HTTP_503_SERVICE_UNAVAILABLE, "The database is not available right now")
+
+    @app.exception_handler(NotText)
+    async def _not_text(request: Request, _exc: NotText) -> JSONResponse:
+        # A NUL in a parameter or a body, wherever it was: nothing was written, and it is the sender's to mend.
+        log.warning("text_refused", path=request.url.path)
+        return error_response(status.HTTP_400_BAD_REQUEST, "A text in the request has a NUL character")
 
     @app.exception_handler(DatabaseFull)
     async def _database_full(request: Request, exc: DatabaseFull) -> JSONResponse:

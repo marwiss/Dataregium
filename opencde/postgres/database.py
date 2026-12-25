@@ -35,6 +35,10 @@ WRITE_ATTEMPTS = 5  # a transaction PostgreSQL rolled back (SQLSTATE class 40) i
 WRITE_RETRY_SECONDS = 0.05
 
 
+class NotText(Exception):
+    """A text PostgreSQL cannot hold, as one with a NUL character."""
+
+
 class PostgresUnavailable(RuntimeError):
     """PostgreSQL cannot be reached, or went away: the API answers 503, the command line says FAIL."""
 
@@ -55,6 +59,13 @@ def _outage(exc: BaseException) -> bool:
     gone = (AdminShutdownError, CannotConnectNowError, CrashShutdownError, PostgresConnectionError)
     refused = (InvalidAuthorizationSpecificationError, TooManyConnectionsError)
     return isinstance(exc, (OSError, TimeoutError, *gone, *refused))
+
+
+def _not_text(exc: BaseException) -> bool:
+    """Whether PostgreSQL refused a value for a character it cannot hold: a NUL, in a text or in ``jsonb``."""
+    from asyncpg.exceptions import CharacterNotInRepertoireError, UntranslatableCharacterError
+
+    return isinstance(exc, (CharacterNotInRepertoireError, UntranslatableCharacterError))
 
 
 def _count(status: str) -> int:
@@ -127,8 +138,8 @@ class Postgres:
     @asynccontextmanager
     async def _connection(self, *, transaction: bool = False) -> AsyncGenerator[Any, None]:
         """A connection of the pool, in a transaction when asked. A PostgreSQL that cannot be reached or went away
-        is :class:`PostgresUnavailable`, never the driver's error, whose text names hosts and ports; every other
-        error is raised as it is."""
+        is :class:`PostgresUnavailable`, never the driver's error, whose text names hosts and ports; a value with a
+        character no text holds is :class:`NotText`; every other error is raised as it is."""
         try:
             async with (await self._connections()).acquire() as connection:
                 if not transaction:
@@ -139,6 +150,8 @@ class Postgres:
         except Exception as exc:
             if _outage(exc):
                 raise PostgresUnavailable(f"PostgreSQL at {self.url} does not answer") from exc
+            if _not_text(exc):
+                raise NotText("a text has a character the database cannot hold") from exc
             raise
 
     async def run(self, query: str, /, *args: Any) -> list[dict[str, Any]]:
