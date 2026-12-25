@@ -1,5 +1,4 @@
 {
-  "product.name": "OpenCDE server",
   "layout.skip": "Skip to content",
   "layout.api_docs": "API documentation",
   "layout.uses_ifc_model_ops": "Uses ifc-model-ops,",

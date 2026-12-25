@@ -70,6 +70,7 @@ table { border-collapse: collapse; }
 .brand:hover { text-decoration: none; }
 .brand__mark { width: 22px; height: 22px; }
 .brand__name { font-weight: var(--dm-weight-semibold); }
+.brand__version { color: var(--dm-text-muted); font-size: var(--dm-text-xs); font-weight: var(--dm-weight-regular); font-variant-numeric: tabular-nums; }
 .brand__host { color: var(--dm-text-muted); font-size: var(--dm-text-sm); }
 
 .site-main { flex: 1; width: 100%; max-width: 72rem; margin: 0 auto; padding: var(--dm-s-6) var(--dm-s-4); }

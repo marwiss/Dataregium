@@ -39,7 +39,7 @@
               <input type="hidden" name="form_token" value="{{ trash_token }}">
               <input type="hidden" name="action" value="put">
               <input type="hidden" name="document_id" value="{{ document.version.document_id }}">
-              <button class="btn btn--secondary" type="submit" aria-label="{{ t('trash.put_named', name=document.version.title) }}">{{ t("trash.put") }}</button>
+              <button class="btn btn--ghost btn--small" type="submit" aria-label="{{ t('trash.put_named', name=document.version.title) }}">{{ t("trash.put") }}</button>
             </form>
           </td>
           {% endif %}

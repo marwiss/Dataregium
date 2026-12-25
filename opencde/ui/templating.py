@@ -18,11 +18,13 @@ from fastapi import Request
 from fastapi.responses import HTMLResponse
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
+from opencde import __version__
 from opencde.ui import i18n
 
 UI_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = UI_DIR / "templates"
 STATIC_DIR = UI_DIR / "static"
+PRODUCT = "Dataregium"  # a name, the same in every language
 
 PAGE_CSP = (
     "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; font-src 'self'; "
@@ -80,7 +82,8 @@ def render(
         "request": request,
         "lang": lang,
         "language_links": i18n.language_links(request),
-        "product": i18n.translate(lang, "product.name"),
+        "product": PRODUCT,
+        "product_version": __version__,
         "server_host": settings.public_url.removeprefix("https://").removeprefix("http://"),
         "docs_enabled": settings.api_docs_on,
         "admin_enabled": settings.admin_ui_enabled,

@@ -26,6 +26,8 @@ Dataspatium first. Every release lists what a client can see.
 - **Sharing the link.** The start page has a title, a text and a picture for whoever shares its link, for instance on
   LinkedIn. Robots are kept out of everything else. Search engines may read the start page too, to see that it is not
   to be shown among their results.
+- **The name on the pages.** Every page says Dataregium and the version at the top left, as Dataspatium does, where it said
+  OpenCDE server.
 - **Longer descriptions.** A description in a change to a model may be 2,000 characters instead of 200 or 255.
 
 ## 0.1.1 — 2026-12-25

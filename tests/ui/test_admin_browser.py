@@ -85,7 +85,7 @@ def test_admin_pages_are_accessible_and_quiet(page: tuple[Page, list[str]], live
     ):
         browser_page.goto(path)
         expect(browser_page.get_by_role("main")).to_be_visible()
-        assert browser_page.title().endswith("OpenCDE server"), path
+        assert browser_page.title().endswith("Dataregium"), path
         violations = serious_violations(browser_page)
         assert violations == [], f"{path}: {violations}"
         # The browser refuses a form over a required field nobody can see, without saying why.
