@@ -35,12 +35,14 @@
           <td><time datetime="{{ document.version.creation_date }}">{{ document.version.creation_date[:10] }}</time> {{ t("docs.details.by") }} {{ document.version.author }}</td>
           {% if trash_token %}
           <td>
+            {% if document.version.document_id not in kept %}
             <form method="post" action="/projects/{{ row.project.project_id }}/trash" data-confirm="{{ t('trash.confirm', name=document.version.title) }}">
               <input type="hidden" name="form_token" value="{{ trash_token }}">
               <input type="hidden" name="action" value="put">
               <input type="hidden" name="document_id" value="{{ document.version.document_id }}">
               <button class="btn btn--ghost btn--small" type="submit" aria-label="{{ t('trash.put_named', name=document.version.title) }}">{{ t("trash.put") }}</button>
             </form>
+            {% endif %}
           </td>
           {% endif %}
         </tr>

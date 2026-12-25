@@ -19,9 +19,9 @@ from opencde.timeutil import now_iso
 REASON = 1000  # characters
 MOST = 1000  # how many the list gives
 
-#: What keeps a document out of the trash, the first that holds.
+#: What keeps each of the documents out of the trash, the first that holds.
 KEPT = """
-SELECT CASE
+SELECT d.document_id, CASE
     WHEN EXISTS (SELECT 1 FROM container_locks k
                  WHERE k.document_id = d.document_id AND k.user_id <> $3 AND k.expires_at > $4) THEN 'locked'
     WHEN EXISTS (SELECT 1 FROM publications p JOIN document_versions v ON v.id = p.version_id
@@ -34,7 +34,7 @@ SELECT CASE
       OR EXISTS (SELECT 1 FROM information_requirements q WHERE q.ids_document_id = d.document_id)
         THEN 'in_use'
 END AS reason
-FROM documents d WHERE d.project_id = $1 AND d.document_id = $2
+FROM documents d WHERE d.project_id = $1 AND d.document_id = ANY($2::text[])
 """
 LOCK = "SELECT document_id FROM documents WHERE project_id = $1 AND document_id = $2 FOR UPDATE"
 PUT = """
@@ -80,6 +80,14 @@ class Taken(ValueError):
     """Another container has the document's information identifier by now."""
 
 
+async def kept(database: Postgres | Tx, project_id: str, documents: list[str], user_id: str) -> dict[str, str]:
+    """Why, by id, those of the documents are not put in the trash that a manager may not put there now."""
+    if not documents:
+        return {}
+    rows = await database.run(KEPT, project_id, documents, user_id, now_iso())
+    return {row["document_id"]: row["reason"] for row in rows if row["reason"]}
+
+
 async def put(
     database: Postgres, project_id: str, document_id: str, *, user_id: str, username: str, reason: str | None
 ) -> bool:
@@ -88,9 +96,8 @@ async def put(
     async def work(tx: Tx) -> bool:
         if await tx.one(LOCK, project_id, document_id) is None:
             return False
-        found = await tx.one(KEPT, project_id, document_id, user_id, now_iso())
-        if found is not None and found["reason"]:
-            raise Kept(found["reason"])
+        if reasons := await kept(tx, project_id, [document_id], user_id):
+            raise Kept(reasons[document_id])
         await journal(tx, document_id, username, "trashed", reason=reason)
         return await tx.one(PUT, project_id, document_id, now_iso(), username, reason) is not None
 

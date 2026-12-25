@@ -101,6 +101,12 @@ async def my_project(
         if postgres is not None:
             context |= {
                 "trash": await trash.listed(postgres, project_id),
+                "kept": await trash.kept(
+                    postgres,
+                    project_id,
+                    [document["version"].document_id for document in row["documents"]],
+                    web_user.user.id,
+                ),
                 "trash_token": AdminForm(request, web_user, TRASH_PURPOSE, project_id).token(),
             }
     return render(request, "documents/projects.html", context, headers=NO_STORE)

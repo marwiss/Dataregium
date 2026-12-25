@@ -46,6 +46,8 @@ def test_nobody_finds_what_is_in_the_trash_until_it_is_taken_back(made: tuple[Te
     url = f"{base}/containers/{document}"
     before = client.get(url, headers=manager)
     version = before.json()["latest_version"]
+    assert "trash" in before.json()["actions"]
+    assert "trash" not in client.get(url, headers=editor.headers).json()["actions"], "a manager's"
 
     assert _put(client, url, editor.headers).status_code == 403, "a manager's"
     assert client.get(f"{base}/trash", headers=editor.headers).status_code == 403
@@ -57,6 +59,8 @@ def test_nobody_finds_what_is_in_the_trash_until_it_is_taken_back(made: tuple[Te
     lock = client.put(f"{url}/lock", json={}, headers=editor.headers)
     assert lock.status_code in (200, 201), lock.text
     assert _put(client, url, manager).status_code == 423, "someone works on it"
+    offered = client.get(f"{base}/containers", headers=manager).json()
+    assert {item["document_id"]: "trash" in item["actions"] for item in offered} == {document: False, other: True}
     assert client.delete(f"{url}/lock", headers=editor.headers).status_code in (200, 204)
 
     assert _put(client, url, manager, reason="Wrong project").status_code == 204
@@ -119,6 +123,8 @@ def test_what_is_published_or_checked_against_stays(made: tuple[TestClient, Worl
     assert done.status_code in (200, 201), done.text
     refused = _put(client, f"{base}/containers/{published}", manager)
     assert refused.status_code == 409 and refused.json()["reason"] == "published", refused.text
+    seen = client.get(f"{base}/containers/{published}", headers=manager).json()
+    assert "trash" not in seen["actions"], "published"
 
 
 def test_the_managers_page_has_the_trash(made: tuple[TestClient, World]) -> None:

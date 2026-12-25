@@ -23,6 +23,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from collections.abc import Collection
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Header, HTTPException, Path, Query, Request, Response
@@ -32,7 +33,7 @@ from opencde import audit
 from opencde.accounts.roles import Role, may_upload
 from opencde.auth.dependencies import DocumentsPrincipal
 from opencde.deps import AuditLogDep, PostgresDep, SettingsDep, StorageDep, UsersDep, client_ip
-from opencde.documents import containers, delivery, locks, requirements, revisions
+from opencde.documents import containers, delivery, locks, requirements, revisions, trash
 from opencde.documents.containers import Template, TemplateError
 from opencde.documents.routes_api import plan_upload
 from opencde.documents.schemas import MAX_MESSAGE, MAX_NAME, UploadFileDetail, UploadFileDetails
@@ -206,7 +207,12 @@ async def _template(postgres: Postgres | Tx, project_id: str) -> tuple[Template,
 
 
 def _actions(
-    role: Role, insider: bool, revision: dict[str, Any] | None, versions: int, lock: dict[str, Any] | None = None
+    role: Role,
+    insider: bool,
+    revision: dict[str, Any] | None,
+    versions: int,
+    lock: dict[str, Any] | None = None,
+    trashable: bool = False,
 ) -> list[str]:
     """What the caller may do with the container now: by role (K8), and only in the container's team or as a
     manager (K14), while nobody else holds its lock (F257 a); the routes ask this list before a change."""
@@ -227,10 +233,18 @@ def _actions(
         found.append("requirements")
     if writer:
         found.append("lock")
+    if trashable:
+        found.append("trash")
     return found + unlock
 
 
-def _container(row: dict[str, Any], base: str, role: Role, summary: dict[str, int] | None = None) -> dict[str, Any]:
+def _container(
+    row: dict[str, Any],
+    base: str,
+    role: Role,
+    summary: dict[str, int] | None = None,
+    trashable: Collection[str] = (),
+) -> dict[str, Any]:
     revision = None
     if row["revision_id"] is not None:
         revision = {
@@ -269,7 +283,14 @@ def _container(row: dict[str, Any], base: str, role: Role, summary: dict[str, in
         "team": {"team_id": row["team_id"], "name": row["team_name"]} if row["team_id"] else None,
         "latest_version": latest,
         "revision": revision,
-        "actions": _actions(role, bool(row["insider"]), revision, int(row["revision_versions"] or 0), lock),
+        "actions": _actions(
+            role,
+            bool(row["insider"]),
+            revision,
+            int(row["revision_versions"] or 0),
+            lock,
+            row["document_id"] in trashable,
+        ),
         "lock": lock,
         "requirements_summary": summary or requirements.counted([]),
         "handover_state": row["handover_state"],
@@ -281,6 +302,16 @@ async def _summaries(database: Postgres | Tx, user_id: str, pid: str, rows: list
     """Each listed container's requirements, counted on the latest revision the caller sees (step 10 d2)."""
     found = await requirements.for_caller(database, user_id, pid, rows)
     return {rid: requirements.counted(entries) for rid, (_, entries) in found.items()}
+
+
+async def _trashable(
+    database: Postgres | Tx, user_id: str, pid: str, role: Role, rows: list[dict[str, Any]]
+) -> set[str]:
+    """Those of the listed containers that the caller may put in the trash now (F312 a): a manager."""
+    if role is not Role.MANAGER:
+        return set()
+    listed = [row["document_id"] for row in rows]
+    return set(listed) - set(await trash.kept(database, pid, listed, user_id))
 
 
 def _base(settings: Any) -> str:
@@ -480,7 +511,8 @@ async def containers_list(
     )
     base = _base(settings)
     counts = await _summaries(database, principal.user_id, pid, rows)
-    items = [_container(row, base, role, counts.get(row["revision_id"])) for row in rows]
+    trashable = await _trashable(database, principal.user_id, pid, role, rows)
+    items = [_container(row, base, role, counts.get(row["revision_id"]), trashable) for row in rows]
     total = int(rows[0]["total"]) if rows else 0
     etag = _etag([items, total])
     if if_none_match == etag:
@@ -513,9 +545,10 @@ async def _several(
     for row in await database.run(MODELS_OF_DOCUMENTS, principal.user_id, dids):
         models.setdefault(row["document_id"], []).append({"model_id": row["model_id"], "name": row["name"]})
     counts = await _summaries(database, principal.user_id, pid, rows)
+    trashable = await _trashable(database, principal.user_id, pid, role, rows)
     return {
         row["document_id"]: {
-            **_container(row, base, role, counts.get(row["revision_id"])),
+            **_container(row, base, role, counts.get(row["revision_id"]), trashable),
             "information_models": models.get(row["document_id"], []),
         }
         for row in rows

@@ -143,7 +143,8 @@ def test_containers_are_listed_and_changed_under_the_template(made: tuple[TestCl
     ):
         refused = client.patch(other, json=wrong, headers={**editor.headers, "If-Match": etag})
         assert (refused.status_code, refused.json().get("field")) == (status, field), (wrong, refused.text)
-    assert client.patch(other, json={"team_id": "x"}, headers={**manager, "If-Match": etag}).status_code == 400
+    own = client.get(other, headers=manager).headers["ETag"]
+    assert client.patch(other, json={"team_id": "x"}, headers={**manager, "If-Match": own}).status_code == 400
 
     under = client.get(f"{base}/containers", params={"path": "/Modeller"}, headers=viewer)
     assert [item["document_id"] for item in under.json()] == [first], "a path holds itself and what is below"
@@ -205,9 +206,8 @@ def test_a_container_is_created_uploaded_shared_and_published(with_git: tuple[Te
     assert read.json()["actions"] == ["update", "upload", "share", "requirements", "lock"]
     move = f"{url}/transitions"
     assert client.post(move, json={"to": "shared"}, headers=editor.headers).status_code == 428
-    too_early = client.post(
-        move, json={"to": "published"}, headers={**manager.headers, "If-Match": read.headers["ETag"]}
-    )
+    own = client.get(url, headers=manager.headers).headers["ETag"]  # of what the caller sees, its actions too
+    too_early = client.post(move, json={"to": "published"}, headers={**manager.headers, "If-Match": own})
     assert too_early.status_code == 409 and too_early.json()["state"] == "wip", too_early.text
     rejected = client.post(
         move,
@@ -238,7 +238,7 @@ def test_a_container_is_created_uploaded_shared_and_published(with_git: tuple[Te
     )
     assert next_upload.status_code == 200 and next_upload.headers["ETag"] == shared.headers["ETag"], next_upload.text
     assert _uploaded(client, editor, next_upload.json()["upload"], b"two")["version_index"] == 2
-    revised = client.get(url, headers=manager.headers)
+    revised = client.get(url, headers=editor.headers)
     assert revised.json()["revision"]["number"] == 2 and revised.json()["revision"]["state"] == "wip"
     shared = client.post(move, json={"to": "shared"}, headers={**editor.headers, "If-Match": revised.headers["ETag"]})
     assert shared.json()["revision"]["code"] == "P02"
