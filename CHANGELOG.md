@@ -7,6 +7,8 @@ Dataspatium first. Every release lists what a client can see.
 
 ## Unreleased
 
+- **ifc-model-ops 1.146.0**, catalogue 1.122.0. `set_type_solids` draws a type's form from extruded outlines, and
+  `fill_to_parts` divides doors with several leaves and windows with several panes too.
 - **The names in one file.** `docs/ways-in.json` lists the MCP tools with their arguments and the REST endpoints, written
   from the code, so that a client can compare them with its own.
 

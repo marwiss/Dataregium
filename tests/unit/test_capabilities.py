@@ -275,6 +275,7 @@ def test_capabilities_document_has_the_agreed_shape_and_no_secrets(client: TestC
         "create_project_order",
         "create_type",
         "move_origin",
+        "set_type_solids",
     ]
     assert extensions["project_administration"] == {
         "enabled": True,
