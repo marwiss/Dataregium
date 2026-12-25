@@ -779,6 +779,7 @@ _FROM_CATALOGUE["set_responsible_party"] = (
 )
 MAX_PARENTS = int(CATALOGUE["limits"]["max_parents"]["value"])
 DOCUMENT_TEXT = int(CATALOGUE["limits"]["document_text_length"]["value"])  # set_document's texts (catalogue 1.5.0)
+DESCRIPTION_LENGTH = int(CATALOGUE["limits"]["description_length"]["value"])  # an IfcText (catalogue 1.115.0)
 LOCATION_LENGTH = int(CATALOGUE["limits"]["location_length"]["value"])
 LIBRARY_LENGTH = int(CATALOGUE["limits"]["library_length"]["value"])  # a library's id (catalogue 1.6.0)
 MAX_RAMP_LENGTH = float(CATALOGUE["limits"]["max_ramp_length"]["value"])
@@ -902,7 +903,7 @@ _DOOR_PARTS = (
     "casing_thickness",
 )
 #: The fields the catalogue added to the copy's tools since the copy was made (catalogue 1.17.0, ifc-model-ops
-#: 1.21.0) up to ifc-model-ops 1.135.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
+#: 1.21.0) up to ifc-model-ops 1.136.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
 SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
     "create_storeys_and_grid": ("building",),
     "define_type": (
@@ -1206,13 +1207,13 @@ def _corner(v: Any, key: str) -> list[Any]:
     return _point(v, key)
 
 
-def _text(args: dict[str, Any], key: str, *, required: bool = False) -> str | None:
+def _text(args: dict[str, Any], key: str, *, required: bool = False, length: int = 200) -> str | None:
     v = args.get(key)
     if not _given(v):
         if required:
             raise WriteToolError(f"{key} is required")
         return None
-    return _slice(_string(v), 200)
+    return _slice(_string(v), length)
 
 
 def _resource(v: Any) -> dict[str, Any] | None:
@@ -1469,8 +1470,8 @@ def _own_set_advice(op: dict[str, Any]) -> str | None:
 def _storey_texts(s: dict[str, Any], op: dict[str, Any]) -> dict[str, Any]:
     """A storey's optional description and long_name on its operation, each only when given, so that older change
     sets keep their form."""
-    for key in ("description", "long_name"):
-        v = _text(s, key)
+    for key, length in (("description", DESCRIPTION_LENGTH), ("long_name", 200)):
+        v = _text(s, key, length=length)
         if v and _trim(v):
             op[key] = _trim(v)
     return op
@@ -1990,8 +1991,8 @@ def _approval_op(cs: dict[str, Any], tool: str, a: dict[str, Any]) -> dict[str, 
     if not approval_name:
         raise WriteToolError("name is required: the approval's name, such as Release of control area B2")
 
-    def optional(key: str) -> str | None:
-        return (_slice(_trim(_string(a[key])), 200) or None) if _given(a.get(key)) else None
+    def optional(key: str, length: int = 200) -> str | None:
+        return (_slice(_trim(_string(a[key])), length) or None) if _given(a.get(key)) else None
 
     date = optional("date")
     if date is not None and not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", date):
@@ -2005,7 +2006,7 @@ def _approval_op(cs: dict[str, Any], tool: str, a: dict[str, Any]) -> dict[str, 
         "identifier": optional("identifier"),
         "status": optional("status"),
         "level": optional("level"),
-        "description": optional("description"),
+        "description": optional("description", DESCRIPTION_LENGTH),
         "date": date,
         "ids": _id_list(cs, a.get("ids")),
     }
@@ -2218,8 +2219,8 @@ def _document_op(cs: dict[str, Any], a: dict[str, Any]) -> dict[str, Any]:
     since a cut address points elsewhere; at least one of name, identification and location; remove only when true.
     The server never follows the location: it is data in the model."""
 
-    def clean(key: str) -> str | None:
-        return _slice(_trim(_string(a[key])), DOCUMENT_TEXT) or None if _given(a.get(key)) else None
+    def clean(key: str, length: int = DOCUMENT_TEXT) -> str | None:
+        return _slice(_trim(_string(a[key])), length) or None if _given(a.get(key)) else None
 
     location = _trim(_string(a["location"])) if _given(a.get("location")) else None
     if location is not None:
@@ -2233,7 +2234,7 @@ def _document_op(cs: dict[str, Any], a: dict[str, Any]) -> dict[str, Any]:
         "name": clean("name"),
         "identification": clean("identification"),
         "location": location,
-        "description": clean("description"),
+        "description": clean("description", DESCRIPTION_LENGTH),
     }
     if not (op["name"] or op["identification"] or op["location"]):
         raise WriteToolError("give the document's name, identification, location or more of them")

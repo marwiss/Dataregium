@@ -199,7 +199,8 @@ No tool approves: a person does, in Dataspatium.
   `set_site` and `set_responsible_party`: Dataspatium's own, with its schemas unchanged and `changeset_id`
   first. A call is one operation of the change set's `ops` in the form
   `dataspatium-tools/1`, exactly as the app makes it (the defaults filled in, the
-  numbers checked, the texts cut at 200 characters, an optional field only when it
+  numbers checked, the texts cut at 200 characters and a
+  description at 2,000, an optional field only when it
   is given), or the app's error, which the AI mends. A type, wall, slab, roof,
   opening or building element gets a ref, `new-1`, `new-2` …, and so does each
   room that `create_spaces` lists; an element or a type is named by its GlobalId,

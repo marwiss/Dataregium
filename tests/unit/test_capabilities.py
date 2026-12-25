@@ -125,6 +125,7 @@ def test_capabilities_document_has_the_agreed_shape_and_no_secrets(client: TestC
         "create_coverings",
         "create_slab_opening",
         "define_type_from_element",
+        "update_type_from_element",
         "create_separation_line",
         "create_terrain",
         "cut_terrain",

@@ -198,7 +198,8 @@ Inget verktyg godkänner: en person gör det, i Dataspatium.
   `set_site` och `set_responsible_party`: Dataspatiums egna, med dess scheman oförändrade och
   `changeset_id` först. Ett anrop är en operation i ändringssetets `ops` i formen
   `dataspatium-tools/1`, precis som appen gör den (standardvärdena ifyllda, talen
-  prövade, texterna kapade vid 200 tecken, ett valfritt fält bara när det anges),
+  prövade, texterna kapade vid 200 tecken och en beskrivning
+  vid 2 000, ett valfritt fält bara när det anges),
   eller appens fel, som AI:n rättar. En typ, en vägg, ett bjälklag, ett tak, en
   öppning eller en byggdel får en ref, `new-1`, `new-2` …, liksom varje rum som
   `create_spaces` räknar upp; ett element eller en typ nämns med sitt GlobalId,

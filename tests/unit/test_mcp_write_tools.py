@@ -977,7 +977,7 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
         ),
         "manage_changeset",
     ], "the copy's tools, then those the catalogue alone builds (F280 a), in its order"
-    assert len(write_tools.FROM_CATALOGUE) == 162, "with layers_to_parts and parts_to_layers of 1.113.0"
+    assert len(write_tools.FROM_CATALOGUE) == 163, "with update_type_from_element of 1.115.0"
     assert {"create_wall", "create_slab", "create_roof", "create_line", "array_elements"} <= {*write_tools.CREATES}
     assert list(write_tools.tool("create_wall")["properties"]) == [
         "storey", "start", "end", "thickness", "height", "name", "type", "partition", "load_bearing", "status", "base",
@@ -1491,9 +1491,9 @@ def test_a_document_reference_is_checked_as_the_catalogue_says() -> None:
     when true. A message never quotes the call."""
     cs: dict[str, Any] = {"ops": [], "refs": 0}
     base = {"ids": [12], "name": None, "identification": None, "location": None, "description": None, "remove": None}
-    step = write_tools.build(cs, "set_document", {**base, "name": " Plan ", "description": "x" * 300})
+    step = write_tools.build(cs, "set_document", {**base, "name": " Plan ", "description": "x" * 2100})
     assert step == {"tool": "set_document", "ids": [12], "name": "Plan", "identification": None, "location": None,
-                    "description": "x" * 255}  # fmt: skip
+                    "description": "x" * 2000}  # fmt: skip
     removed = write_tools.build(cs, "set_document", {**base, "identification": "P1", "remove": True})
     assert removed["remove"] is True
     assert write_tools.describe(removed) == "Take the document P1 off 12"
@@ -1736,6 +1736,11 @@ def test_set_approval_is_built_and_described_as_the_apps() -> None:
                   "status": "Released", "level": "MMI 400", "description": None, "date": "2026-12-07",
                   "ids": [12]}  # fmt: skip
     assert write_tools.describe(op) == "Approve 12 in Release of control area B2, Released, MMI 400, 2026-12-07"
+    long = write_tools.build(cs, "set_approval", {**approval, "description": "x" * 2100, "level": "y" * 300})
+    assert (len(long["description"]), len(long["level"])) == (2000, 200), "a description is an IfcText (1.115.0)"
+    storeys = [{"name": "Plan 1", "elevation": 0, "description": "x" * 2100, "long_name": "y" * 300}]
+    storey = write_tools.build(cs, "create_storeys_and_grid", {"storeys": storeys})["storeys"][0]
+    assert (len(storey["description"]), len(storey["long_name"])) == (2000, 200)
     removed = write_tools.build(cs, "set_approval", {**approval, "remove": True})
     assert removed["remove"] is True
     assert write_tools.describe(removed) == "Take 12 out of the approval Release of control area B2"
