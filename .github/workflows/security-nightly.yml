@@ -159,10 +159,10 @@ jobs:
           context: .
           file: docker/Dockerfile
           load: true
-          tags: opencdeserver:nightly
+          tags: dataregium:nightly
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: opencdeserver:nightly
+          image-ref: dataregium:nightly
           format: table
           exit-code: "1"
           ignore-unfixed: true

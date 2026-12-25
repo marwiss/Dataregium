@@ -4,7 +4,7 @@ facts.py run in this release's image and in the one before, the tag, the commit 
 ``docker buildx imagetools inspect``. Standard library only; run by release.yml:
 
     python manifest.py --current now.json --previous before.json --tag v0.7.3 --previous-tag v0.7.2 \
-        --commit SHA --image ghcr.io/marwiss/opencdeserver --digest sha256:… --gherkin-digest sha256:… \
+        --commit SHA --image ghcr.io/marwiss/dataregium --digest sha256:… --gherkin-digest sha256:… \
         --out release.json --notes notes.md
 
 The first release has none before it: ``--previous`` and ``--previous-tag`` are then left out.

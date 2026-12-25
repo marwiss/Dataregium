@@ -20,7 +20,7 @@ need PostgreSQL alone.
 
 ## API container
 
-Deploy `ghcr.io/marwiss/opencdeserver:<version>` with these variables:
+Deploy `ghcr.io/marwiss/dataregium:<version>` with these variables:
 
 ```
 OPENCDE_ENVIRONMENT=production

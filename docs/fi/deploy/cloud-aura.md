@@ -16,7 +16,7 @@ Cloud -instanssissa.
 
 ## API-kontti
 
-Ota käyttöön `ghcr.io/marwiss/opencdeserver:<version>` näillä muuttujilla:
+Ota käyttöön `ghcr.io/marwiss/dataregium:<version>` näillä muuttujilla:
 
 ```
 OPENCDE_ENVIRONMENT=production

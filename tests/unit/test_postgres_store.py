@@ -853,7 +853,7 @@ def test_a_server_without_a_graph_is_ready_when_postgresql_answers(
 
 def test_postgresql_wants_its_extra(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(database.importlib.util, "find_spec", lambda name: None)
-    with pytest.raises(RuntimeError, match=r"opencde-server\[postgres\]"):
+    with pytest.raises(RuntimeError, match=r"dataregium\[postgres\]"):
         Postgres(URL, "", connect_timeout_seconds=1.0)
 
 

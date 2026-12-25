@@ -8,7 +8,7 @@ set -eu
 version="@VERSION@"
 bundle_sum="@SHA256@"
 bundle="${DATAREGIUM_BUNDLE:-https://github.com/marwiss/Dataregium/releases/download/v$version/dataregium-local-$version.tar.gz}"
-image="ghcr.io/marwiss/opencdeserver:$version"
+image="ghcr.io/marwiss/dataregium:$version"
 address="http://127.0.0.1:8000"
 
 fail() { echo "ERROR   $1" >&2; exit 1; }

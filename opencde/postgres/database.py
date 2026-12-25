@@ -115,7 +115,7 @@ class Postgres:
 
     def __init__(self, url: str, password: str, *, connect_timeout_seconds: float) -> None:
         if importlib.util.find_spec("asyncpg") is None:
-            raise RuntimeError("OPENCDE_STORE_URL needs the postgres extra: opencde-server[postgres]")
+            raise RuntimeError("OPENCDE_STORE_URL needs the postgres extra: dataregium[postgres]")
         self.url = url  # never holds the password (the settings refuse one), so it can be logged and shown
         self._password = password
         self._timeout = connect_timeout_seconds

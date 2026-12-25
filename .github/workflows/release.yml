@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 env:
-  IMAGE: ghcr.io/marwiss/opencdeserver
+  IMAGE: ghcr.io/marwiss/dataregium
 
 jobs:
   image:
@@ -183,7 +183,9 @@ jobs:
           # The first release has no commit before it, and so no release to compare with.
           if git rev-parse --verify --quiet "$TAG^" > /dev/null; then
             previous=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' "$TAG^")
-            facts "$IMAGE:${previous#v}" > facts-before.json
+            # 0.1 was published as opencdeserver, the image's name until 0.2.0.
+            image="$IMAGE"; case "$previous" in v0.1.*) image="${IMAGE%/*}/opencdeserver" ;; esac
+            facts "$image:${previous#v}" > facts-before.json
             echo "PREVIOUS_TAG=$previous" >> "$GITHUB_ENV"
           fi
 

@@ -48,7 +48,7 @@ def build(current: dict[str, Any], previous: dict[str, Any] | None, **given: str
         "tag": "v0.7.3",
         "previous_tag": "v0.7.2",
         "commit": COMMIT,
-        "image": "ghcr.io/marwiss/opencdeserver",
+        "image": "ghcr.io/marwiss/dataregium",
         "digest": DIGEST,
         "gherkin_digest": GHERKIN,
     }
@@ -65,8 +65,8 @@ def test_a_release_with_a_migration_cannot_be_gone_back_from_without_the_backup(
     )
     built = build(now, facts("0.7.2"))
     assert built["images"] == {
-        "default": {"name": "ghcr.io/marwiss/opencdeserver:0.7.3", "digest": DIGEST},
-        "gherkin": {"name": "ghcr.io/marwiss/opencdeserver:0.7.3-gherkin", "digest": GHERKIN},
+        "default": {"name": "ghcr.io/marwiss/dataregium:0.7.3", "digest": DIGEST},
+        "gherkin": {"name": "ghcr.io/marwiss/dataregium:0.7.3-gherkin", "digest": GHERKIN},
     }
     assert built["migrations"]["postgres"] == {"before": 2, "after": 3, "added": ["0003_more"]}
     assert built["migrations"]["geo"] == {"before": 1, "after": 1, "added": []}
@@ -125,7 +125,7 @@ def test_the_command_writes_release_json_and_the_paragraph_on_going_back(tmp_pat
             str(FOLDER / "manifest.py"),
             *("--current", str(now), "--previous", str(before), "--out", str(tmp_path / "release.json")),
             *("--notes", str(notes), "--tag", "v0.7.3", "--previous-tag", "v0.7.2", "--commit", COMMIT),
-            *("--image", "ghcr.io/marwiss/opencdeserver", "--digest", DIGEST, "--gherkin-digest", GHERKIN),
+            *("--image", "ghcr.io/marwiss/dataregium", "--digest", DIGEST, "--gherkin-digest", GHERKIN),
         ],
         capture_output=True,
         text=True,

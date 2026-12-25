@@ -20,7 +20,7 @@ nivå 1 och 2 behöver bara PostgreSQL.
 
 ## API-container
 
-Driftsätt `ghcr.io/marwiss/opencdeserver:<version>` med dessa variabler:
+Driftsätt `ghcr.io/marwiss/dataregium:<version>` med dessa variabler:
 
 ```
 OPENCDE_ENVIRONMENT=production

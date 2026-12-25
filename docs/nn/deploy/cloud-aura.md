@@ -16,7 +16,7 @@ Memgraph Cloud-instans.
 
 ## API-container
 
-Distribuer `ghcr.io/marwiss/opencdeserver:<version>` med desse variablane:
+Distribuer `ghcr.io/marwiss/dataregium:<version>` med desse variablane:
 
 ```
 OPENCDE_ENVIRONMENT=production

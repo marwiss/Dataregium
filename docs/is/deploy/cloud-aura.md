@@ -16,7 +16,7 @@ Cloud-tilviki.
 
 ## API-gámur
 
-Settu upp `ghcr.io/marwiss/opencdeserver:<version>` með þessum breytum:
+Settu upp `ghcr.io/marwiss/dataregium:<version>` með þessum breytum:
 
 ```
 OPENCDE_ENVIRONMENT=production

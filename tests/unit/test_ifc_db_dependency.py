@@ -31,7 +31,7 @@ def test_the_graph_side_is_always_installed_and_the_workers_come_with_the_extra(
         "ifc-three-way-merge-speedups>=0.8.1 ; (sys_platform == 'linux' and platform_machine == 'x86_64') or (sys_platform == 'win32' and platform_machine == 'AMD64') or sys_platform == 'darwin'",
     ], "the rooms need shapely 2, which IfcOpenShell brings without a floor; IfcMCP's session (ADR 0031); the merge"
     for old in ("ifc-lpg", "ifcgraph"):
-        assert project["optional-dependencies"][old] == ["opencde-server[ifc-db]"], "builds that name it keep working"
+        assert project["optional-dependencies"][old] == ["dataregium[ifc-db]"], "builds that name it keep working"
     assert 'ARG OPENCDE_EXTRAS="--extra postgres --extra ifc-db"' in (ROOT / "docker" / "Dockerfile").read_text(
         encoding="utf-8"
     ), "the image has the workers, and asyncpg for the server's own data in PostgreSQL (ADR 0029)"
@@ -64,6 +64,6 @@ def test_the_lock_holds_the_rev_the_project_names() -> None:
     (library,) = [package for package in lock if package["name"] == "ifc-db"]
     named, commit = library["source"]["git"].split("#", 1)
     assert named.endswith(f"?rev={rev}") and commit.startswith(rev), "uv lock after moving the rev"
-    (server,) = [package for package in lock if package["name"] == "opencde-server"]
+    (server,) = [package for package in lock if package["name"] == "dataregium"]
     wanted = [entry for entry in server["metadata"]["requires-dist"] if entry["name"] == "ifc-db"]
     assert wanted and all(entry["git"].endswith(f"?rev={rev}") for entry in wanted)

@@ -102,7 +102,7 @@ def test_root_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
 
 def test_the_bundle_fetches_only_what_has_a_hash(bundle, tmp_path: Path) -> None:
     export = (
-        "# made by uv\nhttpx==0.28.1 \\\n    --hash=sha256:aa \\\n    --hash=sha256:bb\n    # via opencde-server\n"
+        "# made by uv\nhttpx==0.28.1 \\\n    --hash=sha256:aa \\\n    --hash=sha256:bb\n    # via dataregium\n"
         "ifc-model-ops @ git+https://example.org/ops@c0ffee\nsly==0.4 \\\n    --hash=sha256:cc\n"
     )
     fetched, made = bundle.split(export, {"sly"})

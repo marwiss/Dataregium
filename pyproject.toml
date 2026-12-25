@@ -1,5 +1,5 @@
 [project]
-name = "opencde-server"
+name = "dataregium"
 version = "0.1.1"
 description = "OpenCDE and geodata server for building models, maps, documents and issues: buildingSMART's Foundation, BCF and Documents APIs and OGC API Features and Tiles."
 readme = "README.md"
@@ -64,8 +64,8 @@ ifc-db = [
     "ifc-three-way-merge-speedups>=0.8.1 ; (sys_platform == 'linux' and platform_machine == 'x86_64') or (sys_platform == 'win32' and platform_machine == 'AMD64') or sys_platform == 'darwin'",
 ]
 # The extra's old names, so that builds that name them keep working.
-ifc-lpg = ["opencde-server[ifc-db]"]
-ifcgraph = ["opencde-server[ifc-db]"]
+ifc-lpg = ["dataregium[ifc-db]"]
+ifcgraph = ["dataregium[ifc-db]"]
 # A shared store for the rate limits when several server processes run (ADR 0007).
 redis = ["redis>=5.0"]
 # PostgreSQL for the server's own data (ADR 0029), and the sealing of a forge's token for the mirror (ADR 0032).

@@ -10,7 +10,7 @@ set "version=@VERSION@"
 set "bundle_sum=@SHA256@"
 set "bundle=https://github.com/marwiss/Dataregium/releases/download/v%version%/dataregium-local-%version%.tar.gz"
 if defined DATAREGIUM_BUNDLE set "bundle=%DATAREGIUM_BUNDLE%"
-set "image=ghcr.io/marwiss/opencdeserver:%version%"
+set "image=ghcr.io/marwiss/dataregium:%version%"
 set "address=http://127.0.0.1:8000"
 rem Windows' own programs, by their full names: another tar or curl may stand first on PATH.
 set "bin=%SystemRoot%\System32"

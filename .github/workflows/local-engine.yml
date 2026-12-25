@@ -54,7 +54,7 @@ jobs:
       - name: Build this commit's image under the name the start file pulls
         run: |
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml | head -1)
-          docker build -q -f docker/Dockerfile -t "ghcr.io/marwiss/opencdeserver:$version" .
+          docker build -q -f docker/Dockerfile -t "ghcr.io/marwiss/dataregium:$version" .
       - name: Start, stop and start it as a person does
         run: |
           export DATAREGIUM_BUNDLE="file://$PWD/$(echo start/dataregium-local-*.tar.gz)" DATAREGIUM_HOME="$RUNNER_TEMP/local engine"

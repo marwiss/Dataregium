@@ -13,6 +13,9 @@ Dataspatium first. Every release lists what a client can see.
 - **Clashes.** A whole and its parts, such as a wall of studs and boards, a stair or a truss, count once against the same
   element: `parts` lists the parts that were hit, and `parts_left_out` how many of its parts' clashes the whole's own
   stands for. `types` with `IfcWall` finds a wall also when only its parts have a body.
+- **The image is called `dataregium`.** It is `ghcr.io/marwiss/dataregium` from this release on; it was
+  `ghcr.io/marwiss/opencdeserver`. Whoever has a compose file of their own changes the name there. The command `opencde`
+  and the settings `OPENCDE_…` are as before.
 - **ifc-model-ops 1.143.0**, catalogue 1.119.0. `layers_to_parts` builds a wall, floor or roof of layers up in parts, such
   as studs, insulation and sheets, and `parts_to_layers` takes it back; `fill_to_parts` and `parts_to_fill` do the same
   with a door or window type. A type can be made of parts or before it has a form (`create_type`), and
