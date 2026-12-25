@@ -63,8 +63,8 @@ egen dator.
    Linux och Mac.
 2. **Starta** den: dubbelklicka i Windows, eller skriv `sh ~/Downloads/dataregium.sh` i en terminal. Windows kan varna för att filen
    inte är signerad.
-3. **Skriv upp** lösenordet som visas, för senare bruk. På sidan som öppnas är du redan inloggad som `admin`.
-4. **Öppna Dataspatium** från sidan, och hämta och spara projektets modeller, dokument och ärenden där.
+3. **Skriv upp** lösenordet som visas, för senare bruk. Webbläsaren loggas in som `admin` av sig själv.
+4. **Anslut** servern i Dataspatium, som öppnas med servern ifylld, och hämta och spara projektets modeller, dokument och ärenden där.
 
 Ctrl+C stoppar servern. En ny utgåva startar du på samma sätt, och projekten ligger kvar.
 

@@ -63,8 +63,8 @@ from your own computer only.
    Linux and Mac.
 2. **Start** it: double-click it in Windows, or type `sh ~/Downloads/dataregium.sh` in a terminal. Windows may warn that the file is not
    signed.
-3. **Write down** the password it shows, for later. The page that opens is already signed in as `admin`.
-4. **Open Dataspatium** from the page, and fetch and save the project's models, documents and issues there.
+3. **Write down** the password it shows, for later. The browser is signed in as `admin` by itself.
+4. **Connect** the server in Dataspatium, which opens with the server filled in, and fetch and save the project's models, documents and issues there.
 
 Ctrl+C stops the server. Start a new release in the same way; your projects stay.
 

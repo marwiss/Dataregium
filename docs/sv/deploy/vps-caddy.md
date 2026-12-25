@@ -67,7 +67,7 @@ PostgreSQL inte svarar.
 | Uppgift | Kommando |
 |---|---|
 | Uppdatera till senaste image | `docker compose pull`, `docker compose run --rm --no-deps api upgrade-check`, `docker compose up -d` (nedan) |
-| Lås en version | `DATAREGIUM_IMAGE_TAG=0.2.0` i `.env` (taggarna följer GitHub-releaserna) |
+| Lås en version | `DATAREGIUM_IMAGE_TAG=0.3.0` i `.env` (taggarna följer GitHub-releaserna) |
 | Erbjud bara några API:er | `DATAREGIUM_APIS=["bcf-2.1"]` i `.env` för en server för bara BCF API 2.1, `["documents"]` för en dokumentserver; alla tre som standard, och bara Documents API i nivå 1 |
 | Loggar | `docker compose logs -f api` (JSON-rader) |
 | Hälsa | `https://cde.example.org/readyz`; sidan Inställningar i administrationen |
@@ -119,7 +119,9 @@ sed -i 's/^\(#* *\)OPENCDE_/\1DATAREGIUM_/; s/opencde@store:5432\/opencde/datare
 
 Ta sedan den nya utgåvans compose-filer och kör `docker compose up -d`. En
 hemlighetsfil byter namn på samma sätt, från `opencde_…` till `dataregium_…`,
-och äldre säkerhetskopior i volymen raderas för hand. Alla loggar in på nytt en
+och äldre säkerhetskopior i volymen raderas för hand. Med egna
+compose-filer kan databasen behålla sitt namn: servern använder det som står i
+`DATAREGIUM_STORE_URL`, och bara inställningarna och kommandot byter namn. Alla loggar in på nytt en
 gång. En lokal installation med startfil börjar om i en tom mapp: ladda ner
 modellerna först.
 

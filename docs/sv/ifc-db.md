@@ -161,7 +161,7 @@ Python-paketen med sina hashar. Två små filer från IFC-DB ersätter
 regeluppsättningens Django-delar, som bara skriver resultat till
 valideringstjänstens databas.
 Den publicerade avbilden utelämnar dem, eftersom de lägger till omkring 425 MB.
-Avbilden med taggen `-gherkin`, som `latest-gherkin` eller `0.2.0-gherkin`, har
+Avbilden med taggen `-gherkin`, som `latest-gherkin` eller `0.3.0-gherkin`, har
 miljön i `/opt/gherkin` och låter `DATAREGIUM_IFC_DB_GHERKIN_ENV` peka på den,
 liksom en avbild byggd med `--build-arg DATAREGIUM_GHERKIN=1`. Med docker compose
 väljer `DATAREGIUM_IMAGE_TAG` eller `DATAREGIUM_GHERKIN=1` i `.env`.

@@ -66,7 +66,7 @@ PostgreSQL does not answer.
 | Task | Command |
 |---|---|
 | Update to the latest image | `docker compose pull`, `docker compose run --rm --no-deps api upgrade-check`, `docker compose up -d` (below) |
-| Pin a version | `DATAREGIUM_IMAGE_TAG=0.2.0` in `.env` (tags follow the GitHub releases) |
+| Pin a version | `DATAREGIUM_IMAGE_TAG=0.3.0` in `.env` (tags follow the GitHub releases) |
 | Offer only some APIs | `DATAREGIUM_APIS=["bcf-2.1"]` in `.env` for a server for BCF API 2.1 alone, `["documents"]` for a document server; all three by default, and the Documents API alone in tier 1 |
 | Logs | `docker compose logs -f api` (JSON lines) |
 | Health | `https://cde.example.org/readyz`; the admin UI's Settings page |
@@ -118,7 +118,9 @@ sed -i 's/^\(#* *\)OPENCDE_/\1DATAREGIUM_/; s/opencde@store:5432\/opencde/datare
 
 Then take the new release's compose files and run `docker compose up -d`. A
 secret file is renamed in the same way, from `opencde_…` to `dataregium_…`, and
-older backups in the backup volume are deleted by hand. Everyone signs in again
+older backups in the backup volume are deleted by hand. With compose files of your
+own the database can keep its name: the server uses the one in
+`DATAREGIUM_STORE_URL`, and only the settings and the command are renamed. Everyone signs in again
 once. A local installation from a start file starts anew in an empty folder:
 download the models first.
 

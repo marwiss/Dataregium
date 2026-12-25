@@ -18,9 +18,9 @@ env:
   UV_FROZEN: "1"
   # The Dataspatium release that pairs with this Dataregium: one series, released the same day, where the same tier
   # works together (F50 b; README, "Dataregium and Dataspatium"). By commit, so that the pair stays as it was tested.
-  DATASPATIUM_REF: 913f64162d94e6832a1228548e81705bb343b42e # v0.2.0, 2026-12-25
+  DATASPATIUM_REF: 2c2f4bec829bc93973a0aeb0a8ccc6a6748e9c14 # v0.3.0, 2026-12-26
   # Part IX, the geodata module (F222 a, SA-192), from the same release.
-  DATASPATIUM_GEO_REF: 913f64162d94e6832a1228548e81705bb343b42e # v0.2.0, 2026-12-25
+  DATASPATIUM_GEO_REF: 2c2f4bec829bc93973a0aeb0a8ccc6a6748e9c14 # v0.3.0, 2026-12-26
   # Demo data only; the database lives for this job.
   SEED_PASSWORD: demo-password-for-ci-only
 
@@ -94,7 +94,7 @@ jobs:
       - name: Run the live suite in Chromium
         run: |
           bash dataspatium/tools/run-tests.sh \
-            --url "http://127.0.0.1:8080/tests/index.html?only=dataregium%20live" --browsers chromium --timeout 1200 \
+            --url "http://127.0.0.1:8080/tests/index.html?only=opencde%20live" --browsers chromium --timeout 1200 \
             | tee suite.log
           # Only the summary counts: a suite that never ran, or ran nothing, must not pass as green.
           grep -E 'DATASPATIUM-TESTS: pass=[1-9][0-9]* fail=0$' suite.log
@@ -113,7 +113,7 @@ jobs:
         # The same project, sign-in and checks, with the app speaking the older version of the API.
         run: |
           bash dataspatium/tools/run-tests.sh \
-            --url "http://127.0.0.1:8080/tests/index.html?only=dataregium%20live" --browsers chromium --timeout 1200 \
+            --url "http://127.0.0.1:8080/tests/index.html?only=opencde%20live" --browsers chromium --timeout 1200 \
             | tee suite-bcf21.log
           grep -E 'DATASPATIUM-TESTS: pass=[1-9][0-9]* fail=0$' suite-bcf21.log
         env:
@@ -201,10 +201,10 @@ jobs:
       - name: Run part IX in Chromium
         run: |
           bash dataspatium/tools/run-tests.sh \
-            --url "http://127.0.0.1:8080/tests/index.html?only=dataregium%20geo%20live&cdegeo=$CDEGEO" \
+            --url "http://127.0.0.1:8080/tests/index.html?only=opencde%20geo%20live&cdegeo=$CDEGEO" \
             --browsers chromium --timeout 900 | tee suite-geo.log
           grep -E 'DATASPATIUM-TESTS: pass=[1-9][0-9]* fail=0$' suite-geo.log
-          ! grep -q 'dataregium geo live: skipped' suite-geo.log  # a part that skipped itself tested nothing
+          ! grep -q 'opencde geo live: skipped' suite-geo.log  # a part that skipped itself tested nothing
         env:
           CDEGEO: ${{ matrix.cdegeo }}
           DATASPATIUM_CDE_URL: http://127.0.0.1:8000

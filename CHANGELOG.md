@@ -7,6 +7,8 @@ Dataspatium first. Every release lists what a client can see.
 
 ## Unreleased
 
+## 0.3.0 — 2026-12-26
+
 - **Everything is called `dataregium`.** The command `opencde`, the settings `OPENCDE_…`, the Python module, the database
   and its user are `dataregium` and `DATAREGIUM_…`. The old names do not work: a server given one does not start, and says
   which to rename. The [upgrade steps](docs/en/deploy/vps-caddy.md#from-before-030) keep the data. The names the IFC-DB
