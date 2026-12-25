@@ -218,6 +218,8 @@ def test_capabilities_document_has_the_agreed_shape_and_no_secrets(client: TestC
         "set_port_sizes",
         "append_element",
         "create_wall_framing",
+        "layers_to_parts",
+        "parts_to_layers",
         "create_reinforcing_bar",
         "create_stirrups",
         "create_alignment",
