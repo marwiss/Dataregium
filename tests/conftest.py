@@ -9,6 +9,7 @@ start a real Neo4j, and optionally Memgraph, with testcontainers.
 from __future__ import annotations
 
 import os
+from collections import Counter
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -23,6 +24,30 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 os.environ.setdefault("HYPOTHESIS_STORAGE_DIRECTORY", str(REPO_ROOT / ".cache" / "hypothesis"))
 SPEC_DIR = REPO_ROOT / "spec"
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
+
+
+def shares(files: Counter[str], of: int) -> dict[str, int]:
+    """Which of ``of`` parts each file of tests is run in: a file whole, the largest first, to the part with the fewest
+    tests. Every part works it out from the same files, so that each file is in one of them and none is left out."""
+    held = [0] * of
+    given: dict[str, int] = {}
+    for name, tests in sorted(files.items(), key=lambda item: (-item[1], item[0])):
+        given[name] = held.index(min(held))
+        held[given[name]] += tests
+    return given
+
+
+@pytest.hookimpl(trylast=True)  # after -m has chosen
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """``OPENCDE_TEST_PART=2/3`` runs the second of three parts, side by side with the others in CI."""
+    if not (asked := os.environ.get("OPENCDE_TEST_PART")):
+        return
+    part, of = map(int, asked.split("/"))
+    if not 1 <= part <= of:
+        raise pytest.UsageError(f"OPENCDE_TEST_PART={asked}: a part and how many there are, as 2/3")
+    given = shares(Counter(item.location[0] for item in items), of)
+    config.hook.pytest_deselected(items=[item for item in items if given[item.location[0]] != part - 1])
+    items[:] = [item for item in items if given[item.location[0]] == part - 1]
 
 
 def test_settings(tmp_path: Path | None = None, **overrides: object) -> Settings:

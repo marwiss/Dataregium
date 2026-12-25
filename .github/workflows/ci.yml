@@ -62,8 +62,12 @@ jobs:
       - run: uv run pytest -m "not integration and not e2e and not ui"
 
   postgres:
-    name: Tiers 1 and 2 (PostgreSQL without a graph)
+    name: Tiers 1 and 2 (PostgreSQL without a graph, ${{ matrix.part }} of 3)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -86,8 +90,10 @@ jobs:
         env:
           OPENCDE_TEST_GRAPH: "0"
           OPENCDE_TEST_GHERKIN_ENV: ${{ runner.temp }}/gherkin
+          OPENCDE_TEST_PART: ${{ matrix.part }}/3  # a file of tests whole, in one of the three (tests/conftest.py)
       # IfcOpenShell's EXPRESS rules import pytest at run time. The image has it from the extra alone, without the dev group.
-      - run: uv run --no-dev --extra ifc-db python -m ifc_db.validation tests/fixtures/three_walls_gtin.ifc
+      - if: matrix.part == 1
+        run: uv run --no-dev --extra ifc-db python -m ifc_db.validation tests/fixtures/three_walls_gtin.ifc
 
   graph-code:
     # Tiers 1 and 2 use no graph, so tier 3 is tried when the graph's own code changes, and by hand (F69 b): since the
