@@ -1136,11 +1136,21 @@ are left out and counted as `demolished`; `with_demolished` in the request check
 class that have nine tenths of the larger one's space in common are likely the same part twice, and their clash says `twin: true`;
 the server looks for such pairs for a minute at most.
 
-A wall that is built up in parts counts once against the same element. When the wall has no body but its parts', their
-clashes are one on the wall, with the greatest depth or the least distance among them, and `parts` lists the parts that
-were hit, each with `side`, `global_id`, `class` and `name`. When it has a body of its own too, its own clash stands and
-`parts_left_out` says how many of its parts' were left out, on the clash and summed in the report; a clash that only a
-part has stays. Doors and windows are no parts of the wall.
+A whole and its parts (`IfcRelAggregates`), such as a wall of studs and boards, a stair or a truss, count once against
+the same element. When the whole has no body but its parts', their clashes are one on the whole, with the greatest depth
+or the least distance among them, and `parts` lists the parts that were hit, each with `side`, `global_id`, `class` and
+`name`. When it has a body of its own too, its own clash stands and `parts_left_out` says how many of its parts' were
+left out, on the clash and summed in the report; a clash that only a part has stays. An axis, a box or a plan symbol is
+no body.
+
+- A part belongs to the nearest wall, slab, roof, curtain wall, door, window, stair or ramp over it, else to the
+  outermost whole. Those are elements of their own: a door is no part of its wall.
+- A whole does not clash with its own parts, at any depth, nor with its own covering (`IfcRelCoversBldgElements`).
+- Two parts of one whole are never made one, and their clash stays on them. It is left out when they only lie near each
+  other, and when one is a fastener in what it joins, unless it is drawn twice.
+- `types` that names the parts gives the parts, and one that names the whole finds it also when only its parts have a body.
+- A clash between two such wholes says `twin: true` only when every part of both has its twin in the other.
+- The parts of a type say how its occurrences are made, and are not counted.
 
 `POST …/ifc-clash/{id}/topics` turns chosen clashes into BCF
 topics with a viewpoint each, on request only. The capabilities document

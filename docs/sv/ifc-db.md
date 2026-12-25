@@ -1153,11 +1153,21 @@ helhetens eller, för en dörr eller ett fönster, väggens, utelämnas och räk
 klass som har nio tiondelar av den störres volym gemensam är troligen samma del två gånger, och deras krock har
 `twin: true`; servern letar efter sådana par i högst en minut.
 
-En vägg som är uppbyggd i delar räknas en gång mot samma element. Har väggen ingen annan kropp än delarnas blir deras
-krockar en krock på väggen, med det största djupet eller det minsta avståndet bland dem, och `parts` listar delarna som
-träffades, var och en med `side`, `global_id`, `class` och `name`. Har den också en egen kropp gäller dess egen krock,
-och `parts_left_out` säger hur många av delarnas som utelämnats, på krocken och summerat i rapporten; en krock som bara
-en del har står kvar. Dörrar och fönster är inga delar av väggen.
+En helhet och dess delar (`IfcRelAggregates`), till exempel en vägg av reglar och skivor, en trappa eller en
+takstol, räknas en gång mot samma element. Har helheten ingen annan kropp än delarnas blir deras krockar en krock på
+helheten, med det största djupet eller det minsta avståndet bland dem, och `parts` listar delarna som träffades, var och
+en med `side`, `global_id`, `class` och `name`. Har den också en egen kropp gäller dess egen krock, och `parts_left_out`
+säger hur många av delarnas som utelämnats, på krocken och summerat i rapporten; en krock som bara en del har står kvar.
+En axel, en låda eller en plansymbol är ingen kropp.
+
+- En del hör till närmaste vägg, platta, tak, glasfasad, dörr, fönster, trappa eller ramp ovanför den, annars till den
+  yttersta helheten. De är egna element: en dörr är ingen del av sin vägg.
+- En helhet krockar inte med sina egna delar, på något djup, och inte med sin egen beklädnad (`IfcRelCoversBldgElements`).
+- Två delar av samma helhet slås aldrig ihop, och deras krock står på dem. Den utelämnas när de bara ligger nära
+  varandra, och när den ena är ett fästdon i det den fäster ihop, om det inte är ritat två gånger.
+- `types` som namnger delarna ger delarna, och den som namnger helheten hittar den också när bara delarna har en kropp.
+- En krock mellan två sådana helheter har `twin: true` bara när varje del i båda har sin dubblett i den andra.
+- En typs delar säger hur dess förekomster är gjorda, och räknas inte.
 
 `POST …/ifc-clash/{id}/topics` gör valda
 krockar till BCF-ärenden med varsin viewpoint, bara på begäran.

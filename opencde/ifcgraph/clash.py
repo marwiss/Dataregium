@@ -25,22 +25,84 @@ from typing import Any
 from ifc_db.worker import keep_stdout_for_the_answer, limit_memory
 
 TWIN_SECONDS = 60.0  # how long pairs of one class are looked at for parts that are there twice
-SHAPED = 10  # how many times the clashes a report keeps are looked at, before a wall's parts become one
+SHAPED = 10  # how many times the clashes a report keeps are looked at, before a whole's parts become one
 MODES = ("intersection", "clearance")
 # IfcClash's types, as Dataspatium names them: everything that goes into something is an intersection.
 KINDS = {"protrusion": "intersection", "pierce": "intersection", "collision": "intersection", "clearance": "clearance"}
 # Elements without a body of their own, left out of a check as Dataspatium leaves them out.
 EXCLUDED = ("IfcOpeningElement", "IfcOpeningStandardCase", "IfcVirtualElement", "IfcAnnotation")
 
+# What is an element of its own also within another, as Dataspatium has it; IfcWall and the others with their subtypes.
+ITSELF = (
+    "IfcWall",
+    "IfcSlab",
+    "IfcRoof",
+    "IfcCurtainWall",
+    "IfcDoor",
+    "IfcWindow",
+    "IfcStair",
+    "IfcRamp",
+)
+FASTENERS = ("IfcFastener", "IfcMechanicalFastener")
+# The representations that are no body, by RepresentationIdentifier.
+NO_BODY = {
+    "axis",
+    "box",
+    "footprint",
+    "profile",
+    "plan",
+    "annotation",
+    "cog",
+    "clearance",
+    "lighting",
+    "reference",
+    "surveypoints",
+}
+
 
 def _selected(ifc: Any, types: list[str]) -> set[Any]:
-    """The elements of a file a side of the check covers: the listed classes, or every element with a body."""
+    """The elements of a file a side of the check covers: the listed classes, or every element with a body; never the
+    parts of a type, which say how its occurrences are made."""
     import ifcopenshell.util.selector
 
+    of_types = _of_types(ifc)
     if types:
-        return set(ifcopenshell.util.selector.filter_elements(ifc, ", ".join(types)))
-    elements = set(ifc.by_type("IfcElement")) - set(ifc.by_type("IfcFeatureElement"))
+        return set(ifcopenshell.util.selector.filter_elements(ifc, ", ".join(types))) - of_types
+    elements = set(ifc.by_type("IfcElement")) - set(ifc.by_type("IfcFeatureElement")) - of_types
     return {e for e in elements if not e.is_a("IfcVirtualElement")}
+
+
+def _of_types(ifc: Any) -> set[Any]:
+    """The parts of the types that are made of parts, down to the last."""
+    below: dict[int, list[Any]] = {}
+    waiting: list[Any] = []
+    for relation in ifc.by_type("IfcRelAggregates"):
+        parts = list(relation.RelatedObjects or ())
+        if relation.RelatingObject is not None:
+            below.setdefault(relation.RelatingObject.id(), []).extend(parts)
+            if relation.RelatingObject.is_a("IfcTypeObject"):
+                waiting += parts
+    found: set[Any] = set()
+    while waiting:
+        part = waiting.pop()
+        if part not in found:
+            found.add(part)
+            waiting += below.get(part.id(), ())
+    return found
+
+
+def _asked(ifc: Any, types: list[str]) -> str:
+    """IfcClash's selector for the listed classes: with the parts of the wholes among them that have no body of their
+    own, or a wall that is built up in parts would be passed over without a word."""
+    selected = {element.GlobalId for element in _selected(ifc, types)}
+    wholes = _Wholes(ifc)
+    parts = {
+        part
+        for whole, made in (wholes.parts().items() if wholes.bare & selected else ())
+        if whole in wholes.bare & selected
+        for part in made
+    }
+    return ", ".join([*types, *sorted(parts - selected)])
 
 
 def _standing(told: set[str]) -> str:
@@ -133,16 +195,23 @@ def _side(ifc: Any, guid: str, document: dict[str, Any]) -> dict[str, Any]:
 def _of_one_another(*files: Any) -> set[frozenset[str]]:
     """The pairs that belong in the same place, by GlobalId in either file: a covering and what it covers, such as a
     pipe's insulation, and a whole and its part, however the program related them."""
-    pairs: set[frozenset[str]] = set()
+    pairs = _coverings(*files)
     for ifc in files:
-        for covers in ifc.by_type("IfcRelCoversBldgElements"):
-            covered = covers.RelatingBuildingElement
-            pairs |= {frozenset((covered.GlobalId, one.GlobalId)) for one in covers.RelatedCoverings or () if covered}
         for kind in ("IfcRelAggregates", "IfcRelNests"):
             for relation in ifc.by_type(kind):
                 whole = relation.RelatingObject
                 if whole is not None and whole.is_a("IfcElement"):
                     pairs |= {frozenset((whole.GlobalId, part.GlobalId)) for part in relation.RelatedObjects or ()}
+    return pairs
+
+
+def _coverings(*files: Any) -> set[frozenset[str]]:
+    """Each covering and what it covers, by GlobalId in either file."""
+    pairs: set[frozenset[str]] = set()
+    for ifc in files:
+        for covers in ifc.by_type("IfcRelCoversBldgElements"):
+            covered = covers.RelatingBuildingElement
+            pairs |= {frozenset((covered.GlobalId, one.GlobalId)) for one in covers.RelatedCoverings or () if covered}
     return pairs
 
 
@@ -209,76 +278,138 @@ def _sharing_faces(
     return more
 
 
-def _walls_of(ifc: Any) -> dict[str, tuple[str, bool]]:
-    """The parts of the walls, each with its nearest wall's GlobalId and whether that wall has a body of its own. A
-    door or a window is no part of the wall, nor is what it is made of."""
-    whole_of = {
-        part.id(): relation.RelatingObject
-        for relation in ifc.by_type("IfcRelAggregates")
-        for part in relation.RelatedObjects or ()
-    }
-    found: dict[str, tuple[str, bool]] = {}
-    for step in whole_of:
-        part, seen = ifc.by_id(step), set()
-        at = part
-        while at is not None and at.id() not in seen and not at.is_a("IfcDoor") and not at.is_a("IfcWindow"):
-            seen.add(at.id())
-            at = whole_of.get(at.id())
-            if at is not None and at.is_a("IfcWall"):
-                shapes = getattr(at.Representation, "Representations", None) or ()
-                found[part.GlobalId] = (at.GlobalId, any(one.RepresentationIdentifier == "Body" for one in shapes))
-                break
-    return found
+class _Wholes:
+    """What a file's elements are made of (IfcRelAggregates), by GlobalId, for the rule that a whole and its parts count
+    once (SA-356, Dataspatium's as well)."""
+
+    def __init__(self, ifc: Any) -> None:
+        self.above: dict[str, str] = {}
+        self.kinds: dict[str, Any] = {}
+        for relation in ifc.by_type("IfcRelAggregates"):
+            whole = relation.RelatingObject
+            if whole is None or not whole.is_a("IfcElement"):
+                continue
+            self.kinds[whole.GlobalId] = whole
+            for part in relation.RelatedObjects or ():
+                self.above[part.GlobalId], self.kinds[part.GlobalId] = whole.GlobalId, part
+        self.bare = {whole for whole in set(self.above.values()) if not _drawn(self.kinds[whole])}
+        self.belongs = functools.cache(self._belongs)
+
+    def over(self, guid: str) -> list[str]:
+        """Every whole over an element, the nearest first."""
+        found: list[str] = []
+        while (above := self.above.get(guid)) is not None and above not in found:
+            found.append(guid := above)
+        return found
+
+    def _itself(self, guid: str) -> bool:
+        return guid in self.kinds and any(self.kinds[guid].is_a(name) for name in ITSELF)
+
+    def _belongs(self, guid: str) -> list[str]:
+        """The wholes it is a part of, the nearest first: up to the first of ``ITSELF``, else to the outermost. One of
+        ``ITSELF`` is a part of nothing: a door is no part of its wall."""
+        found: list[str] = []
+        if not self._itself(guid):
+            for whole in self.over(guid):
+                found.append(whole)
+                if self._itself(whole):
+                    break
+        return found
+
+    def home(self, guid: str) -> str:
+        return (self.belongs(guid) or [guid])[-1]
+
+    def told_as(self, guid: str, asked: set[str]) -> str:
+        """The outermost whole without a body it is a part of, among those asked for, else itself."""
+        return next((one for one in reversed(self.belongs(guid)) if one in self.bare and one in asked), guid)
+
+    def parts(self) -> dict[str, set[str]]:
+        """The parts of each whole that have a body, down to the last."""
+        found: dict[str, set[str]] = {}
+        for part in self.above:
+            if part not in self.bare and _drawn(self.kinds[part]):
+                for whole in self.belongs(part):
+                    found.setdefault(whole, set()).add(part)
+        return found
+
+    def fastens(self, guid: str) -> bool:
+        return guid in self.kinds and any(self.kinds[guid].is_a(name) for name in FASTENERS)
 
 
-def _by_wall(
+def _drawn(element: Any) -> bool:
+    """Whether it has a body of its own, and not only an axis, a box or a symbol on the plan."""
+    shapes = getattr(getattr(element, "Representation", None), "Representations", None) or ()
+    return any((one.RepresentationIdentifier or "").lower() not in NO_BODY for one in shapes)
+
+
+def _once(
     clashes: list[dict[str, Any]],
-    walls: dict[str, dict[str, tuple[str, bool]]],
-    together: set[frozenset[str]],
+    wholes: dict[str, _Wholes],
+    asked: dict[str, set[str]],
+    coverings: set[frozenset[str]],
     side: Callable[[str, str], dict[str, Any]],
 ) -> list[dict[str, Any]]:
-    """A wall and its parts counted once against the same element, by Dataspatium's rule (SA-355). The clashes of the
-    parts of a wall without a body are one on the wall, the deepest or the nearest, with the parts in ``parts``. Beside
-    the clash of a wall with a body its parts' are left out, counted in ``parts_left_out``; one that a part has alone
-    stays."""
+    """A whole and its parts counted once against the same element. The clashes of the parts of a whole without a body
+    are one on the whole, the deepest or the nearest, with the parts in ``parts``. Beside the clash of a whole with a
+    body its parts' are left out, counted in ``parts_left_out``; one that a part has alone stays. A whole does not clash
+    with its own parts or covering, nor a fastener with what it joins; two parts of one whole are never made one."""
+    a, b = wholes["a"], wholes["b"]
     merged: dict[tuple[str, str], dict[str, Any]] = {}
+    twins: dict[tuple[str, str], list[tuple[str, str]]] = {}
+    inside: list[dict[str, Any]] = []
     for clash in clashes:
-        pair, parts = {}, []
-        for key in ("a", "b"):
-            guid = clash[key]["guid"]
-            wall, has_body = walls[key].get(guid, (guid, True))
-            pair[key] = guid if has_body else wall
-            if pair[key] != guid:
-                parts.append({"side": key, "global_id": guid, "class": clash[key]["type"], "name": clash[key]["name"]})
-        if parts and pair["a"] == pair["b"]:  # two parts of one wall
-            pair, parts = {key: clash[key]["guid"] for key in ("a", "b")}, []
-        elif parts and frozenset(pair.values()) in together:  # such as the wall's own covering
+        first, second = clash["a"]["guid"], clash["b"]["guid"]
+        firsts, seconds = [first, *a.over(first)], [second, *b.over(second)]
+        if first != second and (first in seconds or second in firsts):
+            continue
+        if any(frozenset((one, second)) in coverings for one in firsts) or any(
+            frozenset((first, one)) in coverings for one in seconds
+        ):
             continue
         clash["parts_left_out"] = 0
-        kept = merged.setdefault((pair["a"], pair["b"]), clash)
-        if not parts:
+        if a.home(first) == b.home(second) and first != second:  # two parts of one whole
+            fastened = not clash.get("twin") and (a.fastens(first) or b.fastens(second))
+            if clash["kind"] != "clearance" and not fastened and first in asked["a"] and second in asked["b"]:
+                inside.append(clash)
             continue
+        pair = (a.told_as(first, asked["a"]), b.told_as(second, asked["b"]))
+        parts = [
+            {"side": key, "global_id": guid, "class": clash[key]["type"], "name": clash[key]["name"]}
+            for key, guid, told in (("a", first, pair[0]), ("b", second, pair[1]))
+            if guid != told
+        ]
+        if parts and clash.pop("twin", False):
+            twins.setdefault(pair, []).append((first, second))
+        kept = merged.setdefault(pair, clash)
         if kept is not clash:
-            deeper = (clash["depth"] or 0.0, -clash["distance"]) > (kept["depth"] or 0.0, -kept["distance"])
-            if deeper:
+            if (clash["depth"] or 0.0, -clash["distance"]) > (kept["depth"] or 0.0, -kept["distance"]):
                 kept |= {key: clash[key] for key in ("depth", "distance", "point")}
         else:
-            kept["parts"] = []
-            for key in ("a", "b"):
-                if pair[key] != kept[key]["guid"]:
-                    kept[key] = side(key, pair[key])
-        kept["parts"] += [part for part in parts if part not in kept.setdefault("parts", [])]
+            for key, told in zip(("a", "b"), pair, strict=True):
+                if told != clash[key]["guid"]:
+                    clash[key] = side(key, told)
+        if parts:
+            kept["parts"] = kept.get("parts", []) + [part for part in parts if part not in kept.get("parts", [])]
+    if twins:
+        made = {key: wholes[key].parts() for key in ("a", "b")}
+        for pair, found in twins.items():  # a whole is there twice when every part of both is
+            met = [{one[at] for one in found} for at in (0, 1)]
+            parts = [made[key].get(pair[at], set()) for at, key in enumerate(("a", "b"))]
+            if all(parts) and parts[0] <= met[0] and parts[1] <= met[1]:
+                merged[pair]["twin"] = True
     left: list[dict[str, Any]] = []
-    for (first, second), clash in merged.items():
-        ones = [first, *(wall for wall, _ in [walls["a"].get(first, (first, True))] if wall != first)]
-        others = [second, *(wall for wall, _ in [walls["b"].get(second, (second, True))] if wall != second)]
-        wholes = [(one, other) for one in ones for other in others if (one, other) != (first, second)]
-        whole = next((merged[pair] for pair in reversed(wholes) if pair in merged and pair[0] != pair[1]), None)
-        if whole is None:
+    for pair, clash in merged.items():
+        outer = (
+            (one, other)
+            for one in [*reversed(a.belongs(pair[0])), pair[0]]
+            for other in [*reversed(b.belongs(pair[1])), pair[1]]
+        )
+        whole = next(one for one in outer if one in merged)
+        if whole == pair:
             left.append(clash)
         else:
-            whole["parts_left_out"] += 1
-    return left
+            merged[whole]["parts_left_out"] += 1
+    return left + inside
 
 
 def _mark_twins(ifc_a: Any, ifc_b: Any, clashes: list[dict[str, Any]]) -> None:
@@ -293,7 +424,7 @@ def _mark_twins(ifc_a: Any, ifc_b: Any, clashes: list[dict[str, Any]]) -> None:
     until = time.monotonic() + TWIN_SECONDS
     for clash in clashes:
         one, other = clash["a"], clash["b"]
-        if clash["kind"] != "intersection" or one["type"] != other["type"] or clash.get("parts"):
+        if clash["kind"] != "intersection" or one["type"] != other["type"]:
             continue
         if time.monotonic() > until:
             return
@@ -329,7 +460,7 @@ def check(
         source: ClashSource = {"file": str(path)}
         if types:
             source["mode"] = "i"
-            source["selector"] = ", ".join(types)
+            source["selector"] = _asked(clasher.load_ifc(str(path)), types)
         sources.append(source)
     clash_set: ClashSet = {
         "name": "a-b",
@@ -347,7 +478,8 @@ def check(
 
     ifc_a, ifc_b = clasher.ifcs[str(a)], clasher.ifcs[str(b)]
     selected_a, selected_b = _selected(ifc_a, types_a), _selected(ifc_b, types_b)
-    shaped_a, shaped_b = set(clasher.groups["a"]["elements"]), set(clasher.groups["b"]["elements"])
+    shaped_a = {one.GlobalId for one in selected_a} & set(clasher.groups["a"]["elements"])
+    shaped_b = {one.GlobalId for one in selected_b} & set(clasher.groups["b"]["elements"])
     gone_a = set() if with_demolished else _demolished(ifc_a, selected_a)
     gone_b = set() if with_demolished else _demolished(ifc_b, selected_b)
     document_a, document_b = document_a or {}, document_b or {}
@@ -403,11 +535,16 @@ def check(
             }
         )
     sides = {"a": (ifc_a, document_a), "b": (ifc_b, document_b)}
-    walls = {key: _walls_of(ifc) for key, (ifc, _) in sides.items()}
-    clashes = _by_wall(clashes, walls, together, lambda key, guid: _side(sides[key][0], guid, sides[key][1]))
+    _mark_twins(ifc_a, ifc_b, clashes)
+    clashes = _once(
+        clashes,
+        {key: _Wholes(ifc) for key, (ifc, _) in sides.items()},
+        {"a": {one.GlobalId for one in selected_a}, "b": {one.GlobalId for one in selected_b}},
+        _coverings(ifc_a, ifc_b),
+        lambda key, guid: _side(sides[key][0], guid, sides[key][1]),
+    )
     if len(clashes) > max_clashes:
         clashes, truncated = clashes[:max_clashes], True
-    _mark_twins(ifc_a, ifc_b, clashes)
     return {
         "mode": mode,
         "tolerance": tolerance,

@@ -10,8 +10,9 @@ Dataspatium first. Every release lists what a client can see.
 - **Comparing two versions.** The difference says how far a part has gone and turned (`moved`), which element an opening, a
   door or a window is in (`host`), the parts that only got another GlobalId (`replaced`) and the files' units of length
   (`unit_scale`). A part's history has `moved` too.
-- **Clashes.** A wall that is built up in parts counts once against the same element: `parts` lists the parts that were
-  hit, and `parts_left_out` how many of its parts' clashes the wall's own stands for.
+- **Clashes.** A whole and its parts, such as a wall of studs and boards, a stair or a truss, count once against the same
+  element: `parts` lists the parts that were hit, and `parts_left_out` how many of its parts' clashes the whole's own
+  stands for. `types` with `IfcWall` finds a wall also when only its parts have a body.
 - **ifc-model-ops 1.136.0**, catalogue 1.115.0. `layers_to_parts` builds a wall of layers up in parts, such as studs,
   insulation and sheets, and `parts_to_layers` takes it back. A type can be made of parts, and
   `update_type_from_element` makes it as one of its occurrences is now. A cost item that covers a whole and its parts

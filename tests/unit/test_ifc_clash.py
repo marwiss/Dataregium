@@ -406,7 +406,128 @@ def test_a_wall_in_parts_counts_once_against_the_same_element(
         assert all(part["side"] == "b" and part["class"] == "IfcPlate" for part in named)
         assert {part["global_id"] for part in named} <= parts
     alone = check(a, b, mode="intersection", **{**asked, "types_b": ["IfcPlate"]})
-    assert {one["b"]["type"] for one in alone["clashes"]} == ({"IfcPlate"} if own_body else {"IfcWallStandardCase"})
+    assert {one["b"]["type"] for one in alone["clashes"]} == {"IfcPlate"}, "who asks for the parts gets the parts"
+    walls = check(a, b, mode="intersection", **{**asked, "types_b": ["IfcWall"]})
+    assert told(walls) == told(plain), "and who asks for the walls gets them, also those of parts"
+    assert (walls["set_b"], walls["missing"]) == (3, 0)
+
+
+def _built() -> tuple[Any, dict[str, str]]:
+    """Walls a and b of parts, a with a door of a leaf and a frame with a stud; c and d with a body and a part; a truss
+    of a beam with its bolts; a covering on wall a; a duct; and a wall type of a board."""
+    import ifcopenshell
+    import ifcopenshell.guid
+
+    model = ifcopenshell.file(schema="IFC4")
+    made: dict[str, Any] = {}
+
+    def body(kind: str) -> Any:
+        shape = model.create_entity("IfcShapeRepresentation", RepresentationIdentifier=kind)
+        return model.create_entity("IfcProductDefinitionShape", Representations=[shape])
+
+    def make(name: str, ifc_class: str, whole: str | None = None, kind: str = "Body") -> None:
+        made[name] = model.create_entity(ifc_class, GlobalId=ifcopenshell.guid.new(), Name=name)
+        if not ifc_class.endswith("Type"):
+            made[name].Representation = body(kind)
+        if whole:
+            ends = {"RelatingObject": made[whole], "RelatedObjects": [made[name]]}
+            model.create_entity("IfcRelAggregates", GlobalId=ifcopenshell.guid.new(), **ends)
+
+    make("a", "IfcWall", kind="Axis")
+    make("a1", "IfcMember", "a")
+    make("a2", "IfcBuildingElementPart", "a")
+    make("frame", "IfcElementAssembly", "a", "Box")
+    make("stud", "IfcMember", "frame")
+    make("door", "IfcDoor", "a", "FootPrint")
+    make("leaf", "IfcPlate", "door")
+    make("b", "IfcWall", kind="Axis")
+    make("b1", "IfcMember", "b")
+    make("b2", "IfcBuildingElementPart", "b")
+    make("c", "IfcWall")
+    make("c1", "IfcMember", "c")
+    make("d", "IfcWall")
+    make("d1", "IfcMember", "d")
+    make("truss", "IfcElementAssembly", kind="Axis")
+    make("beam", "IfcBeam", "truss")
+    make("bolt", "IfcMechanicalFastener", "beam")
+    make("other", "IfcMechanicalFastener", "beam")
+    make("finish", "IfcCovering")
+    make("duct", "IfcDuctSegment")
+    make("type", "IfcWallType")
+    make("board", "IfcPlate", "type")
+    model.create_entity(
+        "IfcRelCoversBldgElements",
+        GlobalId=ifcopenshell.guid.new(),
+        RelatingBuildingElement=made["a"],
+        RelatedCoverings=[made["finish"]],
+    )
+    return model, {name: one.GlobalId for name, one in made.items()}
+
+
+def test_a_whole_and_its_parts_count_once_by_the_rule_the_app_has() -> None:
+    pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
+    from opencde.ifcgraph.clash import _coverings, _once, _selected, _Wholes
+
+    model, guids = _built()
+    names = {guid: name for name, guid in guids.items()}
+    everything = {names[one.GlobalId] for one in _selected(model, [])}
+    assert everything == {*guids} - {"type", "board"}, "a type's parts are none of the model's"
+
+    def side(_key: str, guid: str) -> dict[str, Any]:
+        element = model.by_guid(guid)
+        return {"guid": guid, "type": element.is_a(), "name": element.Name}
+
+    def told(*pairs: Any, asked: set[str] = everything, kind: str = "intersection") -> list[Any]:
+        clashes = []
+        for first, second, depth, *twin in pairs:
+            deep = {"depth": depth, "distance": 0.0} if kind == "intersection" else {"depth": None, "distance": depth}
+            one = {"a": side("a", guids[first]), "b": side("b", guids[second]), "kind": kind, "point": [depth], **deep}
+            clashes.append(one | ({"twin": True} if twin else {}))
+        within = {guids[name] for name in asked}
+        wholes = {"a": _Wholes(model), "b": _Wholes(model)}
+        found = _once(clashes, wholes, {"a": within, "b": within}, _coverings(model), side)
+        return [
+            (
+                names[one["a"]["guid"]],
+                names[one["b"]["guid"]],
+                one["point"][0],
+                "".join(part["name"] + " " for part in one.get("parts", [])).strip(),
+                one["parts_left_out"],
+                one.get("twin", False),
+            )
+            for one in found
+        ]
+
+    assert told(("a1", "duct", 0.01), ("a2", "duct", 0.05)) == [("a", "duct", 0.05, "a1 a2", 0, False)]
+    near = told(("a1", "duct", 0.04), ("a2", "duct", 0.02), kind="clearance")
+    assert near == [("a", "duct", 0.02, "a1 a2", 0, False)], "the nearest"
+    assert told(("a1", "b2", 0.01), ("a2", "b1", 0.03)) == [("a", "b", 0.03, "a1 b2 a2 b1", 0, False)]
+    assert told(("stud", "duct", 0.01), ("leaf", "duct", 0.02)) == [
+        ("a", "duct", 0.01, "stud", 0, False),
+        ("door", "duct", 0.02, "leaf", 0, False),
+    ], "at any depth, and what is under a door is the door's"
+    assert told(("beam", "duct", 0.01), ("bolt", "duct", 0.02)) == [("truss", "duct", 0.02, "beam bolt", 0, False)]
+
+    own = told(("c", "d", 0.02), ("c1", "d", 0.05), ("c", "d1", 0.05), ("c1", "d1", 0.05))
+    assert own == [("c", "d", 0.02, "", 3, False)], "a whole with a body has its own depth"
+    assert told(("c1", "duct", 0.05)) == [("c1", "duct", 0.05, "", 0, False)], "what only a part meets is the part's"
+
+    assert told(("truss", "bolt", 0.01), ("a", "stud", 0.01), ("leaf", "a", 0.01)) == []
+    assert told(("a", "finish", 0.01), ("finish", "stud", 0.01)) == [], "its own covering"
+    assert told(("b1", "finish", 0.01)) == [("b", "finish", 0.01, "b1", 0, False)]
+
+    assert told(("a1", "a2", 0.01)) == [("a1", "a2", 0.01, "", 0, False)], "two parts of one whole stay the parts'"
+    assert told(("a1", "a2", 0.01), kind="clearance") == [], "they are made to lie near"
+    assert told(("beam", "other", 0.01), ("bolt", "other", 0.01)) == []
+    assert told(("bolt", "other", 0.01, "twin")) == [("bolt", "other", 0.01, "", 0, True)], "one drawn twice"
+
+    boards = told(("a1", "duct", 0.01), ("a2", "duct", 0.02), asked=everything - {"a"})
+    assert boards == [("a1", "duct", 0.01, "", 0, False), ("a2", "duct", 0.02, "", 0, False)]
+    assert told(("a1", "a2", 0.01), asked={"a"}) == [], "who asks for walls is not told of one wall's boards"
+
+    assert told(("b1", "a1", 0.1, "twin"), ("b2", "a2", 0.1, "twin"))[0][-1] is False, "a's stud has no twin"
+    truss = told(*((name, name, 0.1, "twin") for name in ("beam", "bolt", "other")))
+    assert truss == [("truss", "truss", 0.1, "beam beam bolt bolt other other", 0, True)]
 
 
 def test_a_report_from_before_the_parts_does_not_say_how_many_were_left_out() -> None:

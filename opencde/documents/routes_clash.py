@@ -128,16 +128,16 @@ class IfcClashPair(BaseModel):
     twin: bool | None = Field(
         None,
         description="True when the two are likely the same part twice: of one class, and with at least nine tenths of the "
-        "larger one's space in common. Null otherwise, and for what was not looked at within a minute.",
+        "larger one's space in common; of a whole made of parts, when every part of both is. Null otherwise, and for what was not looked at within a minute.",
     )
     parts: list[IfcClashPart] | None = Field(
         None,
-        description="For a wall that has no body but its parts': the parts that were hit. They are one clash, on the "
-        "wall, with the greatest depth or the least distance among them.",
+        description="For a whole that has no body but its parts', such as a wall of studs or a truss: the parts that were "
+        "hit. They are one clash, on the whole, with the greatest depth or the least distance among them.",
     )
     parts_left_out: int | None = Field(
         None,
-        description="For a wall with a body and parts: how many clashes of its parts with the same element were left "
+        description="For a whole with a body and parts: how many clashes of its parts with the same element were left "
         "out. Null in a report from before the server looked.",
     )
 
@@ -186,7 +186,7 @@ def _url(request: Request, project_id: str, clash_id: str) -> str:
 
 
 def parts_left_out(clashes: list[dict[str, Any]] | None) -> int | None:
-    """The clashes of walls' parts a report left out; None for one from before the server looked."""
+    """The clashes of the wholes' parts a report left out; None for one from before the server looked."""
     if clashes is None or any(clash.get("parts_left_out") is None for clash in clashes):
         return None
     return sum(int(clash["parts_left_out"]) for clash in clashes)
