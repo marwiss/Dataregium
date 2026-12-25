@@ -1,0 +1,19 @@
+{% extends "admin/_page.html" %}
+{% block title %}{{ t("admin.projects.new") }} · {{ product }}{% endblock %}
+{% block admin %}
+<h1>{{ t("admin.projects.new") }}</h1>
+<p class="muted">{{ t("help.admin.project_new") }}</p>
+<section class="card">
+  {% if error %}{{ alert("error", error) }}{% endif %}
+  <form method="post" action="/admin/projects" class="stack">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    {% if taken %}<input type="hidden" name="same_name" value="{{ typed_name }}">{% endif %}
+    {{ field("name", t("common.name"), value=typed_name, required=true, autofocus=true, maxlength=200, hint=t("admin.project_new.name_hint")) }}
+    <p class="muted">{{ t("admin.project_new.defaults") }}</p>
+    <div class="cluster">
+      {{ button(t("admin.project_new.create_taken" if taken else "admin.project_new.create")) }}
+      <a class="btn btn--secondary" href="/admin/projects">{{ t("common.cancel") }}</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,28 @@
+{# The findings of a check, one line per fault (documents/findings.py). Texts come from t(). #}
+
+{% macro finding_text(entry) %}{{ t("docs.finding." ~ entry.text, rule=entry.rule or "", attribute=entry.attribute or t("docs.finding.some_attribute")) }}{% endmacro %}
+
+{% macro findings_list(findings) %}
+<div class="stack">
+  {% for entry in findings %}
+    <details class="details">
+      <summary><span class="badge{% if entry.severity != "warning" %} badge--danger{% endif %}">{% if entry.severity == "warning" %}{{ t("docs.details.validation_warning") }}{% else %}{{ t("docs.details.validation_error") }}{% endif %}</span> {{ finding_text(entry) }} <strong>{{ t("docs.finding.times", count=entry.count) }}</strong></summary>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th scope="col">{{ t("docs.details.validation_instance") }}</th><th scope="col">GlobalId</th><th scope="col">{{ t("docs.details.validation_message") }}</th></tr></thead>
+          <tbody>
+            {% for issue in entry.examples %}
+            <tr>
+              <td>{% if issue.step_id %}<code>#{{ issue.step_id }}</code>{% endif %}{% if issue.ifc_class %} {{ issue.ifc_class }}{% endif %}</td>
+              <td>{% if issue.global_id %}<code>{{ issue.global_id }}</code>{% elif issue.root_global_id %}<code>{{ issue.root_global_id }}</code><br><span class="muted">{{ t("docs.details.validation_reached") }}</span>{% endif %}</td>
+              <td><pre>{{ issue.message }}</pre></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if entry.count > entry.examples|length %}<p class="muted">{{ t("docs.finding.first", shown=entry.examples|length, count=entry.count) }}</p>{% endif %}
+    </details>
+  {% endfor %}
+</div>
+{% endmacro %}

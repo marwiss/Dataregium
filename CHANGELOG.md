@@ -1,0 +1,31 @@
+# Changelog
+
+Dataregium and [Dataspatium](https://github.com/marwiss/Dataspatium) are one
+series from main, in beta from 0.1.0: a client and a server of the same tier
+work together, not the same number, and the two are released the same day,
+Dataspatium first. Every release lists what a client can see.
+
+## 0.1.0 — 2026-12-25
+
+The first release.
+
+- **OpenCDE.** buildingSMART's Foundation API, BCF API 3.0 and 2.1, and Documents API 1.0, with sign-in by OAuth2 and
+  PKCE. What the server adds has names and OpenAPI documents of its own, and `/.well-known/dataregium` says what is on.
+- **Models and documents.** Projects with roles, containers and versions. Two IFC versions are compared element by
+  element, and an element's history is followed through all of them. Two people's versions of a model are merged.
+- **Checks.** An IFC file is checked against the standard when it is uploaded, against the project's IDS requirements
+  when it is published, and against bSDD and for clashes when asked.
+- **Changes to a model.** A change set with operations from ifc-model-ops 1.129.0 (catalogue 1.111.0) is tried by the
+  server and approved or rejected by a person before it becomes a version. The same operations are there for AI
+  applications over MCP, which is off until it is turned on.
+- **Geodata.** The geodata module serves GeoPackage and GeoJSON as OGC API – Features and Tiles, and checks Swedish
+  digital detailed plans and comprehensive plans against the national specifications.
+- **Pages.** The user's own projects, versions and checks, and the administration, in Swedish and English and in part in
+  five more languages. Two-step sign-in is included; a server that answers on its own computer alone does not
+  require it. Search engines and AI companies' robots are asked to stay away, in `/robots.txt` and in a header on every
+  answer.
+- **Running it.** Start files for Windows, macOS and Linux without Docker or git, container images for amd64 and arm64,
+  backups with restore, and `opencde doctor`.
+
+A server that ran a version from before this one, numbered up to 0.7.17, is upgraded in place although the number is
+lower: its database and files are kept, and `opencde upgrade-check` names the migrations. Take a backup first.

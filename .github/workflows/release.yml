@@ -1,0 +1,216 @@
+name: Release
+
+# A tag v* builds the multi-arch image, scans it, publishes it to GHCR with an
+# SBOM, and creates a GitHub release carrying the SBOM and the scan report.
+# The image with buildingSMART's rules, tagged -gherkin, is built, scanned and
+# published the same way; both are scanned before either is published. The
+# digests published are read back from GHCR and must be those the build made,
+# and release.json beside them gives those who run the server the release's
+# facts beside the release before it: the migrations, the settings, the routes
+# and whether going back needs the backup (.github/release/).
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/marwiss/opencdeserver
+
+jobs:
+  image:
+    name: Build, scan and publish the image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0  # the tags, to find the release before this one
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          # latest only by the rule below, not of itself for every semver tag: it follows the one series, 0.x (F57 b).
+          flavor: |
+            latest=false
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref_name, 'v0.') }}
+      # The same image with buildingSMART's ifc-gherkin-rules (ADR 0012), for those who choose them: 0.1.0-gherkin.
+      - id: meta-gherkin
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          flavor: |
+            latest=false
+            suffix=-gherkin,onlatest=true
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref_name, 'v0.') }}
+
+      # Build for the host platform first so the image can be scanned before anything is published.
+      - name: Build for scanning
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/Dockerfile
+          load: true
+          tags: ${{ env.IMAGE }}:scan
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          # The runtime stage runs apt-get upgrade; from the cache it would keep a fixed package out, as it kept
+          # zlib1g's CVE-2026-76844 and CVE-2026-85091 once. The builder stage stays cached.
+          no-cache-filters: runtime
+      - name: Trivy (fail on fixable HIGH and CRITICAL vulnerabilities)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:scan
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: HIGH,CRITICAL
+      - name: Trivy report (SARIF, attached to the release)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:scan
+          format: sarif
+          output: trivy.sarif
+      # Trivy makes the SBOM too, with the copy it already has. Syft's installer fetches it from GitHub's release
+      # downloads, which have answered 504 for an hour and stopped a release.
+      - name: SBOM (SPDX)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:scan
+          format: spdx-json
+          output: sbom.spdx.json
+      - name: Build with buildingSMART's rules for scanning
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/Dockerfile
+          load: true
+          build-args: OPENCDE_GHERKIN=1
+          tags: ${{ env.IMAGE }}:scan-gherkin
+          cache-from: |
+            type=gha
+            type=gha,scope=gherkin
+          cache-to: type=gha,mode=max,scope=gherkin
+          # The runtime stage runs apt-get upgrade; from the cache it would keep a fixed package out, as it kept
+          # zlib1g's CVE-2026-76844 and CVE-2026-85091 once. The builder stage stays cached.
+          no-cache-filters: runtime
+      - name: Trivy on the image with the rules (fail on fixable HIGH and CRITICAL vulnerabilities)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:scan-gherkin
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: HIGH,CRITICAL
+
+      - name: Publish multi-arch image
+        id: publish
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          # The runtime stage runs apt-get upgrade; from the cache it would keep a fixed package out, as it kept
+          # zlib1g's CVE-2026-76844 and CVE-2026-85091 once. The builder stage stays cached.
+          no-cache-filters: runtime
+      - name: Publish multi-arch image with buildingSMART's rules
+        id: publish-gherkin
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: OPENCDE_GHERKIN=1
+          tags: ${{ steps.meta-gherkin.outputs.tags }}
+          labels: ${{ steps.meta-gherkin.outputs.labels }}
+          provenance: mode=max
+          sbom: true
+          cache-from: |
+            type=gha
+            type=gha,scope=gherkin
+          cache-to: type=gha,mode=max,scope=gherkin
+          # The runtime stage runs apt-get upgrade; from the cache it would keep a fixed package out, as it kept
+          # zlib1g's CVE-2026-76844 and CVE-2026-85091 once. The builder stage stays cached.
+          no-cache-filters: runtime
+
+      # What GHCR holds under the release's tags must be what the build pushed (Servern's point 5).
+      - name: Check the published digests
+        env:
+          TAG: ${{ github.ref_name }}
+          DIGEST: ${{ steps.publish.outputs.digest }}
+          GHERKIN_DIGEST: ${{ steps.publish-gherkin.outputs.digest }}
+        run: |
+          version="${TAG#v}"
+          for pair in "$version=$DIGEST" "$version-gherkin=$GHERKIN_DIGEST"; do
+            name="${pair%%=*}"; wanted="${pair#*=}"
+            found=$(docker buildx imagetools inspect "$IMAGE:$name" --format '{{json .Manifest}}' | python3 -c 'import json, sys; print(json.load(sys.stdin)["digest"])')
+            test "$found" = "$wanted" || { echo "$IMAGE:$name is $found, the build pushed $wanted"; exit 1; }
+            echo "$IMAGE:$name $found"
+          done
+      - name: The facts of this release and the one before
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          facts() { docker run --rm --network none --entrypoint python -v "$PWD/.github/release:/release:ro" "$1" /release/facts.py; }
+          facts "$IMAGE:scan" > facts-now.json
+          # The first release has no commit before it, and so no release to compare with.
+          if git rev-parse --verify --quiet "$TAG^" > /dev/null; then
+            previous=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' "$TAG^")
+            facts "$IMAGE:${previous#v}" > facts-before.json
+            echo "PREVIOUS_TAG=$previous" >> "$GITHUB_ENV"
+          fi
+
+      # For a computer without git: the bundle and the start files with its sum in them (ADR 0042), which
+      # local-engine.yml tries on five systems.
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: false
+          python-version: "3.13"
+      - run: uv run --no-project --with pip python .github/release/local.py --out "$RUNNER_TEMP/start"
+
+      # The runner's own gh CLI creates the release (zizmor: no third-party action needed for this), with the notes
+      # of the release's section of CHANGELOG.md (F86 a) and the paragraph on going back; a tag without a section is
+      # refused rather than released bare.
+      - name: GitHub release with release.json, SBOM and scan report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          COMMIT: ${{ github.sha }}
+          DIGEST: ${{ steps.publish.outputs.digest }}
+          GHERKIN_DIGEST: ${{ steps.publish-gherkin.outputs.digest }}
+        run: |
+          awk -v version="${TAG#v}" '$0 ~ "^## " version " " { found = 1; next } found && /^## / { exit } found' CHANGELOG.md > notes.md
+          test -s notes.md || { echo "CHANGELOG.md has no section for $TAG"; exit 1; }
+          before=()
+          test -z "${PREVIOUS_TAG:-}" || before=(--previous facts-before.json --previous-tag "$PREVIOUS_TAG")
+          python3 .github/release/manifest.py --current facts-now.json "${before[@]}" \
+            --tag "$TAG" --commit "$COMMIT" --image "$IMAGE" \
+            --digest "$DIGEST" --gherkin-digest "$GHERKIN_DIGEST" --out release.json --notes notes.md
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --latest --notes-file notes.md release.json sbom.spdx.json trivy.sarif "$RUNNER_TEMP"/start/*

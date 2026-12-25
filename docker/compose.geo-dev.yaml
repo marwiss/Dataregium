@@ -1,0 +1,10 @@
+# This file was generated with the assistance of an AI coding tool.
+#
+# The geodata module in development and in the nightly pair test with Dataspatium, after compose.dev.yaml:
+#   COMPOSE_FILE=docker/compose.yaml:docker/compose.dev.yaml:docker/compose.geo-dev.yaml
+#   .env: OPENCDE_MODULES=["cde","geo"], or ["geo"] for a server of the geodata module alone
+# One process serves the core and every module named on http://127.0.0.1:8000, as without --role, and PostgreSQL gets
+# PostGIS, the same image as compose.geo.yaml's. Production runs the module apart instead (compose.geo.yaml).
+services:
+  store:
+    image: docker.io/postgis/postgis:17-3.5-alpine@sha256:894f570c0cf0664ed5576a8fd5d5bfb8fb1b19d592885b686c3a88c8bd90c41f

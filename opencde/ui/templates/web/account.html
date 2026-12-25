@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% from "components.html" import alert, button, field, user_nav with context %}
+{% from "admin/_macros.html" import notice_box, when %}
+{% block title %}{{ t("account.title") }} · {{ product }}{% endblock %}
+{% block nav %}{{ user_nav(web_user, signout_token) }}{% endblock %}
+{% block body_class %}page--narrow{% endblock %}
+{% block content %}
+<h1>{{ t("account.title") }}</h1>
+<p class="muted">{{ t("help.web.account") }}</p>
+{{ notice_box(notice, notice_kind) }}
+{% if must_change %}{{ alert("warning", t("account.must_change")) }}{% endif %}
+{% if error %}{{ alert("error", error) }}{% endif %}
+
+<section class="card">
+  <h2>{{ web_user.user.display_name }}</h2>
+  <dl class="facts">
+    <dt>{{ t("common.username") }}</dt><dd>{{ web_user.user.username }}</dd>
+    {% if web_user.user.email %}<dt>{{ t("common.email") }}</dt><dd>{{ web_user.user.email }}</dd>{% endif %}
+    <dt>{{ t("common.role") }}</dt><dd>{% if web_user.user.is_admin %}{{ t("account.administrator") }} · <a href="/admin">{{ t("admin.title") }}</a>{% else %}{{ t("account.user") }}{% endif %}</dd>
+  </dl>
+</section>
+
+<section class="card">
+  <h2>{{ t("account.change_password") }}</h2>
+  <form method="post" action="{{ change_password_action }}" class="stack">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <input type="hidden" name="action" value="change_password">
+    {{ field("current_password", t("account.current_password"), type="password", autocomplete="current-password", required=true, maxlength=256) }}
+    {{ field("new_password", t("account.new_password"), type="password", autocomplete="new-password", required=true, minlength=12, maxlength=256, hint=t("account.new_password_hint")) }}
+    {{ field("repeat_password", t("account.repeat_password"), type="password", autocomplete="new-password", required=true, minlength=12, maxlength=256) }}
+    <div class="cluster">{{ button(t("account.change_password")) }}</div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>{{ t("account.two_step") }}</h2>
+  {% if two_step is not defined or two_step is none %}
+  <p class="muted">{{ t("account.two_step.unavailable") }}</p>
+  {% elif two_step_codes is defined and two_step_codes %}
+  {{ alert("success", t("account.two_step.enabled")) }}
+  <p>{{ t("account.two_step.recovery_lead") }}</p>
+  <ul class="stack">{% for code in two_step_codes %}<li><code>{{ code }}</code></li>{% endfor %}</ul>
+  {% if going_on and going_on != "/" %}<p><a href="{{ going_on }}">{{ t("account.two_step.go_on") }}</a></p>{% endif %}
+  {% elif two_step.enabled %}
+  <p>{{ t("account.two_step.on", left=two_step.recovery_left) }}</p>
+  <form method="post" action="/account" class="stack">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <input type="hidden" name="action" value="two_step_disable">
+    {{ field("off_password", t("account.current_password"), type="password", autocomplete="current-password", required=true, maxlength=256) }}
+    {{ field("off_code", t("signin.code"), autocomplete="one-time-code", required=true, maxlength=32) }}
+    <div class="cluster">{{ button(t("account.two_step.disable"), "danger") }}</div>
+  </form>
+  {% elif two_step_setup is defined and two_step_setup %}
+  <p>{{ t("account.two_step.setup_lead") }}</p>
+  {% if two_step_setup.qr %}
+  <svg class="qr" role="img" aria-label="{{ t("account.two_step.qr") }}" viewBox="0 0 {{ two_step_setup.qr.side }} {{ two_step_setup.qr.side }}" shape-rendering="crispEdges"><path d="{{ two_step_setup.qr.path }}"/></svg>
+  {% endif %}
+  <dl class="facts">
+    <dt>{{ t("account.two_step.key") }}</dt><dd><code>{{ two_step_setup.grouped }}</code></dd>
+    <dt>{{ t("account.two_step.address") }}</dt><dd><code>{{ two_step_setup.address }}</code></dd>
+  </dl>
+  <form method="post" action="{{ change_password_action }}" class="stack">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <input type="hidden" name="action" value="two_step_confirm">
+    {{ field("setup_code", t("signin.code"), autocomplete="one-time-code", required=true, maxlength=32, hint=t("account.two_step.confirm_hint")) }}
+    <div class="cluster">{{ button(t("account.two_step.confirm")) }}</div>
+  </form>
+  {% else %}
+  <p>{{ t("account.two_step.off") }}</p>
+  <form method="post" action="{{ change_password_action }}" class="cluster">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <input type="hidden" name="action" value="two_step_begin">
+    {{ button(t("account.two_step.begin"), "secondary") }}
+  </form>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>{{ t("account.apps") }}</h2>
+  {% if apps %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th scope="col">{{ t("common.application") }}</th><th scope="col">{{ t("common.scopes") }}</th><th scope="col">{{ t("common.since") }}</th><th scope="col"><span class="sr-only">{{ t("common.actions") }}</span></th></tr></thead>
+      <tbody>
+        {% for app in apps %}
+        <tr>
+          <td>{{ app.client_name }}</td><td>{{ app.scope }}</td><td>{{ when(app.created_at) }}</td>
+          <td>
+            <form method="post" action="/account">
+              <input type="hidden" name="form_token" value="{{ form_token }}">
+              <input type="hidden" name="action" value="revoke_app">
+              <input type="hidden" name="family_id" value="{{ app.family_id }}">
+              {{ button(t("common.revoke"), "danger") }}
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">{{ t("account.no_apps") }}</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>{{ t("account.browser_sessions") }}</h2>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th scope="col">{{ t("account.signed_in") }}</th><th scope="col">{{ t("account.idle_until") }}</th><th scope="col">{{ t("common.address") }}</th><th scope="col"><span class="sr-only">{{ t("common.actions") }}</span></th></tr></thead>
+      <tbody>
+        {% for row in web_sessions %}
+        <tr>
+          <td>{{ when(row.created_at) }}{% if row.id == web_user.session_hash %} <span class="badge">{{ t("account.this_browser") }}</span>{% endif %}</td>
+          <td>{{ when(row.idle_expires_at) }}</td>
+          <td>{{ row.ip or "" }}</td>
+          <td>
+            {% if row.id != web_user.session_hash %}
+            <form method="post" action="/account">
+              <input type="hidden" name="form_token" value="{{ form_token }}">
+              <input type="hidden" name="action" value="revoke_web">
+              <input type="hidden" name="session_id" value="{{ row.id }}">
+              {{ button(t("common.end"), "danger") }}
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted">{{ t("account.sign_out_everywhere_hint") }}</p>
+  <form method="post" action="/account" class="cluster">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <input type="hidden" name="action" value="sign_out_everywhere">
+    {{ button(t("account.sign_out_everywhere"), "secondary") }}
+  </form>
+</section>
+{% endblock %}

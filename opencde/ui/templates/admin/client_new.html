@@ -1,0 +1,22 @@
+{% extends "admin/_page.html" %}
+{% block title %}{{ t("admin.clients.register") }} · {{ product }}{% endblock %}
+{% block admin %}
+<h1>{{ t("admin.clients.register") }}</h1>
+<p class="muted">{{ t("help.admin.client_new") }}</p>
+<section class="card">
+  {% if error %}{{ alert("error", error) }}{% endif %}
+  <form method="post" action="/admin/clients" class="stack">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    {{ field("name", t("common.name"), value=typed.name, required=true, autofocus=true, maxlength=200, hint=t("admin.client_new.name_hint")) }}
+    {{ field("description", t("common.description"), value=typed.description, maxlength=4000) }}
+    {{ field("url", t("admin.client.website"), type="url", value=typed.url, maxlength=2000) }}
+    {{ textarea_field("redirect_uris", t("common.redirect_uris"), value=typed.redirect_uris, rows=3, hint=t("admin.client_new.redirect_hint")) }}
+    {{ select_field("kind", t("common.type"), [("public", t("admin.client_new.public_option")), ("confidential", t("admin.client_new.confidential_option"))], selected=typed.kind or "public", hint=t("admin.client_new.type_hint")) }}
+    {{ checkbox("pkce_optional", t("admin.client.without_pkce_label"), checked=typed.pkce_optional, hint=t("admin.client.without_pkce_hint")) }}
+    <div class="cluster">
+      {{ button(t("admin.clients.register")) }}
+      <a class="btn btn--secondary" href="/admin/clients">{{ t("common.cancel") }}</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

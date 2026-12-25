@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "components.html" import user_nav with context %}
+{% set heading = rows[0].project.name if one else t("projects.title") %}
+{% block title %}{{ heading }} · {{ product }}{% endblock %}
+{% block nav %}{{ user_nav(web_user, signout_token) }}{% endblock %}
+{% block content %}
+{% if not one %}
+<section class="card">
+  <h1 class="card__title">{{ heading }}</h1>
+  {% if rows %}
+  <p class="card__lead">{{ t("projects.lead") }}</p>
+  {% if dataspatium %}<div class="cluster"><a class="btn btn--primary" href="{{ dataspatium }}" rel="noopener">{{ t("common.open_in_dataspatium") }}</a></div>{% endif %}
+  {% elif web_user.user.is_admin and admin_enabled %}
+  <p class="card__lead">{{ t("projects.none_admin") }}</p>
+  <div class="cluster"><a class="btn btn--primary" href="/admin/projects/new">{{ t("admin.projects.new") }}</a></div>
+  {% else %}
+  <p class="card__lead">{{ t("projects.none") }}</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% for row in rows %}
+<section class="card">
+  {% if one %}<h1 class="card__title">{{ heading }}</h1>{% else %}<h2><a href="/projects/{{ row.project.project_id }}">{{ row.project.name }}</a></h2>{% endif %}
+  <p class="card__lead">{{ t("projects.role", role=t("role." ~ row.role)) }}. {{ t("role." ~ row.role ~ ".may") }}</p>
+  {% if row.documents %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th scope="col">{{ t("projects.document") }}</th><th scope="col">{{ t("common.version") }}</th><th scope="col">{{ t("projects.changed") }}</th></tr></thead>
+      <tbody>
+        {% for document in (row.documents if shown is none else row.documents[:shown]) %}
+        <tr>
+          <td><a href="{{ document.url }}">{{ document.version.title }}</a><br><span class="muted">{{ document.version.file_name }}</span></td>
+          <td>{{ document.version.version_number }}</td>
+          <td><time datetime="{{ document.version.creation_date }}">{{ document.version.creation_date[:10] }}</time> {{ t("docs.details.by") }} {{ document.version.author }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if shown is not none and row.count > shown %}<p><a href="/projects/{{ row.project.project_id }}">{{ t("projects.all", count=row.count) }}</a></p>{% endif %}
+  {% else %}
+  <p class="muted">{{ t("projects.empty") }}</p>
+  {% endif %}
+  <div class="cluster">
+    {% if row.dataspatium_link %}<a class="btn btn--secondary" href="{{ row.dataspatium_link }}" rel="noopener">{{ t("common.open_in_dataspatium") }}</a>{% endif %}
+    {% if one %}<a class="btn btn--secondary" href="/projects">{{ t("projects.back") }}</a>{% endif %}
+  </div>
+</section>
+{% endfor %}
+{% if members %}{% with project = rows[0].project %}{% include "documents/_members.html" %}{% endwith %}{% endif %}
+{% endblock %}

@@ -1,0 +1,50 @@
+{# A project's members, for its managers. Texts come from t(). #}
+{% from "components.html" import button, field with context %}
+{% from "admin/_macros.html" import notice_box, role_list, role_options with context %}
+{% set action = "/projects/" ~ project.project_id ~ "/members" %}
+<section class="card">
+  <h2>{{ t("common.members") }}</h2>
+  <p class="card__lead">{{ t("projects.members_lead") }}</p>
+  {{ notice_box(notice, notice_kind) }}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th scope="col">{{ t("common.user") }}</th><th scope="col">{{ t("common.role") }}</th><th scope="col"><span class="sr-only">{{ t("common.actions") }}</span></th></tr></thead>
+      <tbody>
+        {% for user, role in members %}
+        <tr>
+          <td>{{ user.username }}{% if user.full_name %} <span class="muted">{{ user.full_name }}</span>{% endif %}</td>
+          <td>
+            <form method="post" action="{{ action }}" class="cluster cluster--line">
+              <input type="hidden" name="form_token" value="{{ form_token }}">
+              <input type="hidden" name="action" value="role">
+              <input type="hidden" name="user_id" value="{{ user.id }}">
+              <label class="sr-only" for="role-{{ user.id }}">{{ t("admin.project.role_of", user=user.username) }}</label>
+              <select class="select" id="role-{{ user.id }}" name="role">{{ role_options(roles, role.value) }}</select>
+              {{ button(t("common.change"), "secondary") }}
+            </form>
+          </td>
+          <td>
+            <form method="post" action="{{ action }}" data-confirm="{{ t('admin.project.remove_confirm', user=user.username, name=project.name) }}">
+              <input type="hidden" name="form_token" value="{{ form_token }}">
+              <input type="hidden" name="action" value="remove">
+              <input type="hidden" name="user_id" value="{{ user.id }}">
+              {{ button(t("common.remove"), "danger") }}
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ role_list(roles) }}
+  <form method="post" action="{{ action }}" class="form-grid form-grid--line">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <input type="hidden" name="action" value="add">
+    {{ field("username", t("projects.member_name"), required=true, maxlength=100, autocomplete="off", hint=t("projects.member_name_hint")) }}
+    <div class="field">
+      <label class="field__label" for="role">{{ t("common.role") }}</label>
+      <select class="select" id="role" name="role">{{ role_options(roles, "viewer") }}</select>
+    </div>
+    <div class="field"><span class="field__label">&nbsp;</span>{{ button(t("admin.project.add_member"), "secondary") }}</div>
+  </form>
+</section>

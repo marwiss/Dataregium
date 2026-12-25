@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% from "components.html" import user_nav with context %}
+{% from "documents/_findings.html" import findings_list with context %}
+{% from "admin/_macros.html" import when with context %}
+{% block title %}{{ record.title }} · {{ product }}{% endblock %}
+{% block nav %}{{ user_nav(web_user, signout_token) }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h1 class="card__title">{{ record.title }}</h1>
+  <p class="card__lead">{{ t("docs.details.version_in", version=record.version_number) }} <a href="/projects/{{ record.project_id }}"><strong>{{ record.project_name }}</strong></a></p>
+  <dl class="facts">
+    <dt>{{ t("common.file") }}</dt><dd><code>{{ record.file_name }}</code> ({{ record.size_in_bytes }} {{ t("docs.details.bytes") }})</dd>
+    <dt>{{ t("docs.details.uploaded") }}</dt><dd>{{ when(record.creation_date) }} {{ t("docs.details.by") }} {{ record.author }}</dd>
+    {% if validation %}
+    <dt>{{ t("docs.details.validation") }}</dt>
+    <dd>
+      {% if validation.status == "passed" %}{{ t("docs.details.validation_passed") }}
+      {% elif validation.status == "warnings" %}{{ t("docs.details.validation_warnings", count=validation.issue_count) }}
+      {% elif validation.status == "issues" %}{{ t("docs.details.validation_issues", count=validation.issue_count, errors=validation.error_count if validation.error_count is not none else validation.issue_count) }}
+      {% elif validation.status == "unknown" %}{{ t("docs.details.validation_unknown") }}
+      {% else %}{{ t("docs.details.validation_pending") }}{% endif %}
+      {% if validation.checked_at and validation.rulesets %}<br><span class="muted">{{ t("docs.details.validation_checked", date=validation.checked_at[:16]|replace("T", " "), ruleset=validation.rulesets|join("; ")) }}</span>{% endif %}
+      {% for ruleset in validation.failed_checks %}<br><span class="muted">{{ t("docs.details.validation_check_failed", ruleset=ruleset) }}</span>{% endfor %}
+      {% if validation.rules_not_run %}<br><span class="muted">{{ t("docs.details.validation_not_run", rules=validation.rules_not_run|join(", ")) }}</span>{% endif %}
+    </dd>
+    {% endif %}
+  </dl>
+  <details class="details">
+    <summary>{{ t("docs.details.technical") }}</summary>
+    <dl class="facts">
+      <dt>{{ t("docs.details.version_index") }}</dt><dd>{{ record.version_index }}</dd>
+      <dt>SHA-256</dt><dd><code>{{ record.sha256 }}</code></dd>
+      <dt>{{ t("docs.details.document_id") }}</dt><dd><code>{{ record.document_id }}</code></dd>
+    </dl>
+  </details>
+  <div class="cluster">
+    <a class="btn btn--primary" href="{{ download_url }}">{{ t("docs.details.download") }}</a>
+    {% if dataspatium_link %}<a class="btn btn--secondary" href="{{ dataspatium_link }}" rel="noopener">{{ t("common.open_in_dataspatium") }}</a>{% endif %}
+  </div>
+  {% if revert_url %}
+  <form method="post" action="{{ revert_url }}" class="cluster">
+    <input type="hidden" name="form_token" value="{{ revert_token }}">
+    <button class="btn btn--secondary" type="submit">{{ t("docs.details.revert") }}</button>
+    <p class="muted">{{ t("docs.details.revert_hint") }}</p>
+  </form>
+  {% endif %}
+  {% if diff_url and other_versions %}
+  <form method="get" action="{{ diff_url }}" class="cluster">
+    <label class="field__label" for="other">{{ t("docs.diff.compare_with") }}</label>
+    <select class="select" id="other" name="other">
+      {% for version in other_versions %}<option value="{{ version.version_index }}"{% if version.version_index == record.version_index - 1 %} selected{% endif %}>{{ t("common.version") }} {{ version.version_number }}</option>{% endfor %}
+    </select>
+    <button class="btn btn--secondary" type="submit">{{ t("docs.diff.compare") }}</button>
+  </form>
+  {% endif %}
+  {% if history_url %}
+  <form method="get" action="{{ history_url }}" class="cluster">
+    <label class="field__label" for="guid">{{ t("docs.history.of") }}</label>
+    <input class="input" id="guid" name="guid" type="text" required minlength="22" maxlength="22" autocomplete="off" spellcheck="false">
+    <button class="btn btn--secondary" type="submit">{{ t("docs.history.show") }}</button>
+  </form>
+  {% endif %}
+</section>
+
+{% if validation and validation_findings %}
+<section class="card">
+  <h2>{{ t("docs.details.validation_issues_title") }}</h2>
+  <p class="card__lead">{{ t("docs.details.validation_kept") }}{% if validation.issue_count > validation.issues|length %} {{ t("docs.details.validation_shown", shown=validation.issues|length, count=validation.issue_count) }}{% endif %}</p>
+  {{ findings_list(validation_findings) }}
+  <div class="cluster">
+    <a class="btn btn--secondary" href="{{ validation_url }}">{{ t("docs.details.validation_download") }}</a>
+  </div>
+</section>
+{% endif %}
+
+{% if validation and validation.ids_check and validation.ids_check.state == "not_run" %}
+<section class="card">
+  <h2>{{ t("docs.details.ids_title") }}</h2>
+  <p class="card__lead">{{ t("docs.details.ids_not_run") }}</p>
+</section>
+{% endif %}
+{% if validation and (validation.ids_specifications or validation.ids_not_read) %}
+<section class="card">
+  <h2>{{ t("docs.details.ids_title") }}</h2>
+  <p class="card__lead">{{ t("docs.details.ids_lead") }}</p>
+  {% if validation.ids_specifications %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th scope="col">{{ t("docs.details.ids_specification") }}</th><th scope="col">{{ t("docs.details.ids_document") }}</th><th scope="col">{{ t("docs.details.ids_usage") }}</th><th scope="col">{{ t("docs.details.ids_verdict") }}</th><th scope="col">{{ t("docs.details.ids_applicable") }}</th><th scope="col">{{ t("docs.details.ids_issues") }}</th></tr></thead>
+      <tbody>
+        {% for spec in validation.ids_specifications %}
+        <tr>
+          <td>{{ spec.name }}{% if spec.identifier %} <code>{{ spec.identifier }}</code>{% endif %}{% if not spec.for_this_schema %}<br><span class="muted">{{ t("docs.details.ids_other_schema", versions=spec.ifc_versions|join(", ")) }}</span>{% endif %}</td>
+          <td>{{ spec.document_title or spec.document_id or spec.requirement_id }}</td>
+          <td>{% if spec.usage == "required" %}{{ t("docs.details.ids_required") }}{% elif spec.usage == "prohibited" %}{{ t("docs.details.ids_prohibited") }}{% else %}{{ t("docs.details.ids_optional") }}{% endif %}</td>
+          <td>{% if spec.status == "passed" %}{{ t("docs.details.ids_passed") }}{% elif spec.status == "failed" %}{{ t("docs.details.ids_failed") }}{% else %}{{ t("docs.details.ids_not_applicable") }}{% endif %}</td>
+          <td>{{ spec.applicable }}</td>
+          <td>{{ spec.issues }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  {% for entry in validation.ids_not_read %}<p class="muted">{{ t("docs.details.ids_not_read", name=entry.rule, error=entry.error) }}</p>{% endfor %}
+</section>
+{% endif %}
+
+{% if validation and validation.room_storeys %}
+<section class="card">
+  <h2>{{ t("docs.details.rooms_title") }}</h2>
+  <p class="card__lead">{{ t("docs.details.rooms_lead") }}</p>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th scope="col">{{ t("docs.details.rooms_storey") }}</th><th scope="col">{{ t("docs.details.rooms_title") }}</th><th scope="col">{{ t("common.status") }}</th><th scope="col">{{ t("docs.details.rooms_dangles") }}</th><th scope="col">{{ t("docs.details.rooms_walls") }}</th></tr></thead>
+      <tbody>
+        {% for storey in validation.room_storeys %}
+        <tr>
+          <td>{{ storey.storey or "" }}</td>
+          <td>{{ storey.rooms|length }}</td>
+          <td>{% if storey.closed %}{{ t("docs.details.rooms_closed") }}{% else %}{{ t("docs.details.rooms_open") }}{% endif %}</td>
+          <td>{{ storey.dangles|length }}</td>
+          <td>{{ storey.walls }}{% if storey.unread %} <span class="muted">{{ t("docs.details.rooms_unread", n=storey.unread) }}</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if validation.rooms.cut %}<p class="muted">{{ t("docs.details.rooms_cut") }}</p>{% endif %}
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>{{ t("docs.details.all_versions") }}</h2>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th scope="col">{{ t("common.version") }}</th><th scope="col">{{ t("common.file") }}</th><th scope="col">{{ t("docs.details.uploaded") }}</th></tr></thead>
+      <tbody>
+        {% for version in versions %}
+        <tr>
+          <td>{% if version.version_index == record.version_index %}<strong>{{ version.version_number }}</strong>{% else %}<a href="/documents/1.0/documents/{{ version.document_id }}/versions/{{ version.version_index }}/details">{{ version.version_number }}</a>{% endif %}</td>
+          <td><code>{{ version.file_name }}</code></td>
+          <td><time datetime="{{ version.creation_date }}">{{ version.creation_date[:10] }}</time> {{ t("docs.details.by") }} {{ version.author }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

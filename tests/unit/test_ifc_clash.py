@@ -1,0 +1,314 @@
+# This file was generated with the assistance of an AI coding tool.
+"""The clash check: its worker on two files, and what a topic and a viewpoint get (ADR 0019). The routes are
+proved against a database in ``tests/integration/test_ifc_clash.py``."""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from opencde.documents.routes_clash import _topic_body, camera_looking_at
+from tests.conftest import FIXTURES_DIR
+
+
+def test_the_camera_looks_down_from_the_south_east_at_a_distance_set_by_the_size() -> None:
+    near = camera_looking_at([10.0, 20.0, 3.0], None)
+    assert near.camera_view_point.x > 10 and near.camera_view_point.y < 20 and near.camera_view_point.z > 3
+    assert near.camera_up_vector.z == 1
+    assert math.isclose(near.camera_direction.x, -near.camera_direction.y) and near.camera_direction.z < 0
+    distance = math.dist(
+        (10.0, 20.0, 3.0), (near.camera_view_point.x, near.camera_view_point.y, near.camera_view_point.z)
+    )
+    assert math.isclose(distance, 5.0, rel_tol=1e-6), "2 m of extent by default: 2 * 1.5 + 2"
+    far = camera_looking_at([0.0, 0.0, 0.0], 100.0)
+    assert math.isclose(
+        math.dist((0, 0, 0), (far.camera_view_point.x, far.camera_view_point.y, far.camera_view_point.z)), 40.0
+    )
+
+
+def _pair() -> dict[str, Any]:
+    element = {"document_id": "d", "version_index": 1, "id": 1, "guid": "1Xezbq735AdBO_4DerG66G", "type": "IfcWall"}
+    return {
+        "a": {**element, "name": "Wall 1", "storey": "Level 1"},
+        "b": {**element, "guid": "3eT96F_cnDsOufCEsotwtp", "type": "IfcDuctSegment", "name": None, "storey": None},
+        "kind": "intersection",
+        "depth": 0.182,
+        "distance": 0.0,
+        "point": [12.431, 7.902, 6.35],
+        "extent": None,
+    }
+
+
+def test_a_topic_takes_type_status_and_label_only_where_the_extensions_allow() -> None:
+    plain = _topic_body(_pair(), {})
+    assert plain.title == "IfcWall Wall 1 against IfcDuctSegment 3eT96F_cnDsOufCEsotwtp"
+    assert plain.topic_type is None and plain.topic_status is None and plain.labels is None
+    assert "182 mm" in (plain.description or "") and "no storey" in (plain.description or "")
+    rich = _topic_body(_pair(), {"topic_type": ["Clash"], "topic_status": ["Open"], "topic_label": ["Clash"]})
+    assert (rich.topic_type, rich.topic_status, rich.labels) == ("Clash", "Open", ["Clash"])
+
+
+@pytest.fixture(scope="module")
+def shifted_walls(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
+    """The wall fixture, and a copy with new GlobalIds whose walls are moved sideways and up, so that they clash."""
+    pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
+    import ifcopenshell
+    import ifcopenshell.guid
+
+    folder = tmp_path_factory.mktemp("clash")
+    a = FIXTURES_DIR / "three_walls_gtin.ifc"
+    model = ifcopenshell.open(str(a))
+    for wall in model.by_type("IfcWall"):
+        wall.GlobalId = ifcopenshell.guid.new()
+        location = wall.ObjectPlacement.RelativePlacement.Location
+        x, y, z = location.Coordinates
+        location.Coordinates = (x, y + 0.1, z + 0.3)
+    b = folder / "shifted.ifc"
+    model.write(str(b))
+    return a, b
+
+
+def test_the_worker_finds_the_wall_that_was_moved_into_another(shifted_walls: tuple[Path, Path]) -> None:
+    pytest.importorskip("ifcclash", reason="the ifc-db extra is not installed")
+    from opencde.ifcgraph.clash import check
+
+    a, b = shifted_walls
+    report = check(a, b, mode="intersection", tolerance=0.001, clearance=0.05, types_a=[], types_b=[], max_clashes=10)
+    assert (report["set_a"], report["set_b"], report["missing"], report["truncated"]) == (3, 3, 0, False)
+    assert report["count"] == len(report["clashes"]) >= 1
+    clash = report["clashes"][0]
+    assert clash["kind"] == "intersection" and clash["depth"] and clash["depth"] > 0.001
+    assert clash["a"]["guid"] in {"1Xezbq735AdBO_4DerG66G", "3eT96F_cnDsOufCEsotwtp", "3k3LbXmTfDWODxdSuyCGYE"}
+    assert clash["b"]["guid"] not in {"1Xezbq735AdBO_4DerG66G", "3eT96F_cnDsOufCEsotwtp", "3k3LbXmTfDWODxdSuyCGYE"}
+    assert clash["a"]["type"].startswith("IfcWall") and clash["a"]["storey"] and len(clash["point"]) == 3
+    assert isinstance(clash["a"]["id"], int)
+
+
+def test_the_worker_counts_clearance_and_keeps_only_so_many(shifted_walls: tuple[Path, Path]) -> None:
+    pytest.importorskip("ifcclash", reason="the ifc-db extra is not installed")
+    from opencde.ifcgraph.clash import check
+
+    a, b = shifted_walls
+    report = check(
+        a, b, mode="clearance", tolerance=0.001, clearance=0.5, types_a=["IfcWall"], types_b=[], max_clashes=2
+    )
+    assert report["mode"] == "clearance" and report["count"] == 2 and report["truncated"] is True
+    assert all(c["kind"] == "clearance" and c["depth"] is None and c["distance"] >= 0 for c in report["clashes"])
+
+
+@pytest.mark.parametrize("on_type", [False, True])
+def test_what_is_to_be_demolished_does_not_clash(
+    shifted_walls: tuple[Path, Path], tmp_path: Path, on_type: bool
+) -> None:
+    """By ``Status`` in the common property set, the element's own before its type's, and counted."""
+    pytest.importorskip("ifcclash", reason="the ifc-db extra is not installed")
+    import ifcopenshell
+    import ifcopenshell.api.pset
+    import ifcopenshell.api.root
+    import ifcopenshell.api.type
+
+    from opencde.ifcgraph.clash import check
+
+    a, shifted = shifted_walls
+    model = ifcopenshell.open(str(shifted))
+
+    def status(product: Any, value: str) -> None:
+        pset = ifcopenshell.api.pset.add_pset(model, product=product, name="Pset_WallCommon")
+        listed = model.create_entity(
+            "IfcPropertyEnumeratedValue", "Status", None, [model.create_entity("IfcLabel", value)]
+        )
+        pset.HasProperties = [listed]
+
+    walls = model.by_type("IfcWall")
+    if on_type:
+        kind = ifcopenshell.api.root.create_entity(model, ifc_class="IfcWallType", name="Old")
+        ifcopenshell.api.type.assign_type(model, related_objects=walls, relating_type=kind)
+        status(kind, "DEMOLISH")
+        status(walls[0], "NEW")
+    else:
+        for wall in walls[1:]:
+            status(wall, "DEMOLISH")
+    b = tmp_path / "old.ifc"
+    model.write(str(b))
+    options: dict[str, Any] = {"mode": "clearance", "tolerance": 0.001, "clearance": 0.5, "types_a": [], "types_b": []}
+    report = check(a, b, **options, max_clashes=100)
+    assert (report["set_a"], report["set_b"], report["demolished"], report["missing"]) == (3, 1, 2, 0)
+    assert {clash["b"]["guid"] for clash in report["clashes"]} <= {walls[0].GlobalId}
+    every = check(a, b, **options, max_clashes=100, with_demolished=True)
+    assert (every["set_b"], every["demolished"]) == (3, 0) and every["count"] > report["count"]
+
+
+def test_a_status_is_read_as_the_app_reads_it() -> None:
+    """The rule agreed with Dataspatium (SA-346): several values, the type's, the whole's and values that say nothing."""
+    pytest.importorskip("ifcclash", reason="the ifc-db extra is not installed")
+    import ifcopenshell
+    import ifcopenshell.api.aggregate
+    import ifcopenshell.api.feature
+    import ifcopenshell.api.pset
+    import ifcopenshell.api.root
+    import ifcopenshell.api.type
+
+    from opencde.ifcgraph.clash import _demolished
+
+    model = ifcopenshell.file(schema="IFC4")
+
+    def made(name: str, *values: str, ifc_class: str = "IfcWall", within: Any = None) -> Any:
+        product = ifcopenshell.api.root.create_entity(model, ifc_class=ifc_class, name=name)
+        if values:
+            pset = ifcopenshell.api.pset.add_pset(model, product=product, name="Pset_WallCommon")
+            labels = [model.create_entity("IfcLabel", value) for value in values]
+            pset.HasProperties = [model.create_entity("IfcPropertyEnumeratedValue", "Status", None, labels)]
+        if within is not None:
+            ifcopenshell.api.aggregate.assign_object(model, products=[product], relating_object=within)
+        return product
+
+    whole = made("whole", "DEMOLISH", ifc_class="IfcElementAssembly")
+    middle = made("middle", ifc_class="IfcElementAssembly", within=whole)
+    made("silent part", within=middle)
+    made("part of its own", "EXISTING", within=middle)
+    made("part that says something else", "NOTKNOWN", within=middle)
+    made("both", "DEMOLISH", "NEW")
+    made("two old", "EXISTING", "DEMOLISH")
+    made("nothing")
+    old = made("old", "DEMOLISH", ifc_class="IfcWallType")
+    by_type, unknown = made("by its type"), made("its own unknown value", "UNSET")
+    ifcopenshell.api.type.assign_type(model, related_objects=[by_type, unknown], relating_type=old)
+
+    def filled(host: Any, *fillings: Any) -> None:
+        for filling in fillings:
+            opening = ifcopenshell.api.root.create_entity(model, ifc_class="IfcOpeningElement")
+            ifcopenshell.api.feature.add_feature(model, feature=opening, element=host)
+            ifcopenshell.api.feature.add_filling(model, opening=opening, element=filling)
+
+    old_wall, group = made("old wall", "DEMOLISH"), made("kept group", "EXISTING", ifc_class="IfcElementAssembly")
+    filled(old_wall, made("its window", ifc_class="IfcWindow"), made("a new window", "NEW", ifc_class="IfcWindow"))
+    filled(old_wall, made("a door of the kept group", ifc_class="IfcDoor", within=group))
+    filled(made("silent wall", within=whole), made("a door in a part", ifc_class="IfcDoor"))
+    elements = {one for one in model.by_type("IfcElement") if not one.is_a("IfcOpeningElement")}
+    gone = {model.by_guid(guid).Name for guid in _demolished(model, elements)}
+    assert gone == {
+        "whole",
+        "middle",
+        "silent part",
+        "part that says something else",
+        "two old",
+        "by its type",
+        "old wall",
+        "its window",
+        "silent wall",
+        "a door in a part",
+    }
+
+
+def test_the_worker_runs_as_a_process_and_answers_on_stdout(shifted_walls: tuple[Path, Path]) -> None:
+    pytest.importorskip("ifcclash", reason="the ifc-db extra is not installed")
+    import json
+    import subprocess
+    import sys
+
+    a, b = shifted_walls
+    done = subprocess.run(  # noqa: S603  # the arguments are this test's own
+        [sys.executable, "-m", "opencde.ifcgraph.clash", str(a), str(b), "--tolerance", "0.001"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=300,
+    )
+    assert done.returncode == 0, done.stderr
+    report = json.loads(done.stdout.strip().splitlines()[-1])
+    assert report["count"] >= 1
+    missing = subprocess.run(  # noqa: S603
+        [sys.executable, "-m", "opencde.ifcgraph.clash", str(a), str(b / "nowhere.ifc")],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=300,
+    )
+    assert missing.returncode == 2 and "error" in json.loads(missing.stderr.strip().splitlines()[-1])
+
+
+def _box(low: tuple[float, float, float], high: tuple[float, float, float], turn: float = 0.0) -> Any:
+    """A box as twelve triangles, turned about the z axis and far from the origin."""
+    import math
+
+    np = pytest.importorskip("numpy", reason="the ifc-db extra is not installed")
+    x, y, z = zip(low, high, strict=True)
+    corners = np.array([[x[i & 1], y[i >> 1 & 1], z[i >> 2]] for i in range(8)])
+    quads = ((0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5))
+    faces = np.array([three for a, b, c, d in quads for three in ((a, b, c), (a, c, d))])
+    cos, sin = math.cos(turn), math.sin(turn)
+    return (corners @ np.array([[cos, sin, 0], [-sin, cos, 0], [0, 0, 1]]) + [1500, 800, 10])[faces]
+
+
+@pytest.mark.parametrize("turn", [0.0, 0.5])
+@pytest.mark.parametrize(
+    ("low", "high", "depth"),
+    [
+        ((0, 0, 0), (4, 0.2, 3), 0.2),  # the same place
+        ((1, 0, 0), (5, 0.2, 3), 0.2),
+        ((0, 0.1, 0), (4, 0.3, 3), 0.1),  # half the thickness, with the ends and the height shared
+        ((0, 0.197, 0), (4, 0.397, 3), 0.003),
+        ((0, 0.2, 0), (4, 0.4, 3), None),  # side by side
+        ((4, 0, 0), (8, 0.2, 3), None),  # end to end
+        ((0, 0.1995, 0), (4, 0.4, 3), None),  # less than the tolerance
+    ],
+)
+def test_bodies_that_share_faces_overlap(low: Any, high: Any, depth: float | None, turn: float) -> None:
+    wall = _box((0, 0, 0), (4, 0.2, 3), turn)
+    from opencde.ifcgraph.overlap import overlap
+
+    for one, other in ((wall, _box(low, high, turn)), (_box(low, high, turn), wall)):
+        found = overlap(one, other, 0.001)
+        assert (found is None) if depth is None else (found and found[0] == pytest.approx(depth, abs=1e-6)), found
+
+
+def test_the_worker_finds_walls_in_the_same_place(shifted_walls: tuple[Path, Path], tmp_path: Path) -> None:
+    """IfcClash's intersection finds none of them: every edge lies in a face of the other."""
+    pytest.importorskip("ifcclash", reason="the ifc-db extra is not installed")
+    import ifcopenshell
+    import ifcopenshell.guid
+
+    from opencde.ifcgraph.clash import check
+
+    a = shifted_walls[0]
+    model = ifcopenshell.open(str(a))
+    for wall in model.by_type("IfcWall"):
+        wall.GlobalId = ifcopenshell.guid.new()
+    b = tmp_path / "same.ifc"
+    model.write(str(b))
+    settings: dict[str, Any] = {"mode": "intersection", "tolerance": 0.001, "clearance": 0.05}
+    report = check(a, b, **settings, types_a=["IfcWall"], types_b=["IfcWall"], max_clashes=10)
+    placed = [(one["a"]["name"], one["b"]["name"]) for one in report["clashes"]]
+    assert all((name, name) in placed for name in {wall.Name for wall in model.by_type("IfcWall")}), report
+    assert all(one["kind"] == "intersection" and one["depth"] > 0.001 for one in report["clashes"])
+    few = check(a, b, **settings, types_a=[], types_b=[], max_clashes=1)
+    assert few["count"] == 1 and few["truncated"] is True
+
+
+@pytest.mark.parametrize("related", [None, "IfcRelCoversBldgElements", "IfcRelAggregates"])
+@pytest.mark.parametrize("mode", ["intersection", "clearance"])
+def test_a_covering_does_not_clash_with_what_it_covers(related: str | None, mode: str, tmp_path: Path) -> None:
+    """A pipe's insulation lies on the pipe, in the same file or in the one it is compared with."""
+    pytest.importorskip("ifcclash", reason="the ifc-db extra is not installed")
+    import ifcopenshell
+    import ifcopenshell.guid
+
+    from opencde.ifcgraph.clash import check
+
+    a = FIXTURES_DIR / "three_walls_gtin.ifc"
+    model = ifcopenshell.open(str(a))
+    wall = model.by_type("IfcWall")[0]
+    place = {"ObjectPlacement": wall.ObjectPlacement, "Representation": wall.Representation}
+    covering = model.create_entity("IfcCovering", GlobalId=ifcopenshell.guid.new(), Name="Insulation", **place)
+    if related:
+        model.create_entity(related, ifcopenshell.guid.new(), None, None, None, wall, [covering])
+    b = tmp_path / "insulated.ifc"
+    model.write(str(b))
+    report = check(
+        a, b, mode=mode, tolerance=0.001, clearance=0.05, types_a=[], types_b=["IfcCovering"], max_clashes=100
+    )
+    against = {clash["a"]["guid"] for clash in report["clashes"]}
+    assert (wall.GlobalId in against) is (related is None)

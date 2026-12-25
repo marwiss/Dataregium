@@ -1,0 +1,22 @@
+{% extends "admin/_page.html" %}
+{% block title %}{{ t("admin.users.new") }} · {{ product }}{% endblock %}
+{% block admin %}
+<h1>{{ t("admin.users.new") }}</h1>
+<p class="muted">{{ t("help.admin.user_new") }}</p>
+<section class="card">
+  {% if error %}{{ alert("error", error) }}{% endif %}
+  <form method="post" action="/admin/users" class="stack">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    {{ field("username", t("common.username"), value=typed.username, required=true, autofocus=true, maxlength=128, hint=t("admin.user_new.username_hint")) }}
+    {{ field("full_name", t("common.full_name"), value=typed.full_name, maxlength=200) }}
+    {{ field("email", t("common.email"), type="email", value=typed.email, maxlength=200) }}
+    {{ field("password", t("common.password"), type="password", autocomplete="new-password", maxlength=256, hint=t("admin.user_new.password_hint")) }}
+    {{ checkbox("must_change_password", t("admin.user_new.must_change"), checked=boxes.must_change_password) }}
+    {{ checkbox("is_admin", t("admin.user.administrator"), checked=boxes.is_admin, hint=t("admin.user_new.admin_hint")) }}
+    <div class="cluster">
+      {{ button(t("admin.user_new.create")) }}
+      <a class="btn btn--secondary" href="/admin/users">{{ t("common.cancel") }}</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

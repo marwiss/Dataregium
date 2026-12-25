@@ -1,0 +1,42 @@
+# Secrets and local configuration: never commit these.
+.env
+.env.*
+!.env.example
+secrets/
+docker/Caddyfile.local
+
+# Local working notes for the maintainer and AI tooling: stay on this machine.
+CLAUDE.md
+PLAN.md
+.claude/
+
+# Runtime data created by the server or by docker compose.
+data/
+logs/
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+build/
+dist/
+.cache/
+.coverage
+htmlcov/
+
+# Tooling
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Playwright
+test-results/
+playwright-report/
+
+# The signed-in scan's plan with its values, and its reports
+tests/security/zap/authenticated-filled.yaml
+tests/security/zap/zap-authenticated.*

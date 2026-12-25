@@ -1,0 +1,134 @@
+# Production overlay: Caddy terminates TLS with automatic Let's Encrypt
+# certificates and proxies to the API; the image comes from GHCR; a backup
+# sidecar writes a dated backup folder every night, of PostgreSQL and, in tier 3,
+# of the graph's models.
+#
+#   uv run opencde init --public-url https://cde.example.org   (writes .env)
+#   docker compose up -d                          (.env: COMPOSE_FILE=docker/compose.yaml:docker/compose.prod.yaml)
+#   docker compose pull && docker compose up -d    (update)
+#
+# An update runs the new release's migrations in the service migrate first, while the server before it still
+# answers, and only then replaces the api container, which starts without migrating (OPENCDE_MIGRATE_AT_START=false).
+# `docker compose run --rm --no-deps api upgrade-check` after the pull says whether the upgrade is safe.
+#
+# Requirements: ports 80 and 443 reachable from the internet, DNS for
+# OPENCDE_DOMAIN pointing at this host. See docs/en/deploy/vps-caddy.md.
+
+services:
+  migrate:
+    image: ghcr.io/marwiss/opencdeserver:${OPENCDE_IMAGE_TAG:-0.1.0}
+    pull_policy: always
+    restart: "no"
+    command: ["migrate"]
+    # The image's health check asks the API on port 8000, which this container does not serve.
+    healthcheck:
+      disable: true
+    depends_on:
+      store:
+        condition: service_healthy
+      graph:
+        condition: service_healthy
+        required: false  # only in tier 3, and compose.external-db.yaml leaves the container out
+    env_file:
+      - ../.env
+    environment:
+      OPENCDE_ENVIRONMENT: production
+      OPENCDE_STORE_URL: "${OPENCDE_STACK_STORE_URL-postgresql://opencde@store:5432/opencde}"
+      OPENCDE_GRAPH_URI: "${OPENCDE_STACK_GRAPH_URI:-bolt://graph:7687}"
+    networks:
+      - internal
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  api:
+    pull_policy: always
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      OPENCDE_ENVIRONMENT: production
+      OPENCDE_MIGRATE_AT_START: "false"
+      # Caddy's address on the compose network is the only trusted proxy.
+      OPENCDE_TRUSTED_PROXIES: '["172.16.0.0/12", "10.0.0.0/8", "192.168.0.0/16"]'
+
+  proxy:
+    image: docker.io/library/caddy:2.11.9-alpine
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      OPENCDE_DOMAIN: "${OPENCDE_DOMAIN:?Set OPENCDE_DOMAIN in .env (e.g. cde.example.org)}"
+      OPENCDE_CADDY_EMAIL: "${OPENCDE_ACME_EMAIL:+email ${OPENCDE_ACME_EMAIL:-}}"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro,z
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      - internal
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+
+  backup:
+    image: ghcr.io/marwiss/opencdeserver:${OPENCDE_IMAGE_TAG:-0.1.0}
+    restart: unless-stopped
+    # The image's health check asks the API on port 8000, which this container does not serve.
+    healthcheck:
+      disable: true
+    depends_on:
+      store:
+        condition: service_healthy
+      graph:
+        condition: service_healthy
+        required: false  # only in tier 3, and compose.external-db.yaml leaves the container out
+      api:
+        condition: service_healthy  # the server makes /data's folders before the first backup reads them
+    env_file:
+      - ../.env
+    environment:
+      OPENCDE_STORE_URL: "${OPENCDE_STACK_STORE_URL-postgresql://opencde@store:5432/opencde}"
+      OPENCDE_GRAPH_URI: "${OPENCDE_STACK_GRAPH_URI:-bolt://graph:7687}"
+      OPENCDE_DATA_DIR: /data
+    volumes:
+      - api-data:/data:ro
+      - backups:/backups
+    networks:
+      - internal
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # One backup a day into /backups, keeping the newest 14, and none at a start within 20 hours of the last, so
+    # that a restart makes no new one. With OPENCDE_BACKUP_AGE_RECIPIENTS each is one file encrypted with age
+    # (ADR 0040), and a plain folder an interrupted run left behind is removed. Copy the volume off the host.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          rm -rf /backups/.opencde-backup-*
+          if [ -z "$$(find /backups -maxdepth 1 -name 'opencde-backup-*' -mmin -1200 2>/dev/null)" ]; then
+            opencde backup /backups || echo "backup failed"
+          fi
+          ls -1dt /backups/opencde-backup-* 2>/dev/null | tail -n +15 | xargs -r rm -rf
+          sleep 86400
+        done
+
+volumes:
+  caddy-data:
+  caddy-config:
+  backups:

@@ -1,0 +1,35 @@
+{% extends "admin/_page.html" %}
+{% block title %}{{ t("nav.organisations") }} · {{ product }}{% endblock %}
+{% block admin %}
+<h1>{{ t("nav.organisations") }}</h1>
+<p class="muted">{{ t("admin.organisations.lead") }}</p>
+{% if not available %}
+<p class="muted">{{ t("admin.organisations.unavailable") }}</p>
+{% else %}
+<div class="table-wrap">
+  <table class="table" data-filterable data-sortable>
+    <thead><tr><th scope="col">{{ t("common.name") }}</th><th scope="col">{{ t("admin.organisation.description") }}</th><th scope="col">{{ t("common.created") }}</th></tr></thead>
+    <tbody>
+      {% for organisation in organisations %}
+      <tr>
+        <td><a href="/admin/organisations/{{ organisation.organisation_id }}">{{ organisation.name }}</a></td>
+        <td>{{ organisation.description or "" }}</td>
+        <td>{{ when(organisation.created_at) }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="3" class="muted">{{ t("admin.organisations.none") }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<section class="card">
+  <h2>{{ t("admin.organisations.new") }}</h2>
+  <form method="post" action="/admin/organisations" class="stack">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    {{ field("name", t("common.name"), required=true, maxlength=200) }}
+    {{ textarea_field("description", t("admin.organisation.description"), rows=3, maxlength=4000) }}
+    <div class="cluster">{{ button(t("admin.organisations.create")) }}</div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

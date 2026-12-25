@@ -1,0 +1,86 @@
+{% extends "admin/_page.html" %}
+{% block title %}{{ t("admin.title") }} · {{ product }}{% endblock %}
+{% block admin %}
+{% set docs = "https://github.com/marwiss/Dataregium/blob/main/docs/" ~ lang ~ "/" %}
+<h1>{{ t("admin.overview.title") }}</h1>
+<p class="muted">{{ t("help.admin.overview") }}</p>
+{% if not graph_ok %}
+{{ alert("error", t("admin.overview.db_down")) }}
+{% endif %}
+{% if counts and (counts.get("projects", 0) < 1 or counts.get("users", 0) < 2 or counts.get("sessions", 0) < 1) %}
+<section class="card">
+  <h2>{{ t("admin.start.title") }}</h2>
+  <p class="muted">{{ t("admin.start.lead") }}</p>
+  <ol class="stack">
+    {% for key, href, done in [
+      ("project", "/admin/projects/new", counts.get("projects", 0) > 0),
+      ("user", "/admin/users/new", counts.get("users", 0) > 1),
+      ("role", "/admin/projects", false),
+      ("app", dataspatium, counts.get("sessions", 0) > 0),
+      ("backup", docs ~ "deploy/backup.md", false),
+    ] %}
+    <li>{% if href %}<a href="{{ href }}">{{ t("admin.start." ~ key) }}</a>{% else %}{{ t("admin.start." ~ key) }}{% endif %}{% if done %} <span class="badge badge--success">{{ t("admin.start.done") }}</span>{% endif %}
+      <span class="muted">{{ t("admin.start." ~ key ~ "_hint") }}</span></li>
+    {% endfor %}
+  </ol>
+</section>
+{% endif %}
+<div class="grid">
+  <a class="stat stat--link" href="/admin/users"><span class="stat__value">{{ counts.get("users", "–") }}</span><span class="stat__label">{{ t("common.users") }}</span></a>
+  <a class="stat stat--link" href="/admin/projects"><span class="stat__value">{{ counts.get("projects", "–") }}</span><span class="stat__label">{{ t("common.projects") }}</span></a>
+  <a class="stat stat--link" href="/admin/clients"><span class="stat__value">{{ counts.get("clients", "–") }}</span><span class="stat__label">{{ t("common.clients") }}</span></a>
+  <a class="stat stat--link" href="/admin/projects"><span class="stat__value">{{ counts.get("topics", "–") }}</span><span class="stat__label">{{ t("opencde.kind.topics") }}</span></a>
+  <a class="stat stat--link" href="/admin/projects"><span class="stat__value">{{ (counts.get("documents", 0) + counts.get("bcf_documents", 0)) if counts else "–" }}</span><span class="stat__label">{{ t("common.documents") }}</span></a>
+  <a class="stat stat--link" href="/admin/sessions"><span class="stat__value">{{ counts.get("sessions", "–") }}</span><span class="stat__label">{{ t("admin.overview.app_sessions") }}</span></a>
+</div>
+
+<section class="card">
+  <h2>{{ t("admin.overview.database") }}</h2>
+  <dl class="facts">
+    <dt>{{ t("tier.title") }}</dt><dd>{{ t("tier." ~ tier) }}</dd>
+    <dt>{{ t("admin.overview.dialect") }}</dt><dd>{{ dialect }}</dd>
+    <dt>{{ t("common.status") }}</dt><dd>{% if graph_ok %}<span class="badge badge--success">{{ t("admin.overview.answers") }}</span>{% else %}<span class="badge badge--danger">{{ t("admin.overview.unavailable") }}</span>{% endif %}</dd>
+  </dl>
+  <p><a href="/admin/settings">{{ t("admin.overview.config_link") }}</a> · <a href="{{ docs }}deploy/backup.md">{{ t("admin.overview.backup_link") }}</a></p>
+</section>
+
+{% if registry %}
+<section class="card">
+  <h2>{{ t("admin.overview.processes") }}</h2>
+  <p class="muted">{{ t("admin.overview.processes_lead") }}</p>
+  {% if processes %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th scope="col">{{ t("admin.overview.roles") }}</th><th scope="col">{{ t("common.version") }}</th><th scope="col">{{ t("admin.overview.started") }}</th><th scope="col">{{ t("admin.overview.seen") }}</th></tr></thead>
+      <tbody>
+        {% for process in processes %}
+        <tr><td>{{ process.roles|join(", ") }}</td><td>{{ process.version }}</td><td>{{ when(process.started_at) }}</td><td>{{ when(process.seen_at) }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">{{ t("admin.overview.no_processes") }}</p>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>{{ t("admin.overview.recent") }}</h2>
+  {% if recent %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th scope="col">{{ t("common.when") }}</th><th scope="col">{{ t("admin.overview.event") }}</th><th scope="col">{{ t("admin.overview.actor") }}</th><th scope="col">{{ t("common.address") }}</th></tr></thead>
+      <tbody>
+        {% for event in recent %}
+        <tr><td>{{ when(event.at) }}</td><td>{{ event_name(event.type) }}</td><td>{{ actor_name(event.actor_user_id, names) }}</td><td>{{ event.ip or "" }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p><a href="/admin/audit">{{ t("admin.overview.full_audit") }}</a></p>
+  {% else %}
+  <p class="muted">{{ t("admin.overview.no_events") }}</p>
+  {% endif %}
+</section>
+{% endblock %}

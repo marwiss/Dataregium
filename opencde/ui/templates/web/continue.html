@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ t("signin.continue.title") }} · {{ product }}{% endblock %}
+{% block body_class %}page--narrow{% endblock %}
+{% block head %}<meta http-equiv="refresh" content="0;url={{ onward }}">{% endblock %}
+{% block content %}
+<section class="card card--auth">
+  <h1 class="card__title">{{ t("signin.continue.title") }}</h1>
+  <p class="card__lead">{{ t("signin.continue.lead") }}</p>
+  <div class="cluster"><a class="btn btn--primary" href="{{ onward }}">{{ t("signin.continue.go") }}</a></div>
+</section>
+{% endblock %}

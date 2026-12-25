@@ -1,0 +1,71 @@
+{% extends "admin/_page.html" %}
+{% block title %}{{ t("nav.sessions") }} · {{ product }}{% endblock %}
+{% block admin %}
+<h1>{{ t("nav.sessions") }}</h1>
+<p class="muted">{{ t("help.admin.sessions") }}</p>
+
+<section class="card">
+  <h2>{{ t("admin.sessions.apps") }}</h2>
+  <p class="muted">{{ t("admin.sessions.apps_lead") }}</p>
+  {% if families %}
+  <div class="table-wrap">
+    <table class="table" data-filterable>
+      <thead><tr><th scope="col">{{ t("common.user") }}</th><th scope="col">{{ t("common.application") }}</th><th scope="col">{{ t("common.scopes") }}</th><th scope="col">{{ t("common.since") }}</th><th scope="col">{{ t("common.expires") }}</th><th scope="col"><span class="sr-only">{{ t("common.actions") }}</span></th></tr></thead>
+      <tbody>
+        {% for row in families %}
+        <tr>
+          <td><a href="/admin/users/{{ row.user_id }}">{{ row.username }}</a></td>
+          <td><a href="/admin/clients/{{ row.client_id }}">{{ row.client_name }}</a></td>
+          <td>{{ row.scope }}</td>
+          <td>{{ when(row.created_at) }}</td>
+          <td>{{ when(row.expires_at) }}</td>
+          <td>
+            <form method="post" action="/admin/sessions" data-confirm="{{ t('admin.sessions.revoke_confirm', user=row.username, client=row.client_name) }}">
+              <input type="hidden" name="form_token" value="{{ form_token }}">
+              <input type="hidden" name="action" value="revoke_family">
+              <input type="hidden" name="user_id" value="{{ row.user_id }}">
+              <input type="hidden" name="family_id" value="{{ row.family_id }}">
+              {{ button(t("common.revoke"), "danger") }}
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">{{ t("admin.sessions.no_apps") }}</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>{{ t("admin.sessions.browser") }}</h2>
+  {% if web_sessions %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th scope="col">{{ t("common.user") }}</th><th scope="col">{{ t("account.signed_in") }}</th><th scope="col">{{ t("account.idle_until") }}</th><th scope="col">{{ t("common.address") }}</th><th scope="col"><span class="sr-only">{{ t("common.actions") }}</span></th></tr></thead>
+      <tbody>
+        {% for row in web_sessions %}
+        <tr>
+          <td><a href="/admin/users/{{ row.user_id }}">{{ row.username }}</a></td>
+          <td>{{ when(row.created_at) }}</td>
+          <td>{{ when(row.idle_expires_at) }}</td>
+          <td>{{ row.ip or "" }}</td>
+          <td>
+            <form method="post" action="/admin/sessions" data-confirm="{{ t('admin.sessions.end_confirm', user=row.username) }}">
+              <input type="hidden" name="form_token" value="{{ form_token }}">
+              <input type="hidden" name="action" value="revoke_web">
+              <input type="hidden" name="session_id" value="{{ row.id }}">
+              {{ button(t("common.end"), "danger") }}
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">{{ t("admin.sessions.no_browser") }}</p>
+  {% endif %}
+</section>
+{% endblock %}

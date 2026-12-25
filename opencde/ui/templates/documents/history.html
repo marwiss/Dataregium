@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "components.html" import user_nav with context %}
+{% block title %}{{ t("docs.history.title") }} · {{ product }}{% endblock %}
+{% block nav %}{{ user_nav(web_user, signout_token) }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h1 class="card__title">{{ t("docs.history.title") }}</h1>
+  <p class="card__lead">{{ record.title }} · {{ record.project_name }}</p>
+  <form method="get" class="cluster">
+    <label for="guid">{{ t("docs.history.of") }}</label>
+    <input id="guid" name="guid" type="text" value="{{ guid }}" required minlength="22" maxlength="22" autocomplete="off" spellcheck="false">
+    <button class="btn btn--secondary" type="submit">{{ t("docs.history.show") }}</button>
+  </form>
+  {% if found is none %}<p>{{ t("docs.history.not_a_guid") }}</p>
+  {% else %}
+  {% if not found.steps %}<p>{{ t("docs.history.none") }}</p>{% endif %}
+  {% if found.waiting %}<p class="muted">{{ t("docs.history.waiting", versions=found.waiting|join(", ")) }}</p>{% endif %}
+  {% if found.untold %}<p class="muted">{{ t("docs.history.untold", versions=found.untold|join(", ")) }}</p>{% endif %}
+  {% endif %}
+  <div class="cluster">
+    <a class="btn btn--secondary" href="{{ back_url }}">{{ t("docs.diff.back", version=record.version_number) }}</a>
+  </div>
+</section>
+
+{% if found and found.steps %}
+<section class="card">
+  <h2>{{ found.steps[-1].type }}{% if found.steps[-1].name %} {{ found.steps[-1].name }}{% endif %}</h2>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th scope="col">{{ t("common.version") }}</th><th scope="col">{{ t("docs.history.change") }}</th><th scope="col">{{ t("docs.diff.attribute") }}</th><th scope="col">{{ t("docs.diff.old") }}</th><th scope="col">{{ t("docs.diff.new") }}</th></tr></thead>
+      <tbody>
+        {% for step in found.steps %}{% for attribute in step.attributes or [none] %}
+        <tr>
+          <td>{% if loop.first %}{{ step.version_number }}<br><span class="muted">{{ step.date[:10] }} · {{ step.author }}</span>{% endif %}</td>
+          <td>{% if loop.first %}{{ t("docs.history." ~ step.change) }}{% if step.storey %}<br><span class="muted">{{ step.storey }}</span>{% endif %}{% endif %}</td>
+          {% if attribute is none %}
+          <td colspan="3" class="muted">{% if step.change == "changed" %}{{ t("docs.history.instances") }}{% endif %}</td>
+          {% else %}
+          <td><code>{{ attribute.path }}</code></td>
+          <td><code>{{ attribute.old|tojson if attribute.old is not string else attribute.old }}</code></td>
+          <td><code>{{ attribute.new|tojson if attribute.new is not string else attribute.new }}</code></td>
+          {% endif %}
+        </tr>
+        {% endfor %}{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

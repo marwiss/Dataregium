@@ -1,0 +1,275 @@
+{
+ "type": "FeatureCollection",
+ "feature:mediatyp": "application/vnd.lm.oversiktsplan.v2+json",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": null,
+   "properties": {
+    "objektidentitet": "00000110-0000-4000-8000-000000000001",
+    "versionGiltigFran": "2026-12-01T00:00:00Z",
+    "feature:typ": "oversiktsplan",
+    "beslut": "00000110-0000-4000-8000-000000000002",
+    "kommunkod": "0000",
+    "kommunnamn": "Provkommunen",
+    "planhandelse": {
+     "varde": "Samråd",
+     "vardereferens": "00000110-0000-4000-8000-00000000005a",
+     "grupp": "Planhändelse",
+     "gruppreferens": "00000110-0000-4000-8000-00000000005b"
+    },
+    "datumPlanhandelse": "2026-12-01",
+    "datumPaborjat": "2026-01-15",
+    "planensTitel": "Översiktsplan 2040",
+    "digitaltUrsprung": true,
+    "underlag": [
+     {
+      "underlagstyp": {
+       "varde": "Länsstyrelsens granskningsyttrande",
+       "vardereferens": "00000110-0000-4000-8000-00000000005a",
+       "grupp": "Underlag",
+       "gruppreferens": "00000110-0000-4000-8000-00000000005b"
+      },
+      "underlag": [
+       {
+        "namn": "Yttrande",
+        "externReferens": {
+         "identitet": "KS 2026-1",
+         "producentensIdentitet": "KS 2026-1",
+         "tidsstampel": "2026-12-01T00:00:00Z",
+         "avser": "Granskningsyttrande"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": null,
+   "properties": {
+    "objektidentitet": "00000110-0000-4000-8000-000000000002",
+    "versionGiltigFran": "2026-12-01T00:00:00Z",
+    "feature:typ": "beslutOP",
+    "beslutandeOrganisation": {
+     "organisationsnamn": "Provkommunen"
+    },
+    "diarienummer": "KS 2026-1",
+    "handelse": [
+     {
+      "handelsetyp": "fattat",
+      "datum": "2026-12-01"
+     }
+    ],
+    "paverkar": [
+     {
+      "identitet": "00000110-0000-4000-8000-000000000001",
+      "objekttyp": "oversiktsplan"
+     }
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": null,
+   "properties": {
+    "objektidentitet": "00000110-0000-4000-8000-000000000003",
+    "versionGiltigFran": "2026-12-01T00:00:00Z",
+    "feature:typ": "innehallOP",
+    "oversiktsplan": "00000110-0000-4000-8000-000000000001",
+    "innehallstyp": {
+     "varde": "Mångfunktionell bebyggelse",
+     "vardereferens": "00000110-0000-4000-8000-00000000005a",
+     "grupp": "Mark- och vattenanvändning",
+     "gruppreferens": "00000110-0000-4000-8000-00000000005b"
+    },
+    "planhandelse": {
+     "varde": "Samråd",
+     "vardereferens": "00000110-0000-4000-8000-00000000005a",
+     "grupp": "Planhändelse",
+     "gruppreferens": "00000110-0000-4000-8000-00000000005b"
+    },
+    "datumPlanhandelse": "2026-12-01",
+    "underErsattning": false,
+    "illustrativaGranser": true,
+    "namn": "Norra staden",
+    "geometri": {
+     "typ": "yta",
+     "position": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         150000.0,
+         6400000.0
+        ],
+        [
+         151000.0,
+         6400000.0
+        ],
+        [
+         151000.0,
+         6401000.0
+        ],
+        [
+         150000.0,
+         6401000.0
+        ],
+        [
+         150000.0,
+         6400000.0
+        ]
+       ]
+      ]
+     },
+     "koordinatsystemPlan": "EPSG:3010",
+     "dimension": 2
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": null,
+   "properties": {
+    "objektidentitet": "00000110-0000-4000-8000-000000000004",
+    "versionGiltigFran": "2026-12-01T00:00:00Z",
+    "feature:typ": "innehallOP",
+    "oversiktsplan": "00000110-0000-4000-8000-000000000001",
+    "innehallstyp": {
+     "varde": "Mångfunktionell bebyggelse",
+     "vardereferens": "00000110-0000-4000-8000-00000000005a",
+     "grupp": "Mark- och vattenanvändning",
+     "gruppreferens": "00000110-0000-4000-8000-00000000005b"
+    },
+    "planhandelse": {
+     "varde": "Samråd",
+     "vardereferens": "00000110-0000-4000-8000-00000000005a",
+     "grupp": "Planhändelse",
+     "gruppreferens": "00000110-0000-4000-8000-00000000005b"
+    },
+    "datumPlanhandelse": "2026-12-01",
+    "underErsattning": false,
+    "illustrativaGranser": true,
+    "namn": "Stråket",
+    "sambandsniva": [
+     {
+      "varde": "Regional",
+      "vardereferens": "00000110-0000-4000-8000-00000000005a",
+      "grupp": "Sambandsnivå",
+      "gruppreferens": "00000110-0000-4000-8000-00000000005b"
+     },
+     {
+      "varde": "Lokal",
+      "vardereferens": "00000110-0000-4000-8000-00000000005a",
+      "grupp": "Sambandsnivå",
+      "gruppreferens": "00000110-0000-4000-8000-00000000005b"
+     }
+    ],
+    "geometri": {
+     "typ": "linje",
+     "position": {
+      "type": "LineString",
+      "coordinates": [
+       [
+        150000.0,
+        6400000.0,
+        12.5
+       ],
+       [
+        151000.0,
+        6401000.0,
+        13.0
+       ]
+      ]
+     },
+     "koordinatsystemPlan": "EPSG:3010",
+     "dimension": 3
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": null,
+   "properties": {
+    "objektidentitet": "00000110-0000-4000-8000-000000000005",
+    "versionGiltigFran": "2026-12-01T00:00:00Z",
+    "feature:typ": "innehallOP",
+    "oversiktsplan": "00000110-0000-4000-8000-000000000001",
+    "innehallstyp": {
+     "varde": "Mångfunktionell bebyggelse",
+     "vardereferens": "00000110-0000-4000-8000-00000000005a",
+     "grupp": "Mark- och vattenanvändning",
+     "gruppreferens": "00000110-0000-4000-8000-00000000005b"
+    },
+    "planhandelse": {
+     "varde": "Samråd",
+     "vardereferens": "00000110-0000-4000-8000-00000000005a",
+     "grupp": "Planhändelse",
+     "gruppreferens": "00000110-0000-4000-8000-00000000005b"
+    },
+    "datumPlanhandelse": "2026-12-01",
+    "underErsattning": false,
+    "illustrativaGranser": true,
+    "namn": "Hela kommunen"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": null,
+   "properties": {
+    "objektidentitet": "00000110-0000-4000-8000-000000000006",
+    "versionGiltigFran": "2026-12-01T00:00:00Z",
+    "feature:typ": "innehallOP",
+    "oversiktsplan": "00000110-0000-4000-8000-000000000001",
+    "innehallstyp": {
+     "varde": "Plangeometri",
+     "vardereferens": "00000110-0000-4000-8000-00000000005a",
+     "grupp": "Plangeometri",
+     "gruppreferens": "00000110-0000-4000-8000-00000000005b"
+    },
+    "planhandelse": {
+     "varde": "Samråd",
+     "vardereferens": "00000110-0000-4000-8000-00000000005a",
+     "grupp": "Planhändelse",
+     "gruppreferens": "00000110-0000-4000-8000-00000000005b"
+    },
+    "datumPlanhandelse": "2026-12-01",
+    "underErsattning": false,
+    "illustrativaGranser": true,
+    "geometri": {
+     "typ": "yta",
+     "position": {
+      "type": "Polygon",
+      "coordinates": [
+       [
+        [
+         149000.0,
+         6399000.0
+        ],
+        [
+         153000.0,
+         6399000.0
+        ],
+        [
+         153000.0,
+         6403000.0
+        ],
+        [
+         149000.0,
+         6403000.0
+        ],
+        [
+         149000.0,
+         6399000.0
+        ]
+       ]
+      ]
+     },
+     "koordinatsystemPlan": "EPSG:3010",
+     "dimension": 2
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,57 @@
+{% extends "admin/_page.html" %}
+{% block title %}{{ t("nav.type_libraries") }} · {{ product }}{% endblock %}
+{% block admin %}
+<h1>{{ t("nav.type_libraries") }}</h1>
+<p class="muted">{{ t("help.admin.type_libraries") }}</p>
+{% if not available %}
+<p class="muted">{{ t("admin.type_libraries.unavailable") }}</p>
+{% else %}
+{% for library in libraries %}
+{% set latest = library.versions[0] if library.versions else None %}
+<section class="card">
+  <h2>{{ library.name }}</h2>
+  <dl class="facts">
+    <dt>{{ t("common.version") }}</dt><dd>{{ library.version or "–" }}</dd>
+    {% if latest %}
+    <dt>{{ t("admin.type_libraries.file") }}</dt><dd>{{ latest.file_name }} ({{ latest.size_in_bytes }} B)</dd>
+    <dt>SHA-256</dt><dd><code>{{ latest.sha256 }}</code></dd>
+    <dt>{{ t("admin.type_libraries.uploaded") }}</dt><dd>{{ when(latest.uploaded_at) }}</dd>
+    {% endif %}
+    <dt>{{ t("common.created") }}</dt><dd>{{ when(library.added_at) }}</dd>
+  </dl>
+  {% if library.versions|length < max_versions %}
+  <form method="post" action="/admin/cde/type-libraries/{{ library.id }}" enctype="multipart/form-data" class="stack">
+    <input type="hidden" name="form_token" value="{{ tokens[library.id] }}">
+    <input type="hidden" name="action" value="version">
+    <div class="field">
+      <label class="field__label" for="file-{{ library.id }}">{{ t("admin.type_libraries.next_version") }}</label>
+      <input class="input" id="file-{{ library.id }}" name="file" type="file" accept=".ifc,.ifczip" required>
+    </div>
+    <div class="cluster">{{ button(t("admin.type_libraries.upload_version"), "secondary") }}</div>
+  </form>
+  {% endif %}
+  <form method="post" action="/admin/cde/type-libraries/{{ library.id }}" enctype="multipart/form-data" class="stack">
+    <input type="hidden" name="form_token" value="{{ tokens[library.id] }}">
+    <input type="hidden" name="action" value="remove">
+    {{ confirm_password("remove-" ~ library.id) }}
+    <div class="cluster">{{ button(t("admin.type_libraries.remove"), "danger") }}</div>
+  </form>
+</section>
+{% else %}
+<p class="muted">{{ t("admin.type_libraries.none") }}</p>
+{% endfor %}
+<section class="card">
+  <h2>{{ t("admin.type_libraries.new") }}</h2>
+  <form method="post" action="/admin/cde/type-libraries" enctype="multipart/form-data" class="stack">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    {{ field("name", t("common.name"), required=true, maxlength=name_length) }}
+    <div class="field">
+      <label class="field__label" for="file">{{ t("admin.type_libraries.file") }}</label>
+      <input class="input" id="file" name="file" type="file" accept=".ifc,.ifczip" required aria-describedby="file-hint">
+      <p class="field__hint" id="file-hint">{{ t("admin.type_libraries.file_hint", max_mib=(max_bytes // 1048576)) }}</p>
+    </div>
+    <div class="cluster">{{ button(t("admin.type_libraries.create")) }}</div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

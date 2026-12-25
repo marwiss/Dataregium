@@ -1,0 +1,42 @@
+{% extends "admin/_page.html" %}
+{% block title %}{{ t("nav.users") }} · {{ product }}{% endblock %}
+{% block admin %}
+<div class="toolbar">
+  <h1>{{ t("nav.users") }}</h1>
+  <a class="btn btn--primary" href="/admin/users/new">{{ t("admin.users.new") }}</a>
+</div>
+<p class="muted">{{ t("help.admin.users") }}</p>
+<form method="get" action="/admin/users" class="toolbar" role="search">
+  <label class="sr-only" for="q">{{ t("admin.users.search") }}</label>
+  <input class="input toolbar__search" id="q" name="q" type="search" value="{{ q }}" placeholder="{{ t('admin.users.search_placeholder') }}" maxlength="100">
+  <button class="btn btn--secondary" type="submit">{{ t("common.search") }}</button>
+</form>
+<div class="table-wrap">
+  <table class="table" data-filterable data-sortable>
+    <thead>
+      <tr>
+        <th scope="col">{{ t("common.username") }}</th><th scope="col">{{ t("common.name") }}</th><th scope="col">{{ t("common.email") }}</th>
+        <th scope="col">{{ t("common.projects") }}</th><th scope="col">{{ t("common.status") }}</th><th scope="col">{{ t("common.created") }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for user in users %}
+      <tr>
+        <td><a href="/admin/users/{{ user.id }}">{{ user.username }}</a></td>
+        <td>{{ user.full_name or "" }}</td>
+        <td>{{ user.email or "" }}</td>
+        <td>{{ memberships.get(user.id, 0) }}</td>
+        <td>
+          {% if user.disabled %}<span class="badge badge--danger">{{ t("common.disabled") }}</span>{% endif %}
+          {% if user.is_admin %}<span class="badge">{{ t("common.admin") }}</span>{% endif %}
+          {% if user.must_change_password %}<span class="badge badge--neutral">{{ t("admin.users.must_change") }}</span>{% endif %}
+        </td>
+        <td>{{ when(user.created_at) }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="muted">{{ t("admin.users.none") }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

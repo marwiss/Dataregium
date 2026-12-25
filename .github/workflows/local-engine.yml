@@ -1,0 +1,98 @@
+# This file was generated with the assistance of an AI coding tool.
+# The local engine without any container and without git (F294 a, ADR 0042): the bundle and the start files as a
+# release makes them, and the start file tried on the systems a person has. By hand, and on the branch where it is
+# worked on.
+name: Local engine
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["prov/local-engine"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: local-engine-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bundle:
+    name: The bundle and the start files
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: false
+          python-version: "3.13"
+      - run: uv run --no-project --with pip python .github/release/local.py --out ../start
+      - run: mv ../start start && ls -l start
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: start
+          path: start
+          retention-days: 7
+
+  containers:
+    name: In Docker
+    needs: bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DATAREGIUM_NO_BROWSER: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: start
+          path: start
+      - name: Build this commit's image under the name the start file pulls
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml | head -1)
+          docker build -q -f docker/Dockerfile -t "ghcr.io/marwiss/opencdeserver:$version" .
+      - name: Start, stop and start it as a person does
+        run: |
+          export DATAREGIUM_BUNDLE="file://$PWD/$(echo start/dataregium-local-*.tar.gz)" DATAREGIUM_HOME="$RUNNER_TEMP/local engine"
+          sh start/dataregium-containers.sh
+          curl -fsS http://127.0.0.1:8000/readyz; echo
+          sh start/dataregium-containers.sh stop
+          ! curl -fsS -m 5 http://127.0.0.1:8000/healthz
+          sh start/dataregium-containers.sh
+          cd "$DATAREGIUM_HOME/containers" && docker compose exec -T api opencde user list | grep -w admin
+
+  engine:
+    name: ${{ matrix.os }}
+    needs: bundle
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, windows-11-arm, macos-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: start
+          path: start
+      - name: Start it as a person does, with the bundle of this very commit
+        env:
+          PYTHONUTF8: "1"
+          SUFFIX: ${{ runner.os == 'Windows' && 'cmd' || 'sh' }}
+        run: |
+          here=$(python -c 'import pathlib; print(pathlib.Path("start").resolve().as_uri())')
+          export DATAREGIUM_BUNDLE="$here/$(basename start/dataregium-local-*.tar.gz)"
+          python tests/local_engine.py "../local engine" "start/dataregium.$SUFFIX"

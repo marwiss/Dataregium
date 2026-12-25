@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% from "components.html" import alert, button, user_nav with context %}
+{% block title %}{{ t("docs.select.title") }} · {{ product }}{% endblock %}
+{% block nav %}{{ user_nav(web_user, signout_token, links=false) }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h1 class="card__title">{{ t("docs.select.title") }}</h1>
+  <p class="card__lead">
+    {{ t("docs.select.lead") }}
+    {% if extensions %}{{ t("docs.select.showing", types=extensions|join(", ")) }}{% endif %}
+  </p>
+
+  {% if error %}{{ alert("error", error) }}{% endif %}
+  {% if uploaded %}{{ alert("success", t("docs.select.done", title=uploaded.title, version=uploaded.version_number) ~ (" " ~ t("docs.select.checking") if checking else "")) }}{% endif %}
+
+  <form method="post" action="{{ action }}" class="stack">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+
+    {% for project in projects %}
+    <section>
+      <h2>{{ project.name }}</h2>
+      {% if project.documents %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th scope="col"><span class="sr-only">{{ t("docs.select.select") }}</span></th>
+              <th scope="col">{{ t("common.title") }}</th><th scope="col">{{ t("common.file") }}</th><th scope="col">{{ t("common.version") }}</th><th scope="col">{{ t("docs.select.uploaded") }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for doc in project.documents %}
+            <tr>
+              <td><input class="checkbox" type="checkbox" id="doc_{{ doc.document_id }}" name="selected" value="{{ doc.document_id }}"{% if uploaded and doc.document_id == uploaded.document_id %} checked{% endif %}></td>
+              <td><label for="doc_{{ doc.document_id }}">{{ doc.title }}</label></td>
+              <td><code>{{ doc.file_name }}</code></td>
+              <td>{{ doc.version_number }}</td>
+              <td><time datetime="{{ doc.creation_date }}">{{ doc.creation_date[:10] }}</time> {{ t("docs.select.by") }} {{ doc.author }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="muted">{{ t("docs.select.none") }}</p>
+      {% endif %}
+    </section>
+    {% endfor %}
+    {% if not projects %}<p class="muted">{{ t("docs.select.no_projects") }}</p>{% endif %}
+    {% if hidden_count %}
+    <p class="muted">{% if hidden_count == 1 %}{{ t("docs.select.hidden.one") }}{% else %}{{ t("docs.select.hidden", count=hidden_count) }}{% endif %}
+      <a href="{{ show_all_url }}">{{ t("docs.select.show_all") }}</a></p>
+    {% endif %}
+
+    <div class="cluster">
+      {{ button(t("docs.select.submit"), name="action", value="select") }}
+      {{ button(t("common.cancel"), "secondary", name="action", value="cancel", formnovalidate=true) }}
+    </div>
+  </form>
+</section>
+
+{% if upload_projects %}
+<section class="card">
+  <h2>{{ t("docs.select.upload_title") }}</h2>
+  <p class="muted">{{ t("docs.select.upload_lead") }}</p>
+  <form method="post" action="{{ upload_action }}" enctype="multipart/form-data" class="stack">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <div class="field">
+      <label class="field__label" for="upload_project">{{ t("opencde.project") }}</label>
+      <select class="select" id="upload_project" name="project_id" required>
+        {% for project in upload_projects %}<option value="{{ project.project_id }}">{{ project.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label class="field__label" for="upload_file">{{ t("common.file") }}</label>
+      <input class="input" id="upload_file" name="file" type="file" required>
+    </div>
+    <div class="field">
+      <label class="field__label" for="upload_title">{{ t("common.title") }}</label>
+      <input class="input" id="upload_title" name="title" maxlength="200" aria-describedby="upload_title-hint">
+      <p class="field__hint" id="upload_title-hint">{{ t("docs.select.upload_title_hint") }}</p>
+    </div>
+    <div class="cluster">{{ button(t("docs.select.upload"), "secondary") }}</div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}
