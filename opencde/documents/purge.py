@@ -13,6 +13,7 @@ from typing import Any
 from ifc_db.importer import delete_model
 
 from opencde.logging import get_logger
+from opencde.modules import Busy
 from opencde.postgres.database import Postgres, Tx
 from opencde.repos.forget import forget, settle, waits
 from opencde.repos.git import Git, GitError
@@ -59,10 +60,6 @@ COMMITS = (
     "UPDATE project_repos r SET head = m.new FROM unnest($1::text[], $2::text[]) AS m (old, new) "
     "WHERE r.head = m.old AND r.project_id = $3",
 )
-
-
-class Busy(ValueError):
-    """The project has work under way."""
 
 
 async def purge(state: Any, project_id: str, document_id: str) -> dict[str, Any] | None:

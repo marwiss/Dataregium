@@ -55,6 +55,21 @@ class RequirementCheck:
     judge: Callable[[dict[str, Any], dict[str, Any] | None], tuple[str, str | None, str | None]]
 
 
+class Busy(ValueError):
+    """The project has work under way."""
+
+
+@dataclass(frozen=True)
+class Trash:
+    """A module's documents put in the trash (ADR 0045), for the administration."""
+
+    #: What a project has there, the latest first, by name and size.
+    listed: Callable[[Postgres, str], Awaitable[list[dict[str, Any]]]]
+    #: Removes one for good, given the state and the project's and the document's ids; what it was, None when it is not
+    #: there, and :class:`Busy` while the project has work under way.
+    purge: Callable[[Any, str, str], Awaitable[dict[str, Any] | None]]
+
+
 @dataclass(frozen=True)
 class Module:
     """What a module gives the core: its routes and the paths they need, and its part of the process's life."""
@@ -81,6 +96,7 @@ class Module:
     each_round: Hook | None = None
     #: What it owns in a project that the rows' foreign keys do not take: files, repositories, another database.
     deleting_project: ProjectDeletion | None = None
+    trash: Trash | None = None
     #: Its stores of the administration's figures, by the name the figures give them (``topics``, ``documents``, …).
     figures: Callable[[Graph, Postgres | None, Settings], dict[str, Any]] | None = None
     #: Its part of the capabilities document: ``apis``, ``bcf_versions`` and ``extensions``, merged into the core's.
@@ -141,6 +157,22 @@ def installed(settings: Settings) -> list[Module]:
 def served(settings: Settings) -> list[Module]:
     """The installed modules this process serves, in the order OPENCDE_MODULES names them."""
     return [module for module in installed(settings) if settings.serves(module.name)]
+
+
+def _trash(state: Any) -> Trash | None:
+    return next((module.trash for module in installed(state.settings) if module.trash is not None), None)
+
+
+async def trash_of(state: Any, project_id: str) -> list[dict[str, Any]]:
+    """What is in the project's trash; nothing without PostgreSQL or a module that has one."""
+    trash = _trash(state)
+    return [] if trash is None or state.postgres is None else await trash.listed(state.postgres, project_id)
+
+
+async def purge(state: Any, project_id: str, document_id: str) -> dict[str, Any] | None:
+    """Remove a document in the trash for good, as :class:`Trash` says."""
+    trash = _trash(state)
+    return None if trash is None or state.postgres is None else await trash.purge(state, project_id, document_id)
 
 
 async def delete_project(state: Any, projects: ProjectStore, project_id: str) -> bool:

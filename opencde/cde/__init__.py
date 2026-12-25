@@ -48,13 +48,14 @@ from opencde.documents import routes_ui as documents_ui
 from opencde.documents import routes_unreachable as documents_unreachable
 from opencde.documents import routes_validation as documents_validation
 from opencde.documents.archives import prune_archives
-from opencde.documents.purge import settle_all
+from opencde.documents.purge import purge, settle_all
+from opencde.documents.trash import listed
 from opencde.foundation import routes as foundation_routes
 from opencde.ifcgraph.maintenance import deleting_project
 from opencde.ifcgraph.service import IfcGraphService
 from opencde.mcp import auth as mcp_auth
 from opencde.mcp import routes as mcp_routes
-from opencde.modules import Module
+from opencde.modules import Module, Trash
 from opencde.repos import doctor
 from opencde.repos import routes as routes_remote
 from opencde.repos.git import Git
@@ -248,6 +249,7 @@ module = Module(
     stop=stop,
     each_round=each_round,
     deleting_project=deleting_project,
+    trash=Trash(listed=listed, purge=purge),
     doctor=doctor.checks,
     figures=figures,
     capabilities=capabilities,

@@ -9,7 +9,7 @@ from fastapi import APIRouter, Path, Request
 from fastapi.responses import Response
 
 from opencde import handover as handovers
-from opencde import organisations
+from opencde import modules, organisations
 from opencde.accounts.roles import Role
 from opencde.admin.access import (
     AdminDep,
@@ -23,10 +23,7 @@ from opencde.admin.access import (
 )
 from opencde.admin.queries import FiguresDep
 from opencde.deps import AuditLogDep, ProjectsDep, UsersDep, get_postgres
-from opencde.documents import trash
-from opencde.documents.purge import Busy, purge
 from opencde.ids import is_uuid, normalize_guid
-from opencde.modules import delete_project
 from opencde.store.accounts.postgres import ifc_runs_off, set_ifc_runs_off
 from opencde.store.accounts.projects import AI_POLICIES, EXTENSION_LISTS, PRAXI_STATUSES, AccountError, Project
 from opencde.store.protocols import ProjectStore
@@ -88,7 +85,7 @@ async def _project_page(
             ifc_runs=not await ifc_runs_off(postgres, project.project_id)
             if postgres is not None and request.app.state.settings.ifc_runs_on
             else None,
-            trash=await trash.listed(postgres, project.project_id) if postgres is not None else [],
+            trash=await modules.trash_of(request.app.state, project.project_id),
             handover=closing,  # the latest closing (K17), also one that was reopened
             form_token=form.token(),
             error=error,
@@ -284,8 +281,8 @@ async def project_action(
             if not await password_confirmed(users, admin, data.get("confirm_password")):
                 return redirect_with_notice(page, "wrong_password")
             try:
-                held = await purge(request.app.state, project.project_id, document_id)
-            except Busy:
+                held = await modules.purge(request.app.state, project.project_id, document_id)
+            except modules.Busy:
                 return redirect_with_notice(page, "purge_busy")
             if held is None:
                 return redirect_with_notice(page, "invalid")
@@ -295,7 +292,7 @@ async def project_action(
         if action == "delete":
             if not await password_confirmed(users, admin, data.get("confirm_password")):
                 return redirect_with_notice(page, "wrong_password")
-            await delete_project(request.app.state, projects, project.project_id)
+            await modules.delete_project(request.app.state, projects, project.project_id)
             await form.record(audit_log, "project.delete", project_id=project.project_id, name=project.name)
             return redirect_with_notice("/admin/projects", "deleted")
     except AccountError as exc:

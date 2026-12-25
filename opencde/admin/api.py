@@ -46,8 +46,6 @@ from opencde.deps import (
     UsersDep,
     client_ip,
 )
-from opencde.documents import trash
-from opencde.documents.purge import Busy, purge
 from opencde.postgres.database import Postgres
 from opencde.settings import Settings, env_name
 from opencde.store.accounts.postgres import ifc_runs_off, set_ifc_runs_off
@@ -671,12 +669,12 @@ async def delete_project(
 
 @router.get("/projects/{project_id}/trash", summary="Administration (extension): a project's trash")
 async def project_trash(
-    principal: AdminPrincipal, project_id: IdPath, projects: ProjectsDep, postgres: PostgresDep
+    request: Request, principal: AdminPrincipal, project_id: IdPath, projects: ProjectsDep, postgres: PostgresDep
 ) -> dict[str, Any]:
     """The documents a manager of the project has put in the trash, by name and size, never their content."""
     if postgres is None or await projects.get(project_id) is None:
         raise HTTPException(404, "No such project")
-    items = await trash.listed(postgres, project_id)
+    items = await modules.trash_of(request.app.state, project_id)
     return {"items": items, "total": len(items)}
 
 
@@ -699,8 +697,8 @@ async def purge_document(
     if postgres is None:
         raise HTTPException(404, "The trash has no such document")
     try:
-        held = await purge(request.app.state, project_id, document_id)
-    except Busy as exc:
+        held = await modules.purge(request.app.state, project_id, document_id)
+    except modules.Busy as exc:
         raise HTTPException(409, str(exc)) from None
     if held is None:
         raise HTTPException(404, "The trash has no such document")
