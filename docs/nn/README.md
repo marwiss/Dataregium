@@ -24,6 +24,10 @@
   <a href="../da/README.md">Dansk</a> · <a href="../de/README.md">Deutsch</a> · <a href="../en/README.md">English</a> · <a href="../fo/README.md">Føroyskt</a> · <a href="../is/README.md">Íslenska</a> · <a href="../kl/README.md">Kalaallisut</a> · <a href="../nb/README.md">Norsk bokmål</a> · <b>Norsk nynorsk</b> · <a href="../fi/README.md">Suomi</a> · <a href="../../README.md">Svenska</a>
 </p>
 
+<p align="center">
+  Fleire repo om IFC: <b>Dataregium</b> · <a href="https://github.com/marwiss/Dataspatium">Dataspatium</a> · <a href="https://github.com/marwiss/IFC-3Way-Merge">IFC-3Way-Merge</a> · <a href="https://github.com/marwiss/IFC-DB">IFC-DB</a> · <a href="https://github.com/marwiss/IFC-Examples">IFC-Examples</a> · <a href="https://github.com/marwiss/IFC-Model-Ops">IFC-Model-Ops</a> · <a href="https://github.com/marwiss/IFC-Schema-Viewer">IFC-Schema-Viewer</a>
+</p>
+
 **Samle modellar, geodata, dokument og saker på éin stad, frå detaljplan og prosjektering til bygging og forvalting.** Alle arbeider
 mot det same grunnlaget, og du vel kvar tenaren står: på di eiga datamaskin, hos dykk eller i skya.
 

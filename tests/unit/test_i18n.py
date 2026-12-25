@@ -9,6 +9,7 @@ SIGN_IN = {
     "en": "Sign in",
     "sv": "Logga in",
     "da": "Log ind",
+    "de": "Anmelden",
     "nb": "Logg inn",
     "nn": "Logg inn",
     "fi": "Kirjaudu",
@@ -21,13 +22,15 @@ def test_the_start_page_leads_to_the_documentation_in_the_language_of_the_page(c
     assert "blob/main/docs/en/quickstart.md" in english and "blob/main/docs/en/deploy/vps-caddy.md" in english
     swedish = client.get("/", headers={"Accept-Language": "sv"}).text
     assert "blob/main/docs/sv/architecture.md" in swedish and "blob/main/docs/sv/client-guide.md" in swedish
+    german = client.get("/", headers={"Accept-Language": "de"}).text
+    assert "blob/main/docs/en/quickstart.md" in german, "the guides are not in German"
 
 
-#: The languages kept complete for now (B-81): the others may lag and show English where a key is missing.
-COMPLETE = ("en", "sv")
+#: The languages kept complete for now (B-81, F315 a): the others may lag and show English where a key is missing.
+COMPLETE = ("de", "en", "sv")
 
 
-def test_swedish_has_every_key_of_the_english_source() -> None:
+def test_the_complete_languages_have_every_key_of_the_english_source() -> None:
     source = i18n.catalogue("en")
     assert source, "the English catalogue is the source"
     for lang in COMPLETE:

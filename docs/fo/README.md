@@ -24,6 +24,10 @@
   <a href="../da/README.md">Dansk</a> · <a href="../de/README.md">Deutsch</a> · <a href="../en/README.md">English</a> · <b>Føroyskt</b> · <a href="../is/README.md">Íslenska</a> · <a href="../kl/README.md">Kalaallisut</a> · <a href="../nb/README.md">Norsk bokmål</a> · <a href="../nn/README.md">Norsk nynorsk</a> · <a href="../fi/README.md">Suomi</a> · <a href="../../README.md">Svenska</a>
 </p>
 
+<p align="center">
+  Fleiri goymslur um IFC: <b>Dataregium</b> · <a href="https://github.com/marwiss/Dataspatium">Dataspatium</a> · <a href="https://github.com/marwiss/IFC-3Way-Merge">IFC-3Way-Merge</a> · <a href="https://github.com/marwiss/IFC-DB">IFC-DB</a> · <a href="https://github.com/marwiss/IFC-Examples">IFC-Examples</a> · <a href="https://github.com/marwiss/IFC-Model-Ops">IFC-Model-Ops</a> · <a href="https://github.com/marwiss/IFC-Schema-Viewer">IFC-Schema-Viewer</a>
+</p>
+
 > **Uppskot.** Henda týðingin er gjørd við teldu, og eingin føroyingur hevur lisið hana ígjøgnum enn. [Rættingar](https://github.com/marwiss/Dataregium/issues) eru vælkomnar.
 > Síðurnar hjá ambætaranum eru ikki á føroyskum.
 

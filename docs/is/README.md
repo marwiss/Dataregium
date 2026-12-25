@@ -24,6 +24,10 @@
   <a href="../da/README.md">Dansk</a> · <a href="../de/README.md">Deutsch</a> · <a href="../en/README.md">English</a> · <a href="../fo/README.md">Føroyskt</a> · <b>Íslenska</b> · <a href="../kl/README.md">Kalaallisut</a> · <a href="../nb/README.md">Norsk bokmål</a> · <a href="../nn/README.md">Norsk nynorsk</a> · <a href="../fi/README.md">Suomi</a> · <a href="../../README.md">Svenska</a>
 </p>
 
+<p align="center">
+  Fleiri kóðasöfn um IFC: <b>Dataregium</b> · <a href="https://github.com/marwiss/Dataspatium">Dataspatium</a> · <a href="https://github.com/marwiss/IFC-3Way-Merge">IFC-3Way-Merge</a> · <a href="https://github.com/marwiss/IFC-DB">IFC-DB</a> · <a href="https://github.com/marwiss/IFC-Examples">IFC-Examples</a> · <a href="https://github.com/marwiss/IFC-Model-Ops">IFC-Model-Ops</a> · <a href="https://github.com/marwiss/IFC-Schema-Viewer">IFC-Schema-Viewer</a>
+</p>
+
 **Safnaðu líkönum, landupplýsingum, skjölum og málum á einn stað, frá deiliskipulagi og hönnun til byggingar og reksturs.** Allir vinna
 út frá sömu gögnum, og þú ákveður hvar þjónninn er: á þinni eigin tölvu, hjá ykkur eða í skýinu.
 

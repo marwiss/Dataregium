@@ -24,6 +24,7 @@ from opencde.ui import i18n
 UI_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = UI_DIR / "templates"
 STATIC_DIR = UI_DIR / "static"
+REPOSITORY = "https://github.com/marwiss/Dataregium"
 PRODUCT = "Dataregium"  # a name, the same in every language
 
 PAGE_CSP = (
@@ -82,6 +83,7 @@ def render(
         "request": request,
         "lang": lang,
         "language_links": i18n.language_links(request),
+        "docs_url": f"{REPOSITORY}/blob/main/docs/{'en' if lang in i18n.WITHOUT_DOCS else lang}/",
         "product": PRODUCT,
         "product_version": __version__,
         "server_host": settings.public_url.removeprefix("https://").removeprefix("http://"),

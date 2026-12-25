@@ -67,8 +67,9 @@ pages under `docs/en/`, the translations under `docs/<lang>/`. English is the
 source. For now a change to a page or a page text is made in English and
 Swedish in the same commit (`tests/unit/test_docs.py` and
 `tests/unit/test_i18n.py` check that Swedish keeps up); the other languages may
-lag, and a page text they lack is shown in English. The README is one page in those seven languages and, as drafts, in Faroese and
-Greenlandic. This file stays in English. Shared terms follow
+lag, and a page text they lack is shown in English. The web pages are in German too, and their texts are added in
+German in the same commit; the guides are not. The README is one page in those eight languages and, as drafts, in
+Faroese and Greenlandic. This file stays in English. Shared terms follow
 the glossary that Dataregium and [Dataspatium](https://github.com/marwiss/Dataspatium)
 keep together (`presets/i18n-shared.json` there); keep "viewpoint" and the
 API names untranslated, and send corrections of a translation in the form.

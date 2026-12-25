@@ -29,6 +29,7 @@ from fastapi import Request
 #: Always in the alphabetical order of their own names, wherever they are listed (B-144).
 LANGUAGE_NAMES: dict[str, str] = {
     "da": "Dansk",
+    "de": "Deutsch",
     "en": "English",
     "is": "Íslenska",
     "nb": "Norsk bokmål",
@@ -37,6 +38,8 @@ LANGUAGE_NAMES: dict[str, str] = {
     "sv": "Svenska",
 }
 LANGUAGES: tuple[str, ...] = tuple(LANGUAGE_NAMES)
+#: The languages the pages have and the documentation lacks, but for its README; their links go to the English one.
+WITHOUT_DOCS = frozenset({"de"})
 DEFAULT_LANGUAGE = "en"
 COOKIE_NAME = "opencde_lang"
 COOKIE_MAX_AGE = 365 * 24 * 3600

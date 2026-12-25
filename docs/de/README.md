@@ -24,10 +24,14 @@
   <a href="../da/README.md">Dansk</a> · <b>Deutsch</b> · <a href="../en/README.md">English</a> · <a href="../fo/README.md">Føroyskt</a> · <a href="../is/README.md">Íslenska</a> · <a href="../kl/README.md">Kalaallisut</a> · <a href="../nb/README.md">Norsk bokmål</a> · <a href="../nn/README.md">Norsk nynorsk</a> · <a href="../fi/README.md">Suomi</a> · <a href="../../README.md">Svenska</a>
 </p>
 
+<p align="center">
+  Weitere Repositorys zu IFC: <b>Dataregium</b> · <a href="https://github.com/marwiss/Dataspatium">Dataspatium</a> · <a href="https://github.com/marwiss/IFC-3Way-Merge">IFC-3Way-Merge</a> · <a href="https://github.com/marwiss/IFC-DB">IFC-DB</a> · <a href="https://github.com/marwiss/IFC-Examples">IFC-Examples</a> · <a href="https://github.com/marwiss/IFC-Model-Ops">IFC-Model-Ops</a> · <a href="https://github.com/marwiss/IFC-Schema-Viewer">IFC-Schema-Viewer</a>
+</p>
+
 **Modelle, Geodaten, Dokumente und Issues an einem Ort, vom Bebauungsplan und Entwurf bis zu Bau und Betrieb.** Alle arbeiten mit
 derselben Grundlage, und Sie entscheiden, wo der Server läuft: auf dem eigenen Computer, im Büro oder in der Cloud.
 
-![Ein Projekt auf dem Server: zehn IFC-Modelle mit Version, Datum und der Person, die sie hochgeladen hat](../images/readme-en-project.png)
+![Ein Projekt auf dem Server: zehn IFC-Modelle mit Version, Datum und der Person, die sie hochgeladen hat](../images/readme-de-project.png)
 
 ## Was Sie damit tun können
 
@@ -41,7 +45,7 @@ derselben Grundlage, und Sie entscheiden, wo der Server läuft: auf dem eigenen 
 
 | Versionen vergleichen | Die Modelle in Dataspatium |
 |---|---|
-| ![Zwei Versionen des Hausmodells im Vergleich: geänderte Wände mit dem Wert vorher und nachher](../images/readme-en-compare.png) | ![Die zehn Modelle des Projekts zusammen in 3D in Dataspatium: Haus, Straße, Brücke und Gelände](../images/readme-en-model.png) |
+| ![Zwei Versionen des Hausmodells im Vergleich: geänderte Wände mit dem Wert vorher und nachher](../images/readme-de-compare.png) | ![Die zehn Modelle des Projekts zusammen in 3D in Dataspatium: Haus, Straße, Brücke und Gelände](../images/readme-en-model.png) |
 
 ## Erste Schritte
 

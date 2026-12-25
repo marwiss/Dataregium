@@ -28,6 +28,8 @@ Dataspatium first. Every release lists what a client can see.
   to be shown among their results.
 - **The name on the pages.** Every page says Dataregium and the version at the top left, as Dataspatium does, where it said
   OpenCDE server.
+- **German.** The web pages are in German too, as a draft that no native speaker has read; the guides they link to are in
+  English.
 - **Longer descriptions.** A description in a change to a model may be 2,000 characters instead of 200 or 255.
 
 ## 0.1.1 — 2026-12-25

@@ -24,6 +24,10 @@
   <a href="docs/da/README.md">Dansk</a> · <a href="docs/de/README.md">Deutsch</a> · <a href="docs/en/README.md">English</a> · <a href="docs/fo/README.md">Føroyskt</a> · <a href="docs/is/README.md">Íslenska</a> · <a href="docs/kl/README.md">Kalaallisut</a> · <a href="docs/nb/README.md">Norsk bokmål</a> · <a href="docs/nn/README.md">Norsk nynorsk</a> · <a href="docs/fi/README.md">Suomi</a> · <b>Svenska</b>
 </p>
 
+<p align="center">
+  Fler repon om IFC: <b>Dataregium</b> · <a href="https://github.com/marwiss/Dataspatium">Dataspatium</a> · <a href="https://github.com/marwiss/IFC-3Way-Merge">IFC-3Way-Merge</a> · <a href="https://github.com/marwiss/IFC-DB">IFC-DB</a> · <a href="https://github.com/marwiss/IFC-Examples">IFC-Examples</a> · <a href="https://github.com/marwiss/IFC-Model-Ops">IFC-Model-Ops</a> · <a href="https://github.com/marwiss/IFC-Schema-Viewer">IFC-Schema-Viewer</a>
+</p>
+
 **Samla modeller, geodata, dokument och ärenden på ett ställe, från detaljplan och projektering till byggande och förvaltning.** Alla
 arbetar mot samma underlag, och du väljer var servern står: på din egen dator, hos er eller i molnet.
 

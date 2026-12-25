@@ -153,9 +153,22 @@ def test_the_languages_stand_in_alphabetical_order() -> None:
     assert sorted(LANGUAGE_NAMES.values(), key=order.index) == list(LANGUAGE_NAMES.values())
 
 
+def test_every_readme_links_martins_other_ifc_repositories() -> None:
+    """The same row under the languages in each of the repositories, in alphabetical order (B-147)."""
+    names = "Dataregium Dataspatium IFC-3Way-Merge IFC-DB IFC-Examples IFC-Model-Ops IFC-Schema-Viewer".split()
+    for page in (ROOT / "README.md", *sorted((ROOT / "docs").glob("*/README.md"))):
+        lines = page.read_text(encoding="utf-8").splitlines()
+        (row,) = [line for line in lines if ">IFC-Model-Ops</a>" in line and " · " in line]
+        assert re.sub(r"<[^>]+>", "", row).partition(": ")[2].split(" · ") == names, page
+        assert all(f"https://github.com/marwiss/{name}" in row for name in names[1:]), page
+        assert lines.index(row) == next(n for n, line in enumerate(lines) if "Kalaallisut" in line) + 4, page
+
+
 def test_the_pictures_of_the_app_are_in_a_language_the_reader_knows() -> None:
-    """Swedish in the Nordic READMEs but the Icelandic, English in the others until there is a German app (B-145)."""
+    """Swedish in the Nordic READMEs but the Icelandic, German in the German but the model in Dataspatium, which is not in
+    German yet, and English in the others (B-145)."""
     swedish = {"da", "fi", "fo", "kl", "nb", "nn"}
     for page in (ROOT / "README.md", *sorted((ROOT / "docs").glob("*/README.md"))):
         shown = set(re.findall(r"images/readme-([a-z]{2})-", page.read_text(encoding="utf-8")))
-        assert shown == {"sv" if page.parent == ROOT or page.parent.name in swedish else "en"}, page
+        german = {"de", "en"} if page.parent.name == "de" else None
+        assert shown == (german or {"sv" if page.parent == ROOT or page.parent.name in swedish else "en"}), page

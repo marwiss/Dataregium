@@ -1,7 +1,7 @@
 {% extends "admin/_page.html" %}
 {% block title %}{{ t("admin.title") }} · {{ product }}{% endblock %}
 {% block admin %}
-{% set docs = "https://github.com/marwiss/Dataregium/blob/main/docs/" ~ lang ~ "/" %}
+{% set docs = docs_url %}
 <h1>{{ t("admin.overview.title") }}</h1>
 <p class="muted">{{ t("help.admin.overview") }}</p>
 {% if not graph_ok %}
