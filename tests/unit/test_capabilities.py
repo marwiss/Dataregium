@@ -265,6 +265,8 @@ def test_capabilities_document_has_the_agreed_shape_and_no_secrets(client: TestC
         "edit_surface_layer",
         "create_annotation",
         "fill_wall_opening",
+        "create_action_request",
+        "create_project_order",
     ]
     assert extensions["project_administration"] == {
         "enabled": True,

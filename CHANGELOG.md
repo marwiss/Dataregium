@@ -25,6 +25,9 @@ Dataspatium first. Every release lists what a client can see.
   they were last asked for, and are made again when they are. Where `OPENCDE_GIT_FILES_KEPT_DAYS` is set, the archive of
   a published version that nobody has signed goes too, and is made again when it is downloaded.
 - **Clashes.** A clash between two parts that are likely the same part twice says `twin: true`.
+- **ifc-model-ops 1.132.0**, catalogue 1.112.1. `create_action_request` writes what someone has asked for, such as a
+  reported fault, and `create_project_order` the work order it leads to. A wall's net volume no longer takes its frame
+  away twice, both halves of a split room keep what the room belonged to, and a window keeps its room when it is moved.
 - **Errors.** A NUL character in a parameter or a body gives `400` everywhere; in some places it was `500`.
 
 ## 0.1.0 — 2026-12-25
