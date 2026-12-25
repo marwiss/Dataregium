@@ -26,16 +26,17 @@ from urllib.parse import urlencode
 
 from fastapi import Request
 
-LANGUAGES: tuple[str, ...] = ("sv", "da", "nb", "nn", "fi", "is", "en")
+#: Always in the alphabetical order of their own names, wherever they are listed (B-144).
 LANGUAGE_NAMES: dict[str, str] = {
-    "sv": "Svenska",
     "da": "Dansk",
+    "en": "English",
+    "is": "Íslenska",
     "nb": "Norsk bokmål",
     "nn": "Norsk nynorsk",
     "fi": "Suomi",
-    "is": "Íslenska",
-    "en": "English",
+    "sv": "Svenska",
 }
+LANGUAGES: tuple[str, ...] = tuple(LANGUAGE_NAMES)
 DEFAULT_LANGUAGE = "en"
 COOKIE_NAME = "opencde_lang"
 COOKIE_MAX_AGE = 365 * 24 * 3600

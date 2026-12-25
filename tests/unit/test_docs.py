@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from opencde.ui.i18n import LANGUAGE_NAMES
+
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
 ENGLISH = DOCS / "en"
@@ -139,3 +141,13 @@ def test_no_node_of_a_flowchart_has_a_name_mermaid_keeps(path: Path) -> None:
             without_labels = re.sub(r'"[^"]*"', "", line)
             found = FLOWCHART_WORDS.search(without_labels)
             assert found is None, f"{path.relative_to(ROOT)}: a node is called {found.group(1)!r}: {line}"
+
+
+def test_the_languages_stand_in_alphabetical_order() -> None:
+    """By their own names, in every README and in the pages' menu (B-144)."""
+    order = "Dansk Deutsch English Føroyskt Íslenska Kalaallisut Norsk bokmål Norsk nynorsk Suomi Svenska"
+    for page in (ROOT / "README.md", *sorted((ROOT / "docs").glob("*/README.md"))):
+        (line,) = [line for line in page.read_text(encoding="utf-8").splitlines() if "Kalaallisut" in line]
+        assert re.sub(r"<[^>]+>", "", line).replace(" · ", " ").strip() == order, page
+    assert [name for name in LANGUAGE_NAMES.values() if name not in order] == []
+    assert sorted(LANGUAGE_NAMES.values(), key=order.index) == list(LANGUAGE_NAMES.values())
