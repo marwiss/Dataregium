@@ -5,7 +5,7 @@ series from main, in beta from 0.1.0: a client and a server of the same tier
 work together, not the same number, and the two are released the same day,
 Dataspatium first. Every release lists what a client can see.
 
-## Unreleased
+## 0.1.1 — 2026-12-25
 
 - **Signing in on your own computer.** The start file opens the browser signed in, and an application is connected with
   one press on Approve instead of the password. `OPENCDE_LOCAL_SIGN_IN` chooses `link` (the default there), `password`

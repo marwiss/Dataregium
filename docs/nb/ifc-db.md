@@ -141,7 +141,7 @@ commit, IfcOpenShells bygg av 0.8.6 for plattformen og Python-pakkene med
 hashene sine. To små filer fra IFC-DB erstatter regelsettets Django-deler, som
 bare skriver resultater til valideringstjenestens database.
 Det publiserte imaget utelater dem, siden de legger til omkring 425 MB. Imaget
-med taggen `-gherkin`, som `latest-gherkin` eller `0.1.0-gherkin`, har miljøet i
+med taggen `-gherkin`, som `latest-gherkin` eller `0.1.1-gherkin`, har miljøet i
 `/opt/gherkin` og lar `OPENCDE_IFC_DB_GHERKIN_ENV` peke på det, slik et image
 bygget med `--build-arg OPENCDE_GHERKIN=1` også gjør. Med docker compose velger
 `OPENCDE_IMAGE_TAG` eller `OPENCDE_GHERKIN=1` i `.env`.
