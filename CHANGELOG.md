@@ -5,6 +5,11 @@ series from main, in beta from 0.1.0: a client and a server of the same tier
 work together, not the same number, and the two are released the same day,
 Dataspatium first. Every release lists what a client can see.
 
+## Unreleased
+
+- **The names in one file.** `docs/ways-in.json` lists the MCP tools with their arguments and the REST endpoints, written
+  from the code, so that a client can compare them with its own.
+
 ## 0.2.0 — 2026-12-25
 
 - **Comparing two versions.** The difference says how far a part has gone and turned (`moved`), which element an opening, a

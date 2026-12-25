@@ -120,7 +120,8 @@ of the API but not `/mcp`.
 Every argument is required, and `null` means "not given". A refusal (a project
 that is not the caller's, the AI policy, arguments the tool does not take) is a
 tool result with `isError: true` that the AI can read; the answer is
-`structuredContent` and the same JSON as text.
+`structuredContent` and the same JSON as text. [ways-in.json](../ways-in.json) lists
+the names of all tools and REST endpoints, for programs that compare them.
 
 - `list_models` (scope `mcp`): one row per IFC document of the person's projects,
   or of one `project_id`: `project_id`, `project_name`, the person's `role`, the

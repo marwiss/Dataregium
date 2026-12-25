@@ -120,7 +120,8 @@ resten av API:t men inte `/mcp`.
 Varje argument krävs, och `null` betyder "inte angivet". Ett avslag (ett projekt
 som inte är anroparens, AI-policyn, argument som verktyget inte tar) är ett
 verktygsresultat med `isError: true` som AI:n kan läsa; svaret är
-`structuredContent` och samma JSON som text.
+`structuredContent` och samma JSON som text. [ways-in.json](../ways-in.json) listar
+namnen på alla verktyg och REST-ändpunkter, för program som jämför dem.
 
 - `list_models` (scopet `mcp`): en rad per IFC-dokument i personens projekt,
   eller i ett `project_id`: `project_id`, `project_name`, personens `role`,
