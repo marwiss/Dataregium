@@ -1,7 +1,7 @@
 # This file was generated with the assistance of an AI coding tool.
 """Dataspatium's write tools on an IFC model and its topology of the walls, through ifc-model-ops (ADR 0036, ADR 0021).
 
-The operations are applied by the core of ifc-model-ops (github.com/marwiss/ifc-model-ops, AGPL-3.0-or-later), a
+The operations are applied by the core of ifc-model-ops (github.com/marwiss/IFC-Model-Ops, AGPL-3.0-or-later), a
 locked dependency and never a copy: its ``_ChangeSet`` (``ChangeSet``), its topology (``_ifc_topology``, with the walls
 it could not read and those with an open end) and its guard of the STEP ids (``_ifc_hold_ids``, ``_ifc_keep_guard``,
 the owner's decision F70 d), so that one list of operations gives the same model in the app and on the server. The

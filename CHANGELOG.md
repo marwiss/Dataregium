@@ -13,10 +13,12 @@ Dataspatium first. Every release lists what a client can see.
 - **Clashes.** A whole and its parts, such as a wall of studs and boards, a stair or a truss, count once against the same
   element: `parts` lists the parts that were hit, and `parts_left_out` how many of its parts' clashes the whole's own
   stands for. `types` with `IfcWall` finds a wall also when only its parts have a body.
-- **ifc-model-ops 1.136.0**, catalogue 1.115.0. `layers_to_parts` builds a wall of layers up in parts, such as studs,
-  insulation and sheets, and `parts_to_layers` takes it back. A type can be made of parts, and
-  `update_type_from_element` makes it as one of its occurrences is now. A cost item that covers a whole and its parts
-  counts one of them, and a model is taken to a later schema sooner.
+- **ifc-model-ops 1.143.0**, catalogue 1.119.0. `layers_to_parts` builds a wall, floor or roof of layers up in parts, such
+  as studs, insulation and sheets, and `parts_to_layers` takes it back; `fill_to_parts` and `parts_to_fill` do the same
+  with a door or window type. A type can be made of parts or before it has a form (`create_type`), and
+  `update_type_from_element` makes it as an element is now. `move_origin` moves the origin of a type or an element while
+  all stands still. An approval can name the requirement it answers. A cost item that covers a whole and its parts counts
+  one of them, and a model is taken to a later schema sooner. `create_element` refuses a type without a form.
 - **Finding a file by its checksum.** `GET …/containers?sha256=` gives the containers whose latest version is that file,
   so that a client sees whether it is in the project already; `search_sha256` in `parts` says so.
 - **A trash for documents.** A manager puts a document that ended up in the wrong place in the trash, on the project's page

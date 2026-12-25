@@ -222,6 +222,8 @@ def test_capabilities_document_has_the_agreed_shape_and_no_secrets(client: TestC
         "create_wall_framing",
         "layers_to_parts",
         "parts_to_layers",
+        "fill_to_parts",
+        "parts_to_fill",
         "create_reinforcing_bar",
         "create_stirrups",
         "create_alignment",
@@ -271,6 +273,8 @@ def test_capabilities_document_has_the_agreed_shape_and_no_secrets(client: TestC
         "fill_wall_opening",
         "create_action_request",
         "create_project_order",
+        "create_type",
+        "move_origin",
     ]
     assert extensions["project_administration"] == {
         "enabled": True,

@@ -977,7 +977,7 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
         ),
         "manage_changeset",
     ], "the copy's tools, then those the catalogue alone builds (F280 a), in its order"
-    assert len(write_tools.FROM_CATALOGUE) == 163, "with update_type_from_element of 1.115.0"
+    assert len(write_tools.FROM_CATALOGUE) == 167, "with create_type and move_origin of 1.119.0"
     assert {"create_wall", "create_slab", "create_roof", "create_line", "array_elements"} <= {*write_tools.CREATES}
     assert list(write_tools.tool("create_wall")["properties"]) == [
         "storey", "start", "end", "thickness", "height", "name", "type", "partition", "load_bearing", "status", "base",
@@ -1303,6 +1303,8 @@ def test_a_wall_like_another_a_handrail_and_arcs_are_taken_as_the_catalogue_take
     assert document["location"] == "" and "identification" not in document, "off, and left as it is"
     approval = {"ids": [GUID], "name": "B2", "requested_by": "The builder", "given_by": ""}
     assert step("set_approval", approval)["given_by"] == "", "an empty text takes it off"
+    answered = step("set_approval", {**approval, "objective": "Fire safety", "metric": "R 60"})
+    assert (answered["objective"], answered["metric"]) == ("Fire safety", "R 60"), "the requirement (1.119.0)"
     hole = {"wall_id": GUID, "offset": 1, "sill": 2, "diameter": 0.2, "width": None, "fill": None}
     hole_made = step("create_opening", hole)
     assert hole_made["diameter"] == 0.2 and hole_made.get("width") is None and hole_made.get("height") is None
