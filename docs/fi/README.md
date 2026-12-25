@@ -27,7 +27,7 @@
 **Kokoa mallit, paikkatiedot, asiakirjat ja asiat yhteen paikkaan, asemakaavasta ja suunnittelusta rakentamiseen ja ylläpitoon.** Kaikki
 työskentelevät saman aineiston parissa, ja sinä valitset, missä palvelin toimii: omalla tietokoneellasi, omissa tiloissanne tai pilvessä.
 
-![Hanke palvelimella: kymmenen IFC-mallia, niiden versio, päivämäärä ja lataaja](../images/readme-en-project.png)
+![Hanke palvelimella: kymmenen IFC-mallia, niiden versio, päivämäärä ja lataaja](../images/readme-sv-project.png)
 
 ## Mitä voit tehdä
 
@@ -41,7 +41,7 @@ työskentelevät saman aineiston parissa, ja sinä valitset, missä palvelin toi
 
 | Vertaa versioita | Mallit Dataspatiumissa |
 |---|---|
-| ![Talon mallin kaksi versiota vertailussa: muuttuneet seinät sekä arvo ennen ja jälkeen](../images/readme-en-compare.png) | ![Hankkeen kymmenen mallia yhdessä 3D-näkymässä Dataspatiumissa: talo, tie, silta ja maasto](../images/readme-en-model.png) |
+| ![Talon mallin kaksi versiota vertailussa: muuttuneet seinät sekä arvo ennen ja jälkeen](../images/readme-sv-compare.png) | ![Hankkeen kymmenen mallia yhdessä 3D-näkymässä Dataspatiumissa: talo, tie, silta ja maasto](../images/readme-sv-model.png) |
 
 ## Aloita
 

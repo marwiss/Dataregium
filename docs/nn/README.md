@@ -27,7 +27,7 @@
 **Samle modellar, geodata, dokument og saker på éin stad, frå detaljplan og prosjektering til bygging og forvalting.** Alle arbeider
 mot det same grunnlaget, og du vel kvar tenaren står: på di eiga datamaskin, hos dykk eller i skya.
 
-![Eit prosjekt på tenaren: ti IFC-modellar med versjon, dato og kven som lasta dei opp](../images/readme-en-project.png)
+![Eit prosjekt på tenaren: ti IFC-modellar med versjon, dato og kven som lasta dei opp](../images/readme-sv-project.png)
 
 ## Kva du kan gjere
 
@@ -41,7 +41,7 @@ mot det same grunnlaget, og du vel kvar tenaren står: på di eiga datamaskin, h
 
 | Samanlikn versjonar | Modellane i Dataspatium |
 |---|---|
-| ![To versjonar av modellen av huset samanlikna: endra veggar med verdien før og etter](../images/readme-en-compare.png) | ![Dei ti modellane i prosjektet saman i 3D i Dataspatium: huset, vegen, brua og terrenget](../images/readme-en-model.png) |
+| ![To versjonar av modellen av huset samanlikna: endra veggar med verdien før og etter](../images/readme-sv-compare.png) | ![Dei ti modellane i prosjektet saman i 3D i Dataspatium: huset, vegen, brua og terrenget](../images/readme-sv-model.png) |
 
 ## Kom i gang
 

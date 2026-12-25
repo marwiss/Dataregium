@@ -151,3 +151,11 @@ def test_the_languages_stand_in_alphabetical_order() -> None:
         assert re.sub(r"<[^>]+>", "", line).replace(" · ", " ").strip() == order, page
     assert [name for name in LANGUAGE_NAMES.values() if name not in order] == []
     assert sorted(LANGUAGE_NAMES.values(), key=order.index) == list(LANGUAGE_NAMES.values())
+
+
+def test_the_pictures_of_the_app_are_in_a_language_the_reader_knows() -> None:
+    """Swedish in the Nordic READMEs but the Icelandic, English in the others until there is a German app (B-145)."""
+    swedish = {"da", "fi", "fo", "kl", "nb", "nn"}
+    for page in (ROOT / "README.md", *sorted((ROOT / "docs").glob("*/README.md"))):
+        shown = set(re.findall(r"images/readme-([a-z]{2})-", page.read_text(encoding="utf-8")))
+        assert shown == {"sv" if page.parent == ROOT or page.parent.name in swedish else "en"}, page

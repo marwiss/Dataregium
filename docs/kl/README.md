@@ -32,7 +32,7 @@
 **Ilusiliat, geodata, allakkiat suliassallu ataatsimi katersukkit, pilersaarummiit sanaartornermut ingerlatsinermullu.** Suleqatigiit
 tamarmik paasissutissat assigiit atortarpaat. Server qarasaasianni nammineq internettimiluunniit inissinneqarsinnaavoq.
 
-![Suliniut serverimi: IFC-ilusiliat qulit](../images/readme-en-project.png)
+![Suliniut serverimi: IFC-ilusiliat qulit](../images/readme-sv-project.png)
 
 ## Suut sapinngilatit
 
@@ -46,7 +46,7 @@ tamarmik paasissutissat assigiit atortarpaat. Server qarasaasianni nammineq inte
 
 | Saqqummersitat assersuukkit | Ilusiliat Dataspatiumimi |
 |---|---|
-| ![Illup ilusiliaata saqqummersitai marluk assersuunneqartut](../images/readme-en-compare.png) | ![Suliniutip ilusiliai qulit 3D-mi: illu, aqqusineq, ikaartarfik nunalu](../images/readme-en-model.png) |
+| ![Illup ilusiliaata saqqummersitai marluk assersuunneqartut](../images/readme-sv-compare.png) | ![Suliniutip ilusiliai qulit 3D-mi: illu, aqqusineq, ikaartarfik nunalu](../images/readme-sv-model.png) |
 
 ## Aallartigit
 

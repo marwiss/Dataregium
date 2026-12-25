@@ -30,7 +30,7 @@
 **Savna modell, geodátur, skjøl og mál á einum stað, frá ætlan og projektering til bygging og rakstur.** Øll arbeiða út frá sama
 grundarlagi, og tú velur, hvar ambætarin stendur: á tíni egnu teldu, hjá tykkum ella í skýnum.
 
-![Ein verkætlan á ambætaranum: tíggju IFC-modell við útgávu, dagfesting og hvør legði tey upp](../images/readme-en-project.png)
+![Ein verkætlan á ambætaranum: tíggju IFC-modell við útgávu, dagfesting og hvør legði tey upp](../images/readme-sv-project.png)
 
 ## Hvat tú kanst gera
 
@@ -44,7 +44,7 @@ grundarlagi, og tú velur, hvar ambætarin stendur: á tíni egnu teldu, hjá ty
 
 | Samanber útgávur | Modellini í Dataspatium |
 |---|---|
-| ![Tvær útgávur av húsmodellinum samanbornar: broyttir veggir við virðinum áðrenn og eftir](../images/readme-en-compare.png) | ![Tey tíggju modellini hjá verkætlanini saman í 3D í Dataspatium: húsið, vegurin, brúgvin og lendið](../images/readme-en-model.png) |
+| ![Tvær útgávur av húsmodellinum samanbornar: broyttir veggir við virðinum áðrenn og eftir](../images/readme-sv-compare.png) | ![Tey tíggju modellini hjá verkætlanini saman í 3D í Dataspatium: húsið, vegurin, brúgvin og lendið](../images/readme-sv-model.png) |
 
 ## Kom í gongd
 

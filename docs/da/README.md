@@ -27,7 +27,7 @@
 **Saml modeller, geodata, dokumenter og sager ét sted, fra detaljplan og projektering til byggeri og drift.** Alle arbejder ud fra det
 samme grundlag, og du vælger, hvor serveren står: på din egen computer, hos jer eller i skyen.
 
-![Et projekt på serveren: ti IFC-modeller med version, dato og hvem der uploadede dem](../images/readme-en-project.png)
+![Et projekt på serveren: ti IFC-modeller med version, dato og hvem der uploadede dem](../images/readme-sv-project.png)
 
 ## Hvad du kan
 
@@ -41,7 +41,7 @@ samme grundlag, og du vælger, hvor serveren står: på din egen computer, hos j
 
 | Sammenlign versioner | Modellerne i Dataspatium |
 |---|---|
-| ![To versioner af husets model sammenlignet: ændrede vægge med værdien før og efter](../images/readme-en-compare.png) | ![Projektets ti modeller sammen i 3D i Dataspatium: huset, vejen, broen og terrænet](../images/readme-en-model.png) |
+| ![To versioner af husets model sammenlignet: ændrede vægge med værdien før og efter](../images/readme-sv-compare.png) | ![Projektets ti modeller sammen i 3D i Dataspatium: huset, vejen, broen og terrænet](../images/readme-sv-model.png) |
 
 ## Kom i gang
 
