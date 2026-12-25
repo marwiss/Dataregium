@@ -967,7 +967,7 @@ after the operations and the changes. A change in `changes` on an attribute a
 key names is left out as given up, so the client may send its changes as they
 were.
 
-The merge is [IFC Three-Way Merge](https://github.com/marwiss/ifc-three-way-merge),
+The merge is [IFC Three-Way Merge](https://github.com/marwiss/IFC-3Way-Merge),
 from the `ifc-db` extra, in a worker shut in like the others. A file of another schema and a file it cannot read are
 `["*"]`. Where one side deleted an instance the other changed,
 `conflict_details` also gives `duplicate_if_kept`: the instances of the deleting

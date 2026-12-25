@@ -985,7 +985,7 @@ den senaste versionens värde efter operationerna och ändringarna. En ändring 
 `changes` på ett attribut som en nyckel namnger lämnas ute som uppgiven, så att
 klienten kan skicka sina ändringar som de var.
 
-Sammanfogningen görs av [IFC Three-Way Merge](https://github.com/marwiss/ifc-three-way-merge),
+Sammanfogningen görs av [IFC Three-Way Merge](https://github.com/marwiss/IFC-3Way-Merge),
 ur tillvalet `ifc-db`, i en arbetsprocess som spärras in som de andra. En fil av ett annat schema och en fil den inte kan läsa ger
 `["*"]`. Där den ena sidan tagit bort en instans som
 den andra ändrat ger `conflict_details` också `duplicate_if_kept`: de instanser hos

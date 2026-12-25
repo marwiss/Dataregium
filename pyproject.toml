@@ -137,11 +137,11 @@ opencde-client = { workspace = true }
 # From its repository, at a fixed commit, until it is on PyPI (ADR 0014).
 ifc-db = { git = "https://github.com/marwiss/IFC-DB", rev = "c8d2d67" }
 # The release v0.8.1, by its commit (ADR 0030); the package is used as it is.
-ifc-three-way-merge = { git = "https://github.com/marwiss/ifc-three-way-merge", rev = "54fc4296d8e818c2fb0f0a85f90195aaafd0cc9c", subdirectory = "python" }
+ifc-three-way-merge = { git = "https://github.com/marwiss/IFC-3Way-Merge", rev = "54fc4296d8e818c2fb0f0a85f90195aaafd0cc9c", subdirectory = "python" }
 ifc-three-way-merge-speedups = [
-    { url = "https://github.com/marwiss/ifc-three-way-merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", marker = "sys_platform == 'linux' and platform_machine == 'x86_64'" },
-    { url = "https://github.com/marwiss/ifc-three-way-merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-win_amd64.whl", marker = "sys_platform == 'win32' and platform_machine == 'AMD64'" },
-    { url = "https://github.com/marwiss/ifc-three-way-merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-macosx_10_12_universal2.macosx_10_12_x86_64.macosx_11_0_arm64.whl", marker = "sys_platform == 'darwin'" },
+    { url = "https://github.com/marwiss/IFC-3Way-Merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", marker = "sys_platform == 'linux' and platform_machine == 'x86_64'" },
+    { url = "https://github.com/marwiss/IFC-3Way-Merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-win_amd64.whl", marker = "sys_platform == 'win32' and platform_machine == 'AMD64'" },
+    { url = "https://github.com/marwiss/IFC-3Way-Merge/releases/download/v0.8.1/ifc_three_way_merge_speedups-0.8.1-cp310-abi3-macosx_10_12_universal2.macosx_10_12_x86_64.macosx_11_0_arm64.whl", marker = "sys_platform == 'darwin'" },
 ]
 ifc-model-ops = { git = "https://github.com/marwiss/ifc-model-ops", rev = "v1.136.0" }
 
