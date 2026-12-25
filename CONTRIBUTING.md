@@ -4,12 +4,15 @@ Thank you for helping. Dataregium is a server for the buildingSMART OpenCDE
 APIs, licensed under the GNU Affero General Public License v3.0 or later
 ([LICENSE](LICENSE)); the client library in [client/](client/) is
 LGPL-3.0-or-later. Both licences let you change the code and pass it on
-under the same terms, and contributions are taken in under those terms
-(inbound = outbound). No contributor agreement is needed.
+under the same terms.
+
+Faults, suggestions, wishes and IFC files are welcome. Code from outside is not
+taken in, so please do not send pull requests.
 
 ## Bug reports and suggestions
 
-Open an issue on GitHub. Say which version of the server you run (the
+Fill in [the form](https://github.com/marwiss/Dataregium/issues/new/choose), in
+English or Swedish. Say which version of the server you run (the
 `version` field of `GET /healthz` or `/.well-known/dataregium`), which client
 you used, what you did, what happened and what you expected. Include the
 `X-Request-ID` of a failing call when you have it; the server's request log
@@ -24,11 +27,10 @@ When the server and a client disagree, the specification decides
 specification problem, or a place where the specification is silent, as an
 issue too.
 
-## Code changes
+## The code's own rules
 
-Agree on the change in an issue first for anything beyond a small fix. Then
-send a pull request against `main` that follows the house rules, which are
-those of IfcOpenShell, so that contributing the server there stays possible:
+They are what the project follows itself, and a help for whoever changes a copy
+of the server. They are those of IfcOpenShell:
 
 - Code, comments, tests and commit messages are in English. Commit subjects
   are imperative and at most 50 characters; the body says why.
@@ -69,8 +71,7 @@ lag, and a page text they lack is shown in English. The README is one page in th
 Greenlandic. This file stays in English. Shared terms follow
 the glossary that Dataregium and [Dataspatium](https://github.com/marwiss/Dataspatium)
 keep together (`presets/i18n-shared.json` there); keep "viewpoint" and the
-API names untranslated, and send corrections of a translation as an issue or
-a pull request like any other change.
+API names untranslated, and send corrections of a translation in the form.
 
 ## Working with Dataspatium
 

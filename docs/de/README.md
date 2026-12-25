@@ -70,7 +70,7 @@ können sich verbinden.
 
 - **Sicherheit:** Alle sehen nur ihre eigenen Projekte, und nichts ist offen, bevor Sie es eingerichtet haben. Eine Anmeldung in zwei
   Schritten ist enthalten. Schwachstellen melden Sie bitte wie in [SECURITY.md](../../SECURITY.md) beschrieben.
-- **Fehler und Vorschläge:** Eröffnen Sie ein [Issue](https://github.com/marwiss/Dataregium/issues), ohne personenbezogene Daten. Der Server ist in der Beta-Phase und wurde nicht extern geprüft.
+- **Fehler und Vorschläge:** Füllen Sie [das Formular](https://github.com/marwiss/Dataregium/issues/new/choose) aus, ohne personenbezogene Daten. IFC-Dateien sind willkommen, Code von außen wird aber nicht angenommen. Der Server ist in der Beta-Phase und wurde nicht extern geprüft.
 - **Lizenz:** freie Software unter der [AGPL 3.0 oder später](../../LICENSE). Die Client-Bibliothek in `client/` steht unter der LGPL 3.0 oder später.
 
 <sub>Das Modell in den Bildern ist Simple-Scene von buildingSMART, © buildingSMART International Ltd., [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).</sub>

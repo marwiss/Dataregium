@@ -69,7 +69,7 @@ project, or when a model is too heavy for the browser. Other apps that follow bu
 
 - **Security:** people see only their own projects, and nothing is open until you have set it up. Two-step sign-in is included.
   Report vulnerabilities as described in [SECURITY.md](../../SECURITY.md).
-- **Faults and suggestions:** open an [issue](https://github.com/marwiss/Dataregium/issues), without personal data. The server is in beta and has not been audited externally.
+- **Faults and suggestions:** fill in [the form](https://github.com/marwiss/Dataregium/issues/new/choose), without personal data. IFC files are welcome, but code from outside is not taken in. The server is in beta and has not been audited externally.
 - **Licence:** free software under [AGPL 3.0 or later](../../LICENSE). The client library in `client/` has LGPL 3.0 or later.
 
 <sub>The model in the pictures is buildingSMART's Simple-Scene, © buildingSMART International Ltd., [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).</sub>

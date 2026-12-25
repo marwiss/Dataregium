@@ -69,7 +69,7 @@ eller när en modell är för tung för webbläsaren. Andra appar som följer bu
 
 - **Säkerhet:** var och en ser bara sina egna projekt, och inget är öppet förrän du har ställt in det. Tvåstegsinloggning finns.
   Sårbarheter rapporteras enligt [SECURITY.md](SECURITY.md).
-- **Fel och förslag:** skriv ett [ärende](https://github.com/marwiss/Dataregium/issues), utan personuppgifter. Servern är i beta och har inte granskats externt.
+- **Fel och förslag:** fyll i [formuläret](https://github.com/marwiss/Dataregium/issues/new/choose), utan personuppgifter. IFC-filer är välkomna, men kod utifrån tas inte emot. Servern är i beta och har inte granskats externt.
 - **Licens:** fri programvara under [AGPL 3.0 eller senare](LICENSE). Klientbiblioteket i `client/` har LGPL 3.0 eller senare.
 
 <sub>Modellen i bilderna är buildingSMART:s Simple-Scene, © buildingSMART International Ltd., [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).</sub>
