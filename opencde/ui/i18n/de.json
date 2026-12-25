@@ -851,6 +851,7 @@
   "signin.continue.go": "Weiter",
   "signin.error.link": "Der Zugang aus der Startdatei wurde schon verwendet oder ist abgelaufen. Führen Sie die Startdatei erneut aus oder melden Sie sich mit dem Passwort an.",
   "signin.link.lead": "Sie sind auf diesem Rechner angemeldet. Die Seite geht gleich von selbst weiter.",
+  "signin.link.lead_app": "Sie sind auf diesem Rechner angemeldet. Dataspatium öffnet sich gleich von selbst, mit diesem Server ausgewählt.",
   "consent.signed_in_as": "Sie sind angemeldet als",
   "consent.approve": "Zulassen",
   "consent.redirect_approved": "Nach dem Zulassen werden Sie zurückgeleitet zu",

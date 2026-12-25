@@ -86,6 +86,21 @@ def test_the_start_files_secret_signs_in_once(engine: Engine) -> None:
         assert client.get(LINK, params={"token": "x"}, follow_redirects=False).status_code == 405, "never in an address"
 
 
+def test_the_secret_leads_on_to_the_app_the_settings_name(engine: Engine) -> None:
+    app = "https://app.example.org"
+    link = f"url={app}/#/inhamta/opencde?server=http%3A%2F%2F127.0.0.1%3A8000"
+    safari = "Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
+    chrome = "Mozilla/5.0 (Macintosh) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
+    for opens, agent, to_app in (("app", chrome, True), ("app", safari, False), ("server", chrome, False)):
+        with engine(dataspatium_url=app, local_opens=opens) as (client, world):
+            form = {"token": _secret(client, world), "next": "https://evil.example", "server": "https://evil.example"}
+            page = client.post(LINK, data=form, headers={**FROM_FILE, "User-Agent": agent})
+            assert page.status_code == 200 and "evil.example" not in page.text
+            assert (link in page.text) is to_app and ('content="0;url=/"' in page.text) is not to_app
+            refused = client.post(LINK, data={"token": "x" * 43}, headers={**FROM_FILE, "User-Agent": agent})
+            assert refused.status_code == 400 and app not in refused.text, "only a sign-in leads on"
+
+
 def test_an_expired_secret_and_a_disabled_user_are_refused(engine: Engine) -> None:
     with engine() as (client, world):
         database = client.app.state.postgres  # type: ignore[attr-defined]

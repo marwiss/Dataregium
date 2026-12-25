@@ -851,6 +851,7 @@
   "signin.continue.go": "Continue",
   "signin.error.link": "The start file's way in has been used or has expired. Run the start file again, or sign in with the password.",
   "signin.link.lead": "You are signed in on this computer. The page goes on by itself in a moment.",
+  "signin.link.lead_app": "You are signed in on this computer. Dataspatium opens by itself in a moment, with this server chosen.",
   "consent.signed_in_as": "You are signed in as",
   "consent.approve": "Approve",
   "consent.redirect_approved": "After you approve you are sent back to",

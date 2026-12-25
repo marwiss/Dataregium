@@ -14,6 +14,8 @@ Dataspatium first. Every release lists what a client can see.
 - **An AI writes no approvals.** `set_approval` is no longer an MCP tool; a person's client still has it over
   `/model-ops/1.0`.
 - **Clashes** count from 2 mm deep when `tolerance` is not given, as in Dataspatium; it was 1 mm.
+- **The start file opens Dataspatium** with the local server as its source, once it has signed the browser in.
+  `OPENCDE_LOCAL_OPENS=server` opens the server's own pages instead, as Safari and the container start files do.
 - **The names in one file.** `docs/ways-in.json` lists the MCP tools with their arguments and the REST endpoints, written
   from the code, so that a client can compare them with its own.
 

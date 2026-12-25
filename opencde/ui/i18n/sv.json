@@ -851,6 +851,7 @@
   "signin.continue.go": "Fortsätt",
   "signin.error.link": "Startfilens inloggning är använd eller har gått ut. Kör startfilen igen, eller logga in med lösenordet.",
   "signin.link.lead": "Du är inloggad på den här datorn. Sidan fortsätter strax av sig själv.",
+  "signin.link.lead_app": "Du är inloggad på den här datorn. Dataspatium öppnas strax av sig självt, med den här servern vald.",
   "consent.signed_in_as": "Du är inloggad som",
   "consent.approve": "Godkänn",
   "consent.redirect_approved": "När du har godkänt skickas du tillbaka till",

@@ -136,7 +136,7 @@ sh ~/Downloads/dataregium.sh
 
 The first start fetches what it needs, makes an administrator named `admin` and a first project, "My project", that
 `admin` is the manager of ("Mitt projekt" where the computer speaks Swedish), shows the password once and opens
-<http://127.0.0.1:8000> in the browser, signed in. "Open in Dataspatium" there opens the app with the server as its source. Ctrl+C stops the engine; in Docker or
+<http://127.0.0.1:8000> in the browser, signed in, which goes on to Dataspatium with this server as its source. Ctrl+C stops the engine; in Docker or
 Podman, `dataregium-containers.cmd stop` does, or `sh dataregium-containers.sh stop`.
 
 - **Signing in.** The start file signs the browser in, and an application such as Dataspatium is connected with one
@@ -146,6 +146,11 @@ Podman, `dataregium-containers.cmd stop` does, or `sh dataregium-containers.sh s
   for the password, and `none` asks for nothing. With `none` every program and every account on the computer reaches
   all your projects and the administration. An account with two-step sign-in on is always asked. In Docker or Podman
   the browser is not signed in by the start file, so sign in once with the password.
+- **What it opens.** Dataspatium, where you connect the server the first time; if the browser asks whether the page may
+  reach your own computer, choose *Allow*. The server's own pages stay at <http://127.0.0.1:8000>, and
+  `OPENCDE_LOCAL_OPENS=server` in the folder's `.env` opens them instead. Safari always gets the server's own pages,
+  since it lets no page on https reach a server on the computer; use Dataspatium in another browser there. In Docker or
+  Podman the server's own pages open.
 - **Where it is.** Everything lies in one folder: `%LOCALAPPDATA%\Dataregium` on Windows,
   `~/Library/Application Support/Dataregium` on a Mac and `~/.local/share/dataregium` on Linux. `DATAREGIUM_HOME`
   names another. In Docker or Podman the data lies in the volumes of the project `dataregium-local`.

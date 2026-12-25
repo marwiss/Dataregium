@@ -457,6 +457,11 @@ class Settings(BaseSettings):
         "in; `password`; or `none`, whoever opens a page on this computer is the administrator. Every other server "
         "takes `password` alone.",
     )
+    local_opens: Literal["app", "server"] = Field(
+        "app",
+        description="Where the start file's sign-in leads on the local engine: `app`, to Dataspatium at "
+        "OPENCDE_DATASPATIUM_URL with this server as the source, or `server`, to the server's own pages.",
+    )
     sign_in_throttle_enabled: bool = Field(True, description="Make a user name wait after repeated failed sign-ins.")
     sign_in_free_attempts: int = Field(5, ge=1, description="Failures in a row before the wait begins.")
     sign_in_delay_seconds: int = Field(30, ge=1, description="The first wait; each further failure doubles it.")

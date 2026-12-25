@@ -135,7 +135,7 @@ sh ~/Downloads/dataregium.sh
 ```
 
 Den första starten hämtar det som behövs, skapar en administratör som heter `admin` och ett första projekt, "Mitt
-projekt", som `admin` ansvarar för (i Docker eller Podman "My project"), visar lösenordet en gång och öppnar <http://127.0.0.1:8000> i webbläsaren, inloggad. Knappen "Öppna i Dataspatium" där öppnar appen med servern som källa. Ctrl+C stoppar motorn; i
+projekt", som `admin` ansvarar för (i Docker eller Podman "My project"), visar lösenordet en gång och öppnar <http://127.0.0.1:8000> i webbläsaren, inloggad, som går vidare till Dataspatium med servern som källa. Ctrl+C stoppar motorn; i
 Docker eller Podman gör `dataregium-containers.cmd stop` eller `sh dataregium-containers.sh stop` det.
 
 - **Inloggningen.** Startfilen loggar in webbläsaren, och ett program som Dataspatium kopplas med ett tryck på
@@ -145,6 +145,10 @@ Docker eller Podman gör `dataregium-containers.cmd stop` eller `sh dataregium-c
   `none` frågar inte efter något. Med `none` når alla program och konton på datorn alla dina projekt och
   administrationen. Ett konto med tvåstegsinloggning påslagen tillfrågas alltid. I Docker eller Podman loggar
   startfilen inte in webbläsaren, så logga in en gång med lösenordet.
+- **Det som öppnas.** Dataspatium, där du ansluter servern första gången; om webbläsaren frågar om sidan får nå din egen
+  dator väljer du *Tillåt*. Serverns egna sidor finns kvar på <http://127.0.0.1:8000>, och `OPENCDE_LOCAL_OPENS=server` i
+  mappens `.env` öppnar dem i stället. Safari får alltid serverns egna sidor, eftersom den inte låter en sida på https nå
+  en server på datorn; använd Dataspatium i en annan webbläsare där. I Docker eller Podman öppnas serverns egna sidor.
 - **Var den ligger.** Allt ligger i en mapp: `%LOCALAPPDATA%\Dataregium` på Windows,
   `~/Library/Application Support/Dataregium` på Mac och `~/.local/share/dataregium` på Linux. `DATAREGIUM_HOME`
   anger en annan. I Docker eller Podman ligger data i volymerna i projektet `dataregium-local`.

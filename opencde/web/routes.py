@@ -26,6 +26,7 @@ from opencde.store.accounts.two_step import TwoStepDep
 from opencde.store.accounts.users import User
 from opencde.store.protocols import AuditLogStore, UserStore, WebSessionStore
 from opencde.ui.i18n import tr
+from opencde.ui.links import after_start
 from opencde.ui.templating import render
 from opencde.web.dependencies import (
     NO_STORE,
@@ -113,7 +114,8 @@ async def signin_link(
 ) -> Response:
     """The page the start file opens posts here (F310 b), so that the secret is in no address. That page is a file on
     the computer, another origin than the server's: the secret is what the request is trusted for, not where it comes
-    from, and nobody else can make one. The answer leads on from the server's own page, where the cookie is sent."""
+    from, and nobody else can make one. The answer leads on from the server's own page, where the cookie is sent, to
+    the app or to the server's pages."""
     if not settings.is_local or settings.local_sign_in != "link" or links is None:
         raise HTTPException(404)
     user_id = await links.take(token)
@@ -121,7 +123,9 @@ async def signin_link(
     if user is None or not await signs_in_without(second, user):
         await audit.record(audit_log, "web.sign_in.failed", ip=client_ip(request), details={"way": "link"})
         return _signin_page(request, "/", tr(request, "signin.error.link"), status_code=400)
-    context = {"onward": "/", "lead": tr(request, "signin.link.lead")}
+    onward = after_start(settings, request.headers.get("user-agent", ""))
+    lead = tr(request, "signin.link.lead" if onward == "/" else "signin.link.lead_app")
+    context = {"onward": onward, "lead": lead}
     response = render(request, "web/continue.html", context, headers=NO_STORE)
     await _begin(request, response, user, users, sessions, audit_log, "link")
     return response
