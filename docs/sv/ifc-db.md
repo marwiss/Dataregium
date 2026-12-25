@@ -1356,7 +1356,8 @@ I nivå 2, utan graf, svarar samma adress ur filen. Första gången någon fråg
 bakgrunden och svarar `409` med `Retry-After` och `reason` `not_ready` tills det är klart; en fil som inte kan läsas
 ger `404` med `reason` `final`. Byggdelarna har då också sitt `name` i `extras`, och våningarna `name` och
 `elevation` i meter. Det som lästs sparas per projekt och innehåll, så att samma fil läses en gång, och tas bort
-30 dagar efter att det senast användes eller med projektet. `OPENCDE_IFC_DB_SPATIAL=false` stänger av geometrin.
+30 dagar efter att det senast användes eller med projektet. Det som kom ur en version som har en nyare efter sig
+försvinner ett dygn efter att det senast användes; det läses på nytt när någon frågar, med `409` under tiden. `OPENCDE_IFC_DB_SPATIAL=false` stänger av geometrin.
 
 ```http
 GET /documents/1.0/documents/{document_id}/versions/{version_index}/ifc-geometry?lod=full&classes=IfcWall,IfcSlab

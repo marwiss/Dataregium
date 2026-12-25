@@ -1338,7 +1338,8 @@ In tier 2, without a graph, the same address answers from the file. The first ti
 server reads it in the background and answers `409` with `Retry-After` and `reason` `not_ready` until it is done; a
 file that cannot be read gives `404` with `reason` `final`. The products then have their `name` in `extras` too, and
 the storeys `name` and `elevation` in metres. What was read is kept by project and content, so that the same file is
-read once, and goes 30 days after it was last used or with the project. `OPENCDE_IFC_DB_SPATIAL=false` turns the
+read once, and goes 30 days after it was last used or with the project. What came from a version that has a newer one
+after it goes a day after it was last used; it is read again when it is asked for, with `409` meanwhile. `OPENCDE_IFC_DB_SPATIAL=false` turns the
 geometry off.
 
 ```http

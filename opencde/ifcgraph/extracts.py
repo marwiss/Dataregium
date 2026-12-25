@@ -5,7 +5,8 @@ The first question about a version queues its extraction, one at a time with the
 file its elements are looked up in, which answer as soon as it is there, and then IFC-DB's geometry worker the records
 the glTF is built from. Each has its own outcome, so that a file whose shapes cannot be built still answers about its
 elements. What was taken out is kept by the
-content in the project (``store/jobs/extracts.py``), so that every later question is a lookup.
+content in the project (``store/jobs/extracts.py``), so that every later question is a lookup; what came from a version
+that is no longer its document's latest goes within a day (F802 a), and is taken out again when it is asked for.
 
 :func:`wanted` gives the row, starting the work when nobody has; :func:`ready` refuses until it is over: 409 with
 ``Retry-After`` while it runs, 404 with ``reason`` ``final`` when it could not be done.
@@ -33,6 +34,7 @@ from opencde.ifcgraph.worker_errors import said
 from opencde.logging import get_logger
 from opencde.repos.reading import restore_record
 from opencde.storage import delete_geometry, make_key
+from opencde.store.documents.postgres import older_contents
 from opencde.store.jobs import extracts
 from opencde.store.jobs.check_results import content_key
 from opencde.timeutil import later_iso
@@ -85,19 +87,32 @@ def _keys(extract_id: str) -> dict[str, str]:
     return {GEOMETRY: make_key("geometry", extract_id, "jsonl"), FACTS: make_key("geometry", extract_id, "db")}
 
 
-async def wanted(service: IfcGraphService, record: VersionRecord) -> dict[str, Any]:
-    """The extract of the version's content, its work started when no process has it."""
-    database = _database(service)
-    archive = record.file_name.lower().endswith(".ifczip")
-    key = content_key(
-        record.project_id,
+def _key(project_id: str, sha256: str, file_name: str) -> str:
+    return content_key(
+        project_id,
         {
-            "file": record.sha256,
-            "archive": archive,
+            "file": sha256,
+            "archive": file_name.lower().endswith(".ifczip"),
             "read by": [__version__, version_of_package("ifc-db"), version_of_package("ifcopenshell")],
         },
     )
-    row = await extracts.find(database, record.project_id, key)
+
+
+async def replaced(service: IfcGraphService, *, project_id: str, document_id: str, version_index: int) -> None:
+    """What was taken out of the versions before this new one is kept a day more, not a month."""
+    database = _database(service)
+    older = await older_contents(database, project_id, document_id, version_index)
+    await extracts.sooner(database, [_key(project_id, row["sha256"], row["file_name"]) for row in older])
+
+
+async def wanted(service: IfcGraphService, record: VersionRecord) -> dict[str, Any]:
+    """The extract of the version's content, its work started when no process has it."""
+    database = _database(service)
+    head = await service.documents.head(project_id=record.project_id, document_id=record.document_id)
+    latest = head is None or head.version_index == record.version_index
+    kept = extracts.KEPT_SECONDS if latest else extracts.OLD_SECONDS
+    key = _key(record.project_id, record.sha256, record.file_name)
+    row = await extracts.find(database, record.project_id, key, kept)
     if row["state"] == extracts.DONE:
         keys = _keys(row["extract_id"])
         whole = all(row[f"{part}_error"] or service.storage.exists(keys[part]) for part in keys)
@@ -107,7 +122,7 @@ async def wanted(service: IfcGraphService, record: VersionRecord) -> dict[str, A
         row["state"] = extracts.QUEUED
     name = f"extract-{row['extract_id']}"
     if name not in {task.get_name() for task in service._tasks}:
-        service._spawn(_extract(service, record, str(row["extract_id"])), name)
+        service._spawn(_extract(service, record, str(row["extract_id"]), kept), name)
     return row
 
 
@@ -158,7 +173,7 @@ def state_of(service: IfcGraphService, row: dict[str, Any]) -> str:
     return "failed" if row["state"] == extracts.DONE and row["facts_error"] else str(row["state"])
 
 
-async def _extract(service: IfcGraphService, record: VersionRecord, extract_id: str) -> None:
+async def _extract(service: IfcGraphService, record: VersionRecord, extract_id: str, kept: int) -> None:
     database, settings = _database(service), service.settings
     async with service._lock:
         given_up = later_iso(-2 * settings.ifcgraph_timeout_seconds - 60)  # two workers, each with the time limit
@@ -195,7 +210,7 @@ async def _extract(service: IfcGraphService, record: VersionRecord, extract_id: 
                 except Exception as exc:
                     errors[part] = said(exc)[:300]
                     log.warning("ifc_extract_failed", extract_id=extract_id, part=part, error=errors[part])
-        if not await extracts.finish(database, extract_id, errors[GEOMETRY], errors[FACTS]):
+        if not await extracts.finish(database, extract_id, errors[GEOMETRY], errors[FACTS], kept):
             with contextlib.suppress(OSError):  # the project went while the workers ran
                 await asyncio.to_thread(delete_geometry, service.storage, extract_id)
 

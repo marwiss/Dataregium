@@ -2,7 +2,7 @@
 """Publishing a version: an extension of the Documents API (F9 a, OB-23.3).
 
 A ``manager`` of the project publishes a version, as ISO 19650 gives a document the status published: the server
-keeps the version's file as one whole archive beside it, an IFC file as ``.ifczip`` (the IFC file zipped, as
+keeps the version's file as one whole archive beside it (``archives.py`` says for how long), an IFC file as ``.ifczip`` (the IFC file zipped, as
 buildingSMART defines it) and any other file as ``.zip``. A version is published once. One whose check against the IFC
 schema is still running, or found errors, is not published; the errors are mended in a new version.
 
@@ -12,12 +12,8 @@ schema is still running, or found errors, is not published; the errors are mende
 
 from __future__ import annotations
 
-import hashlib
-import os
-import zipfile
 from datetime import date
 from functools import partial
-from pathlib import PureWindowsPath
 from typing import Annotated, Any
 
 import anyio
@@ -30,13 +26,14 @@ from opencde.auth.dependencies import DocumentsPrincipal
 from opencde.bcf.binary import file_response
 from opencde.deps import PostgresDep, SettingsDep, StorageDep, UsersDep, client_ip
 from opencde.documents import delivery, revisions
+from opencde.documents.archives import archive_names, present, write_archive
 from opencde.documents.links import api_base, publication_url
 from opencde.errors import CODE_CONFLICT, ApiError
 from opencde.ids import is_uuid, new_id, normalize_guid
 from opencde.ifcgraph.service import IfcGraphDep
 from opencde.repos.deps import GitDep
 from opencde.repos.reading import restore_record
-from opencde.storage import LocalStorage, make_key
+from opencde.storage import make_key
 from opencde.store.documents.versions import DocumentsDep, VersionRecord
 from opencde.timeutil import now_iso
 
@@ -67,31 +64,6 @@ class PublicationPOST(BaseModel):
     model_config = ConfigDict(extra="forbid")
     decision_case: str | None = Field(None, min_length=1, max_length=100, pattern=r"^[^\x00-\x1f\x7f]+$")
     decision_date: date | None = None
-
-
-def archive_names(file_name: str) -> tuple[str, str]:
-    """The name of the file inside the archive, its last part only, and the archive's own name."""
-    inner = PureWindowsPath(file_name).name or "document"  # a name with a folder or a drive never reaches the archive
-    if inner.lower().endswith(".ifc"):
-        return inner, inner[: -len(".ifc")] + ".ifczip"
-    return inner, inner + ".zip"
-
-
-def write_archive(storage: LocalStorage, source_key: str, key: str, inner: str) -> tuple[int, str]:
-    """The version's file zipped into storage under ``key``, with the archive's size and SHA-256."""
-    target = storage.path(key)
-    tmp = target.with_suffix(target.suffix + ".tmp")
-    try:
-        with zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-            archive.write(storage.path(source_key), arcname=inner)
-        digest = hashlib.sha256()
-        with tmp.open("rb") as handle:
-            while chunk := handle.read(1024 * 1024):
-                digest.update(chunk)
-        os.replace(tmp, target)
-    finally:
-        tmp.unlink(missing_ok=True)
-    return target.stat().st_size, digest.hexdigest()
 
 
 def publication_fields(publication: dict[str, Any]) -> dict[str, Any]:
@@ -189,14 +161,15 @@ async def publish_version(
     inner, file_name = archive_names(record.file_name)
     key = make_key("published", publication_id, "ifczip" if file_name.endswith(".ifczip") else "zip")
     await restore_record(git, storage, record)  # an old version's file, read back out of git (F94 c)
-    size, sha256 = await anyio.to_thread.run_sync(write_archive, storage, record.storage_key, key, inner)
+    published_at = now_iso()
+    size, sha256 = await anyio.to_thread.run_sync(write_archive, storage, record.storage_key, key, inner, published_at)
     published = {
         "id": publication_id,
         "storage_key": key,
         "file_name": file_name,
         "size_in_bytes": size,
         "sha256": sha256,
-        "published_at": now_iso(),
+        "published_at": published_at,
         "published_by": principal.username,
         "decision_case": body.decision_case if body else None,
         "decision_date": body.decision_date.isoformat() if body and body.decision_date else None,
@@ -258,6 +231,8 @@ async def publication_download(
     version_index: VersionIndex,
     documents: DocumentsDep,
     storage: StorageDep,
+    git: GitDep,
+    postgres: PostgresDep,
 ) -> StreamingResponse:
     """The `.ifczip` or `.zip` of a published version. 404 when it is not published."""
     record = await _version(documents, principal.user_id, document_id, version_index)
@@ -266,4 +241,5 @@ async def publication_download(
     )
     if found is None:
         raise HTTPException(404, "This version is not published")
+    await present(git, storage, postgres, record, found)
     return file_response(storage, str(found["storage_key"]), media_type="application/zip", filename=found["file_name"])

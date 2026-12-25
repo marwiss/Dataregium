@@ -514,7 +514,8 @@ class Settings(BaseSettings):
         le=3650,
         description="Take the file of an old version out of the storage once its project's repository holds the same "
         "bytes and it has not been read for this many days (F94 c): not the latest version of a document, and not a "
-        "published one; it is read back out of git when it is wanted. Unset keeps every file.",
+        "published one; it is read back out of git when it is wanted. The archive of a published version that nobody has "
+        "signed goes too, and is made again when it is downloaded. Unset keeps every file.",
     )
     git_remotes_enabled: bool = Field(
         False,

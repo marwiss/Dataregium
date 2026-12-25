@@ -5,10 +5,11 @@ a database in ``tests/integration/test_publication.py``."""
 from __future__ import annotations
 
 import hashlib
+import os
 import zipfile
 from pathlib import Path
 
-from opencde.documents.routes_publication import archive_names, write_archive
+from opencde.documents.archives import archive_names, write_archive
 from opencde.ids import new_id
 from opencde.storage import LocalStorage, make_key
 
@@ -31,11 +32,14 @@ def test_the_archive_holds_the_file_and_its_hash_is_the_archives(tmp_path: Path)
     data = b"ISO-10303-21;" + bytes(range(256)) * 100
     storage.write_bytes(source, data)
     key = make_key("published", new_id(), "ifczip")
-    size, sha256 = write_archive(storage, source, key, "model.ifc")
+    size, sha256 = write_archive(storage, source, key, "model.ifc", "2026-12-25T12:00:01.500Z")
     stored = storage.path(key)
     assert size == stored.stat().st_size and sha256 == hashlib.sha256(stored.read_bytes()).hexdigest()
     with zipfile.ZipFile(stored) as archive:
         assert archive.namelist() == ["model.ifc"]
         assert archive.read("model.ifc") == data
         assert archive.getinfo("model.ifc").compress_type == zipfile.ZIP_DEFLATED
+    os.utime(storage.path(source), (0, 0))
+    again = write_archive(storage, source, key, "model.ifc", "2026-12-25T12:00:01.500Z", keep=False)
+    assert again == (size, sha256), "the same archive, whenever it is made"
     assert not list(stored.parent.glob("*.tmp")), "nothing half written is left"

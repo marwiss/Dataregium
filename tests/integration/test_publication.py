@@ -4,7 +4,10 @@ of another, the metadata names the publication, and a version is published once.
 
 from __future__ import annotations
 
+import hashlib
 import io
+import os
+import time
 import zipfile
 from collections.abc import Iterator
 from typing import Any
@@ -12,6 +15,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from opencde.documents.archives import prune_archives
 from opencde.main import create_app
 from opencde.settings import Settings
 from tests.integration.conftest import bim_settings
@@ -104,3 +108,62 @@ def test_a_version_with_errors_is_not_published_and_another_file_becomes_a_zip(
     download = client.get(published.json()["download_url"], headers=editor.headers)
     with zipfile.ZipFile(io.BytesIO(download.content)) as archive:
         assert archive.read("notes.txt") == b"minutes of the meeting"
+
+
+def test_an_unsigned_archive_is_made_again_and_a_signed_one_stays(ifc_client: tuple[TestClient, World]) -> None:
+    client, world = ifc_client
+    state = client.app.state  # type: ignore[attr-defined]
+    if state.postgres is None:
+        pytest.skip("the archives are pruned with the server's own data in PostgreSQL")
+    editor, manager = login_as(client, world, "editor"), login_as(client, world, "manager")
+    web_sign_in(client, world, "editor")
+    paths, answers = [], []
+    for name in ("plain.txt", "signed.txt", "older.txt"):
+        version = upload(client, world, editor, name, name.encode() * 100)
+        url = version["links"]["document_version"]["url"] + "/publication"
+        assert client.post(url, headers=manager.headers).status_code == 201
+        answers.append((version, client.get(url + "/download", headers=editor.headers).content))
+        (row,) = client.portal.call(  # type: ignore[union-attr]
+            state.postgres.run,
+            "SELECT p.id, p.storage_key, v.revision_id FROM publications p JOIN document_versions v "
+            "ON v.id = p.version_id WHERE v.document_id = $1",
+            version["document_id"],
+        )
+        paths.append(state.storage.path(row["storage_key"]))
+        if name == "signed.txt":
+            signed = client.post(
+                f"/documents/1.0/projects/{world.project_id}/containers/{version['document_id']}"
+                f"/revisions/{row['revision_id']}/signature",
+                headers=manager.headers,
+            )
+            assert signed.status_code == 201, signed.text
+        if name == "older.txt":  # an archive packed otherwise, as before archives were made to be made again
+            changed = client.portal.call(  # type: ignore[union-attr]
+                state.postgres.execute, "UPDATE publications SET sha256 = $2 WHERE id = $1", row["id"], "0" * 64
+            )
+            assert changed == 1
+
+    def round_() -> int:
+        return client.portal.call(prune_archives, state.storage, state.postgres, 1)  # type: ignore[union-attr]
+
+    assert round_() == 0, "they were just downloaded"
+    old = time.time() - 3 * 86_400
+    for path in paths:
+        os.utime(path, (old, old))
+    assert round_() == 1
+    assert [path.exists() for path in paths] == [False, True, True]
+    assert paths[2].stat().st_mtime > old + 86_400, "it is not tried again every round"
+
+    version, before = answers[0]
+    url = version["links"]["document_version"]["url"] + "/publication"
+    said = client.get(url, headers=editor.headers).json()
+    again = client.get(said["download_url"], headers=editor.headers)
+    assert again.status_code == 200 and again.content == before, "byte for byte"
+    assert hashlib.sha256(again.content).hexdigest() == said["sha256"] and paths[0].exists()
+
+    # Another compression packs it in other bytes: the publication says the sum of what is handed out.
+    paths[2].unlink()
+    version, before = answers[2]
+    url = version["links"]["document_version"]["url"] + "/publication"
+    assert client.get(url + "/download", headers=editor.headers).content == before
+    assert client.get(url, headers=editor.headers).json()["sha256"] == hashlib.sha256(before).hexdigest()

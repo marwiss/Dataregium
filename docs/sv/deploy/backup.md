@@ -36,7 +36,9 @@ städrundan en gammal versions fil ur lagringen när dess repo har samma bytes
 och den inte lästs på så många dagar (aldrig ett dokuments senaste version
 eller en publicerad), och läser tillbaka den ur git när den behövs:
 säkerhetskopian har då en sådan version bara i projektets bundle, så en
-återställning behöver repona.
+återställning behöver repona. Arkivet för en publicerad version som ingen har
+signerat tas bort på samma sätt, när ett nytt arkiv får samma bytes, och görs
+on när det laddas ner.
 
 Med serverns egna data i en egen graf (`OPENCDE_STORE_GRAPH_URI`,
 [ifc-db.md](../ifc-db.md)) håller en säkerhetskopia båda graferna i samma

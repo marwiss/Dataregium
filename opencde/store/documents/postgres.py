@@ -304,6 +304,21 @@ async def prunable_versions(postgres: Postgres, offset: int, limit: int) -> list
     return await postgres.run(PRUNABLE, offset, limit)
 
 
+OLDER_CONTENTS = """
+SELECT DISTINCT v.sha256, v.file_name
+FROM document_versions v JOIN documents d ON d.document_id = v.document_id
+WHERE d.project_id = $1 AND d.document_id = $2 AND v.version_index < $3
+  AND v.sha256 NOT IN (SELECT n.sha256 FROM document_versions n WHERE n.document_id = $2 AND n.version_index = $3)
+"""
+
+
+async def older_contents(
+    postgres: Postgres, project_id: str, document_id: str, version_index: int
+) -> list[dict[str, Any]]:
+    """The sum and file name of every version before this one whose content it does not have itself."""
+    return await postgres.run(OLDER_CONTENTS, project_id, document_id, version_index)
+
+
 PROJECT_HEADS = """
 SELECT h.* FROM (
     SELECT DISTINCT ON (d.document_id)

@@ -46,6 +46,7 @@ from opencde.documents import routes_type_library_files as documents_type_librar
 from opencde.documents import routes_ui as documents_ui
 from opencde.documents import routes_unreachable as documents_unreachable
 from opencde.documents import routes_validation as documents_validation
+from opencde.documents.archives import prune_archives
 from opencde.foundation import routes as foundation_routes
 from opencde.ifcgraph.maintenance import deleting_project
 from opencde.ifcgraph.service import IfcGraphService
@@ -179,6 +180,7 @@ async def each_round(state: Any, settings: Settings) -> None:
             settings.git_files_kept_days,
             lambda offset, limit: prunable_versions(postgres, offset, limit),
         )
+        await prune_archives(state.storage, postgres, settings.git_files_kept_days)  # F802 a
     pushing = state.pushing
     if settings.git_remotes_on and postgres is not None and (pushing is None or pushing.done()):
         state.pushing = asyncio.create_task(  # beside the round: a push may take a while

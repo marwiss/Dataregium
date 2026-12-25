@@ -36,7 +36,9 @@ version out of the storage once its repository holds the same bytes and it has
 not been read for that many days (never the latest version of a document or a
 published one), and reads it back out of git when it is wanted: the backup
 then holds such a version in its project's bundle alone, so a restore needs
-the repositories.
+the repositories. The archive of a published version that nobody has signed
+goes in the same way, when making it again gives the same bytes, and is made
+again when it is downloaded.
 
 With the server's own data in a graph of its own (`OPENCDE_STORE_GRAPH_URI`,
 [ifc-db.md](../ifc-db.md)), one backup holds both graphs in the same files,

@@ -53,7 +53,7 @@ from opencde.documents.validation import IfcRooms
 from opencde.graph.graph import Graph
 from opencde.graph.schema import SchemaGraph, library_dialect
 from opencde.ids import new_id
-from opencde.ifcgraph import facts, histories, merging, runs
+from opencde.ifcgraph import extracts, facts, histories, merging, runs
 from opencde.ifcgraph.bsdd import BsddClient, BsddUnavailable
 from opencde.ifcgraph.bsdd import check as check_bsdd
 from opencde.ifcgraph.bsdd import ruleset as bsdd_ruleset
@@ -363,6 +363,10 @@ class IfcGraphService:
             self._spawn(self._sign_version(project_id, version_id, storage_key, file_name), f"kplversion-{version_id}")
         if version_id is not None:
             histories.start(self)  # what it changed since the version before it (F300 d)
+            if document_id is not None and version_index is not None and extracts.serves(self):
+                await extracts.replaced(
+                    self, project_id=project_id, document_id=document_id, version_index=version_index
+                )
         if version_id is not None and self.settings.ifcgraph_validate_uploads:
             if checked is None:
                 await self._queue_validation(version_id, storage_key, file_name)

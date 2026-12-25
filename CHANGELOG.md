@@ -18,6 +18,9 @@ Dataspatium first. Every release lists what a client can see.
   proved by their SHA-256. git compares the versions in little memory, and a mirror at GitHub gets them too.
 - **Only what changed.** `GET …/versions/{n}/ifc-patch?from={m}` gives an IFC version as a STEP patch on one the client
   already has, and `ifc_changes.patch_out` in the capabilities says so.
+- **Less on the disk.** The shapes of a model are kept for its latest version; those of an older version go a day after
+  they were last asked for, and are made again when they are. Where `OPENCDE_GIT_FILES_KEPT_DAYS` is set, the archive of
+  a published version that nobody has signed goes too, and is made again when it is downloaded.
 - **Clashes.** A clash between two parts that are likely the same part twice says `twin: true`.
 
 ## 0.1.0 — 2026-12-25

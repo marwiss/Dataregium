@@ -27,8 +27,8 @@ from ifc_db.ids import MAX_RULE
 from opencde.bcf.binary import sanitize_filename
 from opencde.bcf.events import TEXT_VALUE_LIMIT, TITLE_VALUE_LIMIT
 from opencde.bcf.schemas import TITLE_MAX, URL_MAX, VALUE_MAX
+from opencde.documents.archives import archive_names
 from opencde.documents.changes import SCHEMA_PATH, SNIPPET_TYPE
-from opencde.documents.routes_publication import archive_names
 from opencde.documents.schemas import MAX_VERSION_NUMBER
 from opencde.ids import is_uuid
 from opencde.main import create_app
