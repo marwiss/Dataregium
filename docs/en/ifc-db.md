@@ -175,7 +175,9 @@ practice only warn, and a file whose issues are all warnings gets the status
 `warnings`, since buildingSMART's validation service holds such a file valid. A
 rule that raised an exception, rather than finding something, has no verdict and
 is listed under `rules_not_run` of its check. If the rules cannot run at all,
-their check is `failed` and the schema's check stands alone.
+their check is `failed` and the schema's check stands alone. The rules are
+tried up to four at a time when the computer has the processors and twice the
+memory they need free, and one at a time otherwise, with the same findings.
 
 A finding that names an instance also has its class in `ifc_class` and, in
 `root_global_id`, the GlobalId of the nearest rooted entity that reaches it:

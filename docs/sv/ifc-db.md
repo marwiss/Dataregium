@@ -178,7 +178,9 @@ statusen `warnings`, eftersom buildingSMARTs valideringstjänst håller en såda
 fil för giltig. En regel som kastade ett undantag i stället för att hitta något
 saknar utslag och listas under `rules_not_run` i sin kontroll. Om reglerna inte
 går att köra alls blir deras kontroll `failed`, och schemats kontroll står för
-sig själv.
+sig själv. Reglerna prövas upp till fyra åt gången när datorn har processorerna och
+dubbelt så mycket minne ledigt som de behöver, annars en åt gången, med samma
+fynd.
 
 Ett fynd som pekar ut en instans har också dess klass i `ifc_class` och, i
 `root_global_id`, GlobalId för den närmaste rotade entitet som når den: dess

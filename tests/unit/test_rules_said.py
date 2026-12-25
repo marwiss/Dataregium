@@ -61,3 +61,17 @@ def test_the_installed_rules_give_no_answer_on_what_they_cannot_open(tmp_path: P
     command = [sys.executable, "-m", "opencde.ifcgraph.rules", str(tmp_path / "none.ifc"), "--env", GHERKIN_ENV]
     done = subprocess.run(command, capture_output=True, text=True, check=False)  # noqa: S603
     assert done.returncode == 2 and done.stdout == "" and "no rule could try the file" in done.stderr
+
+
+@pytest.mark.skipif(not GHERKIN_ENV, reason="OPENCDE_TEST_GHERKIN_ENV names no environment for ifc-gherkin-rules")
+def test_the_rules_in_shares_find_the_same_in_the_same_order(tmp_path: Path) -> None:
+    pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
+    from tests.unit.test_ifcgraph_elements import broken
+
+    command = [sys.executable, "-m", "opencde.ifcgraph.rules", str(broken(tmp_path)), "--env", GHERKIN_ENV]
+    answers = []
+    for parts in ("1", "3"):
+        done = subprocess.run([*command, "--parts", parts], capture_output=True, text=True, check=False)  # noqa: S603
+        assert done.returncode == 1, done.stderr
+        answers.append(json.loads(done.stdout))
+    assert answers[0] == answers[1] and answers[0]["issue_count"] > 0

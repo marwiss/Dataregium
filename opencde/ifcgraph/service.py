@@ -61,6 +61,7 @@ from opencde.ifcgraph.confined import File, Tree, wrap
 from opencde.ifcgraph.gltf import LODS, build_glb
 from opencde.ifcgraph.maintenance import drop_partial
 from opencde.ifcgraph.residents import Residents, replace_with
+from opencde.ifcgraph.room import rules_at_once
 from opencde.ifcgraph.soon import Soon
 from opencde.ifcgraph.turns import Turns
 from opencde.ifcgraph.worker_errors import Refused, TimedOut, error_class, from_stderr, said
@@ -1970,6 +1971,8 @@ class IfcGraphService:
             str(self.settings.ifcgraph_memory_mb),
             "--timeout-seconds",
             str(max(timeout - 30, timeout // 2)),  # the rules' own limit comes first, so behave is stopped too
+            "--parts",
+            str(rules_at_once(source)),
         ]
         try:
             report = json.loads(await self._in_a_process(command, "the gherkin rules", answers=(0, 1)))
