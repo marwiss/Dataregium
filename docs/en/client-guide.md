@@ -443,7 +443,9 @@ The server pushes `main` and the proposals' branches one way after new versions,
 each on what the forge held, and never over a change made at the forge. A commit
 with a larger file is mirrored as a commit of its own without it, with the same
 author, time and message and the trailers `Dataregium-Left-Out` and
-`Dataregium-Mirror-Of`. `GET` gives `url`, `status` (`waiting`, `pushed`,
+`Dataregium-Mirror-Of`. An IFC model or another text file above 100 MB lies in the repository as a folder of its
+name, in parts of at most 1 MiB, with `order.txt` and `join.py`, which puts the file together again
+(`python join.py model.ifc`), so the mirror takes it whole. `GET` gives `url`, `status` (`waiting`, `pushed`,
 `changed` when a branch was changed at the forge and left as it is, or `error`),
 `error`, `pushed_at`, the branches `pushed` and the files `left_out`; `DELETE`
 ends the mirror. A server without it answers `404`.

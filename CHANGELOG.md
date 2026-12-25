@@ -14,6 +14,8 @@ Dataspatium first. Every release lists what a client can see.
   version's name stands. It was a conflict on the whole file before.
 - **Changes to a large model.** While a change is tried, `quick` in the trial says within seconds what the change itself
   broke in the IFC schema. Only the whole check, which goes on after it, makes the change ready to approve.
+- **Models above 100 MB** are kept in the project's git repository in parts, and are given out byte for byte as they came,
+  proved by their SHA-256. git compares the versions in little memory, and a mirror at GitHub gets them too.
 - **Clashes.** A clash between two parts that are likely the same part twice says `twin: true`.
 
 ## 0.1.0 — 2026-12-25

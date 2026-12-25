@@ -5,7 +5,8 @@ Each project has a bare repository, ``<data_dir>/git/<project_id>.git``, its nam
 nothing else. Every call gets a list of arguments, never a shell; a closed environment, so that no system or user
 configuration, hook, credential prompt or replacement object takes part (``GIT_CONFIG_NOSYSTEM``, an empty
 ``GIT_CONFIG_GLOBAL``, an empty hooks folder, ``protocol.allow=never``); and a time limit, after which the process is
-killed. Blobs are written as the bytes are (``--no-filters``), trees through a temporary index, and refs only with
+killed. Blobs are written as the bytes are (``--no-filters``), a file above ``Git.split_above`` in parts
+(``repos.parts``), and read back as one file, trees through a temporary index, and refs only with
 the value they are expected to have. No value a client sent reaches an argument as a path or a ref.
 """
 
@@ -13,22 +14,31 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import os
 import re
 import shutil
 import stat
+import subprocess  # nosec B404  # git, with the server's own arguments
 import sys
 import tempfile
+import threading
 import uuid
+from collections.abc import Generator, Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import IO
 
 from opencde.ids import is_uuid, normalize_guid
+from opencde.repos import parts
 
 MAIN = "refs/heads/main"
 PROPOSALS = "refs/heads/proposals/"
 CONFLICTS = "refs/heads/conflicts/"
 ZERO = "0" * 40
+SPLIT_ABOVE = 100_000_000  # bytes: a larger file is kept in parts (F802 a)
+SLOWEST = 5_000_000  # bytes a second: what a large file's parts are given time for, beyond the time limit
+IN_PARTS = "dataregium-parts"  # the file in a repository that has had a file in parts, for the upkeep's packing
 SHA = re.compile(r"[0-9a-f]{40}")
 #: What a repository is set to when it is made: the server keeps it up, and refuses what would rewrite history.
 CONFIG = (
@@ -103,10 +113,13 @@ class Git:
     #: What a call raises, for the backup, which knows the repositories only by their protocol (ADR 0033).
     error: type[Exception] = GitError
 
-    def __init__(self, root: Path, executable: str = "git", timeout: float = 120.0) -> None:
+    def __init__(
+        self, root: Path, executable: str = "git", timeout: float = 120.0, split_above: int = SPLIT_ABOVE
+    ) -> None:
         self.root = root
         self.executable = executable
         self.timeout = timeout
+        self.split_above = split_above
 
     # -- the place -----------------------------------------------------------------------------------------------
 
@@ -147,6 +160,23 @@ class Git:
 
     # -- running it ----------------------------------------------------------------------------------------------
 
+    def _command(self, *args: str, allow: tuple[str, ...] = ()) -> list[str]:
+        """The command line of a call, closed off from hooks, watchers and transports."""
+        _, hooks = self._quiet()
+        return [
+            self.executable,
+            "-c",
+            f"core.hooksPath={hooks}",
+            "-c",
+            "core.fsmonitor=false",
+            "-c",
+            "protocol.allow=never",
+            "-c",
+            "core.autocrlf=false",
+            *(item for name in allow for item in ("-c", f"protocol.{name}.allow=always")),
+            *args,
+        ]
+
     async def run(
         self,
         repository: Path | None,
@@ -160,20 +190,7 @@ class Git:
     ) -> bytes:
         """``git <args>`` in ``repository`` (``GIT_DIR``, never a search upwards). Returns stdout, or with ``out``
         writes it there as it comes, for a blob that may be large."""
-        _, hooks = self._quiet()
-        command = [
-            self.executable,
-            "-c",
-            f"core.hooksPath={hooks}",
-            "-c",
-            "core.fsmonitor=false",
-            "-c",
-            "protocol.allow=never",
-            "-c",
-            "core.autocrlf=false",
-            *(item for name in allow for item in ("-c", f"protocol.{name}.allow=always")),
-            *args,
-        ]
+        command = self._command(*args, allow=allow)
         env = {**self.environment(repository, index), **(extra or {})}
         with contextlib.ExitStack() as stack:
             target = stack.enter_context(out.open("wb")) if out is not None else asyncio.subprocess.PIPE
@@ -241,19 +258,113 @@ class Git:
         return out.strip() == b"commit"
 
     async def blob(self, repository: Path, path: Path) -> str:
-        """Write the file at ``path`` as a blob, its bytes as they are; returns its id."""
+        """Write the file at ``path`` as a blob, its bytes as they are, or one above ``split_above`` as a tree of its
+        parts; returns its id, which ``tree`` takes either way."""
+        if (await asyncio.to_thread(path.stat)).st_size > self.split_above:
+            return await self._in_parts(repository, path)
         out = await self.run(repository, "hash-object", "-w", "--no-filters", "--", str(path))
         return out.decode("ascii").strip()
 
-    async def tree(self, repository: Path, parent: str | None, entries: dict[str, str]) -> str:
-        """The tree of ``parent`` (empty without one) with each path of ``entries`` set to its blob."""
+    async def _in_parts(self, repository: Path, path: Path) -> str:
+        """The file at ``path`` as a tree of its parts, their order and the script that joins them (``repos.parts``)."""
+        entries = await asyncio.to_thread(self._write_parts, repository, path)
+        (repository / IN_PARTS).touch()
+        return await self.tree(repository, None, entries, blobs=True)
+
+    def _write_parts(self, repository: Path, path: Path) -> dict[str, str]:
+        """The parts written as blobs into one pack, by ``git fast-import``, which leaves out those it has; each
+        name with its blob's id."""
+        order = parts.Order()
+        entries: dict[str, str] = {}
+        with path.open("rb") as stream, self._piped(repository, path.stat().st_size, "fast-import", "--quiet") as git:
+            into = git.stdin
+            if into is None:
+                raise GitError("git fast-import took no input")
+
+            def write(name: str, content: bytes) -> None:
+                into.write(b"blob\ndata %d\n" % len(content))
+                into.write(content)
+                into.write(b"\n")
+                head = b"blob %d\0" % len(content)
+                entries[name] = hashlib.sha1(head + content, usedforsecurity=False).hexdigest()  # git's own id
+
+            for name, content in parts.split(stream, order):
+                write(name, content)
+            write(parts.ORDER, order.written())
+            write("join.py", parts.JOIN)
+        return entries
+
+    @contextlib.contextmanager
+    def _piped(
+        self, repository: Path, size: int, *args: str, stdin: IO[bytes] | None = None
+    ) -> Generator[subprocess.Popen[bytes]]:
+        """A git process whose input or output is taken as a stream, in a thread, for a file of ``size`` bytes;
+        ``GitError`` when it fails or takes longer than the time limit and what the size is given."""
+        with tempfile.TemporaryFile() as said:
+            process = subprocess.Popen(  # noqa: S603  # nosec B603  # the server's own arguments, no shell
+                self._command(*args),
+                stdin=stdin or subprocess.PIPE,
+                stdout=subprocess.DEVNULL if stdin is None else subprocess.PIPE,
+                stderr=said,
+                env=self.environment(repository),
+            )
+            late = threading.Timer(self.timeout + size / SLOWEST, process.kill)
+            late.start()
+            try:
+                yield process
+                if process.stdin is not None:
+                    process.stdin.close()
+                process.wait()
+            except (BrokenPipeError, ConnectionError, OSError) as exc:
+                process.kill()
+                process.wait()
+                raise GitError(f"git {args[0]} stopped: {type(exc).__name__}") from None
+            except BaseException:
+                process.kill()
+                process.wait()
+                raise
+            finally:
+                late.cancel()
+                for pipe in (process.stdin, process.stdout):
+                    if pipe is not None:
+                        with contextlib.suppress(OSError):
+                            pipe.close()
+            if process.returncode:
+                said.seek(0)
+                lines = said.read(8192).decode("utf-8", "replace").strip().splitlines()
+                raise GitError(f"git {args[0]}: {lines[0][:200] if lines else f'exit code {process.returncode}'}")
+
+    async def _kind(self, repository: Path, name: str) -> str:
+        """What an object is, ``blob``, ``tree`` or ``commit``; empty for none."""
+        out = await self.run(repository, "cat-file", "-t", name, answers=(0, 128))
+        return out.decode("ascii", "replace").strip()
+
+    async def tree(self, repository: Path, parent: str | None, entries: dict[str, str], *, blobs: bool = False) -> str:
+        """The tree of ``parent`` (empty without one) with each path of ``entries`` set to its blob, or to its tree
+        for a file in parts; ``blobs`` says that every one is a blob."""
+        folders = {} if blobs else {p: b for p, b in entries.items() if await self._kind(repository, b) == "tree"}
+        gone: list[str] = []
+        for path in entries if parent is not None else ():
+            kind = await self._kind(repository, f"{parent}:{path}")
+            if kind == "tree":  # the parts of the version before
+                listed = await self.run(repository, "ls-tree", "-r", "-z", "--name-only", f"{parent}:{path}")
+                gone += [f"{path}/{name}" for name in listed.decode("utf-8").split("\0") if name]
+            elif kind and path in folders:
+                gone.append(path)
         with tempfile.TemporaryDirectory(prefix="index-", dir=self.root) as folder:
             index = Path(folder) / "index"
             if parent is not None:
                 await self.run(repository, "read-tree", f"{parent}^{{tree}}", index=index)
             else:
                 await self.run(repository, "read-tree", "--empty", index=index)
-            listing = "".join(f"100644 {blob}\t{path}\0" for path, blob in sorted(entries.items()))
+            listing = "".join(f"0 {ZERO}\t{path}\0" for path in gone)  # mode 0: the path goes
+            files = sorted((path, blob) for path, blob in entries.items() if path not in folders)
+            listing += "".join(f"100644 {blob}\t{path}\0" for path, blob in files)
+            for path, parted in folders.items():
+                for entry in (await self.run(repository, "ls-tree", "-r", "-z", parted)).decode("utf-8").split("\0"):
+                    if entry:
+                        head, _, name = entry.partition("\t")
+                        listing += f"100644 {head.split()[2]}\t{path}/{name}\0"
             await self.run(
                 repository, "update-index", "--add", "-z", "--index-info", stdin=listing.encode(), index=index
             )
@@ -363,8 +474,10 @@ class Git:
         characters never reaches git."""
         if not SHA.fullmatch(commit):
             return False
-        out = await self.run(repository, "cat-file", "-t", f"{commit}:{path}", answers=(0, 128))
-        if out.strip() != b"blob":
+        kind = await self._kind(repository, f"{commit}:{path}")
+        if kind == "tree":  # a file in parts, and no other folder
+            kind = await self._kind(repository, f"{commit}:{path}/{parts.ORDER}")
+        if kind != "blob":
             return False
         reached = await self.run(
             repository, "for-each-ref", "--count=1", f"--contains={commit}", "--format=%(refname)", "refs/heads/"
@@ -372,8 +485,68 @@ class Git:
         return bool(reached.strip())
 
     async def blob_to(self, repository: Path, commit: str, path: str, target: Path) -> None:
-        """Write the file ``path`` at ``commit`` to ``target``, as it comes."""
+        """Write the file ``path`` at ``commit`` to ``target``, as it comes; one in parts is joined, and its SHA-256
+        proved."""
+        if await self._kind(repository, f"{commit}:{path}") == "tree":
+            await asyncio.to_thread(self._join, repository, f"{commit}:{path}", target)
+            return
         await self.run(repository, "cat-file", "blob", f"{commit}:{path}", out=target)
+
+    async def same(self, repository: Path, commit: str, path: str, file: Path) -> bool:
+        """Whether ``path`` at ``commit`` is the bytes of ``file``; the parts of a file are read and joined for it."""
+        kind = await self._kind(repository, f"{commit}:{path}")
+        if kind == "tree":
+            held = await asyncio.to_thread(self._join, repository, f"{commit}:{path}", None)
+            with file.open("rb") as stream:
+                return held == (await asyncio.to_thread(hashlib.file_digest, stream, "sha256")).hexdigest()
+        if kind != "blob":
+            return False
+        blob = await self.run(repository, "rev-parse", "--verify", f"{commit}:{path}")
+        return blob.strip() == (await self.run(repository, "hash-object", "--no-filters", "--", str(file))).strip()
+
+    def _join(self, repository: Path, tree: str, target: Path | None) -> str:
+        """A file in parts written to ``target`` as they are read (None only proves it); returns its SHA-256."""
+
+        def output(*args: str) -> bytes:
+            done = subprocess.run(  # noqa: S603  # nosec B603  # as ``_piped``
+                self._command(*args), env=self.environment(repository), capture_output=True, timeout=self.timeout
+            )
+            if done.returncode:
+                raise GitError(f"git {args[0]}: exit code {done.returncode}")
+            return done.stdout
+
+        try:
+            order = parts.Order.read(output("cat-file", "blob", f"{tree}/{parts.ORDER}"))
+            blobs: dict[str, bytes] = {}
+            for entry in output("ls-tree", "-r", "-z", tree).split(b"\0"):
+                head, _, name = entry.partition(b"\t")
+                if name:
+                    blobs[name.decode("utf-8", "replace")] = head.split()[2]
+            with tempfile.TemporaryFile() as asked, contextlib.ExitStack() as stack:
+                asked.write(b"".join(blobs[name] + b"\n" for name in order.names))
+                asked.seek(0)
+                out = stack.enter_context(target.open("wb")) if target is not None else None
+                git = stack.enter_context(
+                    self._piped(repository, order.size, "cat-file", "--batch", "--buffer", stdin=asked)
+                )
+                parts.join(order, self._read_parts(git, len(order.names)), out)
+        except (parts.PartsError, KeyError, subprocess.TimeoutExpired) as exc:
+            raise GitError(f"a file in parts could not be read: {exc or type(exc).__name__}"[:200]) from None
+        return order.sha256
+
+    @staticmethod
+    def _read_parts(git: subprocess.Popen[bytes], count: int) -> Iterator[bytes]:
+        """The blobs ``cat-file --batch`` writes, in order."""
+        out = git.stdout
+        if out is None:
+            raise GitError("git cat-file gave no output")
+        for _ in range(count):
+            head = out.readline().split()
+            if len(head) != 3 or head[1] != b"blob":
+                raise parts.PartsError("a part is missing")
+            content = out.read(int(head[2]))
+            out.read(1)
+            yield content
 
     async def message(self, repository: Path, commit: str) -> str:
         """A commit's whole message."""

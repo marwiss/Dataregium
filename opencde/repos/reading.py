@@ -113,9 +113,7 @@ async def _prune_one(git: Git, storage: LocalStorage, row: dict[str, Any], befor
         if where is None or not SHA.fullmatch(commit) or not path.is_file() or path.stat().st_mtime > before:
             return
         repository = git.repository(str(row["project_id"]))
-        held = await git.run(repository, "rev-parse", "--verify", "--quiet", f"{commit}:{where}", answers=(0, 1))
-        mine = await git.run(repository, "hash-object", "--no-filters", "--", str(path))
-        if not held.strip() or held.strip() != mine.strip():
+        if not await git.same(repository, commit, where, path):
             done.kept += 1
             return
         path.unlink()

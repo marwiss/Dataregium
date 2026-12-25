@@ -25,8 +25,13 @@ pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
 DATA = (FIXTURES_DIR / "three_walls_gtin.ifc").read_bytes()
 
 
-def test_an_old_versions_file_is_read_back_out_of_git(merging: tuple[TestClient, World, Settings]) -> None:
+@pytest.mark.parametrize("in_parts", [False, True], ids=["whole", "in-parts"])
+def test_an_old_versions_file_is_read_back_out_of_git(
+    merging: tuple[TestClient, World, Settings], in_parts: bool
+) -> None:
     client, world, _ = merging
+    if in_parts:  # as a file above 100 MB is kept (F802 a)
+        client.app.state.git.split_above = 1000  # type: ignore[attr-defined]
     editor = login_as(client, world, "editor")
     web_sign_in(client, world, "editor")
     first = _upload(client, world, editor, {"file_name": "model.ifc"}, DATA, "1")

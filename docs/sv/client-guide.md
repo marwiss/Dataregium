@@ -452,7 +452,9 @@ aldrig igen; kopplingen upphör när den går ut. Servern pushar `main` och
 förslagens grenar åt ett håll efter nya versioner, var och en på det forgen höll,
 och aldrig över en ändring som gjorts hos forgen. En commit med en större fil
 speglas som en egen commit utan den, med samma författare, tid och meddelande och
-trailers `Dataregium-Left-Out` och `Dataregium-Mirror-Of`. `GET` ger `url`,
+trailers `Dataregium-Left-Out` och `Dataregium-Mirror-Of`. En IFC-modell eller annan textfil över 100 MB
+ligger i repot som en mapp med filens namn, i delar om högst 1 MiB, med `order.txt` och `join.py`, som sätter
+ihop filen igen (`python join.py modell.ifc`), så speglingen tar med den hel. `GET` ger `url`,
 `status` (`waiting`, `pushed`, `changed` när en gren ändrats hos forgen och
 lämnats som den är, eller `error`), `error`, `pushed_at`, grenarna `pushed` och
 filerna `left_out`; `DELETE` avslutar speglingen. En server utan den svarar

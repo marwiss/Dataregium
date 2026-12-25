@@ -7,7 +7,8 @@ a time, with a memory window and a time limit of its own (F293 a). What was writ
 pack at once (``--geometric``), which alone keeps the versions of a large model from lying whole beside each other. Once
 a day, when nothing was written for an hour, the packs become one, where each version lies as its difference from the
 next; what no ref reaches, such as the objects of a write whose transaction rolled back, goes then, being older than
-that hour. Deltas are reused (no ``-f``): made anew, they take five times the room for whole files. A file larger than
+that hour. Deltas are reused (no ``-f``): made anew, they take five times the room for whole files. Only a repository
+that has had a file in parts (``repos.parts``) has them made anew, since each part would else lie whole again and again. A file larger than
 ``COMPARED`` lies whole, since the comparison holds four to five times the file in memory. A proposal's branch goes when its trial is no longer open (``open_among``): approved, or
 replaced by a new trial, or gone with its topic; a conflict's branch when its ``Dataregium-Expires-At`` has passed.
 What fails is logged and tried again in a later round.
@@ -22,7 +23,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from opencde.logging import get_logger
-from opencde.repos.git import Git, GitError, conflict_ref, proposal_ref, remove_tree
+from opencde.repos.git import IN_PARTS, Git, GitError, conflict_ref, proposal_ref, remove_tree
 from opencde.repos.writer import trailers
 from opencde.timeutil import now_iso
 
@@ -80,7 +81,8 @@ async def upkeep(git: Git, open_among: Callable[[list[str]], Awaitable[set[str]]
                 await _repack(git, repository, "-d", "--geometric=2")
                 done.repacked += 1
             elif _full_due(repository):
-                await _repack(git, repository, "-A", "-d", "--unpack-unreachable=1.hour.ago")
+                anew = ("-f",) if (repository / IN_PARTS).exists() else ()
+                await _repack(git, repository, "-A", "-d", "--unpack-unreachable=1.hour.ago", *anew)
                 (repository / PACKED).touch()
                 done.packed_whole += 1
         except GitError as exc:
