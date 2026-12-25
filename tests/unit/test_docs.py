@@ -154,14 +154,19 @@ def test_the_languages_stand_in_alphabetical_order() -> None:
 
 
 def test_every_readme_links_martins_other_ifc_repositories() -> None:
-    """The same row under the languages in each of the repositories, in alphabetical order (B-147)."""
+    """The same buttons under the languages in each of the repositories, in alphabetical order (B-147)."""
     names = "Dataregium Dataspatium IFC-3Way-Merge IFC-DB IFC-Examples IFC-Model-Ops IFC-Schema-Viewer".split()
     for page in (ROOT / "README.md", *sorted((ROOT / "docs").glob("*/README.md"))):
         lines = page.read_text(encoding="utf-8").splitlines()
-        (row,) = [line for line in lines if ">IFC-Model-Ops</a>" in line and " · " in line]
-        assert re.sub(r"<[^>]+>", "", row).partition(": ")[2].split(" · ") == names, page
-        assert all(f"https://github.com/marwiss/{name}" in row for name in names[1:]), page
-        assert lines.index(row) == next(n for n, line in enumerate(lines) if "Kalaallisut" in line) + 4, page
+        title = next(n for n, line in enumerate(lines) if "Kalaallisut" in line) + 4
+        assert lines[title].endswith(":<br>"), page
+        for name, row in zip(names, lines[title + 1 :], strict=False):
+            assert f'alt="{name}"' in row, page
+            assert (f'<a href="https://github.com/marwiss/{name}">' in row) == (name != "Dataregium"), page
+            pictures = re.findall(r'src(?:set)?="([^"]+)"', row)
+            assert [Path(picture).stem.rpartition("-")[2] for picture in pictures] == ["dark", "light"], page
+            assert all((page.parent / picture).is_file() for picture in pictures), page
+        assert lines[title + 1 + len(names)] == "</p>", page
 
 
 def test_the_pictures_of_the_app_are_in_a_language_the_reader_knows() -> None:
