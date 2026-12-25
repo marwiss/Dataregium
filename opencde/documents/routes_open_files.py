@@ -112,11 +112,12 @@ async def people_in(git: Any, storage: LocalStorage, record: VersionRecord) -> l
     if not is_step(record.file_name):
         return None
     await restore_record(git, storage, record)
-    if not storage.exists(record.storage_key):
+    key = record.storage_key
+    if not storage.exists(key):
         raise HTTPException(404, "File not found")
 
     def read() -> list[str]:
-        with storage.open_read(record.storage_key) as stream:
+        with storage.open_read(key) as stream:
             return open_files.people(stream)
 
     return await anyio.to_thread.run_sync(read)
@@ -378,16 +379,17 @@ async def open_file(
 ) -> FileResponse:
     """The file as an attachment, for anyone and from any web page, whole or the part ``Range`` asks for."""
     row = await _opened(settings, postgres, open_id)
+    key = str(row["storage_key"])
     await restore(
         git,
         storage,
-        storage_key=row["storage_key"],
+        storage_key=key,
         project_id=row["project_id"],
         document_id=row["document_id"],
         file_name=row["file_name"],
         commit=row["commit"],
     )
-    if not storage.exists(row["storage_key"]):
+    if not storage.exists(key):
         raise HTTPException(404, "File not found", headers=ANYWHERE)
     headers = {
         **ANYWHERE,
@@ -395,4 +397,4 @@ async def open_file(
         "ETag": f'"{row["sha256"]}"',
         "Link": f'<{open_files.LICENCES[row["licence"]]}>; rel="license"',
     }
-    return FileResponse(storage.path(row["storage_key"]), media_type="application/octet-stream", headers=headers)
+    return FileResponse(storage.path(key), media_type="application/octet-stream", headers=headers)

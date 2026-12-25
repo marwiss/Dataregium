@@ -1546,6 +1546,8 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
         "remove": None,
         "requested_by": None,
         "given_by": None,
+        "objective": None,
+        "metric": None,
     },
     "append_type": {"library": LIBRARY, "type": "YV-01"},
     "update_type": {"id": "2O2Fr$t4X7Zf8NOew3FLOH", "library": LIBRARY},
@@ -1798,6 +1800,7 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
     "set_approval": [
         ON_A_DRAFT["set_approval"] | {"remove": True, "description": "Concrete works", "date": None},
         ON_A_DRAFT["set_approval"] | {"requested_by": "The builder", "given_by": "The client"},
+        ON_A_DRAFT["set_approval"] | {"objective": "Fire safety", "metric": "R 60"},
     ],
     "edit_fill_type": [
         ON_A_DRAFT["edit_fill_type"] | {"operation": None, "partitioning": "DOUBLE_PANEL_VERTICAL"},
