@@ -65,7 +65,8 @@ RETURNING etag
 """
 #: The containers of a project a member sees, each with its latest version and its lock. $3 is a normal path, ``/``
 #: for all; $10 is now, $11 to $15 the search (F256 a): text in the title, description or identifier, the state,
-#: status and code of the latest revision the member sees, and fields the container has, as a JSON object.
+#: status and code of the latest revision the member sees, fields the container has, as a JSON object,
+#: and $16 the SHA-256 of the latest version the member sees.
 CONTAINERS = """
 SELECT d.document_id, d.title, d.information_id, d.fields, d.description, d.container_type, d.classification,
        coalesce(d.path, '/') AS path, d.team_id, t.name AS team_name, v.version_index, v.commit, v.file_name,
@@ -104,6 +105,7 @@ WHERE d.project_id = $2 AND container_visible(d.document_id, d.team_id, m.role, 
   AND ($13::text IS NULL OR r.status = $13)
   AND ($14::text IS NULL OR r.code = $14)
   AND ($15::jsonb IS NULL OR d.fields @> $15::jsonb)
+  AND ($16::text IS NULL OR v.sha256 = $16)
 ORDER BY coalesce(d.path, '/') COLLATE "C", d.information_id COLLATE "C", d.title COLLATE "C", d.document_id
 LIMIT $8 OFFSET $9
 """
@@ -334,6 +336,7 @@ async def _rows(
         given.get("status"),
         given.get("revision"),
         given.get("fields"),
+        given.get("sha256"),
     )
 
 
@@ -442,6 +445,7 @@ async def containers_list(
     status: Annotated[str | None, Query(pattern=containers.CODE)] = None,
     revision: Annotated[str | None, Query(pattern=containers.CODE)] = None,
     field: Annotated[list[str] | None, Query(max_length=containers.MAX_FIELDS)] = None,
+    sha256: Annotated[str | None, Query(pattern=r"^[0-9A-Fa-f]{64}$")] = None,
     top: Annotated[int, Query(alias="$top", ge=1, le=MAX_PAGE)] = MAX_PAGE,
     skip: Annotated[int, Query(alias="$skip", ge=0, le=10_000_000)] = 0,
     if_none_match: Annotated[str | None, Header(alias="If-None-Match", max_length=100)] = None,
@@ -449,7 +453,7 @@ async def containers_list(
     """The containers a member sees under ``path`` (itself and below), by path, identifier and title. The search
     (F256 a) narrows them: ``q`` is text in the title, description or information identifier, any case; ``state``,
     ``status`` and ``revision`` are the latest revision's the member sees; each ``field=name:code`` is a field of the
-    identifier. A fuller page has ``X-Total-Count`` and ``Link: rel="next"``; ``If-None-Match`` with the list's ETag
+    identifier; ``sha256`` is the file's of the latest version the member sees. A fuller page has ``X-Total-Count`` and ``Link: rel="next"``; ``If-None-Match`` with the list's ETag
     answers 304."""
     database = _database(postgres)
     pid, role = await _role(users, principal, project_id)
@@ -460,6 +464,8 @@ async def containers_list(
     search = {"q": q.lower() if q else None, "state": state, "status": status, "revision": revision}
     if field:
         search["fields"] = _fields_sought(field)
+    if sha256:
+        search["sha256"] = sha256.lower()
     rows = await _rows(
         database,
         principal.user_id,

@@ -137,6 +137,7 @@ def test_the_containers_are_announced_with_postgresql_alone(tmp_path: Path) -> N
                 "teams",
                 "model_publication",
                 "element_status_batch",
+                "search_sha256",
             ],
             "states": ["wip", "shared", "published"],
             "team_visibility": True,

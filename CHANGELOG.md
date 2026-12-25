@@ -17,6 +17,8 @@ Dataspatium first. Every release lists what a client can see.
   insulation and sheets, and `parts_to_layers` takes it back. A type can be made of parts, and
   `update_type_from_element` makes it as one of its occurrences is now. A cost item that covers a whole and its parts
   counts one of them, and a model is taken to a later schema sooner.
+- **Finding a file by its checksum.** `GET …/containers?sha256=` gives the containers whose latest version is that file,
+  so that a client sees whether it is in the project already; `search_sha256` in `parts` says so.
 - **Longer descriptions.** A description in a change to a model may be 2,000 characters instead of 200 or 255.
 
 ## 0.1.1 — 2026-12-25

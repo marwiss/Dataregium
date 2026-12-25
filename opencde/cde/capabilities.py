@@ -134,6 +134,7 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                         "teams",
                         "model_publication",
                         "element_status_batch",
+                        "search_sha256",
                     ],
                     "states": ["wip", "shared", "published"],
                     "team_visibility": True,

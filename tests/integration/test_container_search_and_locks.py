@@ -5,6 +5,7 @@ the holder releases it, a manager overrides it or it expires."""
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Iterator
 from typing import Any
 
@@ -94,6 +95,10 @@ def test_the_search_narrows_what_the_member_sees(made: tuple[TestClient, World])
     assert found(field="type:M") == [model]
     assert found(field=["type:D", "number:002"]) == [drawing]
     assert found(field="type:X") == []
+    digest = hashlib.sha256(b"m").hexdigest()
+    assert found(sha256=digest) == found(sha256=digest.upper()) == [model], "a file that is in the project already"
+    assert found(sha256=digest, state="shared") == [] and found(sha256="0" * 64) == []
+    assert client.get(f"{base}/containers", params={"sha256": "m"}, headers=editor.headers).status_code == 400
     assert sorted(found()) == sorted([model, drawing])
     for wrong in ({"field": "type"}, {"field": "Type:M"}, {"field": ["type:M", "type:D"]}, {"field": "type:M'--"}):
         refused = client.get(f"{base}/containers", params=wrong, headers=editor.headers)
