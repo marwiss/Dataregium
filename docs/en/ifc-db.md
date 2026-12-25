@@ -856,6 +856,14 @@ are not those `base.sha256` names, `422 invalid_patch` with `field` (such as
 the whole file. The capabilities give the type, form and schema as
 `ifc_changes.patch_snippet_type`, `patch_form` and `patch_schema`.
 
+The server gives the same patch the other way, for a client that holds one version and wants another:
+`GET /documents/1.0/documents/{id}/versions/{n}/ifc-patch?from={m}` is what differs in the bytes of version `n` from those of
+`m`, of the same document, with `provenance` null. The `ETag` is the quoted `result_sha256`, so `If-None-Match` gives `304`
+to a client that has the version, and the answer is compressed for one that takes gzip. `409 no_patch` has a `reason`:
+`too_large` for a patch larger than the file or than 64 MiB, `too_many_lines` above `ifc_changes.patch_out.max_lines`,
+and `not_exact` where the form cannot give the file byte for byte, such as for one written in another order: the
+client then downloads the file. `404` when either version is missing or hidden from the caller.
+
 A new version of an IFC document can go as the same patch, without a topic
 (F284 a). The client starts an upload as the Documents API has it, with the
 document's `document_id` for the file, and instead of asking for the

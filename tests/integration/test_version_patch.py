@@ -22,6 +22,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.conformance, pytest.mark.both
 
 HEAD = (
     b"ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('ViewDefinition [CoordinationView]'),'2;1');\n"
+    b"/* " + b"longer than its patch " * 100 + b"*/\n"
     b"FILE_NAME('a.ifc','2026-12-20T00:00:00',(''),(''),'','','');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n"
 )
 WALL_A = b"#1=IFCWALL('1Xezbq735AdBO_4DerG66G',$,'A',$,$,$,$,$,$);\n"
@@ -73,7 +74,7 @@ def first_version(client: TestClient, session: Session, world: World) -> dict[st
     return upload_file(client, session, plan.json()["documents_to_upload"][0], BASE)
 
 
-def test_a_new_version_as_a_step_patch(client: TestClient, world: World) -> None:
+def test_a_new_version_as_a_step_patch(client: TestClient, world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     editor = login_as(client, world, "editor")
     web_sign_in(client, world, "editor")
     first = first_version(client, editor, world)
@@ -117,6 +118,27 @@ def test_a_new_version_as_a_step_patch(client: TestClient, world: World) -> None
     assert entries["tool_call"] == ["edit_walls"]
     again = send(client, editor, url, body)
     assert again.status_code == 200 and again.json()["version_index"] == 2, "an answer lost is asked for again"
+
+    # The server gives the same patch the other way, to every member who sees both versions (F802 a).
+    given = f"/documents/1.0/documents/{document_id}/versions/2/ifc-patch"
+    back = client.get(given, params={"from": 1}, headers=viewer.headers)
+    assert back.status_code == 200 and back.headers["content-encoding"] == "gzip", back.text
+    assert back.json() == {**json.loads(patch_body(document_id, BASE, RESULT)), "provenance": None}
+    assert back.headers["etag"] == f'"{hashlib.sha256(RESULT).hexdigest()}"'
+    known = {**viewer.headers, "If-None-Match": back.headers["etag"]}
+    assert client.get(given, params={"from": 1}, headers=known).status_code == 304
+    plain = client.get(given, params={"from": 1}, headers={**viewer.headers, "Accept-Encoding": "identity"})
+    assert "content-encoding" not in plain.headers and plain.json() == back.json()
+    outsider = login_as(client, world, "outsider")
+    assert client.get(given, params={"from": 1}, headers=outsider.headers).status_code == 404
+    assert client.get(given, params={"from": 9}, headers=viewer.headers).status_code == 404
+    assert client.get(given, params={"from": 2}, headers=viewer.headers).status_code == 400
+    assert client.get(given, params={"from": 1}).status_code == 401
+    removed = client.get(given.replace("/2/", "/1/"), params={"from": 2}, headers=viewer.headers)
+    assert removed.json()["lines"] == [[2, WALL_B.decode().rstrip()], [3, None]]
+    monkeypatch.setattr("opencde.documents.patch_out.MAX_LINES", 1)
+    many = client.get(given, params={"from": 1}, headers=viewer.headers)
+    assert (many.status_code, many.json()["code"], many.json()["reason"]) == (409, "no_patch", "too_many_lines")
 
     # A patch on version 1 now that the document has version 2: refused as an upload on that base is (412).
     late = send(client, editor, new_version_session(client, editor, world, file), body)

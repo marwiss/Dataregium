@@ -879,6 +879,14 @@ när patchen inte har sin form eller inte passar sin bas, och
 filen. Förmågorna ger typen, formen och schemat som
 `ifc_changes.patch_snippet_type`, `patch_form` och `patch_schema`.
 
+Servern ger samma patch åt andra hållet, för en klient som har en version och vill ha en annan:
+`GET /documents/1.0/documents/{id}/versions/{n}/ifc-patch?from={m}` är det som skiljer byten i version `n` från dem i `m`,
+av samma dokument, med `provenance` null. `ETag` är `result_sha256` inom citattecken, så `If-None-Match` ger `304` till en
+klient som redan har versionen, och svaret komprimeras för den som tar emot gzip. `409 no_patch` har ett `reason`:
+`too_large` för en patch som är större än filen eller än 64 MiB, `too_many_lines` över `ifc_changes.patch_out.max_lines`, och
+`not_exact` där formen inte kan ge filen byte för byte, till exempel för en som skrivits i en annan ordning: klienten
+hämtar då filen. `404` när någon av versionerna saknas eller är dold för den som frågar.
+
 En ny version av ett IFC-dokument kan gå som samma patch, utan ärende
 (F284 a). Klienten börjar en uppladdning som Documents API beskriver den, med
 dokumentets `document_id` för filen, och i stället för att be om

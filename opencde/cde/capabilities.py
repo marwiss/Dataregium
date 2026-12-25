@@ -24,6 +24,7 @@ from opencde.documents.changes import (
 )
 from opencde.documents.containers import PRESETS as CONTAINER_PRESETS
 from opencde.documents.patch import MAX_PATCH_LINES, PATCH_FORM, PATCH_SCHEMA_PATH, PATCH_SNIPPET_TYPE
+from opencde.documents.patch_out import MAX_LINES
 from opencde.foundation.routes import BCF_OLDER_VERSION, BCF_VERSION, DOCUMENTS_VERSION, FOUNDATION_VERSION
 from opencde.ifcgraph.diff import MAX_ENTRIES as DIFF_MAX_ENTRIES
 from opencde.ifcgraph.facts import FROM_THE_FILE
@@ -297,6 +298,11 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                     "patch_form": PATCH_FORM,
                     "patch_schema": PATCH_SCHEMA_PATH,
                     "max_patch_lines": MAX_PATCH_LINES,
+                    "patch_out": {
+                        "form": PATCH_FORM,
+                        "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-patch?from={from}",
+                        "max_lines": MAX_LINES,
+                    },
                     "version_patch_url": "/documents/1.0/upload-sessions/{session_id}/patches/{session_file_id}",
                     "max_changes": MAX_CHANGES,
                     "max_copies": write_tools.MAX_COPIES,

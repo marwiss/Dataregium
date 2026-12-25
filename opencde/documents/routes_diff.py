@@ -11,22 +11,32 @@ instance by instance too, and each element names the STEP ids brought to it (``b
 re-export, or two documents, are compared by GlobalId alone (``by: "guid"``). Each version's difference from the one
 before it is kept with it (F300 d); any other is computed on request in a worker process and not stored.
 
+``GET /documents/1.0/documents/{id}/versions/{index}/ifc-patch?from=`` is the difference as bytes: the STEP patch that makes
+the one version of the other (``documents.patch_out``, F802 a).
+
 ``GET /documents/1.0/documents/{id}/ifc-history/{guid}`` is an element's history out of the kept ones: each version that
 added, changed, removed or brought back the element with the GlobalId. The same bearer token as the Documents API.
 """
 
 from __future__ import annotations
 
+import gzip
 import tempfile
 from pathlib import Path as FilePath
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, HTTPException, Path, Query
+import anyio
+from fastapi import APIRouter, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from opencde.auth.dependencies import DocumentsPrincipal
-from opencde.deps import SettingsDep
+from opencde.deps import SettingsDep, StorageDep
+from opencde.documents import patch_out
+from opencde.documents.patch import IfcPatch
 from opencde.documents.routes_history import held_commit
+from opencde.documents.step import is_step
+from opencde.errors import CODE_NO_PATCH, ApiError
+from opencde.etag import matches
 from opencde.ids import is_uuid, normalize_guid
 from opencde.ifcgraph import histories
 from opencde.ifcgraph.service import IfcGraphDep, IfcGraphService
@@ -242,6 +252,71 @@ async def ifc_diff(
         b=IfcDiffSide(document_id=b.document_id, version_index=b.version_index, commit=b.commit),
         **report,
     )
+
+
+_making = anyio.CapacityLimiter(2)  # the patches made at once
+_NO_PATCH = {
+    "too_large": "The patch would be larger than the file, or than the server makes",
+    "too_many_lines": "The versions differ in more instances than the server puts in a patch",
+    "not_exact": "A patch cannot give this version byte for byte, such as when the file was written anew",
+}
+
+
+def _made(storage: LocalStorage, before: VersionRecord, after: VersionRecord) -> bytes:
+    with storage.open_read(before.storage_key) as a, storage.open_read(after.storage_key) as b:
+        patch = patch_out.make(a, b, document_id=before.document_id, version_index=before.version_index)
+    if patch["result_sha256"] != after.sha256 or patch["base"]["sha256"] != before.sha256:
+        raise patch_out.NoPatch("not_exact")
+    return patch_out.written(patch, after.size_in_bytes)
+
+
+@router.get(
+    "/documents/{document_id}/versions/{version_index}/ifc-patch",
+    summary="Get an IFC version as what differs from another version's bytes",
+    response_model=IfcPatch,
+    responses={
+        304: {"description": "The client's `If-None-Match` names this version's bytes."},
+        409: {
+            "description": "`no_patch`, with `reason`: `too_large`, `too_many_lines` or `not_exact`. Fetch the file."
+        },
+    },
+)
+async def ifc_patch(
+    request: Request,
+    principal: DocumentsPrincipal,
+    document_id: DocumentId,
+    version_index: VersionIndex,
+    documents: DocumentsDep,
+    storage: StorageDep,
+    git: GitDep,
+    base: Annotated[int, Query(alias="from", ge=1, le=1_000_000_000, description="The version the client has.")],
+) -> Response:
+    """The STEP patch (`GET /documents/1.0/ifc-patch/schema`) that makes this version of the version `from` of the same
+    document, for a client that holds that one. Its `result_sha256` is this version's, and the `ETag`. 404 when
+    either version is missing or not yours, 400 when one is not IFC in STEP."""
+    before = await _version(documents, principal.user_id, document_id, base)
+    after = await _version(documents, principal.user_id, document_id, version_index)
+    if before.version_index == after.version_index:
+        raise HTTPException(400, "A version is compared with another one")
+    if not is_step(before.file_name) or not is_step(after.file_name):
+        raise HTTPException(400, "Both versions must be IFC files in STEP")
+    headers = {
+        "ETag": f'"{after.sha256}"',
+        "Cache-Control": "private, no-cache",
+        "Vary": "Authorization, Accept-Encoding",
+    }
+    if matches(request.headers.get("if-none-match"), headers["ETag"]):
+        return Response(status_code=304, headers=headers)
+    for record in (before, after):  # an old version's file, read back out of git (F94 c)
+        await restore_record(git, storage, record)
+    try:
+        content = await anyio.to_thread.run_sync(_made, storage, before, after, limiter=_making)
+    except patch_out.NoPatch as none:
+        raise ApiError(409, _NO_PATCH[none.reason], code=CODE_NO_PATCH, details={"reason": none.reason}) from None
+    if "gzip" in request.headers.get("accept-encoding", "").lower():
+        content = await anyio.to_thread.run_sync(gzip.compress, content, 5, limiter=_making)
+        headers["Content-Encoding"] = "gzip"
+    return Response(content, media_type="application/json", headers=headers)
 
 
 async def _side(

@@ -51,6 +51,7 @@ CODE_VERSION_CONFLICT = "version_conflict"  # 412: the upload builds on a versio
 CODE_IFC_VALIDATION_FAILED = "ifc_validation_failed"  # 422: the project refuses a file with validation errors
 CODE_DANGLING_REFERENCE = "dangling_reference"  # 422: an IFC file refers to instances it does not have
 CODE_BASE_CHANGED = "base_changed"  # 409: a STEP patch's base is not the bytes it names
+CODE_NO_PATCH = "no_patch"  # 409: no STEP patch gives the one version of the other: fetch the file
 CODE_INVALID_PATCH = "invalid_patch"  # 422: a STEP patch not in its form, or not one its base takes
 CODE_PATCH_MISMATCH = "patch_mismatch"  # 422: a STEP patch makes another file than the one it names
 CODE_LOCKED = "locked"  # 423: someone else holds the container's lock
