@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <a href="../../README.md">Svenska</a> · <a href="../en/README.md">English</a> · <a href="../da/README.md">Dansk</a> · <a href="../nb/README.md">Norsk bokmål</a> · <a href="../nn/README.md">Norsk nynorsk</a> · <b>Suomi</b> · <a href="../is/README.md">Íslenska</a> · <a href="../fo/README.md">Føroyskt</a> · <a href="../kl/README.md">Kalaallisut</a>
+  <a href="../../README.md">Svenska</a> · <a href="../en/README.md">English</a> · <a href="../da/README.md">Dansk</a> · <a href="../nb/README.md">Norsk bokmål</a> · <a href="../nn/README.md">Norsk nynorsk</a> · <b>Suomi</b> · <a href="../is/README.md">Íslenska</a> · <a href="../fo/README.md">Føroyskt</a> · <a href="../kl/README.md">Kalaallisut</a> · <a href="../de/README.md">Deutsch</a>
 </p>
 
 **Kokoa mallit, paikkatiedot, asiakirjat ja asiat yhteen paikkaan, asemakaavasta ja suunnittelusta rakentamiseen ja ylläpitoon.** Kaikki
@@ -52,7 +52,7 @@ Palvelimeen pääsee silloin vain omalta tietokoneeltasi.
    Linuxille ja Macille.
 2. **Käynnistä** se: kaksoisnapsauta Windowsissa tai kirjoita päätteeseen `sh ~/Downloads/dataregium.sh`. Windows voi varoittaa, ettei
    tiedostoa ole allekirjoitettu.
-3. **Kirjoita muistiin** näytettävä salasana ja kirjaudu avautuvalla sivulla käyttäjänä `admin`.
+3. **Kirjoita muistiin** näytettävä salasana myöhempää käyttöä varten. Avautuvalla sivulla olet jo kirjautuneena käyttäjänä `admin`.
 4. **Avaa Dataspatium** sivulta, ja hae ja tallenna hankkeen mallit, asiakirjat ja asiat siellä.
 
 Ctrl+C pysäyttää palvelimen. Uusi julkaisu käynnistetään samalla tavalla, ja hankkeet säilyvät.

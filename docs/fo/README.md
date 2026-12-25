@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <a href="../../README.md">Svenska</a> · <a href="../en/README.md">English</a> · <a href="../da/README.md">Dansk</a> · <a href="../nb/README.md">Norsk bokmål</a> · <a href="../nn/README.md">Norsk nynorsk</a> · <a href="../fi/README.md">Suomi</a> · <a href="../is/README.md">Íslenska</a> · <b>Føroyskt</b> · <a href="../kl/README.md">Kalaallisut</a>
+  <a href="../../README.md">Svenska</a> · <a href="../en/README.md">English</a> · <a href="../da/README.md">Dansk</a> · <a href="../nb/README.md">Norsk bokmål</a> · <a href="../nn/README.md">Norsk nynorsk</a> · <a href="../fi/README.md">Suomi</a> · <a href="../is/README.md">Íslenska</a> · <b>Føroyskt</b> · <a href="../kl/README.md">Kalaallisut</a> · <a href="../de/README.md">Deutsch</a>
 </p>
 
 > **Uppskot.** Henda týðingin er gjørd við teldu, og eingin føroyingur hevur lisið hana ígjøgnum enn. [Rættingar](https://github.com/marwiss/Dataregium/issues) eru vælkomnar.
@@ -55,7 +55,7 @@ tíni egnu teldu.
    Linux og Mac.
 2. **Byrja** hana: tvíklikk í Windows, ella skriva `sh ~/Downloads/dataregium.sh` í einum terminali. Windows kann ávara um, at fílan ikki
    er undirskrivað.
-3. **Skriva** loyniorðið **niður**, tá ið tað verður víst, og rita inn sum `admin` á síðuni, sum letur upp.
+3. **Skriva** loyniorðið **niður**, tá ið tað verður víst. Á síðuni, sum letur upp, ert tú longu ritað(ur) inn sum `admin`.
 4. **Lat Dataspatium upp** frá síðuni, og heinta og goym modellini, skjølini og málini hjá verkætlanini har.
 
 Ctrl+C steðgar ambætaranum. Eina nýggja útgávu byrjar tú á sama hátt, og verkætlanirnar verða verandi.

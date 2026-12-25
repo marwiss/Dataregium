@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <a href="../../README.md">Svenska</a> · <a href="../en/README.md">English</a> · <a href="../da/README.md">Dansk</a> · <a href="../nb/README.md">Norsk bokmål</a> · <a href="../nn/README.md">Norsk nynorsk</a> · <a href="../fi/README.md">Suomi</a> · <b>Íslenska</b> · <a href="../fo/README.md">Føroyskt</a> · <a href="../kl/README.md">Kalaallisut</a>
+  <a href="../../README.md">Svenska</a> · <a href="../en/README.md">English</a> · <a href="../da/README.md">Dansk</a> · <a href="../nb/README.md">Norsk bokmål</a> · <a href="../nn/README.md">Norsk nynorsk</a> · <a href="../fi/README.md">Suomi</a> · <b>Íslenska</b> · <a href="../fo/README.md">Føroyskt</a> · <a href="../kl/README.md">Kalaallisut</a> · <a href="../de/README.md">Deutsch</a>
 </p>
 
 **Safnaðu líkönum, landupplýsingum, skjölum og málum á einn stað, frá deiliskipulagi og hönnun til byggingar og reksturs.** Allir vinna
@@ -52,7 +52,7 @@ Ræsiskráin krefst hvorki Docker né git og virkar á Windows, Linux og Mac me�
    Linux og Mac.
 2. **Ræstu** hana: tvísmelltu í Windows, eða skrifaðu `sh ~/Downloads/dataregium.sh` í skipanaglugga. Windows gæti varað við því að skráin
    sé ekki undirrituð.
-3. **Skrifaðu niður** lykilorðið sem birtist, og skráðu þig inn sem `admin` á síðunni sem opnast.
+3. **Skrifaðu niður** lykilorðið sem birtist, til síðari nota. Á síðunni sem opnast ertu þegar innskráð(ur) sem `admin`.
 4. **Opnaðu Dataspatium** af síðunni, og sæktu og vistaðu líkön, skjöl og mál verkefnisins þar.
 
 Ctrl+C stöðvar þjóninn. Nýja útgáfu ræsir þú á sama hátt, og verkefnin haldast.

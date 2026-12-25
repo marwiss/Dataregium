@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <a href="../../README.md">Svenska</a> · <a href="../en/README.md">English</a> · <b>Dansk</b> · <a href="../nb/README.md">Norsk bokmål</a> · <a href="../nn/README.md">Norsk nynorsk</a> · <a href="../fi/README.md">Suomi</a> · <a href="../is/README.md">Íslenska</a> · <a href="../fo/README.md">Føroyskt</a> · <a href="../kl/README.md">Kalaallisut</a>
+  <a href="../../README.md">Svenska</a> · <a href="../en/README.md">English</a> · <b>Dansk</b> · <a href="../nb/README.md">Norsk bokmål</a> · <a href="../nn/README.md">Norsk nynorsk</a> · <a href="../fi/README.md">Suomi</a> · <a href="../is/README.md">Íslenska</a> · <a href="../fo/README.md">Føroyskt</a> · <a href="../kl/README.md">Kalaallisut</a> · <a href="../de/README.md">Deutsch</a>
 </p>
 
 **Saml modeller, geodata, dokumenter og sager ét sted, fra detaljplan og projektering til byggeri og drift.** Alle arbejder ud fra det
@@ -52,7 +52,7 @@ egen computer.
    Linux og Mac.
 2. **Start** den: dobbeltklik i Windows, eller skriv `sh ~/Downloads/dataregium.sh` i en terminal. Windows kan advare om, at filen ikke
    er signeret.
-3. **Skriv** adgangskoden **ned**, når den vises, og log ind som `admin` på siden, der åbnes.
+3. **Skriv** adgangskoden **ned**, når den vises, til senere brug. På siden, der åbnes, er du allerede logget ind som `admin`.
 4. **Åbn Dataspatium** fra siden, og hent og gem projektets modeller, dokumenter og sager dér.
 
 Ctrl+C stopper serveren. En ny udgivelse starter du på samme måde, og projekterne bliver liggende.

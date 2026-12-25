@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <a href="../../README.md">Svenska</a> · <a href="../en/README.md">English</a> · <a href="../da/README.md">Dansk</a> · <a href="../nb/README.md">Norsk bokmål</a> · <a href="../nn/README.md">Norsk nynorsk</a> · <a href="../fi/README.md">Suomi</a> · <a href="../is/README.md">Íslenska</a> · <a href="../fo/README.md">Føroyskt</a> · <b>Kalaallisut</b>
+  <a href="../../README.md">Svenska</a> · <a href="../en/README.md">English</a> · <a href="../da/README.md">Dansk</a> · <a href="../nb/README.md">Norsk bokmål</a> · <a href="../nn/README.md">Norsk nynorsk</a> · <a href="../fi/README.md">Suomi</a> · <a href="../is/README.md">Íslenska</a> · <a href="../fo/README.md">Føroyskt</a> · <b>Kalaallisut</b> · <a href="../de/README.md">Deutsch</a>
 </p>
 
 > **Missingersuut.** Una nutserneq qarasaasiamik suliaavoq, kalaallisullu oqaasilimmit suli misissorneqarnikuunngilaq.
@@ -54,7 +54,7 @@ Docker git-ilu pisariaqanngillat. Windowsimi, Linuximi Macimilu (Apple-processor
 
 1. Fili **aajuk** [saqqummersitami kingullermi](https://github.com/marwiss/Dataregium/releases/latest): `dataregium.cmd` (Windows), `dataregium.sh` (Linux aamma Mac).
 2. Fili **aallartiguk**: Windowsimi marloriarlugu tooruk, imaluunniit terminalimi allaguk: `sh ~/Downloads/dataregium.sh`.
-3. Isissutissaq takutinneqartoq **allaguk**, `admin`-itullu isigit.
+3. Isissutissaq takutinneqartoq **allaguk**.
 4. **Dataspatium ammaruk** qupperneq atorlugu, suliniutillu ilusiliai, allakkiat suliassallu aallerlugit toqqortarikkit.
 
 Ctrl+C atorlugu server unitsinneqassaaq. Saqqummersitaq nutaaq taamatut aallartinneqassaaq, suliniutillu toqqortaassapput.

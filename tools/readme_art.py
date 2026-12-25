@@ -72,6 +72,12 @@ WORDS = {
         "OpenCDE- og landupplýsingaþjónn, hjá þér eða á netinu.",
         "Líkan, kort, skjöl og mál tengjast um einn þjón.",
     ),
+    "de": (
+        "Eine gemeinsame Grundlage",
+        "vom Plan bis zum Betrieb",
+        "Server für OpenCDE und Geodaten, bei Ihnen oder im Netz.",
+        "Ein Modell, eine Karte, Dokumente und Issues sind durch einen Server verbunden.",
+    ),
     "fo": (
         "Eitt felags grundarlag",
         "frá ætlan til rakstur",

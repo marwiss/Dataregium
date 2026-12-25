@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <a href="../../README.md">Svenska</a> · <a href="../en/README.md">English</a> · <a href="../da/README.md">Dansk</a> · <a href="../nb/README.md">Norsk bokmål</a> · <b>Norsk nynorsk</b> · <a href="../fi/README.md">Suomi</a> · <a href="../is/README.md">Íslenska</a> · <a href="../fo/README.md">Føroyskt</a> · <a href="../kl/README.md">Kalaallisut</a>
+  <a href="../../README.md">Svenska</a> · <a href="../en/README.md">English</a> · <a href="../da/README.md">Dansk</a> · <a href="../nb/README.md">Norsk bokmål</a> · <b>Norsk nynorsk</b> · <a href="../fi/README.md">Suomi</a> · <a href="../is/README.md">Íslenska</a> · <a href="../fo/README.md">Føroyskt</a> · <a href="../kl/README.md">Kalaallisut</a> · <a href="../de/README.md">Deutsch</a>
 </p>
 
 **Samle modellar, geodata, dokument og saker på éin stad, frå detaljplan og prosjektering til bygging og forvalting.** Alle arbeider
@@ -52,7 +52,7 @@ eiga datamaskin.
    Linux og Mac.
 2. **Start** ho: dobbeltklikk i Windows, eller skriv `sh ~/Downloads/dataregium.sh` i ein terminal. Windows kan åtvare om at fila ikkje
    er signert.
-3. **Skriv ned** passordet som vert vist, og logg inn som `admin` på sida som vert opna.
+3. **Skriv ned** passordet som vert vist, til seinare bruk. På sida som vert opna, er du alt logga inn som `admin`.
 4. **Opne Dataspatium** frå sida, og hent og lagre modellane, dokumenta og sakene i prosjektet der.
 
 Ctrl+C stoppar tenaren. Ei ny utgjeving startar du på same måten, og prosjekta vert liggjande.
