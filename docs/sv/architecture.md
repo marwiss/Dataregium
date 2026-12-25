@@ -68,7 +68,7 @@ utan att ta bort den går ut efter tre rundor (minst tre minuter).
    token, begränsar storleken, svarar på CORS och villkorliga anrop, lägger till
    säkerhetshuvudena och tillämpar gränsen för antal anrop. Varje svar ber robotar,
    även de som samlar text till AI, att lämna servern utanför, och det gör också
-   `/robots.txt`; det som skyddar innehållet är inloggningen.
+   `/robots.txt`, som bara låter robotar som visar en delad länk läsa startsidan; det som skyddar innehållet är inloggningen.
 3. Routens beroenden tar reda på vem som frågar: en bearer-token för API:erna
    (`opencde/auth/dependencies.py`), en sessionskaka för sidorna
    (`opencde/web/dependencies.py`).

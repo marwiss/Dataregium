@@ -122,6 +122,19 @@ OPENAPI_TAGS = [
 ]
 
 
+#: Robots that show a shared link's title and picture, and neither index nor train on what they fetch.
+PREVIEW_ROBOTS = (
+    "LinkedInBot",
+    "facebookexternalhit",
+    "Twitterbot",
+    "Slackbot-LinkExpanding",
+    "Discordbot",
+    "WhatsApp",
+    "TelegramBot",
+    "SkypeUriPreview",
+)
+
+
 def create_app(settings: Settings | None = None, *, startup_wait_seconds: float = 60.0) -> FastAPI:
     settings = settings or Settings()
     configure_logging(settings.log_level, settings.log_json)
@@ -376,13 +389,18 @@ def create_app(settings: Settings | None = None, *, startup_wait_seconds: float 
                 "version": __version__,
                 "dataspatium": dataspatium_link(settings),
                 "foundation": settings.offers("foundation"),
+                "preview": f"{settings.public_url.rstrip('/')}/",
             },
         )
 
     @app.get("/robots.txt", include_in_schema=False, response_class=PlainTextResponse)
     async def robots() -> str:
-        """No robot is to read the server, neither a search engine's nor an AI company's."""
-        return "User-agent: *\nDisallow: /\n"
+        """No robot is to read the server, neither a search engine's nor an AI company's (B-140). Those that fetch a
+        link's title and picture when a person shares it may read the start page alone (F313 a)."""
+        preview = "".join(f"User-agent: {name}\n" for name in PREVIEW_ROBOTS)
+        return (
+            f"{preview}Allow: /$\nAllow: /?lang=\nAllow: /static/preview-\nDisallow: /\n\nUser-agent: *\nDisallow: /\n"
+        )
 
     @app.get("/favicon.ico", include_in_schema=False)
     async def favicon() -> FileResponse:

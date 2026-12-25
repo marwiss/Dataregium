@@ -23,6 +23,8 @@ Dataspatium first. Every release lists what a client can see.
   or over the API (`trash` in `parts`), and takes it back with its versions and journal as they were. What is published,
   decided on or handed over stays. An administrator can remove a document in the trash for good, with its files and its
   part of the project's git history; later commits get new ids, and a clone is taken anew. The migration `0044_document_trash` is new.
+- **Sharing the link.** The start page has a title, a text and a picture for whoever shares its link, for instance on
+  LinkedIn. Robots are kept out of everything else, and search engines and AI companies of the start page too.
 - **Longer descriptions.** A description in a change to a model may be 2,000 characters instead of 200 or 255.
 
 ## 0.1.1 — 2026-12-25

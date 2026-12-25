@@ -38,10 +38,24 @@ def test_robots_are_asked_to_stay_away(client: TestClient) -> None:
     """Every page and file says so in a header, and robots.txt asks search engines and AI companies not to fetch."""
     answer = client.get("/robots.txt")
     assert answer.status_code == 200 and answer.headers["content-type"].startswith("text/plain")
-    assert answer.text == "User-agent: *\nDisallow: /\n"
+    previews, everyone = answer.text.split("\n\n")
+    assert everyone == "User-agent: *\nDisallow: /\n"
+    named, rules = previews[: previews.index("Allow")], previews[previews.index("Allow") :].splitlines()
+    assert "LinkedInBot" in named and "*" not in named, "those that show a shared link (F313 a)"
+    assert rules == ["Allow: /$", "Allow: /?lang=", "Allow: /static/preview-", "Disallow: /"], "the start page alone"
     for path in ("/", "/signin", "/projects", "/admin", "/static/icon.svg"):
         said = client.get(path, follow_redirects=False).headers["x-robots-tag"]
         assert {"noindex", "nofollow", "noai"} <= set(said.split(", ")), path
+
+
+def test_a_shared_link_shows_the_start_pages_picture_and_nothing_more(client: TestClient) -> None:
+    for lang in ("sv", "en"):
+        page = client.get("/", params={"lang": lang}).text
+        address = page.split('property="og:image" content="')[1].split('"')[0]
+        assert address.startswith("http") and address.endswith(f"/static/preview-{lang}.png")
+        picture = client.get(address[address.index("/static/") :])
+        assert picture.status_code == 200 and picture.headers["content-type"] == "image/png"
+    assert "og:" not in client.get("/signin").text
 
 
 def test_opener_policy_isolates_only_the_administration(client: TestClient) -> None:

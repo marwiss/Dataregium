@@ -145,6 +145,7 @@
   "notice.purged": "The document is removed for good.",
   "notice.purge_busy": "The project has work under way. Try again in a while; nothing changed.",
   "index.welcome": "This is where the projects' models, documents and issues are kept. Sign in to see your projects. The work on the models is done in an app, such as Dataspatium.",
+  "index.preview": "One shared source from plan to operation. A server for OpenCDE and geodata, on your own machine or online.",
   "index.discovery": "Service discovery",
   "index.auth": "Authentication",
   "index.auth_value": "OAuth2 authorization code with PKCE",

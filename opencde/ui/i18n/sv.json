@@ -145,6 +145,7 @@
   "notice.purged": "Dokumentet är borttaget för gott.",
   "notice.purge_busy": "Projektet har arbete på gång. Försök igen om en stund; inget ändrades.",
   "index.welcome": "Här förvaras projektens modeller, dokument och ärenden. Logga in för att se dina projekt. Arbetet med modellerna gör du i en app, som Dataspatium.",
+  "index.preview": "Ett gemensamt underlag från plan till förvaltning. Server för OpenCDE och geodata, hos dig eller på nätet.",
   "index.discovery": "Tjänsteupptäckt",
   "index.auth": "Autentisering",
   "index.auth_value": "OAuth2 authorization code med PKCE",

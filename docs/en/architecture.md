@@ -69,7 +69,8 @@ three minutes).
 2. The middleware in `opencde/main.py` gives the request an id, logs it without
    bodies or tokens, limits its size, answers CORS and conditional requests, adds
    the security headers and applies the rate limit. Every answer asks robots, those
-   that gather text for AI too, to keep the server out, and so does `/robots.txt`;
+   that gather text for AI too, to keep the server out, and so does `/robots.txt`,
+   which lets those that show a shared link read the start page alone;
    what protects the content is the sign-in.
 3. The route's dependencies find out who is asking: a bearer token for the APIs
    (`opencde/auth/dependencies.py`), a session cookie for the pages
