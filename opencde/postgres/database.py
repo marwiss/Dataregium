@@ -38,6 +38,10 @@ WRITE_RETRY_SECONDS = 0.05
 class NotText(Exception):
     """A text PostgreSQL cannot hold, as one with a NUL character."""
 
+    def __init__(self, sqlstate: str | None = None) -> None:
+        super().__init__("a text has a character the database cannot hold")
+        self.sqlstate = sqlstate
+
 
 class PostgresUnavailable(RuntimeError):
     """PostgreSQL cannot be reached, or went away: the API answers 503, the command line says FAIL."""
@@ -151,7 +155,7 @@ class Postgres:
             if _outage(exc):
                 raise PostgresUnavailable(f"PostgreSQL at {self.url} does not answer") from exc
             if _not_text(exc):
-                raise NotText("a text has a character the database cannot hold") from exc
+                raise NotText(getattr(exc, "sqlstate", None)) from exc
             raise
 
     async def run(self, query: str, /, *args: Any) -> list[dict[str, Any]]:

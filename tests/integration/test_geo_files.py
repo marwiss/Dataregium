@@ -21,6 +21,7 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
 from opencde.geo import imports
+from opencde.graph.cleanup import ExpiryCleaner
 from opencde.main import create_app
 from opencde.postgres.database import Postgres
 from opencde.settings import GraphDialect, Settings
@@ -63,7 +64,11 @@ def _round(settings: Settings) -> int:
 
 
 @pytest.fixture
-def geo_only(postgis_target: PostgresTarget, tmp_path: Path) -> Iterator[tuple[TestClient, World, Settings]]:
+def geo_only(
+    postgis_target: PostgresTarget, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[tuple[TestClient, World, Settings]]:
+    # The server's own first round, at its start, could take the file before the test's does.
+    monkeypatch.setattr(ExpiryCleaner, "start", lambda _self: None)
     asyncio.run(_emptied(postgis_target))
     settings = _settings(postgis_target, tmp_path, ["geo"])
     world = build_world(settings)
