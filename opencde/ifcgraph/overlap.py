@@ -1,5 +1,6 @@
 # This file was generated with the assistance of an AI coding tool.
-"""Whether two bodies that share faces go into each other, which IfcClash's intersection does not find.
+"""Whether two bodies that share faces go into each other, which IfcClash's intersection does not find, and whether
+two that do are the same part twice (``twins``).
 
 IfcClash looks for edges of one body that pierce faces of the other. Two walls in the same place, or two of the same
 height and length that overlap by half their thickness, have none that do: every edge lies in a face of the other. For
@@ -17,6 +18,8 @@ import numpy as np
 MOST_CELLS = 10  # along each direction, the widest ones
 MOST_INSIDE = 128  # points whose depth is measured
 AT_ONCE = 200_000  # points times triangles in one computation
+SAME = 0.9  # the share two bodies have in common to be the same part twice
+ALONG, FEWEST_POINTS, MOST_TRIANGLES = 12, 50, 5000  # the points it is counted in, and when it is not
 
 
 def triangles(settings: Any, element: Any) -> Any:
@@ -93,6 +96,43 @@ def _through(point: Any, direction: Any, bodies: Any) -> float:
     far = far[(u >= -1e-9) & (v >= -1e-9) & (u + v <= 1 + 1e-9)]
     ahead, behind = far[far > 0], far[far < 0]
     return float(ahead.min() - behind.max()) if len(ahead) and len(behind) else 0.0
+
+
+def _closed(body: Any) -> bool:
+    """Whether the triangles enclose a space: their area vectors then add up to nothing."""
+    areas = np.cross(body[:, 1] - body[:, 0], body[:, 2] - body[:, 0])
+    return bool(np.linalg.norm(areas.sum(axis=0)) <= 1e-6 * np.linalg.norm(areas, axis=1).sum())
+
+
+def _volume(body: Any) -> float:
+    """The space a closed body encloses."""
+    corners = body - body[0, 0]
+    return abs(float(np.einsum("ij,ij->i", corners[:, 0], np.cross(corners[:, 1], corners[:, 2])).sum())) / 6
+
+
+def twins(a: Any, b: Any) -> bool:
+    """Whether two bodies are likely the same part twice, by Dataspatium's rule (SA-353): the box they share is at
+    least ``SAME`` of the larger one's box, and so is the space they share of the larger one's space, which tells two
+    diagonal braces in one box apart. The space is counted in points; for a body that is open, too fine to count or too
+    thin to hold them, the boxes decide."""
+    low, high = zip(*((body.min(axis=(0, 1)), body.max(axis=(0, 1))) for body in (a, b)), strict=True)
+    shared = np.minimum(*high) - np.maximum(*low)
+    larger = max(float(np.prod(top - bottom)) for bottom, top in zip(low, high, strict=True))
+    if (shared <= 0).any() or np.prod(shared) < SAME * larger:
+        return False
+    if max(len(a), len(b)) > MOST_TRIANGLES or not (_closed(a) and _closed(b)):
+        return True
+    for one, other in ((a, b), (b, a)):  # points in the box of one, along its own faces, which it fills well
+        frame = _frame(one)
+        steps = (np.arange(ALONG) + 0.5) / ALONG
+        along = [(one @ axis).ravel() for axis in frame]
+        cells = [values.min() + steps * (values.max() - values.min()) for values in along]
+        points = np.stack(np.meshgrid(*cells, indexing="ij"), axis=-1).reshape(-1, 3) @ frame
+        inside = points[_inside(points, one)]
+        if len(inside) >= FEWEST_POINTS:
+            share = _inside(inside, other).mean() * _volume(one)
+            return bool(share >= SAME * max(_volume(a), _volume(b)))
+    return True
 
 
 def overlap(a: Any, b: Any, tolerance: float) -> tuple[float, list[float]] | None:

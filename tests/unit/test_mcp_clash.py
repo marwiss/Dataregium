@@ -185,6 +185,9 @@ def test_a_report_gives_the_check_and_its_clashes_without_an_address(tmp_path: P
     )
     with tools(tmp_path, service=FakeService(reports=[done])) as client:
         answer = report(client)["structuredContent"]
+    twice = {**done, "clashes": [{**pair(), "twin": True}]}
+    with tools(tmp_path, service=FakeService(reports=[twice])) as client:
+        assert report(client)["structuredContent"]["clashes"][0]["twin"] is True
     side = {"document_id": DOCUMENT, "version_index": 3, "types": None}
     assert answer == {
         "clash_id": CLASH,

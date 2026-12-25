@@ -134,6 +134,28 @@ class IfcProposalIssue(IfcValidationIssue):
     tool: str | None = Field(None, description="For `op`: the tool of the operation that failed.")
 
 
+class IfcQuickFinding(BaseModel):
+    check: Literal["schema", "rule", "unique"] = Field(
+        description="The schema's own check, a WHERE rule or a UNIQUE rule."
+    )
+    level: str
+    ifc_class: str | None = None
+    id: int | None = Field(None, description="The STEP id in the changed file.")
+    attribute: str | None = None
+    message: str = Field(description="In the words of the check, which may quote the file.")
+
+
+class IfcQuickCheck(BaseModel):
+    ok: bool | None = Field(
+        None, description="Whether the instances the change reaches are without new errors; absent when it cannot say."
+    )
+    errors: int
+    findings: list[IfcQuickFinding] = Field(description="At most 50, those the base has left out.")
+    checked: int = Field(description="How many instances were tried, of `instances` in the file.")
+    instances: int
+    why: str | None = Field(None, description="Why nothing was tried, such as `many`: the whole check says it all.")
+
+
 class IfcProposalReport(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -175,6 +197,11 @@ class IfcProposalReport(BaseModel):
         description="The findings the base version lacks, as in a version's report, a `proposal` issue per change or "
         "`keep_theirs` key that could not be applied, which says why without quoting the file, and an `op` issue for "
         "the operation that failed, in the words of Dataspatium's code, which may quote its arguments and the file.",
+    )
+    quick: IfcQuickCheck | None = Field(
+        None,
+        description="While the trial is `running`, or when it `failed`: what a check of the change alone found against "
+        "the IFC schema. It is there in seconds also for a large model, and clears nothing: only the whole check does.",
     )
     created: dict[str, str] | None = Field(
         None,
@@ -274,6 +301,7 @@ def proposal_report(node: dict[str, Any]) -> IfcProposalReport:
         ruleset=node.get("ruleset"),
         checks=[IfcValidationCheck.model_validate(check) for check in node["checks"]],
         issues=[IfcProposalIssue.model_validate(issue) for issue in node["issues"]],
+        quick=node.get("quick") if node["state"] in ("running", "failed") else None,
         created=node.get("created"),
         steps=_told(node).get("steps"),
         made_by=_told(node).get("made_by"),

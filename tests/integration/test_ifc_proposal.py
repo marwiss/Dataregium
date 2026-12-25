@@ -128,6 +128,42 @@ def test_a_change_set_is_tried_on_its_base_and_judged_against_its_findings(
     assert list(storage.iter_keys("proposals")) == []
 
 
+def test_a_quick_word_on_the_change_is_there_before_the_whole_check(
+    ifc_client: tuple[TestClient, World], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """F802 a: it is told while the whole check runs and when that check cannot be made, and clears nothing."""
+    client, world = ifc_client
+    editor, manager = login_as(client, world, "editor"), login_as(client, world, "manager")
+    web_sign_in(client, world, "editor")
+    version = upload(client, world, editor, "three_walls_gtin.ifc", MODEL.read_bytes())
+    checked(client, editor, version)
+    rename = {"guid": WALLS[0], "attribute": "Name", "op": "set", "old": "YVT-A", "new": "YVT-A2"}
+    topic = make_topic(
+        client,
+        world,
+        editor,
+        bim_snippet={
+            "snippet_type": SNIPPET_TYPE,
+            "is_external": False,
+            "reference": "changes.json",
+            "reference_schema": f"http://testserver{SCHEMA_PATH}",
+        },
+    )
+    url = f"/bcf/3.0/projects/{world.project_id}/topics/{topic['guid']}"
+
+    async def too_large(*_: Any) -> Any:
+        raise MemoryError
+
+    monkeypatch.setattr("opencde.ifcgraph.service.IfcGraphService._new_findings", too_large)
+    content = change_set(version["document_id"], rename)
+    assert client.put(f"{url}/snippet", content=content, headers=editor.headers).status_code == 200
+    report = tried(client, editor, f"{url}/ifc-proposal")
+    assert report["state"] == "failed" and report["quick"]["ok"] is True and report["quick"]["findings"] == []
+    assert 0 < report["quick"]["checked"] < report["quick"]["instances"]
+    refused = client.post(f"{url}/ifc-proposal/approve", headers=manager.headers)
+    assert refused.status_code == 409, "not checked is not approved"
+
+
 def test_a_manager_approves_a_clean_trial_and_it_becomes_the_next_version(ifc_client: tuple[TestClient, World]) -> None:
     client, world = ifc_client
     editor = login_as(client, world, "editor")

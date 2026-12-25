@@ -275,7 +275,7 @@ def unpacked(node: dict[str, Any]) -> dict[str, Any]:
     node["issues"] = unpack_report(node.pop("report", None))
     node["checks"] = json.loads(node["checks"]) if node.get("checks") else []
     node["teams"] = json.loads(node["teams"]) if node.get("teams") else []
-    for name in ("created", "notes", "ops_objects", "ops_removed", "rooms", "renumbered", "renamed"):
+    for name in ("created", "notes", "ops_objects", "ops_removed", "quick", "rooms", "renumbered", "renamed"):
         node[name] = json.loads(node[name]) if node.get(name) else None  # some trials have them
     return node
 
@@ -1282,6 +1282,8 @@ class IfcGraphService:
             answer = await self._in_a_process(command, "applying the change set")
             summary = json.loads(answer.strip().splitlines()[-1])
             await asyncio.to_thread(self.storage.copy_in, out, key)
+            if branch:
+                await self._say_quickly(proposal_id, source, out)
             commit = (
                 await self._branch(
                     proposal_id,
@@ -1428,6 +1430,7 @@ class IfcGraphService:
             source = await asyncio.to_thread(
                 self._prepare_input, str(version["storage_key"]), str(version["file_name"]), workdir
             )
+            await self._say_quickly(proposal_id, source, self.storage.path(key))
             touched = await self._differing(source, self.storage.path(key))
             listed = workdir / "touching.json"
             listed.write_text(json.dumps({"changes": [{"guid": guid} for guid in touched]}), encoding="utf-8")
@@ -1455,6 +1458,25 @@ class IfcGraphService:
             "commit": commit,
             "ops_objects": json.dumps(touched[:MAX_OPS_OBJECTS], separators=(",", ":")),
         }
+
+    async def _say_quickly(self, proposal_id: str, base: Path, changed: Path) -> None:
+        """What the change itself did, by the quick worker (F802 a), kept with the running trial for those who wait
+        for the whole check. It clears nothing, and one that cannot run is only left out."""
+        command = [
+            sys.executable,
+            "-m",
+            "opencde.ifcgraph.quick",
+            File(base),
+            File(changed),
+            "--memory-mb",
+            str(self.settings.ifcgraph_memory_mb),
+        ]
+        try:
+            said = json.loads((await self._in_a_process(command, "the quick check")).strip().splitlines()[-1])
+        except Exception as exc:
+            log.warning("ifc_quick_check_failed", proposal_id=proposal_id, error=type(exc).__name__)
+            return
+        await self._set_proposal(proposal_id, STATE_RUNNING, quick=json.dumps(said, separators=(",", ":")))
 
     async def _differing(self, base: Path, changed: Path) -> list[str]:
         """The GlobalIds of what was added, removed or changed between two files, by the diff worker; the caller

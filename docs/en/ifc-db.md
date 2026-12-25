@@ -787,6 +787,12 @@ for a manager and the responsible. A new snippet replaces the trial, and
 the trial goes with the topic. `ifc_changes` in the capabilities document says
 whether change sets are tried (`tried`) and where the trial is (`proposal_url`).
 
+While a trial is `running`, `quick` says within seconds what the change itself broke in the IFC schema, also in a
+large model: `ok`, `errors`, at most 50 `findings` that the base lacks, and how many of the file's `instances` were
+`checked`; `why` when only the whole check can say it. It clears nothing: only the whole check makes a trial `clean`,
+and only a clean trial is approved. A model the whole check has no room for is `failed`, not checked, and keeps
+its `quick`.
+
 `GET /documents/1.0/documents/{id}/ifc-proposals` lists the change sets tried
 against a document, for a member of its project, newest first: per row the
 topic's guid, title and the first 200 characters of its description, the
@@ -1104,7 +1110,9 @@ shows its own. A covering and what it covers, such as a pipe and its insulation,
 a whole and its part, as either file relates them, are no clash. Elements to be
 demolished, by `Status` `DEMOLISH` in their own `Pset_*Common` or else in their type's, their whole's
 or, for a door or window, that of the wall it is in,
-are left out and counted as `demolished`; `with_demolished` in the request checks them as well. `POST …/ifc-clash/{id}/topics` turns chosen clashes into BCF
+are left out and counted as `demolished`; `with_demolished` in the request checks them as well. Two of one
+class that have nine tenths of the larger one's space in common are likely the same part twice, and their clash says `twin: true`;
+the server looks for such pairs for a minute at most. `POST …/ifc-clash/{id}/topics` turns chosen clashes into BCF
 topics with a viewpoint each, on request only. The capabilities document
 announces the check as `ifc_clash` once the operator has set
 `OPENCDE_IFC_DB_CLASH_ENABLED=true`; a report keeps at most

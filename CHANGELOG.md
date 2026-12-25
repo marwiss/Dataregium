@@ -12,6 +12,9 @@ Dataspatium first. Every release lists what a client can see.
   or `none`; every other server asks for the password as before. The migration `0043_sign_in_links` is new.
 - **Merging.** Two versions whose headers name the file, its author or the program differently merge: the latest
   version's name stands. It was a conflict on the whole file before.
+- **Changes to a large model.** While a change is tried, `quick` in the trial says within seconds what the change itself
+  broke in the IFC schema. Only the whole check, which goes on after it, makes the change ready to approve.
+- **Clashes.** A clash between two parts that are likely the same part twice says `twin: true`.
 
 ## 0.1.0 — 2026-12-25
 

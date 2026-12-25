@@ -87,6 +87,54 @@ def test_the_worker_finds_the_wall_that_was_moved_into_another(shifted_walls: tu
     assert isinstance(clash["a"]["id"], int)
 
 
+def test_the_same_part_twice_is_marked(shifted_walls: tuple[Path, Path], tmp_path: Path) -> None:
+    pytest.importorskip("ifcclash", reason="the ifc-db extra is not installed")
+    import ifcopenshell
+    import ifcopenshell.guid
+
+    from opencde.ifcgraph.clash import check
+
+    a, _ = shifted_walls
+    model = ifcopenshell.open(str(a))
+    for wall in model.by_type("IfcWall"):
+        wall.GlobalId = ifcopenshell.guid.new()
+    copy, raised = tmp_path / "copy.ifc", tmp_path / "raised.ifc"
+    model.write(str(copy))
+    for wall in model.by_type("IfcWall"):
+        location = wall.ObjectPlacement.RelativePlacement.Location
+        x, y, z = location.Coordinates
+        location.Coordinates = (x, y, z + 1000.0)  # a metre, of the wall's height
+    model.write(str(raised))
+    asked: dict[str, Any] = {"tolerance": 0.001, "clearance": 0.05, "types_a": [], "types_b": [], "max_clashes": 20}
+    twice = [one for one in check(a, copy, mode="intersection", **asked)["clashes"] if one.get("twin")]
+    assert len(twice) == 3 and all(one["a"]["name"] == one["b"]["name"] for one in twice)
+    found = check(a, raised, mode="intersection", **asked)["clashes"]
+    assert found and not any("twin" in one for one in found)
+
+
+def _beam(size: tuple[float, float, float], turned: float = 0.0, middle: tuple[float, float, float] = (0, 0, 0)) -> Any:
+    """A box's twelve triangles, turned about y by an angle in degrees."""
+    import numpy as np
+
+    corners = np.array([[x, y, z] for x in (-0.5, 0.5) for y in (-0.5, 0.5) for z in (-0.5, 0.5)]) * size
+    c, s = math.cos(math.radians(turned)), math.sin(math.radians(turned))
+    corners = corners @ np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]]).T + middle
+    sides = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+    return np.array([corners[[p, q, r]] for i, j, k, m in sides for p, q, r in ((i, j, k), (i, k, m))])
+
+
+def test_a_twin_shares_the_space_and_not_only_the_box() -> None:
+    pytest.importorskip("numpy")
+    from opencde.ifcgraph.overlap import twins
+
+    wall = _beam((4.0, 0.2, 3.0))
+    assert twins(wall, wall) and twins(wall, _beam((4.0, 0.2, 3.0), middle=(0.05, 0, 0)))
+    assert not twins(wall, _beam((4.0, 0.2, 3.0), middle=(0.0, 0.05, 0)))
+    brace, other = _beam((4.0, 0.1, 0.1), 45), _beam((4.0, 0.1, 0.1), -45)
+    assert twins(brace, brace) and not twins(brace, other), "one box, two diagonals"
+    assert twins(brace[:-1], other[:-1]), "an open body has no space to measure: the boxes decide"
+
+
 def test_the_worker_counts_clearance_and_keeps_only_so_many(shifted_walls: tuple[Path, Path]) -> None:
     pytest.importorskip("ifcclash", reason="the ifc-db extra is not installed")
     from opencde.ifcgraph.clash import check

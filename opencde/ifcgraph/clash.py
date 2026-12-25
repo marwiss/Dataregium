@@ -23,6 +23,7 @@ from typing import Any
 
 from ifc_db.worker import keep_stdout_for_the_answer, limit_memory
 
+TWIN_SECONDS = 60.0  # how long pairs of one class are looked at for parts that are there twice
 MODES = ("intersection", "clearance")
 # IfcClash's types, as Dataspatium names them: everything that goes into something is an intersection.
 KINDS = {"protrusion": "intersection", "pierce": "intersection", "collision": "intersection", "clearance": "clearance"}
@@ -206,6 +207,27 @@ def _sharing_faces(
     return more
 
 
+def _mark_twins(ifc_a: Any, ifc_b: Any, clashes: list[dict[str, Any]]) -> None:
+    """``twin: true`` on the intersections of two parts of one class that are likely the same part twice."""
+    import ifcopenshell.geom
+
+    from opencde.ifcgraph.overlap import triangles, twins
+
+    settings = ifcopenshell.geom.settings()
+    settings.set("use-world-coords", True)
+    body = functools.lru_cache(maxsize=256)(lambda ifc, step: triangles(settings, ifc.by_id(step)))
+    until = time.monotonic() + TWIN_SECONDS
+    for clash in clashes:
+        one, other = clash["a"], clash["b"]
+        if clash["kind"] != "intersection" or one["type"] != other["type"]:
+            continue
+        if time.monotonic() > until:
+            return
+        first, second = body(ifc_a, one["id"]), body(ifc_b, other["id"])
+        if first is not None and second is not None and twins(first, second):
+            clash["twin"] = True
+
+
 def check(
     a: Path,
     b: Path,
@@ -306,6 +328,7 @@ def check(
                 "extent": None,
             }
         )
+    _mark_twins(ifc_a, ifc_b, clashes)
     return {
         "mode": mode,
         "tolerance": tolerance,

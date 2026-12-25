@@ -93,7 +93,7 @@ GET_PROPOSAL = Tool(
     title="Get the trial of a proposal",
     description=(
         "The trial of a proposed change set on its base version, as the server ran it: state is queued or running "
-        "until it ends, then clean (every change and operation applied, no finding the base lacks), issues or "
+        "until it ends, with quick, what a check of the change alone found so far, then clean (every change and operation applied, no finding the base lacks), issues or "
         "failed, and approved once a person made it a version. applied of change_count says how far it got; issues "
         f"lists at most {MAX_FINDINGS} findings (truncated when there were more), an op issue naming the operation "
         "that failed by its index in ops; created gives the GlobalId of each element the operations made, by its "

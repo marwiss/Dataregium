@@ -811,6 +811,12 @@ snippet ersätter prövningen, och prövningen följer med ärendet när det tas
 bort. `ifc_changes` i kapabilitetsdokumentet säger om ändringsset prövas
 (`tried`) och var prövningen finns (`proposal_url`).
 
+Medan en prövning är `running` säger `quick` inom några sekunder vad själva ändringen bröt i IFC-schemat, också i en
+stor modell: `ok`, `errors`, högst 50 `findings` som basen saknar, och hur många av filens `instances` som är
+`checked`; `why` när bara den hela kontrollen kan säga det. Det godkänner inget: bara den hela kontrollen gör en
+prövning `clean`, och bara en sådan prövning kan godkännas. En modell som inte ryms i minnet för den hela kontrollen
+är `failed`, alltså inte kontrollerad, och behåller sin `quick`.
+
 `GET /documents/1.0/documents/{id}/ifc-proposals` listar de ändringsset som
 prövats mot ett dokument, för en medlem i dess projekt, nyast först: per rad
 ärendets guid, titel och de första 200 tecknen av dess beskrivning,
@@ -1123,7 +1129,9 @@ mättes, i den form Dataspatiums egen krockkärna skriver, så att appen visar
 serverns resultat som sitt eget. En beklädnad och det den täcker, som ett rör och
 dess isolering, och en helhet och dess del, som endera filen relaterar dem, är ingen
 krock. Element som ska rivas, med `Status` `DEMOLISH` i sitt eget `Pset_*Common` eller annars i typens,
-helhetens eller, för en dörr eller ett fönster, väggens, utelämnas och räknas som `demolished`; `with_demolished` i begäran prövar också dem. `POST …/ifc-clash/{id}/topics` gör valda
+helhetens eller, för en dörr eller ett fönster, väggens, utelämnas och räknas som `demolished`; `with_demolished` i begäran prövar också dem. Två delar av samma
+klass som har nio tiondelar av den störres volym gemensam är troligen samma del två gånger, och deras krock har
+`twin: true`; servern letar efter sådana par i högst en minut. `POST …/ifc-clash/{id}/topics` gör valda
 krockar till BCF-ärenden med varsin viewpoint, bara på begäran.
 Kapabilitetsdokumentet annonserar testet som `ifc_clash` när operatören har satt
 `OPENCDE_IFC_DB_CLASH_ENABLED=true`; en rapport behåller högst

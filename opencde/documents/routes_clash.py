@@ -116,6 +116,11 @@ class IfcClashPair(BaseModel):
     distance: float = Field(description="Metres: the least distance between the elements (clearance), else 0.")
     point: list[float] = Field(description="Where it was measured, in the model's own coordinates with Z up.")
     extent: float | None = Field(None, description="The size of the elements, for a camera's distance; absent here.")
+    twin: bool | None = Field(
+        None,
+        description="True when the two are likely the same part twice: of one class, and with at least nine tenths of the "
+        "larger one's space in common. Null otherwise, and for what was not looked at within a minute.",
+    )
 
 
 class IfcClashReport(BaseModel):
