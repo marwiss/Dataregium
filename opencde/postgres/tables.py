@@ -67,6 +67,9 @@ REFRESH_TOKENS_IN = """
 INSERT INTO refresh_tokens SELECT * FROM jsonb_populate_recordset(NULL::refresh_tokens, $1::jsonb)
 """
 DOCUMENTS_OUT = "SELECT to_jsonb(t) AS data FROM documents t ORDER BY t.document_id OFFSET $1 LIMIT $2"
+#: With what is in the trash: since migration 0044 ``documents`` is a view without it, over the table document_rows.
+DOCUMENT_ROWS = "document_rows"
+DOCUMENT_ROWS_OUT = "SELECT to_jsonb(t) AS data FROM document_rows t ORDER BY t.document_id OFFSET $1 LIMIT $2"
 DOCUMENTS_IN = "INSERT INTO documents SELECT * FROM jsonb_populate_recordset(NULL::documents, $1::jsonb)"
 DOCUMENT_VERSIONS_OUT = """
 SELECT to_jsonb(t) AS data FROM document_versions t ORDER BY t.document_id, t.version_index OFFSET $1 LIMIT $2
@@ -381,7 +384,7 @@ BY_NAME = {table.name: table for table in TABLES}
 #: Every table at once, for ``restore --force`` and ``seed --reset``, into a database with every migration.
 WIPE = """
 TRUNCATE users, projects, memberships, teams, team_members, web_sessions, oauth_clients, authorization_codes,
-         access_tokens, refresh_tokens, documents, document_versions, publications, upload_sessions, upload_parts,
+         access_tokens, refresh_tokens, document_rows, document_versions, publications, upload_sessions, upload_parts,
          selection_sessions, topics, related_topics, header_files, document_references, comments, viewpoints,
          components, bitmaps, bcf_documents, bcf_events, conversions, validations, proposals, clashes, merges,
          change_set_drafts, audit_events, request_log_entries, sign_in_throttles, project_repos, ifc_copies,
@@ -411,8 +414,24 @@ REFUSED = ("IntegrityConstraintViolationError", "DataError")
 
 
 async def present(postgres: Postgres | Tx) -> set[str]:
-    """The tables the database has: those of the migrations it has had, and whatever else is there."""
+    """The tables the database has: those of the migrations it has had, and whatever else is there. A backup and
+    everything that asks here call the documents' table ``documents``, whichever name it has."""
+    return {"documents" if name == DOCUMENT_ROWS else name for name in await _names(postgres)}
+
+
+async def _names(postgres: Postgres | Tx) -> set[str]:
     return {row["tablename"] for row in await postgres.run(PRESENT)}
+
+
+async def _outs(postgres: Postgres | Tx) -> dict[str, str]:
+    """What reads each of the server's tables that the database has, parents first."""
+    names = await _names(postgres)
+    outs = {table.name: table.out for table in TABLES if table.name in names or table.name == "documents"}
+    if DOCUMENT_ROWS in names:
+        outs["documents"] = DOCUMENT_ROWS_OUT
+    elif "documents" not in names:
+        del outs["documents"]
+    return outs
 
 
 async def unknown(postgres: Postgres | Tx) -> list[str]:
@@ -425,16 +444,16 @@ async def columns(postgres: Postgres) -> dict[str, dict[str, bool]]:
     found: dict[str, dict[str, bool]] = {}
     for row in await postgres.run(COLUMNS):
         found.setdefault(row["table_name"], {})[row["column_name"]] = bool(row["required"])
+    if DOCUMENT_ROWS in found:  # the view of the same name says nothing of what a row must have
+        found["documents"] = found.pop(DOCUMENT_ROWS)
     return found
 
 
 async def is_empty(postgres: Postgres) -> bool:
     """Whether every table of the server's that the database has is empty: all of them before the first migration.
     The registry of the running processes is not data: a server that runs has its row there."""
-    there = await present(postgres)
-    for table in TABLES:
-        statement = table.out
-        if table.name in there and table.name != "server_processes" and await postgres.run(statement, 0, 1):
+    for name, statement in (await _outs(postgres)).items():
+        if name != "server_processes" and await postgres.run(statement, 0, 1):
             return False
     return True
 
@@ -456,13 +475,12 @@ async def dump(postgres: Postgres, emit: Callable[[str, dict[str, Any]], None]) 
         if strange:
             raise ValueError(f"the database has tables this server does not know: {', '.join(strange)}")
         count = 0
-        for table in TABLES:
-            statement = table.out
+        for name, statement in (await _outs(tx)).items():
             skip = 0
-            while table.name in there:
+            while True:
                 rows = await tx.run(statement, skip, PAGE)
                 for row in rows:
-                    emit(table.name, row["data"])
+                    emit(name, row["data"])
                 count += len(rows)
                 if len(rows) < PAGE:
                     break

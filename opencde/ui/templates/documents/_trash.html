@@ -1,0 +1,26 @@
+{# What is in a project's trash, for its managers (F312 a). Texts come from t(). #}
+<section class="card">
+  <h2>{{ t("trash.title") }}</h2>
+  <p class="card__lead">{{ t("trash.lead") }}</p>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th scope="col">{{ t("projects.document") }}</th><th scope="col">{{ t("trash.when") }}</th><th scope="col"><span class="sr-only">{{ t("common.actions") }}</span></th></tr></thead>
+      <tbody>
+        {% for document in trash %}
+        <tr>
+          <td>{{ document.title }}{% if document.file_name %}<br><span class="muted">{{ document.file_name }}</span>{% endif %}{% if document.reason %}<br>{{ document.reason }}{% endif %}</td>
+          <td><time datetime="{{ document.trashed_at }}">{{ document.trashed_at[:10] }}</time> {{ t("docs.details.by") }} {{ document.trashed_by }}</td>
+          <td>
+            <form method="post" action="/projects/{{ project.project_id }}/trash">
+              <input type="hidden" name="form_token" value="{{ trash_token }}">
+              <input type="hidden" name="action" value="back">
+              <input type="hidden" name="document_id" value="{{ document.document_id }}">
+              <button class="btn btn--secondary" type="submit" aria-label="{{ t('trash.back_named', name=document.title) }}">{{ t("trash.back") }}</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>

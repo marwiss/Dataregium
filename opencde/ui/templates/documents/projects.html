@@ -26,13 +26,23 @@
   {% if row.documents %}
   <div class="table-wrap">
     <table class="table">
-      <thead><tr><th scope="col">{{ t("projects.document") }}</th><th scope="col">{{ t("common.version") }}</th><th scope="col">{{ t("projects.changed") }}</th></tr></thead>
+      <thead><tr><th scope="col">{{ t("projects.document") }}</th><th scope="col">{{ t("common.version") }}</th><th scope="col">{{ t("projects.changed") }}</th>{% if trash_token %}<th scope="col"><span class="sr-only">{{ t("common.actions") }}</span></th>{% endif %}</tr></thead>
       <tbody>
         {% for document in (row.documents if shown is none else row.documents[:shown]) %}
         <tr>
           <td><a href="{{ document.url }}">{{ document.version.title }}</a><br><span class="muted">{{ document.version.file_name }}</span></td>
           <td>{{ document.version.version_number }}</td>
           <td><time datetime="{{ document.version.creation_date }}">{{ document.version.creation_date[:10] }}</time> {{ t("docs.details.by") }} {{ document.version.author }}</td>
+          {% if trash_token %}
+          <td>
+            <form method="post" action="/projects/{{ row.project.project_id }}/trash" data-confirm="{{ t('trash.confirm', name=document.version.title) }}">
+              <input type="hidden" name="form_token" value="{{ trash_token }}">
+              <input type="hidden" name="action" value="put">
+              <input type="hidden" name="document_id" value="{{ document.version.document_id }}">
+              <button class="btn btn--secondary" type="submit" aria-label="{{ t('trash.put_named', name=document.version.title) }}">{{ t("trash.put") }}</button>
+            </form>
+          </td>
+          {% endif %}
         </tr>
         {% endfor %}
       </tbody>
@@ -48,5 +58,6 @@
   </div>
 </section>
 {% endfor %}
+{% if trash %}{% with project = rows[0].project %}{% include "documents/_trash.html" %}{% endwith %}{% endif %}
 {% if members %}{% with project = rows[0].project %}{% include "documents/_members.html" %}{% endwith %}{% endif %}
 {% endblock %}

@@ -1,7 +1,7 @@
 # This file was generated with the assistance of an AI coding tool.
 """The signed-in user's projects and their documents (F304 b): where the browser comes after sign-in, and the way to the
 pages of each document's versions, and for a project's managers its members, by the rules of
-``accounts/routes_manage.py``. The work on the models is a client's."""
+``accounts/routes_manage.py``, and its trash (F312 a). The work on the models is a client's."""
 
 from __future__ import annotations
 
@@ -14,7 +14,8 @@ from opencde import audit
 from opencde.accounts.roles import Role
 from opencde.accounts.routes_manage import ROLES, leaves_no_manager
 from opencde.admin.access import NOTICES, AdminForm, notice_kind, redirect_with_notice, text
-from opencde.deps import AuditLogDep, ProjectsDep, SettingsDep, UsersDep, client_ip
+from opencde.deps import AuditLogDep, PostgresDep, ProjectsDep, SettingsDep, UsersDep, client_ip
+from opencde.documents import trash
 from opencde.ids import is_uuid
 from opencde.settings import Settings
 from opencde.store.accounts.projects import Project
@@ -27,6 +28,7 @@ router = APIRouter(tags=["Web UI"], include_in_schema=False)
 
 PAGE = "/projects"
 MEMBERS_PURPOSE = "project-members"
+TRASH_PURPOSE = "project-trash"
 LATEST = 5  # the documents of each project on the page of them all
 
 
@@ -74,6 +76,7 @@ async def my_project(
     projects: ProjectsDep,
     documents: DocumentsDep,
     settings: SettingsDep,
+    postgres: PostgresDep,
 ) -> Response:
     if web_user is None:
         return signin_redirect(request)
@@ -95,6 +98,11 @@ async def my_project(
             "notice": NOTICES.get(notice or ""),
             "notice_kind": notice_kind(notice),
         }
+        if postgres is not None:
+            context |= {
+                "trash": await trash.listed(postgres, project_id),
+                "trash_token": AdminForm(request, web_user, TRASH_PURPOSE, project_id).token(),
+            }
     return render(request, "documents/projects.html", context, headers=NO_STORE)
 
 
@@ -147,3 +155,53 @@ async def my_project_members(
     # Who left or stepped down no longer sees the members, and who left no longer the project.
     own = user_id == web_user.user.id and given is None
     return redirect_with_notice(PAGE if own else page, "member_removed" if given is None else "member_saved")
+
+
+@router.post("/projects/{project_id}/trash", summary="A manager's trash: put a document there or take it back")
+async def my_project_trash(
+    request: Request,
+    project_id: str,
+    web_user: WebUserDep,
+    users: UsersDep,
+    postgres: PostgresDep,
+    audit_log: AuditLogDep,
+) -> Response:
+    """What ``documents/routes_trash.py`` does over the API (F312 a)."""
+    if web_user is None:
+        return signin_redirect(request)
+    if (first := await first_on_account(request, web_user)) is not None:
+        return first
+    held = await users.project_role(web_user.user.id, project_id) if is_uuid(project_id) else None
+    if held is None or postgres is None:
+        raise HTTPException(404, "Project not found")
+    if held is not Role.MANAGER:
+        raise HTTPException(403, "Only a manager of the project uses its trash")
+    page = f"{PAGE}/{project_id}"
+    data = await request.form()
+    if not AdminForm(request, web_user, TRASH_PURPOSE, project_id).check(data.get("form_token")):
+        return redirect_with_notice(page, "form_expired")
+    action, document_id = text(data, "action", max_length=32), text(data, "document_id", max_length=64)
+    if action not in ("put", "back") or not is_uuid(document_id):
+        return redirect_with_notice(page, "invalid")
+    username = web_user.user.username
+    try:
+        if action == "put":
+            done = await trash.put(
+                postgres, project_id, document_id, user_id=web_user.user.id, username=username, reason=None
+            )
+        else:
+            done = await trash.take_back(postgres, project_id, document_id, username)
+    except trash.Kept as exc:
+        return redirect_with_notice(page, "trash_locked" if exc.reason == "locked" else "trash_kept")
+    except trash.Taken:
+        return redirect_with_notice(page, "trash_taken")
+    if not done:
+        return redirect_with_notice(page, "invalid")
+    await audit.record(
+        audit_log,
+        "documents.trash" if action == "put" else "documents.restore",
+        actor=web_user.user.id,
+        ip=client_ip(request),
+        details={"project_id": project_id, "document_id": document_id},
+    )
+    return redirect_with_notice(page, "trashed" if action == "put" else "taken_back")

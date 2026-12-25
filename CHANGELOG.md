@@ -19,6 +19,9 @@ Dataspatium first. Every release lists what a client can see.
   counts one of them, and a model is taken to a later schema sooner.
 - **Finding a file by its checksum.** `GET …/containers?sha256=` gives the containers whose latest version is that file,
   so that a client sees whether it is in the project already; `search_sha256` in `parts` says so.
+- **A trash for documents.** A manager puts a document that ended up in the wrong place in the trash, on the project's page
+  or over the API (`trash` in `parts`), and takes it back with its versions and journal as they were. What is published,
+  decided on or handed over stays. The migration `0044_document_trash` is new.
 - **Longer descriptions.** A description in a change to a model may be 2,000 characters instead of 200 or 255.
 
 ## 0.1.1 — 2026-12-25

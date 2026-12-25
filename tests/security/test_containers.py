@@ -13,6 +13,7 @@ from pydantic import ValidationError
 
 from opencde.documents import containers
 from opencde.documents.containers import Template, TemplateError
+from opencde.documents.routes_trash import TrashPOST
 from opencde.main import create_app
 from opencde.repos.git import Git, Person
 from tests.conftest import test_settings as make_settings
@@ -57,3 +58,16 @@ async def test_a_tag_is_named_by_the_server_alone(tmp_path: Path) -> None:
     for hostile in ("--delete", "containers/../main", "refs/heads/main", "containers/x/P01-shared"):
         with pytest.raises(ValueError, match="named by the server"):
             await git.tag(tmp_path / "r.git", hostile, "0" * 40, "m", person)
+
+
+def test_only_the_trash_and_the_backup_read_what_is_in_the_trash() -> None:
+    """Every other statement reads the view ``documents``, which hides it (F312 a, ADR 0045)."""
+    root = Path(create_app.__code__.co_filename).parent
+    named = {p.relative_to(root).as_posix() for p in root.rglob("*.py") if "document_rows" in p.read_text("utf-8")}
+    assert named == {"documents/trash.py", "postgres/tables.py"}
+
+
+def test_why_a_document_is_in_the_trash_is_a_short_text() -> None:
+    for hostile in ({"reason": "x" * 1001}, {"reason": "a\x00b"}, {"reason": 1}, {"trashed_by": "someone"}):
+        with pytest.raises(ValidationError):
+            TrashPOST.model_validate(hostile)

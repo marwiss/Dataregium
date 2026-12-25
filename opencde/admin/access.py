@@ -68,6 +68,11 @@ NOTICES = {
         "signed_out_everywhere",
         "no_such_user",
         "last_manager",
+        "trashed",
+        "taken_back",
+        "trash_locked",
+        "trash_kept",
+        "trash_taken",
     )
 }
 
@@ -83,6 +88,9 @@ REFUSALS = {
     "reason_missing",
     "no_such_user",
     "last_manager",
+    "trash_locked",
+    "trash_kept",
+    "trash_taken",
 }
 
 
