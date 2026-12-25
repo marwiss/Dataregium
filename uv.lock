@@ -653,7 +653,7 @@ wheels = [
 
 [[package]]
 name = "dataregium"
-version = "0.1.1"
+version = "0.2.0"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
@@ -2251,7 +2251,7 @@ wheels = [
 
 [[package]]
 name = "opencde-client"
-version = "0.1.1"
+version = "0.2.0"
 source = { editable = "client" }
 dependencies = [
     { name = "httpx" },
