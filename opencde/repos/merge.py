@@ -1,7 +1,8 @@
 # This file was generated with the assistance of an AI coding tool.
 """What the server reads around a merge (ADR 0030, F227 b): a file's schema and GlobalIds (``shape``), a merged file
 with a complex instance left empty (``emptied``), and the actors both sides made alike, which stand once after a merge
-(``collapse_identities``), and which program the header says wrote a file (``preprocessor``). The merge itself is IFC Three-Way Merge's (``repos.threeway``).
+(``collapse_identities``), and what the header says of the file (``file_name``). The merge itself is IFC Three-Way
+Merge's (``repos.threeway``).
 """
 
 from __future__ import annotations
@@ -184,10 +185,11 @@ def _is_application(body: bytes) -> bool:
     return body.upper().startswith(b"IFCAPPLICATION(")
 
 
-# -- the header: which program wrote the file ----------------------------------------------------------------------
+# -- the header: the file's name and who wrote it -----------------------------------------------------------------
 
 _HEADER_MAX = 1 << 20
-_PREPROCESSOR = 5  # FILE_NAME(name, time_stamp, author, organization, preprocessor_version, …), counted from 1
+#: The places of ``FILE_NAME(name, time_stamp, author, organization, preprocessor_version, …)`` the server names.
+TIME_STAMP, PREPROCESSOR = 1, 4
 _IN_HEADER = re.compile(rb"'(?:[^']|'')*'|/\*.*?\*/|;|FILE_NAME\s*\(|ENDSEC", re.DOTALL)
 
 
@@ -208,21 +210,22 @@ def _file_name(path: Path) -> tuple[bytes, int, int] | None:
     return None
 
 
-def preprocessor(path: Path) -> bytes | None:
-    """The header's ``FILE_NAME.preprocessor_version`` as written: the program that wrote the file."""
+def file_name(path: Path) -> list[bytes] | None:
+    """The seven attributes of the header's ``FILE_NAME``, as written; None when it has none whole."""
     found = _file_name(path)
-    return split_attributes(found[0][found[1] : found[2]].rstrip())[_PREPROCESSOR - 1] if found else None
+    return split_attributes(found[0][found[1] : found[2]].rstrip()) if found else None
 
 
-def write_preprocessor(source: Path, target: Path, value: bytes) -> bool:
-    """Write ``source`` to ``target``, which may be the same file, with another ``preprocessor_version``, a string as
-    STEP writes it; nothing else changes. False, and nothing written, when the header has no whole ``FILE_NAME``."""
+def write_file_name(source: Path, target: Path, values: dict[int, bytes]) -> bool:
+    """Write ``source`` to ``target``, which may be the same file, with other ``FILE_NAME`` attributes, by their
+    places and as STEP writes them; nothing else changes. False, and nothing written, when the header has no whole ``FILE_NAME``."""
     found = _file_name(source)
     if found is None:
         return False
     head, start, end = found
     attributes = split_attributes(head[start:end].rstrip())
-    attributes[_PREPROCESSOR - 1] = value
+    for place, value in values.items():
+        attributes[place] = value
     written_to = target.with_name(target.name + ".tmp")
     with source.open("rb") as stream, written_to.open("wb") as out:
         out.write(head[:start] + b"FILE_NAME(" + b",".join(attributes) + b")")

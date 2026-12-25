@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from opencde.repos.merge import collapse_identities, emptied, preprocessor, shape, write_preprocessor
+from opencde.repos.merge import PREPROCESSOR, collapse_identities, emptied, file_name, shape, write_file_name
 
 
 def model(*lines: str, schema: str = "IFC4") -> bytes:
@@ -99,15 +99,16 @@ HEADER = (
 REST = b"FILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n#1=IFCWALL('FILE_NAME(');\nENDSEC;\n"
 
 
-def test_the_program_that_wrote_a_file_is_read_and_written(tmp_path: Path) -> None:
+def test_the_headers_file_name_is_read_and_written(tmp_path: Path) -> None:
     source, target = tmp_path / "a.ifc", tmp_path / "b.ifc"
     source.write_bytes(HEADER + REST)
-    assert preprocessor(source) == b"'Modeller 1'"
-    assert write_preprocessor(source, target, b"'Merger 2'") and preprocessor(target) == b"'Merger 2'"
+    before = file_name(source)
+    assert before is not None and before[0] == b"'a;b'" and before[PREPROCESSOR] == b"'Modeller 1'"
+    assert write_file_name(source, target, {PREPROCESSOR: b"'Merger 2'"})
     line = b"FILE_NAME('a;b','2026-12-24T12:00:00',('A','B'),('O'),'Merger 2','Modeller','');\n"
     assert target.read_bytes() == HEADER[: HEADER.index(b"FILE_NAME (")] + line + REST
     source.write_bytes(model("#1=IFCWALL('FILE_NAME(a,b,c,d,e,f,g);');"))
-    assert preprocessor(source) is None and not write_preprocessor(source, target, b"'x'"), "none in the header"
+    assert file_name(source) is None and not write_file_name(source, target, {0: b"'x'"}), "none in the header"
 
 
 def test_the_conflicts_are_named_by_the_schemas_attributes() -> None:

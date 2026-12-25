@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from opencde import __version__
-from opencde.repos.merge import preprocessor, write_preprocessor
+from opencde.repos.merge import TIME_STAMP, file_name, write_file_name
 
 #: The kinds of ifc3way's conflicts (its rules 9.1) as the types that ``repos.conflicts`` reads.
 KINDS = {
@@ -222,14 +222,20 @@ async def merge(
 
 
 def _written_by_one(base: Path, ours: Path, theirs: Path, folder: Path) -> Path:
-    """The upload to merge: with main's ``FILE_NAME.preprocessor_version`` when both sides changed it, which is only
-    that two programs wrote them, and which the package would take for a conflict on the whole file. The merged file
-    says the server wrote it (``documents.three_way``)."""
-    before, mine, mains = (preprocessor(path) for path in (base, ours, theirs))
-    if mine is None or mains is None or mine in (before, mains) or mains == before:
+    """The upload to merge: with main's value of each attribute of ``FILE_NAME`` that both sides changed (the file's
+    name, its author, the program), which say nothing of the model, and which the package would take for a conflict
+    on the whole file. The package settles the time stamp itself, and the merged file says the server wrote it
+    (``documents.three_way``)."""
+    before, mine, mains = (file_name(path) for path in (base, ours, theirs))
+    if before is None or mine is None or mains is None:
         return ours
+    both = {
+        place: main
+        for place, (was, own, main) in enumerate(zip(before, mine, mains, strict=True))
+        if place != TIME_STAMP and own not in (was, main) and main != was
+    }
     copy = folder / "ours.ifc"
-    return copy if write_preprocessor(ours, copy, mains) else ours
+    return copy if both and write_file_name(ours, copy, both) else ours
 
 
 async def _run(

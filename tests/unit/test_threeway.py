@@ -103,6 +103,40 @@ def _sides(folder: Path, base: str, ours: str, theirs: str) -> tuple[Path, Path,
 
 
 @pytest.mark.skipif(not threeway.available(), reason="IFC Three-Way Merge comes with the ifc-db extra")
+def test_names_that_both_sides_gave_the_file_are_no_conflict(tmp_path: Path) -> None:
+    storage, folder = tmp_path / "data", tmp_path / "work"
+    storage.mkdir()
+    folder.mkdir()
+    base, ours, theirs = _sides(
+        storage,
+        WALL.format(name="'W'", description="$"),
+        WALL.format(name="'W'", description="'Mine'"),
+        WALL.format(name="'Main'", description="$"),
+    )
+
+    def merged(mine: str, mains: str) -> threeway.Report:
+        for path, line in ((ours, mine), (theirs, mains)):
+            text = path.read_text(encoding="utf-8")
+            path.write_text(re.sub(r"FILE_(NAME|DESCRIPTION)\(.*\n", "", text), encoding="utf-8")
+            path.write_text(path.read_text(encoding="utf-8").replace("HEADER;\n", "HEADER;\n" + line), encoding="utf-8")
+        given = {"base": base, "ours": ours, "theirs": theirs, "folder": folder, "storage": storage}
+        return asyncio.run(threeway.merge(**given, seconds=60, memory_mb=4096))
+
+    plain = "FILE_DESCRIPTION((''),'2;1');\n"
+    mine = plain + "FILE_NAME('mine.ifc','2026-01-03T00:00:00',('Me'),(''),'P 1','Mine','');\n"
+    mains = plain + "FILE_NAME('main.ifc','2026-01-02T00:00:00',('Main'),('Firm'),'P 2','','');\n"
+    done = merged(mine, mains)
+    assert done.path is not None and not done.conflicts and done.whole is None
+    text = done.path.read_text(encoding="utf-8")
+    line = "FILE_NAME('main.ifc','2026-01-03T00:00:00',('Main'),('Firm'),'P 2','Mine','');"
+    assert line in text, "main's where both changed it, else the one that did"
+    assert "'Main'" in text and "'Mine'" in text
+    viewed = "FILE_DESCRIPTION(('ViewDefinition [%s]'),'2;1');\n"
+    differs = merged(mine.replace(plain, viewed % "A"), mains.replace(plain, viewed % "B"))
+    assert differs.path is None and "header" in str(differs.whole), "what the file says it holds is still a conflict"
+
+
+@pytest.mark.skipif(not threeway.available(), reason="IFC Three-Way Merge comes with the ifc-db extra")
 def test_the_package_merges_two_changes_and_reports_one_on_the_same_attribute(tmp_path: Path) -> None:
     storage = tmp_path / "data"
     storage.mkdir()

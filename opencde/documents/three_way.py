@@ -27,7 +27,7 @@ from opencde.errors import CODE_VERSION_CONFLICT, ApiError
 from opencde.logging import get_logger
 from opencde.repos import threeway
 from opencde.repos.conflicts import details as conflict_details
-from opencde.repos.merge import collapse_identities, emptied, shape, write_preprocessor
+from opencde.repos.merge import PREPROCESSOR, collapse_identities, emptied, shape, write_file_name
 from opencde.repos.reading import restore_record
 
 if TYPE_CHECKING:
@@ -128,7 +128,7 @@ async def merged(
         log.warning("ifc3way_emptied_an_instance", project_id=project_id)
         raise not_as_text("the merge left a complex instance empty")
     collapsed = await anyio.to_thread.run_sync(collapse_identities, done.path, paths[1])
-    await anyio.to_thread.run_sync(write_preprocessor, done.path, done.path, threeway.WRITTEN_BY)
+    await anyio.to_thread.run_sync(write_file_name, done.path, done.path, {PREPROCESSOR: threeway.WRITTEN_BY})
     items, count = await anyio.to_thread.run_sync(dangling.checked, done.path, paths[0], paths[1])
     if count:  # F287 a: the merge refers to what it lacks; the client merges with the latest itself
         log.warning("ifc3way_dangling", project_id=project_id, count=count)

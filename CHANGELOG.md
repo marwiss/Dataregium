@@ -10,6 +10,8 @@ Dataspatium first. Every release lists what a client can see.
 - **Signing in on your own computer.** The start file opens the browser signed in, and an application is connected with
   one press on Approve instead of the password. `OPENCDE_LOCAL_SIGN_IN` chooses `link` (the default there), `password`
   or `none`; every other server asks for the password as before. The migration `0043_sign_in_links` is new.
+- **Merging.** Two versions whose headers name the file, its author or the program differently merge: the latest
+  version's name stands. It was a conflict on the whole file before.
 
 ## 0.1.0 — 2026-12-25
 
