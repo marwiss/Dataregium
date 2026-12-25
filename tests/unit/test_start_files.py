@@ -58,6 +58,42 @@ def test_the_first_start_says_the_password_on_its_own_and_names_the_first_projec
         assert told.splitlines()[1] == told.splitlines()[-1] and set(told.splitlines()[1]) == {"="}
 
 
+def test_the_page_that_signs_in_is_the_persons_own_and_holds_the_secret_in_a_form(tmp_path: Path) -> None:
+    page = local.sign_in_page("s" * 43, True, tmp_path)
+    text = page.read_text(encoding="utf-8")
+    assert page.name.startswith(local.PAGE_PREFIX) and page.suffix == ".html"
+    assert f'action="{local.ADDRESS}/signin/link"' in text and 'method="post"' in text
+    assert text.count("s" * 43) == 1 and "Öppna Dataregium" in text and "no-referrer" in text
+    if os.name != "nt":
+        assert page.stat().st_mode & 0o077 == 0
+    for wrong in ("", "short", 'x"><script>' + "x" * 40):
+        with pytest.raises(local.LocalError):
+            local.sign_in_page(wrong, True, tmp_path)
+    assert list(tmp_path.iterdir()) == [page]
+
+
+@pytest.mark.parametrize(("code", "said"), [(0, "noise\n" + "s" * 43 + "\n"), (1, ""), (0, "not a secret\n")])
+def test_the_browser_opens_signed_in_or_at_the_password(
+    code: int, said: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    opened: list[str] = []
+    monkeypatch.setattr(local.Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(local.webbrowser, "open", opened.append)
+    monkeypatch.setattr(local.subprocess, "run", lambda *a, **_k: subprocess.CompletedProcess(a[0], code, said, ""))
+    left = tmp_path / f"{local.PAGE_PREFIX}old.html"
+    left.touch()
+    timer = local._open_browser(["opencde"], {}, tmp_path)
+    assert not left.exists(), "what a start that was cut off left"
+    if code == 0 and "s" * 43 in said:
+        assert timer is not None
+        timer.cancel()
+        assert opened[0].startswith("file:") and "s" * 43 not in opened[0], "the secret is in no address"
+        timer.function(**timer.kwargs)
+        assert not list(tmp_path.iterdir())
+    else:
+        assert timer is None and opened == [f"{local.ADDRESS}/signin"]
+
+
 def test_root_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(local.os, "geteuid", lambda: 0, raising=False)
     done = CliRunner().invoke(app, ["local", "--folder", str(tmp_path / "engine")])

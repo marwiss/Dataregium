@@ -135,9 +135,16 @@ sh ~/Downloads/dataregium.sh
 ```
 
 Den första starten hämtar det som behövs, skapar en administratör som heter `admin` och ett första projekt, "Mitt
-projekt", som `admin` ansvarar för (i Docker eller Podman "My project"), visar lösenordet en gång och öppnar <http://127.0.0.1:8000>. Knappen "Öppna i Dataspatium" där öppnar appen med servern som källa. Ctrl+C stoppar motorn; i
+projekt", som `admin` ansvarar för (i Docker eller Podman "My project"), visar lösenordet en gång och öppnar <http://127.0.0.1:8000> i webbläsaren, inloggad. Knappen "Öppna i Dataspatium" där öppnar appen med servern som källa. Ctrl+C stoppar motorn; i
 Docker eller Podman gör `dataregium-containers.cmd stop` eller `sh dataregium-containers.sh stop` det.
 
+- **Inloggningen.** Startfilen loggar in webbläsaren, och ett program som Dataspatium kopplas med ett tryck på
+  *Godkänn*. Det görs med en sida i din hemmapp som bara ditt konto kan läsa, som gäller en gång och tas bort efter en
+  minut. Om sidan inte öppnas loggar du in med användarnamnet och lösenordet; `opencde user set-password admin` ger ett
+  nytt. `OPENCDE_LOCAL_SIGN_IN` i mappens `.env` väljer ett annat sätt: `password` frågar alltid efter lösenordet, och
+  `none` frågar inte efter något. Med `none` når alla program och konton på datorn alla dina projekt och
+  administrationen. Ett konto med tvåstegsinloggning påslagen tillfrågas alltid. I Docker eller Podman loggar
+  startfilen inte in webbläsaren, så logga in en gång med lösenordet.
 - **Var den ligger.** Allt ligger i en mapp: `%LOCALAPPDATA%\Dataregium` på Windows,
   `~/Library/Application Support/Dataregium` på Mac och `~/.local/share/dataregium` på Linux. `DATAREGIUM_HOME`
   anger en annan. I Docker eller Podman ligger data i volymerna i projektet `dataregium-local`.

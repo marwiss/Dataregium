@@ -802,6 +802,24 @@ def user_set_password(
     print(f"OK      password set for {username}" + (f"  password {pw}  (shown once)" if password is None else ""))
 
 
+@user_app.command("sign-in-link")
+def user_sign_in_link() -> None:
+    """On the local engine: a secret that signs its first administrator in once, within two minutes (F310 b). The
+    start file sends the browser with it; it is printed alone on its line and never logged."""
+    from opencde.store.accounts.sign_in_links import PostgresSignInLinks, owner
+    from opencde.store.accounts.two_step import PostgresTwoStep
+
+    async def work(store, settings):
+        if not settings.is_local or settings.local_sign_in != "link" or store.postgres is None:
+            raise _fail("only the local engine, with OPENCDE_LOCAL_SIGN_IN=link, makes a way in without a password")
+        user = await owner(store.users, PostgresTwoStep(store.postgres))
+        if user is None:
+            raise _fail("no administrator can be signed in without a password; two-step sign-in may be on")
+        return await PostgresSignInLinks(store.postgres).create(user.id)
+
+    print(_run(work))
+
+
 @user_app.command("disable")
 def user_disable(
     username: str, enable: Annotated[bool, typer.Option("--enable", help="Re-enable instead.")] = False

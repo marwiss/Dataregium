@@ -136,9 +136,16 @@ sh ~/Downloads/dataregium.sh
 
 The first start fetches what it needs, makes an administrator named `admin` and a first project, "My project", that
 `admin` is the manager of ("Mitt projekt" where the computer speaks Swedish), shows the password once and opens
-<http://127.0.0.1:8000>. "Open in Dataspatium" there opens the app with the server as its source. Ctrl+C stops the engine; in Docker or
+<http://127.0.0.1:8000> in the browser, signed in. "Open in Dataspatium" there opens the app with the server as its source. Ctrl+C stops the engine; in Docker or
 Podman, `dataregium-containers.cmd stop` does, or `sh dataregium-containers.sh stop`.
 
+- **Signing in.** The start file signs the browser in, and an application such as Dataspatium is connected with one
+  press on *Approve*. It does so with a page in your home folder that only your account can read, good once, and gone
+  after a minute. If the page does not open, sign in with the user name and the password; `opencde user set-password
+  admin` gives a new one. `OPENCDE_LOCAL_SIGN_IN` in the folder's `.env` chooses another way: `password` always asks
+  for the password, and `none` asks for nothing. With `none` every program and every account on the computer reaches
+  all your projects and the administration. An account with two-step sign-in on is always asked. In Docker or Podman
+  the browser is not signed in by the start file, so sign in once with the password.
 - **Where it is.** Everything lies in one folder: `%LOCALAPPDATA%\Dataregium` on Windows,
   `~/Library/Application Support/Dataregium` on a Mac and `~/.local/share/dataregium` on Linux. `DATAREGIUM_HOME`
   names another. In Docker or Podman the data lies in the volumes of the project `dataregium-local`.

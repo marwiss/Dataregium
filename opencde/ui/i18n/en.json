@@ -826,5 +826,14 @@
   "role.manager.may": "You may do everything in the project: approve, publish and decide who is in it.",
   "signin.continue.title": "Opening the page",
   "signin.continue.lead": "The page was opened from another website. The server's own pages go on by themselves in a moment.",
-  "signin.continue.go": "Continue"
+  "signin.continue.go": "Continue",
+  "signin.error.link": "The start file's way in has been used or has expired. Run the start file again, or sign in with the password.",
+  "signin.link.lead": "You are signed in on this computer. The page goes on by itself in a moment.",
+  "consent.signed_in_as": "You are signed in as",
+  "consent.approve": "Approve",
+  "consent.redirect_approved": "After you approve you are sent back to",
+  "check.local_sign_in": "Signing in on this computer",
+  "check.detail.local_sign_in_link": "the start file opens the browser signed in; the password also works",
+  "check.detail.local_sign_in_password": "with the password",
+  "check.detail.local_sign_in_none": "WARNING: nothing is asked for. Every program and every account on this computer reaches all projects and the administration (OPENCDE_LOCAL_SIGN_IN=none)"
 }

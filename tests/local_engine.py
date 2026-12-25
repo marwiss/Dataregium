@@ -1,5 +1,5 @@
 # This file was generated with the assistance of an AI coding tool.
-# ruff: noqa: S603  -- fixed addresses and commands of our own
+# ruff: noqa: S310, S603  -- fixed addresses and commands of our own
 """The release's start file on this computer (F294 a): it fetches everything into a new folder and starts the engine;
 then its doctor, the check of a model, a stop, and a second start on the same data. Run by the workflow
 ``local-engine.yml`` with any Python from 3.11; exits 1 when a step fails.
@@ -15,6 +15,8 @@ import signal
 import subprocess
 import sys
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -33,6 +35,21 @@ def answers() -> bool:
             return answer.status == 200
     except OSError:
         return False
+
+
+def signs_in(made: subprocess.CompletedProcess[bytes]) -> None:
+    """The secret as the page the start file opens posts it (F310 b): a session the first time, none the second."""
+    form = urllib.parse.urlencode({"token": made.stdout.split()[-1].decode()}).encode()
+    request = urllib.request.Request("http://127.0.0.1:8000/signin/link", form, {"Origin": "null"})
+    with urllib.request.urlopen(request, timeout=30) as answer:
+        if "opencde_session=" not in (answer.headers["set-cookie"] or ""):
+            raise SystemExit("the start file's secret did not sign in")
+    try:
+        urllib.request.urlopen(request, timeout=30).close()
+    except urllib.error.HTTPError as refused:
+        if refused.code == 400:
+            return
+    raise SystemExit("the start file's secret was good twice")
 
 
 def start(file: Path, folder: Path) -> subprocess.Popen[bytes]:
@@ -81,6 +98,10 @@ def main(folder: Path, file: Path) -> None:
         opencde = [str(Path(python).with_name("opencde.exe" if WINDOWS else "opencde"))]
         subprocess.run([*opencde, "doctor"], check=True, timeout=SECONDS, cwd=folder, env=env)
         said("the doctor finds nothing wrong", started)
+        signs_in(
+            subprocess.run([*opencde, "user", "sign-in-link"], cwd=folder, env=env, capture_output=True, check=True)
+        )
+        said("the start file's secret signs in, once", started)
         check = [python, "-m", "opencde.ifcgraph.confined", f"--read={MODEL}", f"--write={folder}", "--"]
         check += ["ifc_db.validation", str(MODEL), "--report", "--memory-mb", "2048"]
         report = subprocess.run(check, timeout=SECONDS, cwd=folder, env=env, capture_output=True, check=False)

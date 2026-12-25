@@ -19,6 +19,8 @@ import socket
 import subprocess  # nosec B404  # PostgreSQL's programs and our own, with fixed arguments
 import sys
 import tarfile
+import tempfile
+import threading
 import time
 import urllib.request
 import webbrowser
@@ -251,6 +253,59 @@ def welcome(password: str, swedish: bool) -> str:
     return "\n".join(["", rule, *lines, rule, ""])
 
 
+#: The page that signs the browser in: its name in the person's folder, and how long it lies there.
+PAGE_PREFIX = "dataregium-signin-"
+PAGE_SECONDS = 60
+#: A form on a file of the person's own that posts the secret, so that it stands in no address, no history and no list
+#: of the computer's programs. Without JavaScript the button does it.
+PAGE = """<!doctype html>
+<html lang="{lang}"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>Dataregium</title>
+<form method="post" action="{address}/signin/link"><input type="hidden" name="token" value="{token}">
+<p><button>{button}</button></p></form><script>document.forms[0].submit()</script></html>
+"""
+
+
+def sign_in_page(token: str, swedish: bool, folder: Path) -> Path:
+    """The page, readable by its owner alone. It lies in the person's folder itself, since a browser in a snap reads
+    no hidden folder and no temporary one."""
+    if re.fullmatch(r"[A-Za-z0-9_-]{20,128}", token) is None:
+        raise LocalError("the server gave no way in")
+    handle, name = tempfile.mkstemp(prefix=PAGE_PREFIX, suffix=".html", dir=folder)  # 0600
+    with os.fdopen(handle, "w", encoding="utf-8") as file:
+        text = PAGE.format(
+            lang="sv" if swedish else "en",
+            address=ADDRESS,
+            token=token,
+            button="Öppna Dataregium" if swedish else "Open Dataregium",
+        )
+        file.write(text)
+    return Path(name)
+
+
+def _open_browser(opencde: list[str], ours: dict[str, str], folder: Path) -> threading.Timer | None:
+    """Open the engine as ``OPENCDE_LOCAL_SIGN_IN`` says (F310 b): signed in with a page that is removed after a
+    minute, or at the pages that sign in themselves. Whatever stops the way in leaves the password's page."""
+    home = Path.home()
+    for left in home.glob(f"{PAGE_PREFIX}*.html"):  # of a start that was cut off
+        with contextlib.suppress(OSError):
+            left.unlink()
+    made = subprocess.run(  # nosec B603
+        [*opencde, "user", "sign-in-link"], cwd=folder, env=ours, check=False, capture_output=True, text=True
+    )
+    if made.returncode == 0:
+        try:
+            page = sign_in_page(made.stdout.strip().rpartition("\n")[2].strip(), in_swedish(), home)
+        except (LocalError, OSError):
+            page = None
+        if page is not None:
+            remover = threading.Timer(PAGE_SECONDS, page.unlink, kwargs={"missing_ok": True})
+            remover.start()
+            webbrowser.open(page.as_uri())
+            return remover
+    webbrowser.open(f"{ADDRESS}/signin")
+    return None
+
+
 def _value(env: Path, pattern: str) -> str:
     found = re.search(pattern, env.read_text(encoding="utf-8"), re.MULTILINE)
     if found is None:
@@ -263,15 +318,19 @@ def run(folder: Path, *, write_env: Callable[[Path, int], None], say: Callable[[
     database, the settings and an administrator, whose password is said once."""
     if hasattr(os, "geteuid") and os.geteuid() == 0:
         raise LocalError("do not start this as root: PostgreSQL refuses it, and the engine needs no such rights")
+    env = folder / ".env"
+    opencde = [str(Path(sys.executable).with_name(f"opencde{EXE}"))]
+    ours = {**os.environ, "OPENCDE_ENV_FILE": str(env), "OPENCDE_DATA_DIR": str(folder / "files")}
     if _taken(PORT):
         if (version := answers()) is None:
             raise LocalError(f"another program already uses port {PORT}; stop it and start again")
         say(f"Dataregium {version} already runs on {ADDRESS}")
-        if browser:
+        if browser and env.exists():
+            _open_browser(opencde, ours, folder)  # the page's timer keeps this process until the page is gone
+        elif browser:
             webbrowser.open(ADDRESS)
         return
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
-    env = folder / ".env"
     if not env.exists():
         write_env(env, _free_port())
     port = int(_value(env, r"^OPENCDE_STORE_URL=postgresql://opencde@127\.0\.0\.1:(\d+)/opencde\s*$"))
@@ -282,9 +341,8 @@ def run(folder: Path, *, write_env: Callable[[Path, int], None], say: Callable[[
         say("Fetching PostgreSQL, the first time only ...")
     binaries = postgresql(folder)
     data = folder / "database"
-    opencde = [str(Path(sys.executable).with_name(f"opencde{EXE}"))]
-    ours = {**os.environ, "OPENCDE_ENV_FILE": str(env), "OPENCDE_DATA_DIR": str(folder / "files")}
     server = None
+    opened = None
     with _stopped_in_order():
         try:
             if not data.is_dir():
@@ -315,11 +373,14 @@ def run(folder: Path, *, write_env: Callable[[Path, int], None], say: Callable[[
                     )
             say(f"Dataregium runs on {ADDRESS} for this computer alone. Close it with Ctrl+C.")
             if browser:
-                webbrowser.open(ADDRESS)
+                opened = _open_browser(opencde, ours, folder)
             server.wait()
         except KeyboardInterrupt:
             say("Stopping ...")
         finally:
+            if opened is not None and opened.is_alive():
+                opened.cancel()
+                opened.function(**opened.kwargs)
             if server is not None and server.poll() is None:
                 server.terminate()
                 with contextlib.suppress(subprocess.TimeoutExpired):

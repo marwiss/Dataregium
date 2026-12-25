@@ -47,6 +47,7 @@ from opencde.logging import get_logger
 from opencde.ratelimit import RATE_EXCHANGE, limiter, registration_limit, sign_in_limit
 from opencde.store.accounts.sessions import WebSessionsDep, set_session_cookie
 from opencde.store.accounts.two_step import TwoStepDep
+from opencde.store.accounts.users import User
 from opencde.store.oauth2.clients import (
     LOCALHOST_REFUSED,
     MAX_DESCRIPTION,
@@ -60,7 +61,15 @@ from opencde.store.oauth2.tokens import GrantError
 from opencde.timeutil import later_iso
 from opencde.ui.i18n import tr
 from opencde.ui.templating import origin_of, render
-from opencde.web.dependencies import change_password_url, safe_next, two_step_url
+from opencde.web.dependencies import (
+    WebUserDep,
+    change_password_url,
+    continue_url,
+    from_another_site,
+    require_same_origin,
+    safe_next,
+    two_step_url,
+)
 
 log = get_logger(__name__)
 
@@ -138,6 +147,7 @@ async def authorize_page(
     request: Request,
     clients: ClientsDep,
     settings: SettingsDep,
+    web_user: WebUserDep,
     response_type: str | None = None,
     client_id: str | None = None,
     redirect_uri: str | None = None,
@@ -147,10 +157,16 @@ async def authorize_page(
     code_challenge: str | None = None,
     code_challenge_method: str | None = None,
     resource: Annotated[list[str] | None, Query(description="RFC 8707: the MCP endpoint, <public_url>/mcp")] = None,
+    own: Annotated[bool, Query(include_in_schema=False)] = False,
+    signed_in: Annotated[bool, Query(include_in_schema=False)] = False,
 ) -> Response:
     """Start of the authorization code flow (RFC 6749 §4.1.1). ``redirect_url`` is accepted as the
     spelling used in the Foundation API examples. ``resource`` binds the token to the MCP endpoint, with the scope
-    ``mcp`` and, if asked for, ``mcp:propose`` alone (RFC 8707, ADR 0028)."""
+    ``mcp`` and, if asked for, ``mcp:propose`` alone (RFC 8707, ADR 0028).
+
+    On the local engine a browser that is signed in approves with one press instead of the password (F310 b), unless
+    the engine is set to ask for it. The application's window comes from another site, so its first answer leads on
+    from the server's own page, where the session's cookie is sent."""
     try:
         client, redirect_to = await _resolve_client_and_redirect(clients, client_id, redirect_uri or redirect_url)
     except HTTPException as exc:
@@ -184,6 +200,14 @@ async def authorize_page(
         message = tr(request, "auth.error.localhost_mcp")
         return render(request, "auth/error.html", {"message": message}, status_code=400)
 
+    approver = web_user if settings.trusts_this_computer else None
+    if settings.trusts_this_computer and approver is None:
+        if from_another_site(request, own):
+            return render(request, "web/continue.html", {"onward": continue_url(request)}, headers=NO_STORE)
+        here = f"{request.url.path}?{request.url.query}"
+        if settings.local_sign_in == "none" and not signed_in and safe_next(here) == here:
+            return RedirectResponse("/signin?" + urlencode({"next": f"{here}&signed_in=true"}), 302, headers=NO_STORE)
+
     token = form_tokens(request).sign(
         FORM_PURPOSE,
         {
@@ -194,6 +218,7 @@ async def authorize_page(
             "scope": scope_string(scopes),
             "code_challenge": code_challenge,
             "resource": bound_to,
+            **({"session": approver.session_hash} if approver is not None else {}),
         },
     )
     return render(
@@ -204,6 +229,7 @@ async def authorize_page(
             "scopes": _scope_descriptions(scopes),
             "redirect_host": urlsplit(redirect_to).netloc or redirect_to,
             "form_token": token,
+            "approver": approver.user if approver is not None else None,
             "error": None,
         },
         form_action=origin_of(redirect_to),  # the form's answer is a redirect to the client
@@ -222,6 +248,7 @@ async def authorize_submit(
     settings: SettingsDep,
     sessions: WebSessionsDep,
     second: TwoStepDep,
+    web_user: WebUserDep,
     form_token: Annotated[str | None, Form()] = None,
     username: Annotated[str, Form(max_length=128)] = "",
     password: Annotated[str, Form(max_length=256)] = "",
@@ -272,8 +299,15 @@ async def authorize_submit(
             form_action=origin_of(redirect_to),
         )
 
+    approved = data.get("session")
     try:
-        user = await throttle.authenticate(users, throttles, settings, username, password, second, code)
+        if approved:  # the page asked for no password: the same browser, still signed in, pressed its button
+            require_same_origin(request)
+            if not settings.trusts_this_computer or web_user is None or web_user.session_hash != approved:
+                return RedirectResponse(f"{request.url.path}?{urlencode(again)}", status_code=303, headers=NO_STORE)
+            user: User | None = web_user.user
+        else:
+            user = await throttle.authenticate(users, throttles, settings, username, password, second, code)
     except throttle.SignInThrottled as exc:
         details = {"username": username[:128]}
         await audit.record(audit_log, "auth.sign_in.throttled", client_id=client.client_id, ip=ip, details=details)
@@ -310,6 +344,8 @@ async def authorize_submit(
     )
     await users.touch_sign_in(user.id)
     details = {"scope": data["scope"], "pkce": bool(data["code_challenge"])}
+    if approved:
+        details["way"] = "signed_in"
     if data.get("resource"):
         details["resource"] = data["resource"]
     await audit.record(audit_log, "auth.code.issued", actor=user.id, client_id=client.client_id, ip=ip, details=details)

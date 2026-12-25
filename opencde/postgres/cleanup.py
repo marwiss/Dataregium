@@ -33,6 +33,9 @@ DELETE FROM access_tokens WHERE token_hash IN (SELECT token_hash FROM access_tok
 EXPIRED_REFRESH_TOKENS = """
 DELETE FROM refresh_tokens WHERE token_hash IN (SELECT token_hash FROM refresh_tokens WHERE expires_at < $1 LIMIT $2)
 """
+EXPIRED_SIGN_IN_LINKS = """
+DELETE FROM sign_in_links WHERE token_hash IN (SELECT token_hash FROM sign_in_links WHERE expires_at < $1 LIMIT $2)
+"""
 #: Only a self-registered client expires, once unused; what was issued to it goes with it.
 EXPIRED_CLIENTS = """
 DELETE FROM oauth_clients WHERE client_id IN (SELECT client_id FROM oauth_clients WHERE expires_at < $1 LIMIT $2)
@@ -108,6 +111,7 @@ EXPIRING_WITH_FILES = (EXPIRED_UPLOAD_PARTS, EXPIRED_PRECHECKS, EXPIRED_IFC_COPI
 #: One statement per expiring table that owns no file, each run with the moment and the batch size.
 EXPIRING = (
     EXPIRED_WEB_SESSIONS,
+    EXPIRED_SIGN_IN_LINKS,
     EXPIRED_AUTHORIZATION_CODES,
     EXPIRED_ACCESS_TOKENS,
     EXPIRED_REFRESH_TOKENS,

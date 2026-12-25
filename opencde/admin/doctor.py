@@ -175,6 +175,11 @@ def listen_check(settings: Settings) -> Check:
     return Check("local_listen", False, "local_not_in_container")
 
 
+def local_sign_in_check(settings: Settings) -> Check:
+    """How the owner signs in on the local engine (F310 b)."""
+    return Check("local_sign_in", True, f"local_sign_in_{settings.local_sign_in}")
+
+
 def reads_only(settings: Settings) -> bool:
     """Whether this process only reads the stored files: the geodata module's, beside the OpenCDE server that stores
     them (compose.geo.yaml mounts them read-only there); without that server the module stores its own."""
@@ -217,6 +222,7 @@ async def run_checks(
     checks.append(Check("tier", True, value=settings.tier.value))
     if settings.is_local:
         checks.append(listen_check(settings))
+        checks.append(local_sign_in_check(settings))
     if cde:
         checks.append(Check("apis", True, value=", ".join(settings.apis)))
     for module in installed(settings):  # each module's own rows (ADR 0033)

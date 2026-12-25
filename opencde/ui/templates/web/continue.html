@@ -5,7 +5,7 @@
 {% block content %}
 <section class="card card--auth">
   <h1 class="card__title">{{ t("signin.continue.title") }}</h1>
-  <p class="card__lead">{{ t("signin.continue.lead") }}</p>
+  <p class="card__lead">{{ lead or t("signin.continue.lead") }}</p>
   <div class="cluster"><a class="btn btn--primary" href="{{ onward }}">{{ t("signin.continue.go") }}</a></div>
 </section>
 {% endblock %}

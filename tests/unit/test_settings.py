@@ -158,6 +158,19 @@ def test_only_a_server_on_its_own_computer_leaves_the_second_step_to_the_person(
     assert asked(_settings(**PROD)) == (True, True), "an environment not named"
 
 
+def test_only_the_local_engine_signs_in_without_a_password() -> None:
+    """F310 b: the start file does it there unless another way is chosen; any other server refuses to start so."""
+    local = {**LOCAL, "public_url": "http://127.0.0.1:8000"}
+    assert _settings(**local).local_sign_in == "link" and _settings(**local).trusts_this_computer
+    assert not _settings(**local, local_sign_in="password").trusts_this_computer
+    assert _settings(**local, local_sign_in="none").trusts_this_computer
+    for environment, more in (("production", PROD), ("development", {})):
+        assert _settings(environment=environment, **more).local_sign_in == "password"
+        for way in ("link", "none"):
+            with pytest.raises(ValidationError, match="OPENCDE_LOCAL_SIGN_IN"):
+                _settings(environment=environment, **more, local_sign_in=way)
+
+
 def test_graph_uri_scheme_is_checked() -> None:
     with pytest.raises(ValidationError, match="OPENCDE_GRAPH_URI"):
         _settings(environment="development", graph_uri="http://localhost:7687")

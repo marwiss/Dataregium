@@ -297,6 +297,8 @@ TYPE_LIBRARY_TYPES_OUT = (
 TYPE_LIBRARY_TYPES_IN = """
 INSERT INTO type_library_types SELECT * FROM jsonb_populate_recordset(NULL::type_library_types, $1::jsonb)
 """
+SIGN_IN_LINKS_OUT = "SELECT to_jsonb(t) AS data FROM sign_in_links t ORDER BY t.token_hash OFFSET $1 LIMIT $2"
+SIGN_IN_LINKS_IN = "INSERT INTO sign_in_links SELECT * FROM jsonb_populate_recordset(NULL::sign_in_links, $1::jsonb)"
 PROJECT_REPOS_OUT = "SELECT to_jsonb(t) AS data FROM project_repos t ORDER BY t.project_id OFFSET $1 LIMIT $2"
 PROJECT_REPOS_IN = """
 INSERT INTO project_repos SELECT * FROM jsonb_populate_recordset(NULL::project_repos, $1::jsonb)
@@ -373,6 +375,7 @@ TABLES: tuple[Table, ...] = (
     Table("model_extracts", 39, MODEL_EXTRACTS_OUT, MODEL_EXTRACTS_IN),
     Table("ifc_runs", 40, IFC_RUNS_OUT, IFC_RUNS_IN),
     Table("version_diffs", 41, VERSION_DIFFS_OUT, VERSION_DIFFS_IN),
+    Table("sign_in_links", 43, SIGN_IN_LINKS_OUT, SIGN_IN_LINKS_IN),
 )
 BY_NAME = {table.name: table for table in TABLES}
 #: Every table at once, for ``restore --force`` and ``seed --reset``, into a database with every migration.
@@ -388,7 +391,7 @@ TRUNCATE users, projects, memberships, teams, team_members, web_sessions, oauth_
          organisations, organisation_members, organisation_teams, assets, project_handovers, handover_containers,
          container_locks, type_libraries, type_library_versions, type_library_types, revision_signatures,
          server_processes, version_signatures, user_two_step, revision_decisions, element_statuses,
-         check_results, model_extracts, ifc_runs, version_diffs
+         check_results, model_extracts, ifc_runs, version_diffs, sign_in_links
 CASCADE
 """
 #: The tables of the database's own schema, but those an extension owns (PostGIS's spatial_ref_sys, ADR 0033).

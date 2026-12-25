@@ -66,6 +66,18 @@ def signin_redirect(request: Request) -> RedirectResponse:
     return RedirectResponse("/signin?" + urlencode({"next": safe_next(target)}), status_code=302, headers=NO_STORE)
 
 
+def continue_url(request: Request) -> str:
+    """This page once more, asked for from the server's own (``own``), so that the session's cookie comes along."""
+    query = f"{request.url.query}&own=true" if request.url.query else "own=true"
+    return f"{request.url.path}?{query}"
+
+
+def from_another_site(request: Request, own: bool) -> bool:
+    """Whether a link from another site, as from the app, led here: the browser then leaves the session's cookie out
+    (``SameSite=Strict``)."""
+    return request.headers.get("sec-fetch-site") == "cross-site" and not own
+
+
 def change_password_url(target: str) -> str:
     """The account page, asking for a new password; ``target`` is where to go on to afterwards."""
     query = {"notice": "change_password"}

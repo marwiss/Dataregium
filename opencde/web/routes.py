@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import Annotated
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Form, Request
+from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 
 from opencde import audit
@@ -21,7 +21,10 @@ from opencde.auth.forms import FormTokenError
 from opencde.deps import AuditLogDep, SettingsDep, SignInThrottleDep, UsersDep, client_ip
 from opencde.ratelimit import limiter, sign_in_limit
 from opencde.store.accounts.sessions import WebSessionsDep, clear_session_cookie, cookie_name, set_session_cookie
+from opencde.store.accounts.sign_in_links import SignInLinksDep, owner, signs_in_without
 from opencde.store.accounts.two_step import TwoStepDep
+from opencde.store.accounts.users import User
+from opencde.store.protocols import AuditLogStore, UserStore, WebSessionStore
 from opencde.ui.i18n import tr
 from opencde.ui.templating import render
 from opencde.web.dependencies import (
@@ -30,6 +33,7 @@ from opencde.web.dependencies import (
     WebUserDep,
     change_password_url,
     form_tokens,
+    from_another_site,
     page_context,
     require_same_origin,
     safe_next,
@@ -50,19 +54,77 @@ def _signin_page(request: Request, target: str, error: str | None, status_code: 
 
 
 @router.get("/signin", summary="Sign-in page")
-async def signin_page(request: Request, web_user: WebUserDep, next: str | None = None, own: bool = False) -> Response:
+async def signin_page(
+    request: Request,
+    web_user: WebUserDep,
+    users: UsersDep,
+    sessions: WebSessionsDep,
+    audit_log: AuditLogDep,
+    settings: SettingsDep,
+    second: TwoStepDep,
+    next: str | None = None,
+    own: bool = False,
+) -> Response:
     """The form, or the page asked for when the browser is signed in. A browser that follows a link from another site,
     as from the app, leaves the session's cookie out (``SameSite=Strict``), so the first answer to it asks once more
     from this server's own page, and then the cookie comes with it. Only a page is reached this way: every form still
-    needs its own token and origin."""
+    needs its own token and origin. The local engine set to ``none`` asks for nothing (F310 b)."""
     target = safe_next(next)
     if web_user is not None:
         return RedirectResponse(target, status_code=302, headers=NO_STORE)
-    if request.headers.get("sec-fetch-site") == "cross-site" and not own:
+    if from_another_site(request, own):
         request.state.page_query = {"next": target}
         onward = "/signin?" + urlencode({"next": target, "own": "true"})
         return render(request, "web/continue.html", {"onward": onward}, headers=NO_STORE)
+    if settings.is_local and settings.local_sign_in == "none" and (user := await owner(users, second)) is not None:
+        response: Response = RedirectResponse(target, status_code=302, headers=NO_STORE)
+        await _begin(request, response, user, users, sessions, audit_log, "none")
+        return response
     return _signin_page(request, target, None)
+
+
+async def _begin(
+    request: Request,
+    response: Response,
+    user: User,
+    users: UserStore,
+    sessions: WebSessionStore,
+    audit_log: AuditLogStore,
+    way: str,
+) -> None:
+    """A session on the local engine without a password, in the audit log as any sign-in with the ``way`` it took."""
+    ip = client_ip(request)
+    set_session_cookie(response, await sessions.create(user.id, ip), request.app.state.settings)
+    await users.touch_sign_in(user.id)
+    await audit.record(audit_log, "web.sign_in", actor=user.id, ip=ip, details={"way": way})
+
+
+@router.post("/signin/link", summary="Sign in with the start file's secret")
+@limiter.limit(sign_in_limit)
+async def signin_link(
+    request: Request,
+    users: UsersDep,
+    sessions: WebSessionsDep,
+    audit_log: AuditLogDep,
+    settings: SettingsDep,
+    second: TwoStepDep,
+    links: SignInLinksDep,
+    token: Annotated[str, Form(max_length=128)] = "",
+) -> Response:
+    """The page the start file opens posts here (F310 b), so that the secret is in no address. That page is a file on
+    the computer, another origin than the server's: the secret is what the request is trusted for, not where it comes
+    from, and nobody else can make one. The answer leads on from the server's own page, where the cookie is sent."""
+    if not settings.is_local or settings.local_sign_in != "link" or links is None:
+        raise HTTPException(404)
+    user_id = await links.take(token)
+    user = await users.get(user_id) if user_id is not None else None
+    if user is None or not await signs_in_without(second, user):
+        await audit.record(audit_log, "web.sign_in.failed", ip=client_ip(request), details={"way": "link"})
+        return _signin_page(request, "/", tr(request, "signin.error.link"), status_code=400)
+    context = {"onward": "/", "lead": tr(request, "signin.link.lead")}
+    response = render(request, "web/continue.html", context, headers=NO_STORE)
+    await _begin(request, response, user, users, sessions, audit_log, "link")
+    return response
 
 
 @router.post("/signin", summary="Sign in")

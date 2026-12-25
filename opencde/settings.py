@@ -101,6 +101,10 @@ def _beyond_this_computer(data: dict[str, Any]) -> bool:
     return data.get("environment") != "local"
 
 
+def _local_sign_in(data: dict[str, Any]) -> Literal["link", "password", "none"]:
+    return "password" if _beyond_this_computer(data) else "link"
+
+
 def in_a_container() -> bool:
     """Whether this process runs in a container, by the file Docker or Podman puts in its root (F77 a)."""
     return Path("/.dockerenv").exists() or Path("/run/.containerenv").exists()
@@ -446,6 +450,12 @@ class Settings(BaseSettings):
         description="Every user signs in on the web and on the OAuth2 page only once the second step of the sign-in "
         "is on for their account (PostgreSQL, F274 a); until then the pages send them to their account page. On by "
         "default, but not on the local engine (F307 b).",
+    )
+    local_sign_in: Literal["link", "password", "none"] = Field(
+        default_factory=_local_sign_in,
+        description="How the local engine's owner signs in (F310 b): `link`, the start file opens the browser signed "
+        "in; `password`; or `none`, whoever opens a page on this computer is the administrator. Every other server "
+        "takes `password` alone.",
     )
     sign_in_throttle_enabled: bool = Field(True, description="Make a user name wait after repeated failed sign-ins.")
     sign_in_free_attempts: int = Field(5, ge=1, description="Failures in a row before the wait begins.")
@@ -870,6 +880,10 @@ class Settings(BaseSettings):
             # Development and tests: a generated key, kept in the data directory so that
             # forms and sessions survive a restart and every worker signs the same way.
             object.__setattr__(self, "secret_key", SecretStr(_stored_secret_key(self.data_dir)))
+        if self.local_sign_in != "password" and self.environment != "local":
+            raise ValueError(
+                "OPENCDE_LOCAL_SIGN_IN is only for the local environment; other servers ask for a password"
+            )
         if self.upload_part_bytes > self.max_upload_bytes:
             raise ValueError("OPENCDE_UPLOAD_PART_BYTES cannot exceed OPENCDE_MAX_UPLOAD_BYTES")
         return self
@@ -893,6 +907,12 @@ class Settings(BaseSettings):
     def is_local(self) -> bool:
         """The engine on a person's own computer (ADR 0023): loopback only, with a Host check."""
         return self.environment == "local"
+
+    @property
+    def trusts_this_computer(self) -> bool:
+        """Whether the local engine takes its owner's word without a password: a browser it has signed in approves an
+        application with one press (F310 b)."""
+        return self.is_local and self.local_sign_in != "password"
 
     def serves(self, role: str) -> bool:
         """Whether this process serves a role (ADR 0033): the core or an installed module, all of them unless
