@@ -22,6 +22,7 @@ from opencde.documents.schemas import DocumentMetadataEntry
 Status = Literal["pending", "passed", "warnings", "issues", "unknown"]
 Facing = Literal["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 MAX_ISSUES = 10_000  # as many issues as a report lists
+PUBLISHABLE = ("passed", "warnings")  # the statuses of a check that let a version be published
 
 
 @dataclass(frozen=True)

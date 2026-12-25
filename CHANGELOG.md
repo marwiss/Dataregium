@@ -14,6 +14,9 @@ Dataspatium first. Every release lists what a client can see.
   version's name stands. It was a conflict on the whole file before.
 - **Changes to a large model.** While a change is tried, `quick` in the trial says within seconds what the change itself
   broke in the IFC schema. Only the whole check, which goes on after it, makes the change ready to approve.
+- **Uploads where files with errors are refused.** A new version above 5 MB of a model without errors is taken in once the
+  quick check finds that the change broke nothing. The whole check follows, and the version is not published before it
+  is done.
 - **Models above 100 MB** are kept in the project's git repository in parts, and are given out byte for byte as they came,
   proved by their SHA-256. git compares the versions in little memory, and a mirror at GitHub gets them too.
 - **Only what changed.** `GET …/versions/{n}/ifc-patch?from={m}` gives an IFC version as a STEP patch on one the client

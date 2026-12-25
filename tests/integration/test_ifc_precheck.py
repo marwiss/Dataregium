@@ -11,6 +11,8 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from opencde.documents import routes_api
+from opencde.ifcgraph.service import IfcGraphService
 from opencde.main import create_app
 from opencde.settings import Settings
 from tests.integration.conftest import bim_settings
@@ -46,9 +48,15 @@ def wait_for(client: TestClient, session: Session, url: str) -> dict[str, Any]:
         time.sleep(0.5)
 
 
-def send(client: TestClient, world: World, session: Session, name: str, data: bytes) -> httpx.Response:
+def send(
+    client: TestClient, world: World, session: Session, name: str, data: bytes, document_id: str | None = None
+) -> httpx.Response:
     """Upload a file through the Documents API and return the completion's answer, whatever it is."""
-    started = start_upload(client, session, [{"file_name": name, "session_file_id": "m"}])
+    started = start_upload(
+        client,
+        session,
+        [{"file_name": name, "session_file_id": "m"} | ({"document_id": document_id} if document_id else {})],
+    )
     instructions_url = save_metadata(
         client, started["upload_ui_url"], world.project_id, {"title_0": name, "version_0": "1"}
     )
@@ -183,3 +191,36 @@ def test_a_file_with_a_dangling_reference_is_refused_in_every_project(ifc_client
     assert report["status"] == "issues" and report["file_name"] == "broken.ifc"
     assert documents_in(client, admin, world.project_id) == 0, "the refused file made no version"
     assert send(client, world, editor, "three_walls_gtin.ifc", MODEL.read_bytes()).status_code == 200
+
+
+def test_a_large_change_that_broke_nothing_does_not_wait_for_the_whole_check(
+    ifc_client: tuple[TestClient, World], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, world = ifc_client
+    monkeypatch.setattr(routes_api, "QUICK_ABOVE", 0)  # every size is large
+    waited = []
+    whole = IfcGraphService.check_now
+
+    async def check_now(self: IfcGraphService, **about: Any) -> Any:
+        waited.append(about["file_name"])
+        return await whole(self, **about)
+
+    monkeypatch.setattr(IfcGraphService, "check_now", check_now)
+    editor, admin = login_as(client, world, "editor"), login_with_scope(client, world, "admin", "profile admin")
+    web_sign_in(client, world, "editor")
+    client.put(
+        f"/admin/api/projects/{world.project_id}", json={"block_on_validation_errors": True}, headers=admin.headers
+    )
+    first = send(client, world, editor, "house.ifc", MODEL.read_bytes()).json()
+    assert waited == ["house.ifc"], "a first version has nothing to be a change of"
+
+    renamed = MODEL.read_bytes().replace(b"'YVT-A'", b"'Main'")
+    second = send(client, world, editor, "house.ifc", renamed, first["document_id"])
+    assert second.status_code == 200 and second.json()["version_index"] == 2, second.text
+    assert len(waited) == 1, "the change broke nothing"
+    report = second.json()["links"]["document_version"]["url"] + "/ifc-validation"
+    assert wait_for(client, editor, report)["status"] == "passed", "the whole check followed"
+
+    twice = renamed.replace(WALLS[1].encode(), WALLS[0].encode())
+    refused = send(client, world, editor, "house.ifc", twice, first["document_id"])
+    assert refused.json()["code"] == "ifc_validation_failed" and len(waited) == 2, refused.text

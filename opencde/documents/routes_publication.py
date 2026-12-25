@@ -28,6 +28,7 @@ from opencde.deps import PostgresDep, SettingsDep, StorageDep, UsersDep, client_
 from opencde.documents import delivery, revisions
 from opencde.documents.archives import archive_names, present, write_archive
 from opencde.documents.links import api_base, publication_url
+from opencde.documents.validation import PUBLISHABLE
 from opencde.errors import CODE_CONFLICT, ApiError
 from opencde.ids import is_uuid, new_id, normalize_guid
 from opencde.ifcgraph.service import IfcGraphDep
@@ -43,8 +44,6 @@ router = APIRouter(prefix="/documents/1.0", tags=[TAG])
 
 DocumentId = Annotated[str, Path(alias="document_id", max_length=64)]
 VersionIndex = Annotated[int, Path(alias="version_index", ge=1, le=1_000_000_000)]
-
-PUBLISHABLE = ("passed", "warnings")  # the statuses of a check that let a version be published
 
 
 class Publication(BaseModel):

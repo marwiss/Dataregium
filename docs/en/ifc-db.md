@@ -339,6 +339,12 @@ validator never stops the work. The project's IDS documents refuse no upload:
 they are for the delivery. A file that passes is checked once: the result
 is the version's, as if the check had run afterwards.
 
+A new version above 5 MB does not wait for the whole check when the version before it has no errors: the server tries
+what changed, and what refers to it, within seconds. When nothing there is wrong the file becomes a version, `pending`,
+and the whole check follows; the version is not published before it is done. That check also tries the rules of the
+file as a whole, so it may still find an error, and the version then says `issues`. When the quick check finds
+something, or cannot tell, the whole check decides first, as above.
+
 A file that refers to an instance it does not have is refused in every
 project, ticked or not, with `422 dangling_reference` (F287 a): IfcOpenShell
 reads such a reference as nothing, so a placement, a shape or a property set

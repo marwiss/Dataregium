@@ -343,6 +343,12 @@ ingen uppladdning: de gäller leveransen. En fil som godkänns
 kontrolleras en gång: resultatet blir versionens, som om kontrollen hade körts
 efteråt.
 
+En ny version över 5 MB väntar inte på hela kontrollen när versionen före är utan fel: servern prövar det som ändrats,
+och det som hänvisar till det, på några sekunder. Är inget fel där blir filen en version, `pending`, och hela
+kontrollen följer efter; versionen publiceras inte förrän den är klar. Den prövar också reglerna för filen som helhet
+och kan därför ändå hitta ett fel, och då står versionen som `issues`. Hittar den snabba kontrollen något, eller kan
+den inte avgöra det, bestämmer hela kontrollen först, som ovan.
+
 En fil som refererar till en post den inte har avvisas i alla projekt, ikryssat
 eller inte, med `422 dangling_reference` (F287 a): IfcOpenShell läser en sådan
 referens som ingenting, så att en placering, en form eller en

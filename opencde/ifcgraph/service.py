@@ -1044,6 +1044,28 @@ class IfcGraphService:
                 log.warning("ifc_validation_failed", project_id=project_id, error=type(exc).__name__)
                 return {"state": STATE_FAILED, **_failure(exc)}
 
+    async def change_is_clear(self, before: Any, *, storage_key: str, file_name: str) -> bool:
+        """Whether the quick check says that a stored file broke nothing in the version ``before`` it, a
+        ``VersionRecord`` (F802 a). Only a plain yes counts: what it could not try is for the whole check."""
+        if not self.settings.ifcgraph_validate_uploads or not (self.wants(file_name) and self.wants(before.file_name)):
+            return False
+        async with self._lock:
+            try:
+                await restore_record(self.git, self.storage, before)
+                with tempfile.TemporaryDirectory(prefix="ifcquick-") as folder:
+                    paths = []
+                    for name, key, called in (
+                        ("before", before.storage_key, before.file_name),
+                        ("after", storage_key, file_name),
+                    ):
+                        (Path(folder) / name).mkdir()
+                        paths.append(await asyncio.to_thread(self._prepare_input, key, called, Path(folder) / name))
+                    said = await self._quick(*paths)
+            except Exception as exc:
+                log.warning("ifc_quick_check_failed", document_id=before.document_id, error=type(exc).__name__)
+                return False
+        return said["ok"] is True and not said["errors"]
+
     async def _record_validation(
         self, version_id: str, storage_key: str, file_name: str, checked: dict[str, Any]
     ) -> None:
@@ -1466,6 +1488,15 @@ class IfcGraphService:
     async def _say_quickly(self, proposal_id: str, base: Path, changed: Path) -> None:
         """What the change itself did, by the quick worker (F802 a), kept with the running trial for those who wait
         for the whole check. It clears nothing, and one that cannot run is only left out."""
+        try:
+            said = await self._quick(base, changed)
+        except Exception as exc:
+            log.warning("ifc_quick_check_failed", proposal_id=proposal_id, error=type(exc).__name__)
+            return
+        await self._set_proposal(proposal_id, STATE_RUNNING, quick=json.dumps(said, separators=(",", ":")))
+
+    async def _quick(self, base: Path, changed: Path) -> dict[str, Any]:
+        """What the quick worker says of ``changed`` as a change of ``base``."""
         command = [
             sys.executable,
             "-m",
@@ -1475,12 +1506,7 @@ class IfcGraphService:
             "--memory-mb",
             str(self.settings.ifcgraph_memory_mb),
         ]
-        try:
-            said = json.loads((await self._in_a_process(command, "the quick check")).strip().splitlines()[-1])
-        except Exception as exc:
-            log.warning("ifc_quick_check_failed", proposal_id=proposal_id, error=type(exc).__name__)
-            return
-        await self._set_proposal(proposal_id, STATE_RUNNING, quick=json.dumps(said, separators=(",", ":")))
+        return json.loads((await self._in_a_process(command, "the quick check")).strip().splitlines()[-1])
 
     async def _differing(self, base: Path, changed: Path) -> list[str]:
         """The GlobalIds of what was added, removed or changed between two files, by the diff worker; the caller

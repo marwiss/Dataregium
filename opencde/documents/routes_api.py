@@ -60,6 +60,7 @@ from opencde.documents.schemas import (
     UploadFilePartInstruction,
 )
 from opencde.documents.step import Protection, is_step, protect_stored, stored_history
+from opencde.documents.validation import PUBLISHABLE
 from opencde.documents.validation import metadata_entries as validation_metadata
 from opencde.errors import (
     CODE_IFC_VALIDATION_FAILED,
@@ -93,6 +94,10 @@ from opencde.store.documents.sessions import (
 from opencde.store.documents.versions import DocumentsDep, VersionRecord, default_metadata, publication_metadata
 from opencde.store.oauth2.tokens import Principal
 from opencde.timeutil import later_iso, now_iso
+
+QUICK_ABOVE = (
+    5 * 1024 * 1024
+)  # bytes from which a change is tried before the whole file, which takes seconds a megabyte
 
 router = APIRouter(prefix="/documents/1.0", tags=["Documents API"])
 
@@ -585,7 +590,9 @@ async def _complete(
             raise
     try:
         project = await _project(projects, project_id)
-        checked = await _check_first(ifcgraph, project, project_id, target, item["file_name"])
+        checked = None
+        if not project["block"] or not await _quickly_clear(ifcgraph, documents, session.user_id, item, target, size):
+            checked = await _check_first(ifcgraph, project, project_id, target, item["file_name"])
     except BaseException:
         storage.delete(target)
         raise
@@ -703,6 +710,30 @@ async def _project(projects: ProjectsDep, project_id: str) -> dict[str, Any]:
     if project is None:
         raise HTTPException(404, "Project not found")
     return {"name": project.name, "block": project.block_on_validation_errors}
+
+
+async def _quickly_clear(
+    ifcgraph: IfcGraphService | None,
+    documents: DocumentsDep,
+    user_id: str,
+    item: dict[str, Any],
+    storage_key: str,
+    size: int,
+) -> bool:
+    """Whether a large file is a change of a version the whole check found no errors in, and the change itself broke
+    nothing (F802 a). It then becomes a version at once, as pending, and the whole check follows in the background;
+    every other file waits for the whole check, as does one the quick check cannot tell about."""
+    if ifcgraph is None or not item.get("document_id") or size < QUICK_ABOVE:
+        return False
+    before = await documents.latest(user_id=user_id, document_id=str(item["document_id"]))
+    if before is None:
+        return False
+    found = await documents.validation(
+        user_id=user_id, document_id=before.document_id, version_index=before.version_index
+    )
+    if found is None or found.status not in PUBLISHABLE:
+        return False
+    return await ifcgraph.change_is_clear(before, storage_key=storage_key, file_name=str(item["file_name"]))
 
 
 async def _check_first(
