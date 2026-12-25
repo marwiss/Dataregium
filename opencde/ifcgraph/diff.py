@@ -14,6 +14,10 @@ instance added, removed or changed is brought to the nearest objects that reach 
 Otherwise one file is a re-export (``by: "guid"``), and the answer has no STEP ids. The rows of the files are compared
 first, and only the elements the changed rows can say something of are read, unless they are a large part of the model.
 
+``unit_scale`` says how many metres each file's unit of length is, ``moved`` on a changed element how it went in metres
+and degrees, ``host`` on an opening, a door or a window the element it is in, and ``replaced`` which removed parts were
+added again under another GlobalId (ifc-model-ops 1.133.0).
+
 A file that refers to an instance it lacks (``dangling``, F287 a: a version from before the server refused them) is
 compared all the same: each such reference is in ``dangling`` with its ``side`` (``a`` or ``b``), at most 1000.
 """

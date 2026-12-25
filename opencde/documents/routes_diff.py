@@ -60,6 +60,28 @@ GUID = r"^[0-3][0-9A-Za-z_$]{21}$"  # an IFC GlobalId
 Side = Annotated[str, Query(min_length=1, max_length=40, pattern=r"^(?:[0-9]{1,10}|[0-9a-f]{40})$")]
 
 
+class IfcDiffMoved(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    vector: list[float] = Field(description="How far it went, `[x, y, z]` in metres in the project's coordinates.")
+    distance: float = Field(description="The vector's length, in metres.")
+    turned: float = Field(description="How much it turned, in degrees.")
+
+
+class IfcDiffReplaced(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    old: str = Field(description="The GlobalId in `a`, also in `removed`.")
+    new: str = Field(description="The GlobalId in `b`, also in `added`.")
+
+
+class IfcDiffUnitScale(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    a: float | None = Field(None, description="Metres in one unit of length of a's file; none when it cannot be read.")
+    b: float | None = Field(None, description="The same of b's file.")
+
+
 class IfcDiffElement(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -67,6 +89,7 @@ class IfcDiffElement(BaseModel):
     type: str
     name: str | None = None
     storey: str | None = None
+    host: str | None = Field(None, description="Of an opening, a door or a window: the element it is in, by GlobalId.")
     step_ids: list[int] | None = Field(
         None,
         description="With `by` `step`: the STEP ids in b's file of the instances added or changed that were brought "
@@ -97,6 +120,7 @@ class IfcDiffAttribute(BaseModel):
 
 class IfcDiffChanged(IfcDiffElement):
     attributes: list[IfcDiffAttribute]
+    moved: IfcDiffMoved | None = Field(None, description="How it went, when its place differs.")
 
 
 class IfcDiffSide(BaseModel):
@@ -144,6 +168,15 @@ class IfcDiff(BaseModel):
         description="Rooted entities in both whose attributes differ, or, with `by` `step`, under which an instance "
         "changed (then perhaps with no attributes)."
     )
+    unit_scale: IfcDiffUnitScale | None = Field(
+        None, description="The files' units of length, which the numbers of an `ObjectPlacement` are in."
+    )
+    replaced: list[IfcDiffReplaced] = Field(
+        default_factory=list,
+        description="Parts removed and added again under another GlobalId: the same class, place and shape. They are "
+        "in `added` and `removed` all the same.",
+    )
+    replaced_count: int | None = Field(None, description="How many there were, when `replaced` was cut at 10,000.")
     same: int = Field(description="How many rooted entities are in both and the same.")
     truncated: bool = Field(description="True when a list had more than the server keeps (10,000).")
     unplaced: list[IfcDiffLoose] = Field(
@@ -183,6 +216,7 @@ class IfcHistoryStep(BaseModel):
         description="For `changed`: what differs from the version before, as `ifc-diff` says it; empty when only an "
         "instance under the element does. For `returned`: compare the version with the last that had the element."
     )
+    moved: IfcDiffMoved | None = Field(None, description="For `changed`: how it went, when its place differs.")
 
 
 class IfcHistory(BaseModel):

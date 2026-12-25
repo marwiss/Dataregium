@@ -664,7 +664,7 @@ class), `purge_unused` (types, materials and profiles that nothing uses removed,
 given) and `edit_fill_type` (a door or window type's lining and panels changed in place), and the catalogue's later
 operations, such as `create_dormer`, `split_wall`, `split_space`, `create_footings`, `create_assembly`, `array_elements`,
 `create_coverings`, `create_terrain`, `create_drawing`, `set_status`, `create_phase`, `edit_type` (a layered type's layers, name or predefined type changed in place, and its elements fitted to a new thickness), `remove_properties`, `set_quantities` (quantities of a method of measurement of one's own, in a quantity set of one's own), `compute_quantities` (the base quantities measured on the geometry with IfcOpenShell's ifc5d), `create_site`, `create_grid`, `edit_grid`, `create_dimension` (a measurement written as an IfcAnnotation DIMENSION), `create_spatial` (any spatial element IFC allows, under the parents the standards allow), `set_entity_attributes` (explicit attributes of any instance after the file's schema, refused when the step breaks a rule of the schema that held before it, and never the GlobalId, a class or the STEP id guard), `add_to_assembly` (existing elements made parts of an assembly or another whole), `create_group` (a group, system, zone, distribution system or circuit, as the model's schema has them), `create_port` (a port on a distribution element), `connect_ports` (two ports connected, the flow from the source) and `normalize_georeference` (the site's turn and offset moved into the map conversion, as buildingSMART advises, or a conversion made from the map coordinates of the origin): the operations of the catalogue of [ifc-model-ops](https://github.com/marwiss/ifc-model-ops)
-(1.112.1, ifc-model-ops 1.132.0), which the capabilities list as `ifc_changes.ops_tools`. The catalogue's operations on a library of types
+(1.112.2, ifc-model-ops 1.133.0), which the capabilities list as `ifc_changes.ops_tools`. The catalogue's operations on a library of types
 (`append_type`, `update_type`, `lift_type` and `append_element`) name the library by its `id` from `GET …/type-libraries`; the server opens only those the proposer reaches from the change set's container, and refuses any other with 400 on `library`, said alike for every cause (ADR 0038). They are MCP write tools too, beside `list_type_libraries`. The server first checks each operation as the write tools check a call, in order:
 the tool must make it, within its limits (ids, rooms, lengths, corners, texts), and each field must hold the value
 the tool gives it, or null for its default; otherwise the change set is refused with 400, naming the step. An
@@ -1103,6 +1103,14 @@ says `by: "guid"` and has no STEP ids. A version from before the server refused
 dangling references is compared all the same: what it lacks is compared as
 nothing, and each such reference is in `dangling` with its `side`, as in the
 refusal of an upload (at most 1000, `dangling_count` when cut).
+
+`unit_scale` says how many metres each file's unit of length is, which the
+numbers of an `ObjectPlacement` are in. A changed element that has gone
+elsewhere has `moved`: the `vector` and the `distance` in metres, and how many
+degrees it `turned`. An opening, a door or a window has `host`, the GlobalId of
+the element it is in. `replaced` names the parts that were removed and added
+again under another GlobalId, `old` and `new`: the same class, place and shape.
+They are in `removed` and `added` all the same.
 
 ```http
 GET /documents/1.0/documents/{document_id}/versions/{version_index}/ifc-diff/{other_index}

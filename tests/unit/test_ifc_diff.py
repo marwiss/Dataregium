@@ -58,6 +58,9 @@ def test_the_difference_names_what_was_added_removed_and_changed(tmp_path: Path)
     assert [element["guid"] for element in report["changed"]] == [WALLS[0]], report["changed"]
     changed = report["changed"][0]
     paths = {attribute["path"]: attribute for attribute in changed["attributes"]}
+    scale = report["unit_scale"]["b"]
+    assert report["unit_scale"]["a"] == scale and changed["moved"]["distance"] == pytest.approx(100 * scale)
+    assert changed["moved"]["turned"] == 0 and len(changed["moved"]["vector"]) == 3
     assert paths["Name"] == {"path": "Name", "old": "YVT-A", "new": "Renamed"}
     assert paths["Reuse.GTIN"] == {"path": "Reuse.GTIN", "old": "3", "new": "4"}
     assert paths["ObjectPlacement"]["old"][0][3] + 100.0 == pytest.approx(paths["ObjectPlacement"]["new"][0][3])
@@ -216,3 +219,12 @@ def test_a_row_with_too_few_arguments_is_compared_all_the_same(tmp_path: Path) -
     edited.write_bytes(MODEL.read_bytes().replace(b"(#104,#102,#100);", b"(#104,#102);"))
     report = compare(MODEL, edited)
     assert report["by"] == "step" and len(report["changed"]) == 1, {k: v for k, v in report.items() if k != "changed"}
+
+
+def test_a_part_under_another_guid_is_replaced(tmp_path: Path) -> None:
+    other = "0Xezbq735AdBO_4DerG66G"
+    again = tmp_path / "again.ifc"
+    again.write_bytes(MODEL.read_bytes().replace(WALLS[0].encode(), other.encode()))
+    report = compare(MODEL, again)
+    assert report["replaced"] == [{"old": WALLS[0], "new": other}]
+    assert [one["guid"] for one in (*report["removed"], *report["added"])] == [WALLS[0], other]

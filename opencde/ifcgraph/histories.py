@@ -81,7 +81,7 @@ async def kept(service: IfcGraphService, a: Any, b: Any) -> dict[str, Any] | Non
     if packed is None:
         return None
     (report,) = await asyncio.to_thread(unpack_report, packed)
-    for name in (*LISTS, "unplaced", "shared"):
+    for name in (*LISTS, "unplaced", "shared", "replaced"):
         if len(report.get(name, ())) > MAX_ENTRIES:
             if name not in LISTS:
                 report[f"{name}_count"] = len(report[name])
@@ -119,6 +119,7 @@ def steps_of(rows: list[dict[str, Any]], guid: str) -> dict[str, Any]:
                     "change": "returned" if change == "added" and gone else change,
                     **{name: entry.get(name) for name in ("type", "name", "storey")},
                     "attributes": entry.get("attributes", []),
+                    **({"moved": entry["moved"]} if entry.get("moved") else {}),
                 }
             )
             gone = change == "removed"
