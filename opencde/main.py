@@ -133,6 +133,7 @@ PREVIEW_ROBOTS = (
     "TelegramBot",
     "SkypeUriPreview",
 )
+SEARCH_ROBOTS = ("Googlebot", "Bingbot", "DuckDuckBot")
 
 
 def create_app(settings: Settings | None = None, *, startup_wait_seconds: float = 60.0) -> FastAPI:
@@ -395,11 +396,16 @@ def create_app(settings: Settings | None = None, *, startup_wait_seconds: float 
 
     @app.get("/robots.txt", include_in_schema=False, response_class=PlainTextResponse)
     async def robots() -> str:
-        """No robot is to read the server, neither a search engine's nor an AI company's (B-140). Those that fetch a
-        link's title and picture when a person shares it may read the start page alone (F313 a)."""
-        preview = "".join(f"User-agent: {name}\n" for name in PREVIEW_ROBOTS)
+        """No robot is to read the server, neither a search engine's nor an AI company's (B-140). Those that show a
+        shared link's title and picture may read the start page alone (F313 a), and so may the search engines, who
+        else never see that it is not to be shown among their results (F314 a)."""
+        page = "Allow: /$\nAllow: /?lang=\n"
+        previews = "".join(f"User-agent: {name}\n" for name in PREVIEW_ROBOTS)
+        searches = "".join(f"User-agent: {name}\n" for name in SEARCH_ROBOTS)
         return (
-            f"{preview}Allow: /$\nAllow: /?lang=\nAllow: /static/preview-\nDisallow: /\n\nUser-agent: *\nDisallow: /\n"
+            f"{previews}{page}Allow: /static/preview-\nDisallow: /\n\n"
+            f"{searches}{page}Disallow: /\n\n"
+            "User-agent: *\nDisallow: /\n"
         )
 
     @app.get("/favicon.ico", include_in_schema=False)

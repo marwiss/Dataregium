@@ -38,11 +38,15 @@ def test_robots_are_asked_to_stay_away(client: TestClient) -> None:
     """Every page and file says so in a header, and robots.txt asks search engines and AI companies not to fetch."""
     answer = client.get("/robots.txt")
     assert answer.status_code == 200 and answer.headers["content-type"].startswith("text/plain")
-    previews, everyone = answer.text.split("\n\n")
+    previews, searches, everyone = answer.text.split("\n\n")
     assert everyone == "User-agent: *\nDisallow: /\n"
     named, rules = previews[: previews.index("Allow")], previews[previews.index("Allow") :].splitlines()
     assert "LinkedInBot" in named and "*" not in named, "those that show a shared link (F313 a)"
     assert rules == ["Allow: /$", "Allow: /?lang=", "Allow: /static/preview-", "Disallow: /"], "the start page alone"
+    assert searches.splitlines() == [
+        *("User-agent: Googlebot", "User-agent: Bingbot", "User-agent: DuckDuckBot"),
+        *("Allow: /$", "Allow: /?lang=", "Disallow: /"),
+    ], "to see that it is not to be shown (F314 a)"
     for path in ("/", "/signin", "/projects", "/admin", "/static/icon.svg"):
         said = client.get(path, follow_redirects=False).headers["x-robots-tag"]
         assert {"noindex", "nofollow", "noai"} <= set(said.split(", ")), path
