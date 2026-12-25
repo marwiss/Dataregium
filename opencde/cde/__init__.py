@@ -29,6 +29,7 @@ from opencde.documents import routes_merge as documents_merge
 from opencde.documents import routes_model_ops as documents_model_ops
 from opencde.documents import routes_model_publication as documents_model_publication
 from opencde.documents import routes_models as documents_models
+from opencde.documents import routes_open_files as documents_open_files
 from opencde.documents import routes_organisations as documents_organisations
 from opencde.documents import routes_precheck as documents_precheck
 from opencde.documents import routes_projects as documents_projects
@@ -116,6 +117,9 @@ def routers(settings: Settings) -> list[APIRouter]:
             documents_ai_policy.router,
             documents_containers.router,
             documents_trash.router,
+            documents_open_files.router,
+            documents_open_files.page_router,
+            documents_open_files.public_router,
             documents_revision_signatures.router,
             documents_revision_decisions.router,
             documents_models.router,
@@ -237,6 +241,7 @@ module = Module(
     routers=routers,
     api_prefixes=("/foundation/", "/bcf/", "/documents/1.0/", "/kpl/", "/model-ops/"),
     page_patterns=documents_ui.PAGE_PATHS,
+    rate_limits=lambda settings: ((r"^/open/", documents_open_files.RATE),),
     upload_prefixes=("/documents/1.0/upload-part/",),
     upload_patterns=(
         *bcf_router.BINARY_UPLOAD_PATHS,

@@ -4,7 +4,7 @@
 A manager puts a document there and takes it back. While it is there no other statement finds it: ``documents`` is a
 view without the trash (migration 0044), and only this module and what belongs to a whole project read
 ``document_rows``. Everything about the document stays as it was, its versions, checksums, journal and issues, and is
-there again when it is taken back. What the project has published, had decided or handed over stays, and so does a file
+there again when it is taken back. What the project has published, had decided, handed over or made openly available stays, and so does a file
 of requirements that a team or a requirement is checked against.
 """
 
@@ -30,6 +30,8 @@ SELECT d.document_id, CASE
         THEN 'published'
     WHEN EXISTS (SELECT 1 FROM revision_decisions x WHERE x.document_id = d.document_id) THEN 'decided'
     WHEN EXISTS (SELECT 1 FROM handover_containers h WHERE h.document_id = d.document_id) THEN 'handed_over'
+    WHEN EXISTS (SELECT 1 FROM open_files o JOIN document_versions v ON v.id = o.version_id
+                 WHERE v.document_id = d.document_id) THEN 'open'
     WHEN EXISTS (SELECT 1 FROM teams t WHERE t.ids_document_id = d.document_id)
       OR EXISTS (SELECT 1 FROM information_requirements q WHERE q.ids_document_id = d.document_id)
         THEN 'in_use'
@@ -64,6 +66,7 @@ MESSAGES = {
     "published": "A published document is not put in the trash",
     "decided": "A document that an authority has decided on is not put in the trash",
     "handed_over": "A document that has been handed over is not put in the trash",
+    "open": "A document that is openly available is not put in the trash; withdraw it first",
     "in_use": "Models are checked against this document; take it out of the team or the requirement first",
 }
 

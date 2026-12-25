@@ -78,7 +78,7 @@ async def container_trash(
 ) -> Response:
     """A manager puts a document that ended up in the wrong place in the trash, under ``If-Match`` (428 and 412): nobody
     finds it any longer, in any API, until a manager takes it back. 409 with ``reason`` ``published``, ``decided``,
-    ``handed_over`` or ``in_use`` for one that stays."""
+    ``handed_over``, ``open`` or ``in_use`` for one that stays."""
     database = _database(postgres)
     pid, role = await _manager(users, principal, project_id)
     current = await _held(database, principal, pid, document_id, role, _base(settings), if_match)

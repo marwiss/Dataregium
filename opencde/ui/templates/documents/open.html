@@ -1,0 +1,22 @@
+{# A file that is openly available, for anyone (ADR 0046). Texts come from t(). #}
+{% extends "base.html" %}
+{% from "components.html" import user_nav with context %}
+{% from "admin/_macros.html" import when with context %}
+{% block title %}{{ file.title }} · {{ product }}{% endblock %}
+{% block body_class %}page--narrow{% endblock %}
+{% block nav %}{% if web_user %}{{ user_nav(web_user, signout_token) }}{% endif %}{% endblock %}
+{% block content %}
+<section class="card">
+  <h1 class="card__title">{{ file.title }}</h1>
+  <p class="card__lead">{{ t("open.lead") }}</p>
+  <dl class="facts">
+    <dt>{{ t("common.file") }}</dt><dd><code>{{ file.file_name }}</code> ({{ file.size_in_bytes }} {{ t("docs.details.bytes") }})</dd>
+    <dt>{{ t("open.licence") }}</dt><dd><a href="{{ file.licence_url }}" rel="license noopener">{{ file.licence }}</a></dd>
+    <dt>{{ t("open.since") }}</dt><dd>{{ when(file.opened_at) }}</dd>
+    <dt>SHA-256</dt><dd><code>{{ file.sha256 }}</code></dd>
+  </dl>
+  <div class="cluster">
+    <a class="btn btn--primary" href="/open/{{ file.id }}/file">{{ t("docs.details.download") }}</a>
+  </div>
+</section>
+{% endblock %}

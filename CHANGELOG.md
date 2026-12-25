@@ -23,6 +23,10 @@ Dataspatium first. Every release lists what a client can see.
   or over the API (`trash` in `parts`), and takes it back with its versions and journal as they were. What is published,
   decided on or handed over stays. An administrator can remove a document in the trash for good, with its files and its
   part of the project's git history; later commits get new ids, and a clone is taken anew. The migration `0044_document_trash` is new.
+- **Open files.** A project's manager can make a chosen version openly available, as a page and a file anyone may fetch
+  without signing in, under a licence and until it is withdrawn. Later versions stay closed, and the manager sees which
+  names an IFC file gives first. Off until the operator sets `OPENCDE_OPEN_FILES_ENABLED`; `open_files` in the
+  capabilities document says so. The migration `0045_open_files` is new.
 - **Sharing the link.** The start page has a title, a text and a picture for whoever shares its link, for instance on
   LinkedIn. Robots are kept out of everything else. Search engines may read the start page too, to see that it is not
   to be shown among their results.

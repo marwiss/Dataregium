@@ -1,0 +1,55 @@
+{# A manager's decision to make a version openly available, and its withdrawal (ADR 0046). Texts come from t(). #}
+{% extends "base.html" %}
+{% from "components.html" import user_nav with context %}
+{% from "admin/_macros.html" import when with context %}
+{% block title %}{{ t("open.title") }} · {{ product }}{% endblock %}
+{% block nav %}{{ user_nav(web_user, signout_token) }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h1 class="card__title">{{ t("open.title") }}</h1>
+  <p class="card__lead">{{ record.title }}, {{ t("common.version") }} {{ record.version_number }}: <code>{{ record.file_name }}</code></p>
+  {% if state.open %}
+  <p>{{ t("open.is_open") }}</p>
+  <dl class="facts">
+    <dt>{{ t("open.address") }}</dt><dd><a href="{{ state.open.url }}">{{ state.open.url }}</a></dd>
+    <dt>{{ t("open.licence") }}</dt><dd><a href="{{ state.open.licence_url }}" rel="noopener">{{ state.open.licence }}</a></dd>
+    <dt>{{ t("open.since") }}</dt><dd>{{ when(state.open.opened_at) }} {{ t("docs.details.by") }} {{ state.open.opened_by }}</dd>
+  </dl>
+  <form method="post" action="{{ action }}" class="cluster">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <input type="hidden" name="action" value="withdraw">
+    <button class="btn btn--danger" type="submit">{{ t("open.withdraw") }}</button>
+    <p class="muted">{{ t("open.withdraw_hint") }}</p>
+  </form>
+  {% else %}
+  <p>{{ t("open.explained") }}</p>
+  {% if state.people %}
+  <h2>{{ t("open.people") }}</h2>
+  <p>{{ t("open.people_lead") }}</p>
+  <ul>{% for name in state.people %}<li>{{ name }}</li>{% endfor %}</ul>
+  {% elif state.people is none %}<p class="muted">{{ t("open.people_unread") }}</p>
+  {% else %}<p class="muted">{{ t("open.people_none") }}</p>{% endif %}
+  <form method="post" action="{{ action }}" class="stack">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <input type="hidden" name="action" value="open">
+    <div class="field">
+      <label class="field__label" for="title">{{ t("open.name") }}</label>
+      <input class="input" id="title" name="title" type="text" required maxlength="255" value="{{ record.title }}">
+    </div>
+    <div class="field">
+      <label class="field__label" for="licence">{{ t("open.licence") }}</label>
+      <select class="select" id="licence" name="licence">
+        {% for licence in state.licences %}<option value="{{ licence }}">{{ licence }}: {{ t("open.licence." ~ licence) }}</option>{% endfor %}
+      </select>
+    </div>
+    <div><label class="checkbox"><input type="checkbox" name="confirm" value="yes" required> <span>{{ t("open.confirm") }}</span></label></div>
+    {% if state.people %}<div><label class="checkbox"><input type="checkbox" name="people" value="yes" required> <span>{{ t("open.people_confirm") }}</span></label></div>{% endif %}
+    <div class="cluster">
+      <button class="btn btn--primary" type="submit">{{ t("open.make") }}</button>
+      <a class="btn btn--secondary" href="{{ back }}">{{ t("common.cancel") }}</a>
+    </div>
+  </form>
+  {% endif %}
+  {% if state.open %}<p class="cluster"><a class="btn btn--secondary" href="{{ back }}">{{ t("common.back") }}</a></p>{% endif %}
+</section>
+{% endblock %}

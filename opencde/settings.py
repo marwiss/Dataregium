@@ -528,6 +528,12 @@ class Settings(BaseSettings):
         description='The hosts of the forges a project may be mirrored to, as ["github.com"]; an address to another '
         "host, or to one on a private network, is refused.",
     )
+    open_files_enabled: bool = Field(
+        False,
+        description="Let a project's manager make a chosen version openly available (ADR 0046): anyone with the "
+        "address then fetches the file, without signing in. Turning it off again closes every such address. Needs the "
+        "server's own data in PostgreSQL.",
+    )
     git_github_app_id: int | None = Field(
         None,
         ge=1,
@@ -968,6 +974,11 @@ class Settings(BaseSettings):
         """Whether the projects' repositories are written (ADR 0030): with OPENCDE_GIT_ENABLED and the server's own
         data in PostgreSQL; a server whose own data is in the graph gets none (F99 a)."""
         return self.git_enabled and self.store_url is not None
+
+    @property
+    def open_files_on(self) -> bool:
+        """Whether a version may be made openly available (ADR 0046): with the server's own data in PostgreSQL."""
+        return self.open_files_enabled and self.store_url is not None
 
     @property
     def git_remotes_on(self) -> bool:

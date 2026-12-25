@@ -36,6 +36,7 @@ def test_capabilities_document_has_the_agreed_shape_and_no_secrets(client: TestC
         "publication",
         "headless_uploads",
         "revert",
+        "open_files",
         "model_ops",
         "ifc_diff",
         "ifc_history",

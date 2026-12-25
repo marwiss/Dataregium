@@ -36,6 +36,7 @@
   <div class="cluster">
     <a class="btn btn--primary" href="{{ download_url }}">{{ t("docs.details.download") }}</a>
     {% if dataspatium_link %}<a class="btn btn--secondary" href="{{ dataspatium_link }}" rel="noopener">{{ t("common.open_in_dataspatium") }}</a>{% endif %}
+    {% if open_url %}<a class="btn btn--secondary" href="{{ open_url }}">{{ t("open.title") }}</a>{% endif %}
   </div>
   {% if revert_url %}
   <form method="post" action="{{ revert_url }}" class="cluster">

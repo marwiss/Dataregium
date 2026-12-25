@@ -191,6 +191,18 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                 if settings.offers("documents") and settings.store_url is not None
                 else {"enabled": False}
             ),
+            # a version anyone may fetch, by a manager's decision (ADR 0046)
+            "open_files": (
+                {
+                    "enabled": True,
+                    "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/open",
+                    "list_url": "/documents/1.0/projects/{project_id}/open-files",
+                    "about_url": "/open/{open_id}/about",
+                    "file_url": "/open/{open_id}/file",
+                }
+                if settings.offers("documents") and settings.open_files_on
+                else {"enabled": False}
+            ),
             # going back to an earlier version as a new one, its ids kept and the guard written (ADR 0037, F248 b)
             "revert": (
                 {"enabled": True, "url": "/documents/1.0/documents/{document_id}/revert"}

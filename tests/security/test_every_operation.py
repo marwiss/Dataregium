@@ -38,6 +38,8 @@ PUBLIC = {
     ("GET", "/.well-known/kontroll"),
     ("GET", "/.well-known/oauth-authorization-server"),  # RFC 8414: where and how to sign in
     ("GET", "/documents/1.0/signing-key"),  # the same keys, for a revision's signature too (ADR 0039)
+    ("GET", "/open/{open_id}/about"),  # a version a manager has made openly available (ADR 0046)
+    ("GET", "/open/{open_id}/file"),
     ("GET", "/documents/1.0/jwks"),  # the same keys as a JWK Set, for the JWS signatures (F266 d)
 }
 

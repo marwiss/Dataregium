@@ -18,7 +18,7 @@ import anyio
 from fastapi import APIRouter, Form, HTTPException, Path, Query, Request
 from fastapi.responses import RedirectResponse, Response
 
-from opencde.accounts.roles import may_upload
+from opencde.accounts.roles import Role, may_upload
 from opencde.auth.forms import FormTokenError
 from opencde.bcf.binary import file_response, sanitize_filename
 from opencde.deps import ProjectsDep, SettingsDep, StorageDep, UsersDep
@@ -661,6 +661,9 @@ async def document_details(
                 document_id=record.document_id,
                 version_index=record.version_index,
             ),
+            open_url=f"{request.url.path}/open"
+            if settings.open_files_on and await users.project_role(web_user.user.id, record.project_id) is Role.MANAGER
+            else None,
             revert_url=f"{request.url.path}/revert" if revert_token else None,
             revert_token=revert_token,
         ),
