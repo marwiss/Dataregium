@@ -118,5 +118,7 @@ def test_nothing_is_open_until_the_operator_allows_it(settings: Settings, world:
         _, url = _version(client, world)
         manager = login_as(client, world, "manager").headers
         assert client.put(f"{url}/open", json=BODY, headers=manager).status_code == 404
-        assert client.get(f"/open/{'0' * 32}").status_code == 404
+        for path in ("", "/about", "/file"):
+            nothing = client.get(f"/open/{'0' * 32}{path}")
+            assert nothing.status_code == 404 and "access-control-allow-origin" not in nothing.headers
         assert client.get("/.well-known/dataregium").json()["extensions"]["open_files"] == {"enabled": False}

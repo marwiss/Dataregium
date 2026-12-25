@@ -348,10 +348,8 @@ async def open_submit(
 
 
 async def _opened(settings: Settings, postgres: Postgres | None, open_id: str) -> dict[str, Any]:
-    if postgres is None or not settings.open_files_enabled or not is_uuid(open_id):
-        row = None
-    else:
-        row = await open_files.opened(postgres, normalize_guid(open_id))
+    database = database_of(settings, postgres)  # and where nothing can be open, no other web page reads the answer
+    row = await open_files.opened(database, normalize_guid(open_id)) if is_uuid(open_id) else None
     if row is None:  # never there and withdrawn look the same
         raise HTTPException(404, "There is no open file at this address", headers=ANYWHERE)
     return row
