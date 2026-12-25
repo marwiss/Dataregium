@@ -270,6 +270,7 @@
   "docs.diff.removed": "Borttagna",
   "docs.diff.changed": "Ändrade",
   "docs.diff.same": "Oförändrade",
+  "docs.diff.unread": "Allt gick inte att läsa, så en skillnad kan saknas. Byggdelar som bara lästes delvis: {unread}. Objekt utan läsbart GlobalId, som inte jämförs: {nameless}.",
   "docs.diff.element": "Element",
   "docs.diff.storey": "Våning",
   "docs.diff.attribute": "Attribut",

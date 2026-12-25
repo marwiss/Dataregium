@@ -11,7 +11,7 @@ from opencde.postgres.database import Postgres
 from opencde.timeutil import now_iso
 
 #: The form of the kept comparisons: raised when what is compared changes, so that the server makes them again.
-FORM = 2  # 2: unit_scale, moved, host and replaced
+FORM = 3  # 2: unit_scale, moved, host and replaced; 3: unread
 MAX_VERSIONS = 500  # the latest versions an element's history reaches
 
 #: The newest version without a comparison of this form, and the IFC version before it. ``.ifczip`` is IFC too.

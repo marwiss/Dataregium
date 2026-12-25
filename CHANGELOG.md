@@ -7,7 +7,9 @@ Dataspatium first. Every release lists what a client can see.
 
 ## Unreleased
 
-- **ifc-model-ops 1.146.0**, catalogue 1.122.0. `set_type_solids` draws a type's form from extruded outlines, and
+- **Comparing versions with damaged parts.** The answer has `unread`, the elements of which something could not be read, and
+  `nameless`, the objects without a readable GlobalId; the latter made the comparison fail.
+- **ifc-model-ops 1.146.1**, catalogue 1.122.1. `set_type_solids` draws a type's form from extruded outlines, and
   `fill_to_parts` divides doors with several leaves and windows with several panes too.
 - **Reading a model over MCP** by the names Dataspatium and ifc-model-ops use: `find_elements`, `read_element`,
   `list_rooms`, `suspect_classes` and `compare_versions`, beside IfcMCP's tools, which stay as they were.

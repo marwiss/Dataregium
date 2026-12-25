@@ -12,6 +12,7 @@
     <dt>{{ t("docs.diff.changed") }}</dt><dd>{{ report.changed|length }}</dd>
     <dt>{{ t("docs.diff.same") }}</dt><dd>{{ report.same }}</dd>
   </dl>
+  {% if report.unread or report.nameless %}<p class="muted">{{ t("docs.diff.unread", unread=report.unread_count or report.unread|default([], true)|length, nameless=report.nameless_count or report.nameless|default([], true)|length) }}</p>{% endif %}
   {% if report.truncated %}<p class="muted">{{ t("docs.diff.truncated") }}</p>{% endif %}
   <div class="cluster">
     <a class="btn btn--secondary" href="{{ back_url }}">{{ t("docs.diff.back", version=record.version_number) }}</a>

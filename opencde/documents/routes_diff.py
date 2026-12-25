@@ -152,6 +152,23 @@ class IfcDiffDangling(BaseModel):
     missing: int = Field(description="The STEP id the file lacks.")
 
 
+class IfcDiffNameless(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    side: Literal["a", "b"] = Field(description="The file the object is in.")
+    step_id: int
+    type: str = Field(description="Its class.")
+
+
+class IfcDiffUnread(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    side: Literal["a", "b"] = Field(description="The file the element is in.")
+    guid: str | None = None
+    type: str = Field(description="Its class.")
+    what: list[str] = Field(description="Of `host`, `placement`, `properties`, `shape`, `storey` and `type`.")
+
+
 class IfcDiff(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -196,6 +213,17 @@ class IfcDiff(BaseModel):
         "refused them); what they lack is compared as nothing. At most 1000.",
     )
     dangling_count: int | None = Field(None, description="How many there were, when `dangling` was cut.")
+    nameless: list[IfcDiffNameless] | None = Field(
+        None,
+        description="Objects without a GlobalId that can be read, which are not compared. Only there when there are any.",
+    )
+    nameless_count: int | None = Field(None, description="How many there were, when `nameless` was cut.")
+    unread: list[IfcDiffUnread] | None = Field(
+        None,
+        description="What of the compared elements could not be read, so that a difference may be missed, or be the "
+        "reading's. Only there when there is any.",
+    )
+    unread_count: int | None = Field(None, description="How many there were, when `unread` was cut.")
 
 
 class IfcHistoryStep(BaseModel):

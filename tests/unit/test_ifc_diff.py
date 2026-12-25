@@ -18,6 +18,7 @@ from tests.conftest import FIXTURES_DIR
 pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
 ifc_model_ops: Any = pytest.importorskip("ifc_model_ops", reason="the ifc-db extra is not installed")
 
+from opencde.documents.routes_diff import IfcDiff  # noqa: E402
 from opencde.ifcgraph.diff import compare  # noqa: E402
 
 MODEL = FIXTURES_DIR / "three_walls_gtin.ifc"
@@ -66,6 +67,30 @@ def test_the_difference_names_what_was_added_removed_and_changed(tmp_path: Path)
     assert paths["ObjectPlacement"]["old"][0][3] + 100.0 == pytest.approx(paths["ObjectPlacement"]["new"][0][3])
     assert "Representation" not in paths, "the shape itself did not change"
     assert changed["storey"] == "1. etasje" and report["same"] > 0 and report["truncated"] is False
+
+
+def test_the_answer_has_a_place_for_all_the_core_can_say(tmp_path: Path) -> None:
+    catalogue = json.loads(Path(ifc_model_ops.__file__).with_suffix(".json").read_text(encoding="utf-8"))
+    said = next(entry for entry in _entries(catalogue) if entry.get("name") == "compare_versions")
+    schema = next(value for value in _entries(said) if "unit_scale" in value.get("properties", {}))
+    assert set(schema["properties"]) - {"read", "why"} <= set(IfcDiff.model_fields)
+
+    broken = tmp_path / "broken.ifc"
+    broken.write_text(MODEL.read_text("utf-8").replace(f"'{WALLS[0]}'", "$"), "utf-8")
+    report = compare(MODEL, broken)
+    assert report["nameless"][0]["side"] == "b"
+    answer = IfcDiff(a={"document_id": "d"}, b={"document_id": "d"}, **report)  # type: ignore[arg-type]
+    assert answer.nameless is not None and answer.nameless[0].type.startswith("IfcWall")
+
+
+def _entries(value: Any) -> Any:
+    if isinstance(value, dict):
+        yield value
+        for item in value.values():
+            yield from _entries(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _entries(item)
 
 
 def test_the_same_file_differs_in_nothing_and_the_worker_answers_on_stdout(tmp_path: Path) -> None:
