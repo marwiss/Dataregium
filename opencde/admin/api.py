@@ -46,6 +46,8 @@ from opencde.deps import (
     UsersDep,
     client_ip,
 )
+from opencde.documents import trash
+from opencde.documents.purge import Busy, purge
 from opencde.postgres.database import Postgres
 from opencde.settings import Settings, env_name
 from opencde.store.accounts.postgres import ifc_runs_off, set_ifc_runs_off
@@ -664,6 +666,45 @@ async def delete_project(
         raise HTTPException(404, "No such project")
     await modules.delete_project(request.app.state, projects, project.project_id)
     await _record(request, audit_log, principal, "project.delete", project_id=project.project_id, name=project.name)
+    return NO_CONTENT
+
+
+@router.get("/projects/{project_id}/trash", summary="Administration (extension): a project's trash")
+async def project_trash(
+    principal: AdminPrincipal, project_id: IdPath, projects: ProjectsDep, postgres: PostgresDep
+) -> dict[str, Any]:
+    """The documents a manager of the project has put in the trash, by name and size, never their content."""
+    if postgres is None or await projects.get(project_id) is None:
+        raise HTTPException(404, "No such project")
+    items = await trash.listed(postgres, project_id)
+    return {"items": items, "total": len(items)}
+
+
+@router.delete(
+    "/projects/{project_id}/trash/{document_id}",
+    status_code=204,
+    summary="Administration (extension): remove a document in the trash for good",
+)
+async def purge_document(
+    request: Request,
+    principal: FreshAdminPrincipal,
+    project_id: IdPath,
+    document_id: IdPath,
+    postgres: PostgresDep,
+    audit_log: AuditLogDep,
+) -> Response:
+    """The document's versions, files, models and its part of the project's history. This cannot be undone; the audit
+    log keeps that the document was there. 409 while the project has work under way. Backups and copies already taken
+    still hold it."""
+    if postgres is None:
+        raise HTTPException(404, "The trash has no such document")
+    try:
+        held = await purge(request.app.state, project_id, document_id)
+    except Busy as exc:
+        raise HTTPException(409, str(exc)) from None
+    if held is None:
+        raise HTTPException(404, "The trash has no such document")
+    await _record(request, audit_log, principal, "document.purge", project_id=project_id, **held)
     return NO_CONTENT
 
 

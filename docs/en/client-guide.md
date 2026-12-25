@@ -961,6 +961,7 @@ alike; `name` is the full name, `full_name` works as well):
 | `POST /admin/api/users/{id}/reset-password` | sets a new password returned once, which the user must change (dangerous) |
 | `POST /admin/api/projects` `{name, extensions?}` · `PUT /admin/api/projects/{id}` `{name?, extensions?, block_on_validation_errors?, ai_policy?}` | creates or changes a project |
 | `DELETE /admin/api/projects/{id}` | deletes a project with everything in it (dangerous) |
+| `GET /admin/api/projects/{id}/trash` · `DELETE …/trash/{document_id}` | the documents a manager has put in the trash, by name and size; removes one for good (dangerous): its versions, files, models and its part of the project's git history, so that later commits get new ids. The audit log keeps that it was there. 409 while the project has work under way. Backups and copies already taken still hold it |
 | `PUT /admin/api/projects/{id}/members/{user_id}` `{role}` · `DELETE …/members/{user_id}` | sets or removes a member's role (viewer, commenter, performer, contributor, editor, manager) |
 | `POST /admin/api/clients` `{name, redirect_uris, public?, description?, url?}` | registers a client; a confidential one gets `client_secret` once |
 | `PUT /admin/api/clients/{id}` `{name?, description?, url?, redirect_uris?, disabled?}` | changes a client; disabling revokes its tokens |

@@ -23,6 +23,8 @@ from opencde.admin.access import (
 )
 from opencde.admin.queries import FiguresDep
 from opencde.deps import AuditLogDep, ProjectsDep, UsersDep, get_postgres
+from opencde.documents import trash
+from opencde.documents.purge import Busy, purge
 from opencde.ids import is_uuid, normalize_guid
 from opencde.modules import delete_project
 from opencde.store.accounts.postgres import ifc_runs_off, set_ifc_runs_off
@@ -86,6 +88,7 @@ async def _project_page(
             ifc_runs=not await ifc_runs_off(postgres, project.project_id)
             if postgres is not None and request.app.state.settings.ifc_runs_on
             else None,
+            trash=await trash.listed(postgres, project.project_id) if postgres is not None else [],
             handover=closing,  # the latest closing (K17), also one that was reopened
             form_token=form.token(),
             error=error,
@@ -273,6 +276,21 @@ async def project_action(
                 return redirect_with_notice(page, "invalid")
             await form.record(audit_log, "project.reopen", project_id=project.project_id)
             return redirect_with_notice(page, "saved")
+
+        if action == "purge":  # a document in the trash, for good (F312 a)
+            document_id = text(data, "document_id", max_length=64)
+            if get_postgres(request) is None or not is_uuid(document_id):
+                return redirect_with_notice(page, "invalid")
+            if not await password_confirmed(users, admin, data.get("confirm_password")):
+                return redirect_with_notice(page, "wrong_password")
+            try:
+                held = await purge(request.app.state, project.project_id, document_id)
+            except Busy:
+                return redirect_with_notice(page, "purge_busy")
+            if held is None:
+                return redirect_with_notice(page, "invalid")
+            await form.record(audit_log, "document.purge", project_id=project.project_id, **held)
+            return redirect_with_notice(page, "purged")
 
         if action == "delete":
             if not await password_confirmed(users, admin, data.get("confirm_password")):

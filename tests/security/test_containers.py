@@ -64,7 +64,7 @@ def test_only_the_trash_and_the_backup_read_what_is_in_the_trash() -> None:
     """Every other statement reads the view ``documents``, which hides it (F312 a, ADR 0045)."""
     root = Path(create_app.__code__.co_filename).parent
     named = {p.relative_to(root).as_posix() for p in root.rglob("*.py") if "document_rows" in p.read_text("utf-8")}
-    assert named == {"documents/trash.py", "postgres/tables.py"}
+    assert named == {"documents/trash.py", "documents/purge.py", "postgres/tables.py"}
 
 
 def test_why_a_document_is_in_the_trash_is_a_short_text() -> None:

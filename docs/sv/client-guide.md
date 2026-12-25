@@ -973,6 +973,7 @@ också):
 | `POST /admin/api/users/{id}/reset-password` | sätter ett nytt lösenord som returneras en gång och som användaren måste byta (farlig) |
 | `POST /admin/api/projects` `{name, extensions?}` · `PUT /admin/api/projects/{id}` `{name?, extensions?, block_on_validation_errors?, ai_policy?}` | skapar eller ändrar ett projekt |
 | `DELETE /admin/api/projects/{id}` | tar bort ett projekt med allt i det (farlig) |
+| `GET /admin/api/projects/{id}/trash` · `DELETE …/trash/{document_id}` | dokumenten en projektansvarig har lagt i papperskorgen, med namn och storlek; tar bort ett för gott (farlig): dess versioner, filer, modeller och del av projektets git-historik, så att senare commits får nya id:n. Granskningsloggen har kvar att det har funnits. 409 medan projektet har arbete på gång. Säkerhetskopior och redan tagna kopior har det kvar |
 | `PUT /admin/api/projects/{id}/members/{user_id}` `{role}` · `DELETE …/members/{user_id}` | sätter eller tar bort en medlems roll (viewer, commenter, performer, contributor, editor, manager) |
 | `POST /admin/api/clients` `{name, redirect_uris, public?, description?, url?}` | registrerar en klient; en konfidentiell får `client_secret` en gång |
 | `PUT /admin/api/clients/{id}` `{name?, description?, url?, redirect_uris?, disabled?}` | ändrar en klient; inaktivering återkallar dess tokens |

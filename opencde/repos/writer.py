@@ -230,8 +230,12 @@ class VersionCommit:
         """What to build on. PostgreSQL decides: main is set back to the store's head when a process moved it and
         then lost its transaction (main a descendant of the head, or the head none). A repository that no longer has
         the head, as one restored without its repositories, goes on from main as it is, and the log says so."""
+        from opencde.repos.forget import settle  # it reads the trailers with this module
+
         actual = await self.git.head(self.repository)
         if actual == head:
+            return head
+        if await settle(self.git, self.repository, head):  # a document was removed for good a moment ago
             return head
         if head is None:
             if actual is not None:

@@ -48,6 +48,7 @@ from opencde.documents import routes_ui as documents_ui
 from opencde.documents import routes_unreachable as documents_unreachable
 from opencde.documents import routes_validation as documents_validation
 from opencde.documents.archives import prune_archives
+from opencde.documents.purge import settle_all
 from opencde.foundation import routes as foundation_routes
 from opencde.ifcgraph.maintenance import deleting_project
 from opencde.ifcgraph.service import IfcGraphService
@@ -172,6 +173,8 @@ async def each_round(state: Any, settings: Settings) -> None:
         await state.ifcgraph.resume_interrupted()
     if state.git is None:
         return
+    if state.postgres is not None:
+        await settle_all(state.postgres, state.git)
     trials = state.ifcgraph.proposals if state.ifcgraph is not None else None
     await upkeep(state.git, trials.open_among if trials is not None else None)
     postgres = state.postgres

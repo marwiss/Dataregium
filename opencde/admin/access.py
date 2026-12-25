@@ -73,6 +73,8 @@ NOTICES = {
         "trash_locked",
         "trash_kept",
         "trash_taken",
+        "purged",
+        "purge_busy",
     )
 }
 
@@ -91,6 +93,7 @@ REFUSALS = {
     "trash_locked",
     "trash_kept",
     "trash_taken",
+    "purge_busy",
 }
 
 

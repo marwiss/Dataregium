@@ -21,7 +21,8 @@ Dataspatium first. Every release lists what a client can see.
   so that a client sees whether it is in the project already; `search_sha256` in `parts` says so.
 - **A trash for documents.** A manager puts a document that ended up in the wrong place in the trash, on the project's page
   or over the API (`trash` in `parts`), and takes it back with its versions and journal as they were. What is published,
-  decided on or handed over stays. The migration `0044_document_trash` is new.
+  decided on or handed over stays. An administrator can remove a document in the trash for good, with its files and its
+  part of the project's git history; later commits get new ids, and a clone is taken anew. The migration `0044_document_trash` is new.
 - **Longer descriptions.** A description in a change to a model may be 2,000 characters instead of 200 or 255.
 
 ## 0.1.1 — 2026-12-25
