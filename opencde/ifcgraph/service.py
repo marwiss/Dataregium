@@ -1962,7 +1962,7 @@ class IfcGraphService:
         command = [
             sys.executable,
             "-m",
-            "ifc_db.gherkin",
+            "opencde.ifcgraph.rules",
             File(source),
             "--env",
             Tree(env),

@@ -18,6 +18,9 @@ Dataspatium first. Every release lists what a client can see.
   `OPENCDE_LOCAL_OPENS=server` opens the server's own pages instead, as Safari and the container start files do.
 - **A long comparison** of two versions on a document's page says that it is being worked out, and how much is ahead of it,
   and shows the result by itself.
+- **buildingSMART's rules that did not run are said.** A rule that stopped before it tried the file is listed under
+  `rules_not_run`, and the check is `failed` when no rule could try it; before, such a file had the rules' `done` with no
+  findings.
 - **The names in one file.** `docs/ways-in.json` lists the MCP tools with their arguments and the REST endpoints, written
   from the code, so that a client can compare them with its own.
 

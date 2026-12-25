@@ -120,4 +120,4 @@ def test_a_letter_across_two_chunks_is_one_letter(tmp_path: Path, monkeypatch: p
 
 
 def test_the_file_is_judged_as_it_was_uploaded() -> None:
-    assert {"ifc_db.validation", "ifc_db.gherkin"} <= WITHOUT
+    assert {"ifc_db.validation", "opencde.ifcgraph.rules"} <= WITHOUT

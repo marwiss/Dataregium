@@ -26,7 +26,7 @@ _HALVES = re.compile(rb"\\X2\\((?:[0-9A-F]{4})*?D[89AB][0-9A-F]{2}(?:[0-9A-F]{4}
 _CHUNK = 1 << 22
 #: The workers that read the text themselves (the merge), open no file (the writer) or judge the file as it was
 #: uploaded (the validation and the gherkin rules).
-WITHOUT = frozenset({"ifc3way", "ifc_db.writer", "ifc_db.validation", "ifc_db.gherkin"})
+WITHOUT = frozenset({"ifc3way", "ifc_db.writer", "ifc_db.validation", "ifc_db.gherkin", "opencde.ifcgraph.rules"})
 
 
 def _coded(found: re.Match[bytes]) -> bytes:
