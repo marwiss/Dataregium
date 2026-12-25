@@ -273,26 +273,29 @@ class Git:
 
     def _write_parts(self, repository: Path, path: Path) -> dict[str, str]:
         """The parts written as blobs into one pack, by ``git fast-import``, which leaves out those it has; each
-        name with its blob's id."""
+        name with its blob's id, which git says itself: its marks are the names' places, from 1."""
         order = parts.Order()
-        entries: dict[str, str] = {}
-        with path.open("rb") as stream, self._piped(repository, path.stat().st_size, "fast-import", "--quiet") as git:
-            into = git.stdin
-            if into is None:
-                raise GitError("git fast-import took no input")
+        names: list[str] = []
+        with tempfile.TemporaryDirectory(prefix="marks-", dir=self.root) as folder:
+            marks = Path(folder) / "marks"
+            importing = ("fast-import", "--quiet", f"--export-marks={marks}")
+            with path.open("rb") as stream, self._piped(repository, path.stat().st_size, *importing) as git:
+                into = git.stdin
+                if into is None:
+                    raise GitError("git fast-import took no input")
 
-            def write(name: str, content: bytes) -> None:
-                into.write(b"blob\ndata %d\n" % len(content))
-                into.write(content)
-                into.write(b"\n")
-                head = b"blob %d\0" % len(content)
-                entries[name] = hashlib.sha1(head + content, usedforsecurity=False).hexdigest()  # git's own id
+                def write(name: str, content: bytes) -> None:
+                    names.append(name)
+                    into.write(b"blob\nmark :%d\ndata %d\n" % (len(names), len(content)))
+                    into.write(content)
+                    into.write(b"\n")
 
-            for name, content in parts.split(stream, order):
-                write(name, content)
-            write(parts.ORDER, order.written())
-            write("join.py", parts.JOIN)
-        return entries
+                for name, content in parts.split(stream, order):
+                    write(name, content)
+                write(parts.ORDER, order.written())
+                write("join.py", parts.JOIN)
+            ids = dict(line.split() for line in marks.read_text("ascii").splitlines())
+        return {name: ids[f":{place}"] for place, name in enumerate(names, 1)}
 
     @contextlib.contextmanager
     def _piped(
