@@ -360,3 +360,57 @@ def test_a_covering_does_not_clash_with_what_it_covers(related: str | None, mode
     )
     against = {clash["a"]["guid"] for clash in report["clashes"]}
     assert (wall.GlobalId in against) is (related is None)
+
+
+@pytest.mark.parametrize("own_body", [False, True])
+def test_a_wall_in_parts_counts_once_against_the_same_element(
+    own_body: bool, shifted_walls: tuple[Path, Path], tmp_path: Path
+) -> None:
+    pytest.importorskip("ifcclash", reason="the ifc-db extra is not installed")
+    import ifcopenshell
+    import ifcopenshell.guid
+
+    from opencde.ifcgraph.clash import check
+
+    a, shifted = shifted_walls
+    asked: dict[str, Any] = {"tolerance": 0.001, "clearance": 0.05, "types_a": [], "types_b": [], "max_clashes": 50}
+    plain = check(a, shifted, mode="intersection", **asked)
+    assert plain["clashes"] and all(one["parts_left_out"] == 0 and "parts" not in one for one in plain["clashes"])
+    model = ifcopenshell.open(str(shifted))
+    parts = set()
+    for wall in model.by_type("IfcWall"):
+        place = {"ObjectPlacement": wall.ObjectPlacement, "Representation": wall.Representation}
+        frame = model.create_entity("IfcElementAssembly", GlobalId=ifcopenshell.guid.new(), Name="Frame")
+        made = [
+            model.create_entity("IfcPlate", GlobalId=ifcopenshell.guid.new(), Name=name, **place)
+            for name in ("Inner", "Outer")
+        ]
+        parts |= {one.GlobalId for one in made}
+        model.create_entity("IfcRelAggregates", ifcopenshell.guid.new(), None, None, None, wall, [made[0], frame])
+        model.create_entity("IfcRelAggregates", ifcopenshell.guid.new(), None, None, None, frame, [made[1]])
+        if not own_body:
+            wall.Representation = None
+    b = tmp_path / "parts.ifc"
+    model.write(str(b))
+
+    report = check(a, b, mode="intersection", **asked)
+
+    def told(found: dict[str, Any]) -> set[tuple[str, str, float]]:
+        return {(one["a"]["guid"], one["b"]["guid"], round(one["depth"], 3)) for one in found["clashes"]}
+
+    assert told(report) == told(plain) and report["count"] == plain["count"], "as before the walls were built up"
+    for clash in report["clashes"]:
+        assert clash["b"]["type"].startswith("IfcWall") and clash["parts_left_out"] == (2 if own_body else 0)
+        named = clash.get("parts", [])
+        assert {part["name"] for part in named} == (set() if own_body else {"Inner", "Outer"})
+        assert all(part["side"] == "b" and part["class"] == "IfcPlate" for part in named)
+        assert {part["global_id"] for part in named} <= parts
+    alone = check(a, b, mode="intersection", **{**asked, "types_b": ["IfcPlate"]})
+    assert {one["b"]["type"] for one in alone["clashes"]} == ({"IfcPlate"} if own_body else {"IfcWallStandardCase"})
+
+
+def test_a_report_from_before_the_parts_does_not_say_how_many_were_left_out() -> None:
+    from opencde.documents.routes_clash import parts_left_out
+
+    assert parts_left_out(None) is None and parts_left_out([{}]) is None and parts_left_out([]) == 0
+    assert parts_left_out([{"parts_left_out": 2}, {"parts_left_out": 0}]) == 2

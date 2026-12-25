@@ -1134,7 +1134,15 @@ demolished, by `Status` `DEMOLISH` in their own `Pset_*Common` or else in their 
 or, for a door or window, that of the wall it is in,
 are left out and counted as `demolished`; `with_demolished` in the request checks them as well. Two of one
 class that have nine tenths of the larger one's space in common are likely the same part twice, and their clash says `twin: true`;
-the server looks for such pairs for a minute at most. `POST …/ifc-clash/{id}/topics` turns chosen clashes into BCF
+the server looks for such pairs for a minute at most.
+
+A wall that is built up in parts counts once against the same element. When the wall has no body but its parts', their
+clashes are one on the wall, with the greatest depth or the least distance among them, and `parts` lists the parts that
+were hit, each with `side`, `global_id`, `class` and `name`. When it has a body of its own too, its own clash stands and
+`parts_left_out` says how many of its parts' were left out, on the clash and summed in the report; a clash that only a
+part has stays. Doors and windows are no parts of the wall.
+
+`POST …/ifc-clash/{id}/topics` turns chosen clashes into BCF
 topics with a viewpoint each, on request only. The capabilities document
 announces the check as `ifc_clash` once the operator has set
 `OPENCDE_IFC_DB_CLASH_ENABLED=true`; a report keeps at most

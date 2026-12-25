@@ -1151,7 +1151,15 @@ dess isolering, och en helhet och dess del, som endera filen relaterar dem, är 
 krock. Element som ska rivas, med `Status` `DEMOLISH` i sitt eget `Pset_*Common` eller annars i typens,
 helhetens eller, för en dörr eller ett fönster, väggens, utelämnas och räknas som `demolished`; `with_demolished` i begäran prövar också dem. Två delar av samma
 klass som har nio tiondelar av den störres volym gemensam är troligen samma del två gånger, och deras krock har
-`twin: true`; servern letar efter sådana par i högst en minut. `POST …/ifc-clash/{id}/topics` gör valda
+`twin: true`; servern letar efter sådana par i högst en minut.
+
+En vägg som är uppbyggd i delar räknas en gång mot samma element. Har väggen ingen annan kropp än delarnas blir deras
+krockar en krock på väggen, med det största djupet eller det minsta avståndet bland dem, och `parts` listar delarna som
+träffades, var och en med `side`, `global_id`, `class` och `name`. Har den också en egen kropp gäller dess egen krock,
+och `parts_left_out` säger hur många av delarnas som utelämnats, på krocken och summerat i rapporten; en krock som bara
+en del har står kvar. Dörrar och fönster är inga delar av väggen.
+
+`POST …/ifc-clash/{id}/topics` gör valda
 krockar till BCF-ärenden med varsin viewpoint, bara på begäran.
 Kapabilitetsdokumentet annonserar testet som `ifc_clash` när operatören har satt
 `OPENCDE_IFC_DB_CLASH_ENABLED=true`; en rapport behåller högst

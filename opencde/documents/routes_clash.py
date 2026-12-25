@@ -108,6 +108,15 @@ class IfcClashElement(BaseModel):
     storey: str | None = Field(None, description="The name of the storey that contains the element, where known.")
 
 
+class IfcClashPart(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    side: Literal["a", "b"]
+    global_id: str
+    ifc_class: str = Field(alias="class", description="The part's IFC class.")
+    name: str | None = None
+
+
 class IfcClashPair(BaseModel):
     a: IfcClashElement
     b: IfcClashElement
@@ -120,6 +129,16 @@ class IfcClashPair(BaseModel):
         None,
         description="True when the two are likely the same part twice: of one class, and with at least nine tenths of the "
         "larger one's space in common. Null otherwise, and for what was not looked at within a minute.",
+    )
+    parts: list[IfcClashPart] | None = Field(
+        None,
+        description="For a wall that has no body but its parts': the parts that were hit. They are one clash, on the "
+        "wall, with the greatest depth or the least distance among them.",
+    )
+    parts_left_out: int | None = Field(
+        None,
+        description="For a wall with a body and parts: how many clashes of its parts with the same element were left "
+        "out. Null in a report from before the server looked.",
     )
 
 
@@ -137,6 +156,9 @@ class IfcClashReport(BaseModel):
     missing: int | None = Field(None, description="Elements without geometry, left out.")
     demolished: int | None = Field(
         None, description="Elements left out as they are to be demolished; null for a check that did not look."
+    )
+    parts_left_out: int | None = Field(
+        None, description="The sum of the clashes' own, given with `clashes`; null for a check that did not look."
     )
     seconds: float | None = None
     truncated: bool | None = Field(None, description="True when there were more clashes than a report keeps.")
@@ -163,6 +185,13 @@ def _url(request: Request, project_id: str, clash_id: str) -> str:
     return f"{str(request.base_url).rstrip('/')}/documents/1.0/projects/{project_id}/ifc-clash/{clash_id}"
 
 
+def parts_left_out(clashes: list[dict[str, Any]] | None) -> int | None:
+    """The clashes of walls' parts a report left out; None for one from before the server looked."""
+    if clashes is None or any(clash.get("parts_left_out") is None for clash in clashes):
+        return None
+    return sum(int(clash["parts_left_out"]) for clash in clashes)
+
+
 def _report(request: Request, row: dict[str, Any]) -> IfcClashReport:
     return IfcClashReport(
         id=row["id"],
@@ -177,6 +206,7 @@ def _report(request: Request, row: dict[str, Any]) -> IfcClashReport:
         set_b=row.get("set_b"),
         missing=row.get("missing"),
         demolished=row.get("demolished"),
+        parts_left_out=parts_left_out(row.get("clashes")),
         seconds=row.get("seconds"),
         truncated=row.get("truncated"),
         clashes=[IfcClashPair.model_validate(c) for c in row["clashes"]] if row.get("clashes") is not None else None,

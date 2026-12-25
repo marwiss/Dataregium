@@ -18,12 +18,14 @@ import logging
 import re
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from ifc_db.worker import keep_stdout_for_the_answer, limit_memory
 
 TWIN_SECONDS = 60.0  # how long pairs of one class are looked at for parts that are there twice
+SHAPED = 10  # how many times the clashes a report keeps are looked at, before a wall's parts become one
 MODES = ("intersection", "clearance")
 # IfcClash's types, as Dataspatium names them: everything that goes into something is an intersection.
 KINDS = {"protrusion": "intersection", "pierce": "intersection", "collision": "intersection", "clearance": "clearance"}
@@ -207,6 +209,78 @@ def _sharing_faces(
     return more
 
 
+def _walls_of(ifc: Any) -> dict[str, tuple[str, bool]]:
+    """The parts of the walls, each with its nearest wall's GlobalId and whether that wall has a body of its own. A
+    door or a window is no part of the wall, nor is what it is made of."""
+    whole_of = {
+        part.id(): relation.RelatingObject
+        for relation in ifc.by_type("IfcRelAggregates")
+        for part in relation.RelatedObjects or ()
+    }
+    found: dict[str, tuple[str, bool]] = {}
+    for step in whole_of:
+        part, seen = ifc.by_id(step), set()
+        at = part
+        while at is not None and at.id() not in seen and not at.is_a("IfcDoor") and not at.is_a("IfcWindow"):
+            seen.add(at.id())
+            at = whole_of.get(at.id())
+            if at is not None and at.is_a("IfcWall"):
+                shapes = getattr(at.Representation, "Representations", None) or ()
+                found[part.GlobalId] = (at.GlobalId, any(one.RepresentationIdentifier == "Body" for one in shapes))
+                break
+    return found
+
+
+def _by_wall(
+    clashes: list[dict[str, Any]],
+    walls: dict[str, dict[str, tuple[str, bool]]],
+    together: set[frozenset[str]],
+    side: Callable[[str, str], dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """A wall and its parts counted once against the same element, by Dataspatium's rule (SA-355). The clashes of the
+    parts of a wall without a body are one on the wall, the deepest or the nearest, with the parts in ``parts``. Beside
+    the clash of a wall with a body its parts' are left out, counted in ``parts_left_out``; one that a part has alone
+    stays."""
+    merged: dict[tuple[str, str], dict[str, Any]] = {}
+    for clash in clashes:
+        pair, parts = {}, []
+        for key in ("a", "b"):
+            guid = clash[key]["guid"]
+            wall, has_body = walls[key].get(guid, (guid, True))
+            pair[key] = guid if has_body else wall
+            if pair[key] != guid:
+                parts.append({"side": key, "global_id": guid, "class": clash[key]["type"], "name": clash[key]["name"]})
+        if parts and pair["a"] == pair["b"]:  # two parts of one wall
+            pair, parts = {key: clash[key]["guid"] for key in ("a", "b")}, []
+        elif parts and frozenset(pair.values()) in together:  # such as the wall's own covering
+            continue
+        clash["parts_left_out"] = 0
+        kept = merged.setdefault((pair["a"], pair["b"]), clash)
+        if not parts:
+            continue
+        if kept is not clash:
+            deeper = (clash["depth"] or 0.0, -clash["distance"]) > (kept["depth"] or 0.0, -kept["distance"])
+            if deeper:
+                kept |= {key: clash[key] for key in ("depth", "distance", "point")}
+        else:
+            kept["parts"] = []
+            for key in ("a", "b"):
+                if pair[key] != kept[key]["guid"]:
+                    kept[key] = side(key, pair[key])
+        kept["parts"] += [part for part in parts if part not in kept.setdefault("parts", [])]
+    left: list[dict[str, Any]] = []
+    for (first, second), clash in merged.items():
+        ones = [first, *(wall for wall, _ in [walls["a"].get(first, (first, True))] if wall != first)]
+        others = [second, *(wall for wall, _ in [walls["b"].get(second, (second, True))] if wall != second)]
+        wholes = [(one, other) for one in ones for other in others if (one, other) != (first, second)]
+        whole = next((merged[pair] for pair in reversed(wholes) if pair in merged and pair[0] != pair[1]), None)
+        if whole is None:
+            left.append(clash)
+        else:
+            whole["parts_left_out"] += 1
+    return left
+
+
 def _mark_twins(ifc_a: Any, ifc_b: Any, clashes: list[dict[str, Any]]) -> None:
     """``twin: true`` on the intersections of two parts of one class that are likely the same part twice."""
     import ifcopenshell.geom
@@ -219,7 +293,7 @@ def _mark_twins(ifc_a: Any, ifc_b: Any, clashes: list[dict[str, Any]]) -> None:
     until = time.monotonic() + TWIN_SECONDS
     for clash in clashes:
         one, other = clash["a"], clash["b"]
-        if clash["kind"] != "intersection" or one["type"] != other["type"]:
+        if clash["kind"] != "intersection" or one["type"] != other["type"] or clash.get("parts"):
             continue
         if time.monotonic() > until:
             return
@@ -308,7 +382,7 @@ def check(
     for result in results:
         if result["a_ifc_class"] in EXCLUDED or result["b_ifc_class"] in EXCLUDED:
             continue
-        if len(clashes) >= max_clashes:
+        if len(clashes) >= SHAPED * max_clashes:
             truncated = True
             break
         kind = KINDS.get(result["type"], "intersection")
@@ -328,6 +402,11 @@ def check(
                 "extent": None,
             }
         )
+    sides = {"a": (ifc_a, document_a), "b": (ifc_b, document_b)}
+    walls = {key: _walls_of(ifc) for key, (ifc, _) in sides.items()}
+    clashes = _by_wall(clashes, walls, together, lambda key, guid: _side(sides[key][0], guid, sides[key][1]))
+    if len(clashes) > max_clashes:
+        clashes, truncated = clashes[:max_clashes], True
     _mark_twins(ifc_a, ifc_b, clashes)
     return {
         "mode": mode,
