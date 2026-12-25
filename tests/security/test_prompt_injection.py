@@ -1109,6 +1109,9 @@ ANSWERED: dict[str, dict[str, Any]] = {
         "clearance": None,
     },
     "get_clash_check": CLASH_CHECK,
+    "find_clashes": {"project_id": CLOUD, "a": SIDE, "b": SIDE, "mode": "intersection"}
+    | {"tolerance": None, "clearance": None, "limit": None},
+    "get_job": {"project_id": CLOUD, "job": CLASH, "wait_seconds": None},
 }
 HOSTILE_VALUES: tuple[Any, ...] = (
     *INJECTIONS,
@@ -1171,6 +1174,7 @@ def test_every_tool_of_the_endpoint_is_called_with_hostile_arguments() -> None:
 
 COPY = "44444444-4444-4444-8444-444444444444"
 LIBRARY = "55555555-5555-4555-8555-555555555555"
+CHECKED = {"project_id": CLOUD, "document_id": DOCUMENT, "version_index": None}
 ON_VERSION = {"copy_id": None, "document_id": DOCUMENT, "version_index": None}
 #: A call of each of IfcMCP's tools (ADR 0031), which need PostgreSQL for their working copies, and of
 #: list_type_libraries (ADR 0038), which needs it for the libraries: here, where it is not, every call is a refusal,
@@ -1194,6 +1198,8 @@ ON_A_COPY: dict[str, dict[str, Any]] = {
     "list_rooms": ON_VERSION | {"storey": None, "contents": None, "limit": None, "offset": None},
     "suspect_classes": ON_VERSION | {"rules": ["name_says"], "limit": None},
     "compare_versions": {"document_id": DOCUMENT, "a": 1, "b": 2, "by_guid": None, "entries": None},
+    "check_ids": CHECKED | {"ids": DOCUMENT, "limit": None},
+    "check_schema": CHECKED | {"express_rules": None, "limit": None},
     "ifc_open": {"document_id": DOCUMENT, "version_index": None},
     "ifc_list": {"module": None},
     "ifc_docs": {"function_path": "root.create_entity"},
@@ -1250,7 +1256,9 @@ def test_a_tool_refusal_never_quotes_its_arguments(name: str, tmp_path: Path) ->
             untraced(said["text"])
             refusals.append(said["text"])
     assert len(refusals) >= len(paths) + len(INJECTIONS), "each argument was refused something"
-    assert len(service.scheduled) == (name == "start_clash_check"), "only the call itself started a check"
+    assert len(service.scheduled) == (name in ("start_clash_check", "find_clashes")), (
+        "only the call itself started a check"
+    )
 
 
 PROPOSER = principal(scopes=(MCP_READ, MCP_PROPOSE))

@@ -236,7 +236,11 @@
     {"name": "read_element", "title": "Read what the file says of one element", "read_only": true, "arguments": ["copy_id", "document_id", "version_index", "id"]},
     {"name": "list_rooms", "title": "List the rooms with their area and height, and what lies in them", "read_only": true, "arguments": ["copy_id", "document_id", "version_index", "storey", "contents", "limit", "offset"]},
     {"name": "suspect_classes", "title": "List what seems to have the wrong class, and the steps that would change it", "read_only": true, "arguments": ["copy_id", "document_id", "version_index", "rules", "limit"]},
-    {"name": "compare_versions", "title": "Compare two versions of a model, element by element", "read_only": true, "arguments": ["document_id", "a", "b", "by_guid", "entries"]}
+    {"name": "compare_versions", "title": "Compare two versions of a model, element by element", "read_only": true, "arguments": ["document_id", "a", "b", "by_guid", "entries"]},
+    {"name": "check_ids", "title": "Tries a model against an IDS", "read_only": true, "arguments": ["project_id", "document_id", "version_index", "ids", "limit"]},
+    {"name": "check_schema", "title": "Tries a model against the IFC schema", "read_only": true, "arguments": ["project_id", "document_id", "version_index", "express_rules", "limit"]},
+    {"name": "find_clashes", "title": "Finds clashes between elements in one or two models", "read_only": false, "arguments": ["project_id", "a", "b", "mode", "tolerance", "clearance", "limit"]},
+    {"name": "get_job", "title": "Fetches the result of a job on the server", "read_only": true, "arguments": ["project_id", "job", "wait_seconds"]}
   ],
   "endpoints": [
     {"method": "GET", "path": "/.well-known/dataregium", "summary": "Capabilities (extension): what this server offers beyond the specs", "group": "Capabilities (extension)"},

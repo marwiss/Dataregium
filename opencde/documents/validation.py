@@ -168,6 +168,13 @@ SCHEMA_KINDS = frozenset({"schema", "entity_rule", "simpletype_rule", "global_ru
 _SCHEMA_RULE = re.compile(r"^Rule ([A-Za-z0-9_]{1,100}(?:\.[A-Za-z0-9_]{1,100})?):$", re.MULTILINE)
 
 
+def schema_rule(message: str) -> str | None:
+    """The rule of the IFC schema a finding names, as in ``IfcApplication.UR2``: it stands in the validator's words
+    alone, on a line of its own."""
+    found = _SCHEMA_RULE.search(message)
+    return found[1] if found else None
+
+
 class _Report(BaseModel):
     # A response only: the validator's words are passed on as they are, spaces included.
     model_config = ConfigDict(extra="forbid")
@@ -227,10 +234,9 @@ class IfcValidationIssue(_Report):
 
     @model_validator(mode="after")
     def _names_the_schemas_rule(self) -> IfcValidationIssue:
-        """The rule of the schema stands in the validator's words alone, on a line of its own; so it does in a report
-        kept from before it was given apart."""
-        if self.rule is None and self.kind in SCHEMA_KINDS and (found := _SCHEMA_RULE.search(self.message)):
-            self.rule = found[1]
+        """The rule of the schema, also in a report kept from before it was given apart."""
+        if self.rule is None and self.kind in SCHEMA_KINDS:
+            self.rule = schema_rule(self.message)
         return self
 
 

@@ -21,6 +21,7 @@ from opencde.mcp import change_sets, routes, write_tools
 from opencde.mcp.change_sets import WRITE_TOOLS
 from opencde.mcp.core_reads import CORE_READ_TOOLS
 from opencde.mcp.ifcmcp_tools import IFCMCP_TOOLS
+from opencde.mcp.shared_commands import SHARED_TOOLS
 from opencde.store.jobs import drafts
 from opencde.store.jobs.drafts import ChangeSetDraftRepository, DraftRefused
 from tests.mcp_drafts_support import (
@@ -98,6 +99,7 @@ def test_the_change_sets_follow_list_models_in_dataspatiums_order(client: TestCl
         "list_type_libraries",
         *(tool.name for tool in IFCMCP_TOOLS),  # IfcMCP's (ADR 0031)
         *(tool.name for tool in CORE_READ_TOOLS),
+        *(tool.name for tool in SHARED_TOOLS),
     ]
     by_name = {tool["name"]: tool for tool in listed}
     for spec in write_tools.TOOLS:

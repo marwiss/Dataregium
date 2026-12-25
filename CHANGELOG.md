@@ -13,6 +13,8 @@ Dataspatium first. Every release lists what a client can see.
   `fill_to_parts` divides doors with several leaves and windows with several panes too.
 - **Reading a model over MCP** by the names Dataspatium and ifc-model-ops use: `find_elements`, `read_element`,
   `list_rooms`, `suspect_classes` and `compare_versions`, beside IfcMCP's tools, which stay as they were.
+- **Checking a model over MCP** by the names, arguments and answers Dataspatium has: `check_ids`, `check_schema` and
+  `find_clashes`, with `get_job` for a clash check that takes more than 20 seconds.
 - **An AI writes no approvals.** `set_approval` is no longer an MCP tool; a person's client still has it over
   `/model-ops/1.0`.
 - **Clashes** count from 2 mm deep when `tolerance` is not given, as in Dataspatium; it was 1 mm.

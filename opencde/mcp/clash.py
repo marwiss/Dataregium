@@ -83,6 +83,12 @@ def _version(side: dict[str, Any]) -> dict[str, Any]:
 
 
 async def start_clash_check(context: ToolContext, arguments: StartClashCheckArguments) -> dict[str, Any]:
+    row = await started(context, arguments)
+    return {"clash_id": row["id"], "state": row["state"]}
+
+
+async def started(context: ToolContext, arguments: StartClashCheckArguments) -> dict[str, Any]:
+    """A check queued for the caller, recorded as ``mcp.clash.started``."""
     service = _service(context)
     project, _role = await member_project(context, arguments.project_id)
     options = {key: getattr(arguments, key) for key in ("mode", "tolerance", "clearance")}
@@ -95,8 +101,8 @@ async def start_clash_check(context: ToolContext, arguments: StartClashCheckArgu
     )
     async with _STARTING:  # the count and the queueing at once, so that calls side by side count each other
         clashes = clash_store(context.graph, context.postgres)
-        started = await clashes.open_count(user_id=context.principal.user_id, author=context.principal.username)
-        if started >= MAX_OPEN_CHECKS:  # in all the user's projects
+        waiting = await clashes.open_count(user_id=context.principal.user_id, author=context.principal.username)
+        if waiting >= MAX_OPEN_CHECKS:  # in all the user's projects
             await context.deny(
                 "limit",
                 f"You already have {MAX_OPEN_CHECKS} clash checks waiting or running; read them with "
@@ -119,7 +125,7 @@ async def start_clash_check(context: ToolContext, arguments: StartClashCheckArgu
         a=_version(request["a"]),
         b=_version(request["b"]),
     )
-    return {"clash_id": row["id"], "state": row["state"]}
+    return row
 
 
 def _element(element: dict[str, Any]) -> dict[str, Any]:
@@ -142,7 +148,7 @@ def _pair(pair: dict[str, Any]) -> dict[str, Any]:
     return found | {"a": _element(found["a"]), "b": _element(found["b"])}
 
 
-def _size(value: Any) -> int:
+def size(value: Any) -> int:
     return len(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
 
 
@@ -174,10 +180,10 @@ def _report(row: dict[str, Any]) -> dict[str, Any]:
     found = row.get("clashes")
     if found is None:
         return report
-    budget = MAX_ANSWER_BYTES - _size(report) - 64
+    budget = MAX_ANSWER_BYTES - size(report) - 64
     kept: list[dict[str, Any]] = []
     for pair in (_pair(pair) for pair in found[:MAX_CLASHES]):
-        budget -= _size(pair) + 1
+        budget -= size(pair) + 1
         if budget < 0:
             break
         kept.append(pair)
@@ -185,21 +191,26 @@ def _report(row: dict[str, Any]) -> dict[str, Any]:
 
 
 async def get_clash_check(context: ToolContext, arguments: GetClashCheckArguments) -> dict[str, Any]:
+    return _report(await waited(context, arguments.project_id, arguments.clash_id, arguments.wait_seconds or 0))
+
+
+async def waited(context: ToolContext, project_id: str, clash_id: str, seconds: int) -> dict[str, Any]:
+    """A check of the project, waited for at most ``seconds`` while it is queued or running."""
     service = _service(context)
-    project, _role = await member_project(context, arguments.project_id)
-    deadline = time.monotonic() + (arguments.wait_seconds or 0)
+    project, _role = await member_project(context, project_id)
+    deadline = time.monotonic() + seconds
     with refusing():
         while True:
             row = await check_report(
                 service,
                 user_id=context.principal.user_id,
                 project_id=project.project_id,
-                clash_id=arguments.clash_id,
+                clash_id=clash_id,
                 with_clashes=True,
             )
             left = deadline - time.monotonic()
             if row["state"] not in (STATE_QUEUED, STATE_RUNNING) or left <= 0:
-                return _report(row)
+                return row
             await asyncio.sleep(min(POLL_SECONDS, left))
 
 

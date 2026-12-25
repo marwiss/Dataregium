@@ -1895,6 +1895,17 @@ class IfcGraphService:
                     await asyncio.to_thread(replace_with, written, path)
         return dict(json.loads(answer.strip().splitlines()[-1]))
 
+    async def shared_check(self, path: Path, *, limit: int, ids: Path | None, express_rules: bool) -> dict[str, Any]:
+        """A file against an IDS, or without one against its IFC schema (``shared_checks.py``): both paths are the
+        server's own. ``{"refused"}`` says why an IDS could not be tried; one such check or tool runs at a time."""
+        memory = str(self.settings.ifcgraph_memory_mb)
+        command = [sys.executable, "-m", "opencde.ifcgraph.shared_checks", File(path)]
+        command += [f"--limit={int(limit)}", "--memory-mb", memory]
+        command += ["--ids", File(ids)] if ids is not None else []
+        command += ["--express-rules"] if express_rules else []
+        async with self._ifcmcp:
+            return dict(json.loads(await self._in_a_process(command, "the check")))
+
     async def diff(
         self,
         *,

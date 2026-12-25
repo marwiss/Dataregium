@@ -273,6 +273,28 @@ Dataspatiums kommandon har dem (scopet `mcp`):
 
 IfcMCP:s verktyg nedan behåller sina namn och svar.
 
+## Kontrollera en modell med Dataspatiums namn
+
+Tre kontroller har samma namn, argument och svar i Dataspatium och på servern
+(scopet `mcp`). De ändrar inget och godkänner inget. `project_id` är projektet,
+`version_index` är `null` för den senaste versionen, och `limit` är högst 1 000
+rader, 200 när det är `null`.
+
+- `check_ids` (`document_id`, `version_index`, `ids`, `limit`) prövar en version
+  mot ett IDS-dokument i projektet. `results` listar först varje specifikation
+  (`pass`, `fail` eller `not_applicable`) och sedan de element som faller, med
+  kravet och skälet. En specifikation som inte träffar något, eller som gäller
+  en annan IFC-version, är `not_applicable` och aldrig `pass`.
+- `check_schema` (`document_id`, `version_index`, `express_rules`, `limit`)
+  prövar en version mot dess IFC-schema, med `express_rules` också mot schemats
+  egna regler, vilket tar längre tid.
+- `find_clashes` (`a`, `b`, `mode`, `tolerance`, `clearance`, `limit`) söker
+  krockarna mellan två versioner, eller inom en. `untried` räknar objekten
+  utan form, som aldrig ger en krock. En sökning som tar mer än 20
+  sekunder svarar `job` och `state`, och `get_job` (`job`, `wait_seconds`) ger
+  sedan krockarna. `start_clash_check` och `get_clash_check` finns kvar, med mer
+  om varje krock.
+
 ## IfcMCP:s verktyg
 
 Med BIM-funktionerna och PostgreSQL ger ändpunkten också verktygen i

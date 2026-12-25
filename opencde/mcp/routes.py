@@ -53,6 +53,7 @@ from opencde.mcp.protocol import (
 )
 from opencde.mcp.publication import GET_PUBLICATION
 from opencde.mcp.queries import SERVER_QUERY
+from opencde.mcp.shared_commands import SHARED_TOOLS
 from opencde.mcp.type_libraries import LIST_TYPE_LIBRARIES
 from opencde.postgres.database import PostgresUnavailable
 from opencde.ratelimit import RATE_MCP_TOOL_CALLS, wait_seconds
@@ -76,6 +77,7 @@ TOOLS: tuple[registry.Tool, ...] = (
     LIST_TYPE_LIBRARIES,
     *IFCMCP_TOOLS,  # IfcMCP's, then the core's, as what is added comes last (ADR 0031, F824 a)
     *CORE_READ_TOOLS,
+    *SHARED_TOOLS,  # what Dataspatium and the server both have by one name
 )
 _BY_NAME = {tool.name: tool for tool in TOOLS}
 _MODERN_METHODS = ("server/discover", "tools/list", "tools/call")

@@ -273,6 +273,28 @@ them in `reads`, as Dataspatium's commands have them (scope `mcp`):
 
 IfcMCP's tools below keep their names and answers.
 
+## Checking a model by the names Dataspatium has
+
+Three checks have the same name, arguments and answer in Dataspatium and on the
+server (scope `mcp`). They change nothing and approve nothing. `project_id` is
+the project, `version_index` is `null` for the latest version, and `limit` is at
+most 1,000 rows, 200 when it is `null`.
+
+- `check_ids` (`document_id`, `version_index`, `ids`, `limit`) tries a version
+  against an IDS document of the project. `results` lists every specification
+  first (`pass`, `fail` or `not_applicable`) and then the elements that fail,
+  with the requirement and the reason. A specification that applies to nothing,
+  or is for another IFC version, is `not_applicable` and never `pass`.
+- `check_schema` (`document_id`, `version_index`, `express_rules`, `limit`)
+  tries a version against its IFC schema, with `express_rules` also against the
+  schema's own rules, which takes longer.
+- `find_clashes` (`a`, `b`, `mode`, `tolerance`, `clearance`, `limit`) finds the
+  clashes between two versions, or within one. `untried` counts the objects
+  without a shape, which no clash is found for. A check that takes more than 20
+  seconds answers `job` and `state`, and `get_job` (`job`, `wait_seconds`) then
+  gives the clashes. `start_clash_check` and `get_clash_check` remain, with more
+  about each clash.
+
 ## IfcMCP's tools
 
 With the BIM functions and PostgreSQL, the endpoint also offers the tools of
