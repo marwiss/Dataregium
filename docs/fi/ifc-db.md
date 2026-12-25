@@ -799,7 +799,7 @@ asettanut `OPENCDE_IFC_DB_CLASH_ENABLED=true`; raportti säilyttää enintään
 POST /documents/1.0/projects/{project_id}/ifc-clash
 {"a": {"document_id": "…", "version_index": 1, "types": ["IfcWall"]},
  "b": {"document_id": "…", "version_index": 2},
- "mode": "intersection", "tolerance": 0.001}
+ "mode": "intersection", "tolerance": 0.002}
 ```
 
 ## Rakennus toiseen malliin

@@ -76,7 +76,7 @@ class IfcClashRequest(BaseModel):
                     },
                     "b": {"document_id": "0b1c4a7e-77d5-4b8b-8f2f-5b3f6a2b9d22", "version_index": 2},
                     "mode": "intersection",
-                    "tolerance": 0.001,
+                    "tolerance": 0.002,
                 }
             ]
         },
@@ -89,7 +89,7 @@ class IfcClashRequest(BaseModel):
         description="`intersection`: elements that go into each other deeper than `tolerance`; `clearance`: elements "
         "closer to each other than `clearance`.",
     )
-    tolerance: float = Field(0.001, ge=0, le=1, description="Metres; a shallower intersection does not count.")
+    tolerance: float = Field(0.002, ge=0, le=1, description="Metres; a shallower intersection does not count.")
     clearance: float = Field(0.05, gt=0, le=10, description="Metres; the least distance the clearance mode accepts.")
     with_demolished: bool = Field(
         False,

@@ -151,7 +151,7 @@ et verktøyresultat med `isError: true` som AI-en kan lese; svaret er
   mellom to versjoner i et prosjekt: `project_id`, `a` og `b` med
   `document_id`, `version_index` og `types` (IFC-klasser, `null` for hvert
   element med en kropp), `mode` (`intersection` eller `clearance`), og
-  `tolerance` og `clearance` i meter (`null` for 0,001 og 0,05). Det svarer
+  `tolerance` og `clearance` i meter (`null` for 0,002 og 0,05). Det svarer
   `clash_id` og `state`, og revisjonsloggen noterer `mcp.clash.started`.
 - `get_clash_check` (scopet `mcp`): rapporten for en kontroll, med `project_id`
   og `clash_id`, og venter høyst `wait_seconds` (høyst 20) på en som står i kø

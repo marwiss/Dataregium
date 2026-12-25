@@ -153,7 +153,7 @@ er `structuredContent` og den same JSON-en som tekst.
   mellom to versjonar i eit prosjekt: `project_id`, `a` og `b` med
   `document_id`, `version_index` og `types` (IFC-klassar, `null` for kvart
   element med ein kropp), `mode` (`intersection` eller `clearance`), og
-  `tolerance` og `clearance` i meter (`null` for 0,001 og 0,05). Det svarar
+  `tolerance` og `clearance` i meter (`null` for 0,002 og 0,05). Det svarar
   `clash_id` og `state`, og revisjonsloggen noterer `mcp.clash.started`.
 - `get_clash_check` (scopet `mcp`): rapporten for ein kontroll, med `project_id`
   og `clash_id`, og ventar høgst `wait_seconds` (høgst 20) på ein som står i kø

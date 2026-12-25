@@ -152,7 +152,7 @@ tager) er et værktøjsresultat med `isError: true`, som AI'en kan læse; svaret
   mellem to versioner i et projekt: `project_id`, `a` og `b` med `document_id`,
   `version_index` og `types` (IFC-klasser, `null` for hvert element med en
   krop), `mode` (`intersection` eller `clearance`), og `tolerance` og
-  `clearance` i meter (`null` for 0,001 og 0,05). Det svarer `clash_id` og
+  `clearance` i meter (`null` for 0,002 og 0,05). Det svarer `clash_id` og
   `state`, og revisionsloggen noterer `mcp.clash.started`.
 - `get_clash_check` (scopet `mcp`): rapporten for en kontrol, med `project_id`
   og `clash_id`, og venter højst `wait_seconds` (højst 20) på en, der er i kø

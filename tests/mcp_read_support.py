@@ -164,7 +164,7 @@ def clash_row(state: str = "queued", **values: Any) -> dict[str, Any]:
         "state": state,
         "author": "anna",
         "created_at": "2026-11-12T09:30:00.000Z",
-        "request": {"a": side, "b": side, "mode": "intersection", "tolerance": 0.001, "clearance": 0.05},
+        "request": {"a": side, "b": side, "mode": "intersection", "tolerance": 0.002, "clearance": 0.05},
         "clashes": None,
     } | values
 

@@ -47,7 +47,7 @@ def test_a_check_starts_as_the_route_starts_one_and_is_recorded(tmp_path: Path) 
     assert scheduled == {
         "project_id": CLOUD,
         "author": "anna",
-        "request": {"a": side, "b": side, "mode": "intersection", "tolerance": 0.001, "clearance": 0.05}
+        "request": {"a": side, "b": side, "mode": "intersection", "tolerance": 0.002, "clearance": 0.05}
         | {"with_demolished": False},
     }, "the ids as the server writes them, and the REST route's defaults for what is null"
     (event,) = graph.events()
@@ -192,7 +192,7 @@ def test_a_report_gives_the_check_and_its_clashes_without_an_address(tmp_path: P
     assert answer == {
         "clash_id": CLASH,
         "state": "done",
-        "request": {"a": side, "b": side, "mode": "intersection", "tolerance": 0.001, "clearance": 0.05}
+        "request": {"a": side, "b": side, "mode": "intersection", "tolerance": 0.002, "clearance": 0.05}
         | {"with_demolished": False},
         "author": "anna",
         "created_at": "2026-11-12T09:30:00.000Z",

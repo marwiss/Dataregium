@@ -66,7 +66,7 @@ def test_a_member_starts_a_check_and_waits_for_its_report(settings: Settings, cl
         report = waited(client, ai, world.project_id, clash_id)
         assert report["state"] == "done", report["error"]
         assert report["count"] >= 1 and report["set_a"] == 3 and report["set_b"] == 3 and not report["truncated"]
-        assert report["request"]["mode"] == "intersection" and report["request"]["tolerance"] == 0.001
+        assert report["request"]["mode"] == "intersection" and report["request"]["tolerance"] == 0.002
         clash = report["clashes"][0]
         assert clash["kind"] == "intersection" and clash["depth"] > 0.001 and len(clash["point"]) == 3
         assert clash["a"]["document_id"] == original["document_id"] and clash["b"]["guid"] != clash["a"]["guid"]

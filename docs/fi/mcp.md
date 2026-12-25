@@ -155,7 +155,7 @@ vastaus on `structuredContent` ja sama JSON tekstinä.
   [törmäystarkastus](ifc-db.md#törmäystarkastus): `project_id`, `a` ja `b`,
   joissa `document_id`, `version_index` ja `types` (IFC-luokat, `null` jokaiselle
   elementille, jolla on kappale), `mode` (`intersection` tai `clearance`) sekä
-  `tolerance` ja `clearance` metreinä (`null` arvoille 0,001 ja 0,05). Se vastaa
+  `tolerance` ja `clearance` metreinä (`null` arvoille 0,002 ja 0,05). Se vastaa
   `clash_id` ja `state`, ja tarkastusloki kirjaa `mcp.clash.started`.
 - `get_clash_check` (scope `mcp`): tarkastuksen raportti tunnisteilla
   `project_id` ja `clash_id`; se odottaa enintään `wait_seconds` (korkeintaan

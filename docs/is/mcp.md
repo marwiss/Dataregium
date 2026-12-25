@@ -153,7 +153,7 @@ lesið; svarið er `structuredContent` og sama JSON sem texti.
   milli tveggja útgáfna verkefnis: `project_id`, `a` og `b` með `document_id`,
   `version_index` og `types` (IFC-klasar, `null` fyrir hverja einingu með
   rúmmál), `mode` (`intersection` eða `clearance`), og `tolerance` og
-  `clearance` í metrum (`null` fyrir 0,001 og 0,05). Það svarar `clash_id` og
+  `clearance` í metrum (`null` fyrir 0,002 og 0,05). Það svarar `clash_id` og
   `state`, og endurskoðunarskráin skráir `mcp.clash.started`.
 - `get_clash_check` (heimildin `mcp`): skýrsla prófunar, eftir `project_id` og
   `clash_id`, og bíður í mesta lagi `wait_seconds` (20 í mesta lagi) eftir

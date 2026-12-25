@@ -1,7 +1,7 @@
 # This file was generated with the assistance of an AI coding tool.
 """The clash check between two IFC files, in a process of its own (ADR 0019).
 
-``python -m opencde.ifcgraph.clash A.ifc B.ifc --mode intersection --tolerance 0.001`` lets IfcClash (IfcOpenShell's
+``python -m opencde.ifcgraph.clash A.ifc B.ifc --mode intersection --tolerance 0.002`` lets IfcClash (IfcOpenShell's
 clash library) compare the elements of the two files and writes one JSON document to stdout: the counts, the time
 taken and the clashes, each with both elements (STEP id, GlobalId, class, name, storey), its kind, the depth or
 distance in metres and the point where it was measured, in the form Dataspatium's own clash core writes. Nothing else
@@ -574,7 +574,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("a", type=Path)
     parser.add_argument("b", type=Path)
     parser.add_argument("--mode", choices=MODES, default="intersection")
-    parser.add_argument("--tolerance", type=float, default=0.001)
+    parser.add_argument("--tolerance", type=float, default=0.002)
     parser.add_argument("--clearance", type=float, default=0.05)
     parser.add_argument("--types-a", type=_types, default=[])
     parser.add_argument("--types-b", type=_types, default=[])
