@@ -77,6 +77,7 @@ def test_a_manager_records_the_authoritys_decision_once(made: tuple[TestClient, 
     (key,) = [k for k in keys if k["key_id"] == answer["signature"]["key_id"]]
     assert signing.verify(key["public_key"], answer["signature"]["signed"], answer["signature"]["signature"])
 
+    etag = client.get(url, headers=manager).headers["ETag"]  # it can no longer be put in the trash, so it is another
     again = client.post(decision, json={**DECISION, "outcome": "granted"}, headers={**manager, "If-Match": etag})
     assert again.status_code == 409 and again.json()["code"] == "conflict", "once"
     assert client.get(decision, headers=viewer).json() == answer, "every member who sees the revision"
