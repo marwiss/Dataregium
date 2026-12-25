@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "components.html" import user_nav with context %}
+{% block title %}{{ t("docs.diff.waiting_title") }} · {{ product }}{% endblock %}
+{% block body_class %}page--narrow{% endblock %}
+{% block head %}<meta http-equiv="refresh" content="3">{% endblock %}
+{% block nav %}{{ user_nav(web_user, signout_token) }}{% endblock %}
+{% block content %}
+<section class="card card--auth">
+  <h1 class="card__title">{{ t("docs.diff.waiting_title") }}</h1>
+  <p class="card__lead">{{ t("docs.diff.waiting", a=a.version_number, b=b.version_number) }}</p>
+  {% if ahead %}<p class="muted">{{ t("docs.diff.waiting_ahead", count=ahead) }}</p>{% endif %}
+  <div class="cluster">
+    <a class="btn btn--primary" href="">{{ t("docs.diff.waiting_refresh") }}</a>
+    <a class="btn btn--secondary" href="{{ back_url }}">{{ t("common.back") }}</a>
+  </div>
+</section>
+{% endblock %}

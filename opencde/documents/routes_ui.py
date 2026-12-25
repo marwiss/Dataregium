@@ -72,6 +72,8 @@ Token = Annotated[str, Path(alias="token", max_length=128)]
 DocumentId = Annotated[str, Path(alias="document_id", max_length=64)]
 VersionIndex = Annotated[int, Path(alias="version_index", ge=1, le=1_000_000_000)]
 
+#: How long a page waits for a comparison before it says that it is being worked out.
+PAGE_WAITS_SECONDS = 2
 UPLOAD_PURPOSE = "documents-upload"
 SELECT_PURPOSE = "documents-select"
 BROWSER_UPLOAD_PURPOSE = "documents-browser-upload"
@@ -769,7 +771,19 @@ async def document_details_diff(
         if report is None:
             for version in (a, b):  # an old version's file, read back out of git (F94 c)
                 await restore_record(git, ifcgraph.storage, version)
-            report = await ifcgraph.diff(a=(a.storage_key, a.file_name), b=(b.storage_key, b.file_name))
+            before, after = (a.storage_key, a.file_name), (b.storage_key, b.file_name)
+            name = f"ifcdiff-{a.storage_key}-{b.storage_key}"
+            report = await ifcgraph.soon.get(name, lambda: ifcgraph.diff(a=before, b=after), seconds=PAGE_WAITS_SECONDS)
+            if report is None:
+                context = page_context(
+                    request,
+                    web_user,
+                    a=a,
+                    b=b,
+                    ahead=ifcgraph.ahead(name),
+                    back_url=request.url.path[: -len("/ifc-diff")],
+                )
+                return render(request, "documents/comparing.html", context)
     except RuntimeError:
         return _message(
             request, web_user, tr(request, "docs.diff.failed_title"), tr(request, "docs.diff.failed"), status_code=400

@@ -32,7 +32,7 @@ def ifc_client(settings: Settings, clean_database: None, tmp_path: Any) -> Itera
 
 
 def test_two_versions_are_compared_through_the_api_and_on_the_page(
-    ifc_client: tuple[TestClient, World], tmp_path: Any
+    ifc_client: tuple[TestClient, World], tmp_path: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     client, world = ifc_client
     editor = login_as(client, world, "editor")
@@ -114,6 +114,21 @@ def test_two_versions_are_compared_through_the_api_and_on_the_page(
     )
     assert page.status_code == 200, page.text
     assert "From version 1 to version 2" in page.text and "Renamed" in page.text and added_guid in page.text
+
+    # One that takes longer than a page waits says so, and shows the same work's result when it is asked again.
+    async def not_kept(*_args: object) -> None:
+        return None
+
+    with monkeypatch.context() as slow:
+        slow.setattr("opencde.documents.routes_ui.histories.kept", not_kept)
+        slow.setattr("opencde.documents.routes_ui.PAGE_WAITS_SECONDS", 0)
+        client.app.state.ifcgraph.soon._work.clear()  # type: ignore[attr-defined]
+        asked = first["links"]["document_details"]["url"] + "/ifc-diff?other=2"
+        waiting = client.get(asked, headers={"Accept-Language": "en"})
+        assert waiting.status_code == 200 and "being worked out" in waiting.text
+        assert '<meta http-equiv="refresh" content="3">' in waiting.text and "Renamed" not in waiting.text
+        slow.setattr("opencde.documents.routes_ui.PAGE_WAITS_SECONDS", 60)
+        assert "From version 1 to version 2" in client.get(asked, headers={"Accept-Language": "en"}).text
     # From the newer version's page too, what was before stands under before.
     newer = client.get(
         f"/documents/1.0/documents/{document_id}/versions/2/details/ifc-diff?other=1", headers={"Accept-Language": "en"}

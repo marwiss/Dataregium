@@ -16,6 +16,8 @@ Dataspatium first. Every release lists what a client can see.
 - **Clashes** count from 2 mm deep when `tolerance` is not given, as in Dataspatium; it was 1 mm.
 - **The start file opens Dataspatium** with the local server as its source, once it has signed the browser in.
   `OPENCDE_LOCAL_OPENS=server` opens the server's own pages instead, as Safari and the container start files do.
+- **A long comparison** of two versions on a document's page says that it is being worked out, and how much is ahead of it,
+  and shows the result by itself.
 - **The names in one file.** `docs/ways-in.json` lists the MCP tools with their arguments and the REST endpoints, written
   from the code, so that a client can compare them with its own.
 

@@ -61,6 +61,7 @@ from opencde.ifcgraph.confined import File, Tree, wrap
 from opencde.ifcgraph.gltf import LODS, build_glb
 from opencde.ifcgraph.maintenance import drop_partial
 from opencde.ifcgraph.residents import Residents, replace_with
+from opencde.ifcgraph.soon import Soon
 from opencde.ifcgraph.turns import Turns
 from opencde.ifcgraph.worker_errors import Refused, TimedOut, error_class, from_stderr, said
 from opencde.logging import get_logger
@@ -318,6 +319,7 @@ class IfcGraphService:
         self._ids_bsdd: dict[str, dict[str, Any]] = {}  # the bSDD URIs of an IDS version, by its storage key
         self._tasks: set[asyncio.Task[None]] = set()
         self._lock = Turns()
+        self.soon = Soon()  # what a page asked for and asks for again until it is there
         # IfcMCP's tools for an AI (ADR 0031): one at a time beside the queue above, so that they never hold it up.
         self._ifcmcp = asyncio.Semaphore(1)
         self.residents = Residents(  # the large working copies' models, held between the calls (F210 c)
@@ -488,6 +490,7 @@ class IfcGraphService:
 
     async def shutdown(self) -> None:
         await self.residents.close()
+        await self.soon.stop()
         for task in list(self._tasks):
             task.cancel()
         for task in list(self._tasks):
