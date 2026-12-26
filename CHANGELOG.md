@@ -7,7 +7,9 @@ Dataspatium first. Every release lists what a client can see.
 
 ## Unreleased
 
-- **ifc-model-ops 1.167.0**, catalogue 1.140.0. `stale_values` tells what a merge left that does not follow the forms.
+- **ifc-model-ops 1.168.0**, catalogue 1.140.0. `stale_values` tells what a merge left that does not follow the forms.
+  The quantities an element has are counted anew when a dormer, an opening, a type or what fills an opening changes its form;
+  one that can no longer be counted is taken away with a note.
 - **A version the server merged says what the merge left behind.** `ifc_stale_values` in its metadata counts the base
   quantities and room boundaries that do not follow the forms, as when one side raised a wall and the other measured it,
   and `ifc_stale_elements` names their elements. It is read in the background; `git.stale_values` in the capabilities.
