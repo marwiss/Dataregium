@@ -67,7 +67,7 @@ PostgreSQL inte svarar.
 | Uppgift | Kommando |
 |---|---|
 | Uppdatera till senaste image | `docker compose pull`, `docker compose run --rm --no-deps api upgrade-check`, `docker compose up -d` (nedan) |
-| Lås en version | `DATAREGIUM_IMAGE_TAG=0.3.0` i `.env` (taggarna följer GitHub-releaserna) |
+| Lås en version | `DATAREGIUM_IMAGE_TAG=0.4.0` i `.env` (taggarna följer GitHub-releaserna) |
 | Erbjud bara några API:er | `DATAREGIUM_APIS=["bcf-2.1"]` i `.env` för en server för bara BCF API 2.1, `["documents"]` för en dokumentserver; alla tre som standard, och bara Documents API i nivå 1 |
 | Loggar | `docker compose logs -f api` (JSON-rader) |
 | Hälsa | `https://cde.example.org/readyz`; sidan Inställningar i administrationen |

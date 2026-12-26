@@ -132,7 +132,7 @@ með tætigildum sínum. Tvær litlar skrár frá IFC-DB koma í stað Django-hl
 reglusafnsins, sem skrifa aðeins niðurstöður í gagnagrunn
 sannprófunarþjónustunnar.
 Útgefna myndin sleppir þeim, þar sem þær bæta við um 425 MB. Myndin með merkið
-`-gherkin`, eins og `latest-gherkin` eða `0.3.0-gherkin`, hefur umhverfið í
+`-gherkin`, eins og `latest-gherkin` eða `0.4.0-gherkin`, hefur umhverfið í
 `/opt/gherkin` og lætur `DATAREGIUM_IFC_DB_GHERKIN_ENV` vísa á það, eins og mynd
 sem er smíðuð með `--build-arg DATAREGIUM_GHERKIN=1`. Með docker compose velur
 `DATAREGIUM_IMAGE_TAG` eða `DATAREGIUM_GHERKIN=1` í `.env`.

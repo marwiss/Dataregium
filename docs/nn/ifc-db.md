@@ -138,7 +138,7 @@ commit, bygget av IfcOpenShell 0.8.6 for plattforma og Python-pakkane med
 hashane sine. To små filer frå IFC-DB erstattar Django-delane til regelsettet,
 som berre skriv resultat til databasen til valideringstenesta.
 Det publiserte imaget slepper dei, sidan dei legg til om lag 425 MB. Imaget med
-taggen `-gherkin`, som `latest-gherkin` eller `0.3.0-gherkin`, har miljøet i
+taggen `-gherkin`, som `latest-gherkin` eller `0.4.0-gherkin`, har miljøet i
 `/opt/gherkin` og lèt `DATAREGIUM_IFC_DB_GHERKIN_ENV` peike på det, slik eit
 image bygd med `--build-arg DATAREGIUM_GHERKIN=1` òg gjer. Med docker compose vel
 `DATAREGIUM_IMAGE_TAG` eller `DATAREGIUM_GHERKIN=1` i `.env`.
