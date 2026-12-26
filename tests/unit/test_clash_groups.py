@@ -167,10 +167,11 @@ def test_the_app_and_the_server_narrow_a_side_alike(case: dict[str, Any]) -> Non
     from dataregium.ifcgraph.clash import _selected
     from dataregium.ifcgraph.clash_sides import CannotCheck, narrowed
 
-    ifc = ifcopenshell.file.from_string("\n".join(CASES["ifc"]))
+    lines = "\n".join(CASES["ifc"])
+    ifc = ifcopenshell.file.from_string(lines.replace("'IFC4'", f"'{case.get('schema', 'IFC4')}'"))
 
     def left() -> list[str]:
-        where = IfcClashWhere.model_validate(case["where"]).model_dump()
+        where = IfcClashWhere.model_validate(case["where"]).model_dump() if case["where"] else None
         return sorted(element.GlobalId for element in narrowed(ifc, _selected(ifc, case["types"]), where))
 
     if "error" not in case:
@@ -180,6 +181,37 @@ def test_the_app_and_the_server_narrow_a_side_alike(case: dict[str, Any]) -> Non
         left()
     said = str(refused.value)
     assert all(name in said for name in case["error"]), said
+
+
+@pytest.mark.parametrize(
+    ("part", "case"),
+    [(part, case) for part in ("shapes", "wholes") for case in CASES[part]["cases"]],
+    ids=lambda value: value if isinstance(value, str) else value["name"],
+)
+def test_the_app_and_the_server_try_the_same_elements(part: str, case: dict[str, Any], tmp_path: Path) -> None:
+    pytest.importorskip("ifcclash", reason="the ifc-db extra is not installed")
+    from dataregium.documents.routes_clash import nothing_tried
+    from dataregium.ifcgraph.clash import check
+
+    model = tmp_path / "model.ifc"
+    model.write_text("\n".join(CASES[part]["ifc"]), encoding="utf-8")
+    where = {
+        key: IfcClashWhere.model_validate(case[key]["where"]).model_dump() if case[key]["where"] else None
+        for key in ("a", "b")
+    }
+    asked: dict[str, Any] = {"tolerance": 0.002, "clearance": 0.05, "max_clashes": 100, "where": where}
+    types = {f"types_{key}": case[key]["types"] or [] for key in ("a", "b")}
+    found = check(model, model, mode="intersection", **asked, **types)
+    empty = nothing_tried(found).get("empty", [])
+    assert {key: found[key] for key in ("count", "set_a", "set_b")} | {"untried": found["missing"]} == {
+        key: value for key, value in case["answer"].items() if key != "empty"
+    }
+    assert empty == case["answer"].get("empty", [])
+    told = {
+        (frozenset((one["a"]["guid"], one["b"]["guid"])), frozenset(p["global_id"] for p in one.get("parts", [])))
+        for one in found["clashes"]
+    }
+    assert told == {(frozenset(one["pair"]), frozenset(one["parts"])) for one in case.get("clashes", [])}
 
 
 @pytest.fixture(scope="module")
