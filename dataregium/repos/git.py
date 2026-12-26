@@ -445,12 +445,14 @@ class Git:
         return found
 
     async def log(self, repository: Path, path: str, *, skip: int, limit: int) -> list[Logged]:
-        """The commits on any of the server's branches that change ``path``, newest first, sides of merges too."""
+        """The commits on any of the server's branches that change ``path``, newest first, sides of merges too.
+        None stands above one built on it, also when both are from the same second."""
         out = await self.run(
             repository,
             "log",
             "--branches",
             "--full-history",
+            "--date-order",
             f"--format={LOGGED}",
             f"--skip={int(skip)}",
             f"--max-count={int(limit)}",

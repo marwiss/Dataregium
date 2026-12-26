@@ -15,6 +15,8 @@ Dataspatium first. Every release lists what a client can see.
   was opened last, for anyone. Each version is opened by itself, or every new one at once where the publisher chose so and
   confirmed it. An organisation's and the server's uploaded libraries can be opened too, and a version that is open says so in
   its metadata (`open_url`). Off until the operator sets `DATAREGIUM_OPEN_FILES_ENABLED`.
+- **A document's history never lists a version under one it is built on.** Versions made within the same second could come
+  in the wrong order when a conflict or a proposal had a branch of its own.
 
 ## 0.5.3 — 2026-12-26
 
