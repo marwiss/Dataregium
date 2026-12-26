@@ -2,6 +2,7 @@
 import io
 import logging
 
+import pytest
 import structlog
 
 from dataregium.logging import REDACTED, configure_logging, redact_secrets
@@ -63,3 +64,11 @@ def test_a_traceback_in_the_json_log_has_no_locals() -> None:
     logged = buffer.getvalue()
     assert "token_failed" in logged and "RuntimeError" in logged and "fail" in logged, "the frames are there"
     assert "a-refresh-token-0f3e" not in logged and "grant_type" not in logged, "the locals are not"
+
+
+def test_the_access_line_leaves_the_query_out(capsys: pytest.CaptureFixture[str]) -> None:
+    configure_logging("INFO", json_output=False)
+    address = "/return-to-file?code=one-time&state=s"
+    logging.getLogger("uvicorn.access").info('%s - "%s %s HTTP/%s" %d', "127.0.0.1:1", "GET", address, "1.1", 200)
+    line = capsys.readouterr().out
+    assert "/return-to-file HTTP/1.1" in line and "one-time" not in line

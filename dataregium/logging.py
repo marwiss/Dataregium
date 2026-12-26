@@ -56,6 +56,14 @@ def redact_secrets(_logger: Any, _method: str, event_dict: MutableMapping[str, A
     return event_dict
 
 
+def drop_query(record: logging.LogRecord) -> bool:
+    """Leave the query out of uvicorn's access line: a sign-in's address carries its code and state there."""
+    if isinstance(record.args, tuple) and len(record.args) == 5:
+        client, method, path, version, status = record.args
+        record.args = (client, method, str(path).partition("?")[0], version, status)
+    return True
+
+
 def configure_logging(level: str = "INFO", json_output: bool = True) -> None:
     """Route structlog and stdlib logging (uvicorn included) through one pipeline."""
     shared_processors: list[Any] = [
@@ -100,6 +108,7 @@ def configure_logging(level: str = "INFO", json_output: bool = True) -> None:
         logger = logging.getLogger(name)
         logger.handlers.clear()
         logger.propagate = True
+    logging.getLogger("uvicorn.access").addFilter(drop_query)  # the same function is added once
 
     # The Bolt driver logs every protocol message at DEBUG; that drowns the
     # application log, so the driver never goes below INFO.
