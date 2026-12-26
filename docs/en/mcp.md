@@ -188,7 +188,11 @@ change sets, the list also holds the tools that propose changes to a model, in
 Dataspatium's order. They need the scope `mcp:propose`, the role `editor` or
 `manager` in the project, checked at every call as the REST API checks it, and
 the project's AI policy; a refused role is `mcp.denied` with the reason `role`.
-No tool approves: a person does, in Dataspatium.
+No tool approves: a person does, in Dataspatium. Nor may an AI write in a model
+that something is approved or signed: a status or a property with such a word
+(`Status` = `Approved`, `ApprovedBy`) is refused, in the languages the apps
+have, and so is an edit that makes or changes an `IfcApproval`. "Not approved"
+and "For approval" are taken.
 
 - `open_changeset` (`document_id`, `version_index`, `null` for the latest):
   opens a change set on a version of an IFC document and answers its

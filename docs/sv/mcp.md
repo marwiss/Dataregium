@@ -187,7 +187,11 @@ Medan IFC-DB-modulen är på (`DATAREGIUM_IFC_DB_ENABLED`), som prövar
 Dataspatiums ordning. De kräver scopet `mcp:propose`, rollen `editor` eller
 `manager` i projektet, prövad vid varje anrop som REST-API:t prövar den, och
 projektets AI-policy; en roll som vägras blir `mcp.denied` med skälet `role`.
-Inget verktyg godkänner: en person gör det, i Dataspatium.
+Inget verktyg godkänner: en person gör det, i Dataspatium. En AI får inte heller
+skriva i en modell att något är godkänt eller signerat: en status eller en
+egenskap med ett sådant ord (`Status` = `Approved`, `ApprovedBy`) nekas, på de
+språk apparna har, och likaså en ändring som skapar eller ändrar ett
+`IfcApproval`. "Ej godkänd" och "För godkännande" går bra.
 
 - `open_changeset` (`document_id`, `version_index`, `null` för den senaste):
   öppnar ett ändringsset på en version av ett IFC-dokument och svarar med dess

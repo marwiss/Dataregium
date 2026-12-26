@@ -17,7 +17,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from dataregium.documents import draft_proposal
-from dataregium.mcp import change_sets, routes, write_tools
+from dataregium.mcp import approval_words, change_sets, routes, write_tools
 from dataregium.mcp.change_sets import WRITE_TOOLS
 from dataregium.mcp.core_reads import CORE_READ_TOOLS
 from dataregium.mcp.ifcmcp_tools import IFCMCP_TOOLS
@@ -320,6 +320,24 @@ def test_change_attribute_takes_the_schemas_form_and_no_ref(client: TestClient) 
     typed = {**RENAME, "attribute": "NominalValue", "old": None, "new": {"type": "IfcLabel", "value": "EI60"}}
     shared = ok(call(client, "change_attribute", {"changeset_id": handle, **typed, "copy": True}))
     assert shared["description"] == "Set NominalValue of 1Xezbq735AdBO_4DerG66G"
+
+
+def test_no_step_says_that_something_is_approved(client: TestClient, graph: DraftGraph) -> None:
+    handle = opened(client)
+    before = dict(graph.drafts[handle])
+    status = {**RENAME, "attribute": "Status", "old": None, "new": "Godkänd av beställaren"}
+    assert refused(call(client, "change_attribute", {"changeset_id": handle, **status})) == approval_words.REFUSED
+    called = {**WALL, "status": "Approved"}
+    assert refused(call(client, "create_wall", {"changeset_id": handle, **called})).startswith(
+        (approval_words.REFUSED, "Invalid arguments")
+    )
+    pset = {"name": "ApprovedBy", "value": "NN"}
+    given = {key: None for key in write_tools.tool("set_properties")["properties"]}
+    given |= {"ids": ["1Xezbq735AdBO_4DerG66G"], "pset": "ACME_Status", "properties": [pset]}
+    assert refused(call(client, "set_properties", {"changeset_id": handle, **given})) == approval_words.REFUSED
+    assert graph.drafts[handle] == before
+    waits = {**status, "new": "För godkännande"}
+    assert ok(call(client, "change_attribute", {"changeset_id": handle, **waits}))["ok"]
 
 
 def test_a_change_set_holds_at_most_200_steps(client: TestClient, graph: DraftGraph) -> None:

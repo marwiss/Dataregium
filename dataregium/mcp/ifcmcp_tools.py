@@ -28,6 +28,7 @@ from dataregium.documents.changes import FILE_SNIPPET_TYPE
 from dataregium.documents.step import is_step
 from dataregium.ids import is_uuid, new_id, normalize_guid
 from dataregium.ifcgraph.residents import CopyLost
+from dataregium.mcp import approval_words
 from dataregium.mcp.registry import MAX_ANSWER_BYTES, Arguments, Tool, ToolContext, ToolRefusal, member_project
 from dataregium.mcp.registry import member_version as version_of
 from dataregium.repos.reading import restore_record
@@ -241,6 +242,8 @@ def _changing(tool: str, model: type[Arguments], title: str, description: str) -
         given = arguments.model_dump(exclude={"copy_id"}, exclude_none=True)
         if "params" in given:
             given["params"] = _params(given["params"])
+        if approval_words.sets(given):
+            raise ToolRefusal(approval_words.REFUSED)
         head = await document_store(context.graph, context.postgres).head(
             project_id=str(found["project_id"]), document_id=str(found["document_id"])
         )

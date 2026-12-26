@@ -10,6 +10,9 @@ Dataspatium first. Every release lists what a client can see.
 - **ifc-model-ops 1.148.0**, catalogue 1.123.0. `create_run` lays a whole run of pipe, duct or cable along points, with its
   bends and connected ports, and `create_elements` makes several drawings in one step. A model whose unit of length cannot
   be read is not changed until `set_units` says which unit its numbers are in; before, they were taken for metres.
+- **An AI writes nowhere that something is approved.** Over MCP a status or a property that says so (`Status` = `Approved`,
+  `ApprovedBy`) is refused, by the words Dataspatium refuses too, and an edit or a change set that makes or changes an
+  `IfcApproval` is not taken. A person's client may do both.
 
 ## 0.3.0 — 2026-12-26
 

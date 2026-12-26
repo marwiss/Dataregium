@@ -43,6 +43,8 @@ from typing import Any
 
 from ifc_db.worker import keep_stdout_for_the_answer, limit_memory
 
+from dataregium.ifcgraph.approvals import BY_AI, SAID, approvals, written
+
 STEP = re.compile(r"^([A-Z][A-Za-z0-9]*)(?:\[([0-9]+)\])?$")
 GUID = re.compile(r"^[0-9A-Za-z_$]{22}$")
 ATTRIBUTE = re.compile(r"^[A-Z][A-Za-z0-9]*$")
@@ -389,6 +391,7 @@ def apply_all(
     max_step_id: int = 0,
     changeset_id: str | None = None,
     libraries: dict[str, dict[str, Any]] | None = None,
+    by_ai: bool = False,
 ) -> dict[str, Any]:
     import ifcopenshell
 
@@ -400,6 +403,7 @@ def apply_all(
     problems: list[dict[str, Any]] = []
     held = _hold(model, keep_theirs or [], problems)
     given = _given_up(model, held)
+    standing = approvals(model) if by_ai else {}
     made = None
     if ops:
         from dataregium.ifcgraph.ops import run
@@ -417,6 +421,8 @@ def apply_all(
                 if len(problems) < MAX_PROBLEMS:
                     problems.append({"change": index, "error": str(exc)[:300]})
         _restore(model, held, problems)
+    if by_ai and written(standing, model):
+        problems.insert(0, {"said": SAID})
     _ifc_keep_guard(model)
     model.write(str(out))
     summary = {
@@ -479,6 +485,7 @@ def main(argv: list[str] | None = None) -> int:
                 max_step_id=args.max_step_id,
                 changeset_id=change_set.get("changeset_id"),
                 libraries=open_libraries(args.libraries, args.library_file),
+                by_ai=str((change_set.get("provenance") or {}).get("tool_call") or "").startswith(BY_AI),
             )
     except Exception as exc:  # the caller reads the last line of stderr
         sys.stderr.write(json.dumps({"error": f"{type(exc).__name__}: {exc}"[:300]}) + "\n")

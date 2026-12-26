@@ -38,6 +38,9 @@ from typing import Any
 
 from ifc_db.worker import keep_stdout_for_the_answer, limit_memory
 
+from dataregium.ifcgraph.approvals import approvals
+from dataregium.ifcgraph.approvals import written as approval_written
+
 READING = (
     "ifc_summary",
     "ifc_tree",
@@ -316,6 +319,7 @@ def _change(
     owning = ServerChangeSet(model, proposer)
     previous = owning.owner_settings()
     session.model = model
+    standing = approvals(model)
     try:
         result = getattr(session, tool)(**arguments)
     finally:
@@ -323,6 +327,10 @@ def _change(
             import ifcopenshell.api.owner.settings as settings
 
             settings.get_user, settings.get_application = previous
+    if approval_written(standing, model):
+        if held is not None:
+            held.forget()  # what the edit did is in the model, and not in the file
+        raise Refused("only a person approves: the edit makes or changes an approval (IfcApproval)")
     if isinstance(result, dict) and result.get("ok") is False:
         if held is not None:
             held.forget()  # the edit may have changed part of the model

@@ -193,6 +193,8 @@ def _problem_issue(problem: dict[str, Any]) -> dict[str, Any]:
             "severity": "error",
             "message": f"keep_theirs {problem['keep']}: {line(str(problem['error']))}",
         }
+    if "said" in problem:  # of the change set as a whole
+        return {"kind": "proposal", "severity": "error", "message": line(str(problem["said"]))}
     return {
         "kind": "proposal",
         "severity": "error",

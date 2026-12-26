@@ -47,7 +47,7 @@ from dataregium.documents.draft_proposal import EMPTY as EMPTY_DRAFT
 from dataregium.documents.draft_proposal import ProposalRefused, propose_draft
 from dataregium.ids import is_uuid, normalize_guid
 from dataregium.ifcgraph.service import IfcGraphService
-from dataregium.mcp import write_tools
+from dataregium.mcp import approval_words, write_tools
 from dataregium.mcp.registry import Arguments, Tool, ToolContext, ToolRefusal, member_project
 from dataregium.store.cde import ChangeSetDraftStore
 from dataregium.store.documents.postgres import document_store
@@ -296,6 +296,8 @@ def arguments_of(spec: dict[str, Any], base: type[Arguments]) -> type[Any]:
 async def _step(context: ToolContext, changeset_id: str, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     """One call of a write tool on the caller's draft, as the app's ``call()`` makes it: an operation appended with
     its ref, or the steps listed or removed; the app's error is the tool's."""
+    if approval_words.sets(arguments):
+        raise ToolRefusal(approval_words.REFUSED)
     draft = await _owned(context, changeset_id)
     if name in write_tools.LIBRARY_OPS:
         step = {"tool": name, "library": arguments.get("library")}
@@ -401,6 +403,8 @@ def _plain(problem: str) -> str:
 
 
 async def change_attribute(context: ToolContext, arguments: ChangeAttributeArguments) -> dict[str, Any]:
+    if approval_words.field(arguments.attribute, arguments.new, own=True):
+        raise ToolRefusal(approval_words.REFUSED)
     draft = await _owned(context, arguments.changeset_id)
     given = {
         "guid": arguments.guid,
