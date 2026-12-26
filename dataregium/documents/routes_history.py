@@ -66,7 +66,9 @@ class HistoryEntry(BaseModel):
     author: str
     date: str = Field(description="When it was made, ISO 8601 in UTC.")
     subject: str = Field(description="The first line of its message.")
-    message: str | None = Field(None, description="For `conflict`: the whole message, the uploader's own in it.")
+    message: str = Field(
+        description="The whole message, the uploader's own in it, with the server's `Dataregium-` trailers last."
+    )
 
 
 class VersionCommit(BaseModel):
@@ -158,7 +160,7 @@ def _entry(
         author=found.author,
         date=canonical_iso(found.date),
         subject=found.message.split("\n", 1)[0],
-        message=found.message.strip("\n") + "\n" if kind == "conflict" else None,
+        message=found.message.strip("\n") + "\n",
     )
 
 

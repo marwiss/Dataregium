@@ -86,6 +86,10 @@ def test_a_documents_history_lists_its_versions_uploads_trials_and_conflicts(
     assert "The east wall" in kept["message"] and "version_index" not in kept, "a message is never a trailer"
     assert kept["merged_with_version_index"] == 3 and kept["base_version_index"] == 1
     assert entries[0]["date"] >= entries[-1]["date"] and all(entry["date"].endswith("Z") for entry in entries)
+    for entry in entries:
+        assert (
+            entry["message"].startswith(entry["subject"]) and f"Dataregium-Document: {document_id}" in entry["message"]
+        )
     page = client.get(history + "?$top=2", headers=editor.headers)
     assert len(page.json()) == 2 and page.headers["x-total-count"] == "6"
     assert page.headers["link"].endswith('%24skip=2>; rel="next"') or "skip=2" in page.headers["link"]

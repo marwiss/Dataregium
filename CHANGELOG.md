@@ -11,6 +11,8 @@ Dataspatium first. Every release lists what a client can see.
   object without an owner history was given one, though nobody had touched it, which made merges conflict. Space boundaries
   and the joins of walls that are as they were keep their GlobalIds. `layers_to_parts` takes a slab that falls toward
   drains over a level underside (`taper`).
+- **A document's history gives every commit's `message`**, with what the uploader wrote; before, only an upload that did not
+  merge had it, and a version's took a question of its own.
 - **A clash check that tried nothing says so.** A side with no elements, or none with a shape, gives `empty` and a `note` beside the 0 clashes,
   and a class the model's schema does not have, such as `IfcBuildingElement` in IFC4X3, fails the check; before, both
   answered 0 clashes and no more. `set_a` and `set_b` count the elements that were tried, and `missing` every one without

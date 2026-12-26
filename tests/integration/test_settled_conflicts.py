@@ -69,6 +69,7 @@ def test_a_conflict_the_client_settled_stays_in_the_history(
     assert (kept["base_version_index"], kept["merged_with_version_index"]) == (1, 2)
     version = next(entry for entry in entries if entry.get("version_index") == 3)
     assert version["resolves_conflict"] is True and conflict in version["parents"]
+    assert "YVT-A: Mine, not Main" in version["message"], "what was chosen, without asking for the commit"
     sent = client.get(f"/documents/1.0/documents/{document_id}/commits/{conflict}/file", headers=editor.headers)
     assert sent.status_code == 200 and sent.content == _model("Mine")
 
