@@ -18,7 +18,14 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field, StringConstraints
 
-from dataregium.documents.routes_clash import IfcClashPair, IfcClashRequest, check_report, clash_service, start_check
+from dataregium.documents.routes_clash import (
+    IfcClashPair,
+    IfcClashRequest,
+    check_report,
+    clash_service,
+    nothing_tried,
+    start_check,
+)
 from dataregium.ifcgraph.service import IfcGraphService
 from dataregium.mcp.registry import MAX_ANSWER_BYTES, Arguments, Tool, ToolContext, member_project, refusing, text
 from dataregium.store.jobs.conversions import STATE_QUEUED, STATE_RUNNING
@@ -36,7 +43,9 @@ class ClashSide(Arguments):
     document_id: str = Field(max_length=64, description="An IFC document of the project, as list_models gives it.")
     version_index: int = Field(ge=1, le=1_000_000_000, description="The version of the document.")
     types: list[IfcClass] | None = Field(
-        max_length=50, description="The IFC classes to include, such as IfcWall; null for every element with a body."
+        max_length=50,
+        description="The IFC classes to include, such as IfcWall, each with its "
+        "subclasses; null for every element with a body.",
     )
 
 
@@ -182,6 +191,7 @@ def _report(row: dict[str, Any]) -> dict[str, Any]:
         "clashes": None,
         "truncated": row.get("truncated"),
     }
+    report |= nothing_tried(row)
     found = row.get("clashes")
     if found is None:
         return report
@@ -243,7 +253,7 @@ GET_CLASH_CHECK = Tool(
     description=(
         "The report of a clash check of a project, by the clash_id start_clash_check gave: its state (queued, "
         "running, done, or failed with the error), the request, who started it and when, and once it is done count, "
-        "the elements of each side it covered (set_a, set_b), those without geometry it left out (missing), the "
+        "the elements of each side it covered (set_a, set_b), empty and note when a side had none and nothing was tried, those without geometry it left out (missing), the "
         "seconds it took, and at most 200 clashes, each with both elements (document_id, version_index, the STEP id "
         "as id, the GlobalId as guid, the IFC class as type, name and storey), the kind, the depth or distance in "
         "metres and the point in the model's coordinates, twin when they are likely one part twice, parts with the parts hit of a whole that is made of parts and parts_left_out with how many more a whole with its own body had; truncated is true when there were more. wait_seconds, at "

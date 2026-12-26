@@ -1178,6 +1178,10 @@ it. A text is compared as it is, a number in the file's unit, and an element's
 own value goes before its type's. A name the model does not have fails the
 check, and `error` names some that it has.
 
+A class in `types` stands for its subclasses too, so `IfcElement` is every element. A name that is no class of the
+model's schema fails the check. A side with no elements gives `count` 0, and the report then has `empty` with the side
+and a `note`: nothing was tried, which is not the same as no clashes.
+
 ### An element's history
 
 `GET /documents/1.0/documents/{document_id}/ifc-history/{guid}` follows an

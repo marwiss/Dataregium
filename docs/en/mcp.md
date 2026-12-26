@@ -159,7 +159,7 @@ the names of all tools and REST endpoints, for programs that compare them.
 - `get_clash_check` (scope `mcp`): the report of a check, by `project_id` and
   `clash_id`, waiting at most `wait_seconds` (20 at the most) for one that is
   queued or running: its `state`, the request, `count`, `set_a`, `set_b`,
-  `missing`, `demolished`, `seconds` and at most 200 `clashes`, with `truncated` when there
+  `missing`, `demolished`, `seconds`, `empty` and `note` when a side had no elements, and at most 200 `clashes`, with `truncated` when there
   were more. Both clash tools refuse unless `DATAREGIUM_IFC_DB_CLASH_ENABLED=true`.
   The three are listed only while the IFC-DB module is on. A user has at most
   two checks waiting or running, in all their projects together; a third is

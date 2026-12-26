@@ -87,6 +87,38 @@ def test_the_worker_finds_the_wall_that_was_moved_into_another(shifted_walls: tu
     assert isinstance(clash["a"]["id"], int)
 
 
+def test_a_class_stands_for_its_subclasses_and_one_the_schema_lacks_fails(shifted_walls: tuple[Path, Path]) -> None:
+    pytest.importorskip("ifcclash", reason="the ifc-db extra is not installed")
+    from dataregium.ifcgraph.clash import check
+    from dataregium.ifcgraph.clash_sides import CannotCheck
+
+    def found(*types: str) -> tuple[int, int]:
+        a, b = shifted_walls
+        report = check(
+            a, b, mode="intersection", tolerance=0.001, clearance=0.05, types_a=[*types], types_b=[], max_clashes=10
+        )
+        return report["set_a"], report["count"]
+
+    every = found()
+    assert every[0] == 3 and every[1] >= 1
+    for above in ("IfcElement", "IfcBuildingElement", "IfcWall", "ifcwall"):
+        assert found(above) == every, above
+    assert found("IfcDoor") == (0, 0) and found("IfcOpeningElement") == (0, 0)
+    for wrong in ("IfcBuiltElement", "IfcNonsense", "IfcWallType", "IfcRoot", "IfcLabel", "IfcWall, material=x"):
+        with pytest.raises(CannotCheck, match="IFC2X3") as refused:
+            found("IfcWall", wrong)
+        assert len(str(refused.value)) <= 300 and "Nonsense" not in str(refused.value)
+
+
+def test_a_report_says_when_a_side_was_empty() -> None:
+    from dataregium.documents.routes_clash import nothing_tried
+
+    assert nothing_tried({"set_a": 2, "set_b": 1}) == {} == nothing_tried({}), "a check that is not done says nothing"
+    assert nothing_tried({"set_a": 0, "set_b": 1})["empty"] == ["a"]
+    both = nothing_tried({"set_a": 0, "set_b": 0})
+    assert both["empty"] == ["a", "b"] and both["note"].startswith("Nothing was tried")
+
+
 def test_the_same_part_twice_is_marked(shifted_walls: tuple[Path, Path], tmp_path: Path) -> None:
     pytest.importorskip("ifcclash", reason="the ifc-db extra is not installed")
     import ifcopenshell

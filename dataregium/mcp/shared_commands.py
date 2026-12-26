@@ -15,7 +15,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from dataregium.documents.routes_clash import IfcClashWhere
+from dataregium.documents.routes_clash import IfcClashWhere, nothing_tried
 from dataregium.documents.step import is_step
 from dataregium.ifcgraph.clash_triage import grouped
 from dataregium.ifcgraph.service import IDS_SUFFIX
@@ -137,6 +137,7 @@ def _job(row: dict[str, Any]) -> dict[str, Any]:
         for pair in found[:limit]
     ]
     answer = {key: row[key] for key in ("count", "set_a", "set_b")} | {"untried": row.get("missing") or 0}
+    answer |= nothing_tried(row)
     if told.get("group_by"):
         groups, count, places = grouped(found, told["names"], int(told["group_limit"]))
         answer["groups"] = [group | {"element": _element(group["element"])} for group in groups]

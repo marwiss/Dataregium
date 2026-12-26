@@ -153,7 +153,10 @@ def test_the_app_and_the_server_answer_the_same_clashes_alike(case: dict[str, An
     clashes = [clash | {"a": side(clash["a"]), "b": side(clash["b"])} for clash in case["clashes"]]
     row = {"id": "j", "state": "done", "request": {"answer": told}, "clashes": clashes, "count": len(clashes)}
     row |= {"set_a": case["set_a"], "set_b": case["set_b"], "missing": case["untried"], "truncated": case["cut"]}
-    assert shared_commands._job(row) == case["answer"]
+    answer = shared_commands._job(row)
+    empty = [key for key in ("a", "b") if case[f"set_{key}"] == 0]
+    assert answer.pop("empty", []) == empty and bool(answer.pop("note", "")) is bool(empty)
+    assert answer == case["answer"], "the file's answers leave out the words for an empty side"
 
 
 @pytest.mark.parametrize("case", CASES["where"], ids=lambda case: case["name"])

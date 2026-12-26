@@ -24,7 +24,7 @@ from typing import Any
 
 from ifc_db.worker import keep_stdout_for_the_answer, limit_memory
 
-from dataregium.ifcgraph.clash_sides import narrowed
+from dataregium.ifcgraph.clash_sides import CannotCheck, narrowed
 
 TWIN_SECONDS = 60.0  # how long pairs of one class are looked at for parts that are there twice
 SHAPED = 10  # how many times the clashes a report keeps are looked at, before a whole's parts become one
@@ -62,14 +62,39 @@ NO_BODY = {
 }
 
 
+def _classes(ifc: Any, types: list[str]) -> list[str]:
+    """The classes as the model's schema writes them. One it does not have fails the check: passed over, a check of
+    nothing would answer that there are no clashes."""
+    import ifcopenshell
+
+    schema = ifcopenshell.schema_by_name(ifc.schema_identifier)
+    named: list[str] = []
+    for name in types:
+        try:
+            entity = schema.declaration_by_name(name).as_entity()
+        except RuntimeError:
+            entity = None
+        above = entity
+        while above is not None and above.name() != "IfcProduct":
+            above = above.supertype()
+        if entity is None or above is None:
+            raise CannotCheck(
+                f"a class that was asked for is no class of objects in the model's schema, {ifc.schema_identifier}; "
+                "what IFC2X3 and IFC4 call IfcBuildingElement is IfcBuiltElement in IFC4X3"
+            )
+        named.append(entity.name())
+    return named
+
+
 def _selected(ifc: Any, types: list[str]) -> set[Any]:
-    """The elements of a file a side of the check covers: the listed classes, or every element with a body; never the
-    parts of a type, which say how its occurrences are made."""
+    """The elements of a file a side of the check covers: the listed classes with their subclasses, or every element with a
+    body; never the parts of a type, which say how its occurrences are made, nor what no clash is told of."""
     import ifcopenshell.util.selector
 
     of_types = _of_types(ifc)
     if types:
-        return set(ifcopenshell.util.selector.filter_elements(ifc, ", ".join(types))) - of_types
+        found = set(ifcopenshell.util.selector.filter_elements(ifc, ", ".join(types))) - of_types
+        return {element for element in found if element.is_a() not in EXCLUDED}
     elements = set(ifc.by_type("IfcElement")) - set(ifc.by_type("IfcFeatureElement")) - of_types
     return {e for e in elements if not e.is_a("IfcVirtualElement")}
 
@@ -485,6 +510,7 @@ def check(
     sides_asked: list[set[Any]] = []
     for path, types, only in ((a, types_a, (where or {}).get("a")), (b, types_b, (where or {}).get("b"))):
         ifc = clasher.load_ifc(str(path))
+        types = _classes(ifc, types)
         elements = narrowed(ifc, _selected(ifc, types), only)
         source: ClashSource = {"file": str(path)}
         if types or only:

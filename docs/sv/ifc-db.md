@@ -1191,6 +1191,10 @@ elementen som saknar den. En text jämförs som den är, ett tal i filens enhet,
 och elementets eget värde går före typens. Ett namn som modellen inte har gör
 att testet misslyckas, och `error` nämner några som den har.
 
+En klass i `types` står också för sina underklasser, så `IfcElement` är varje element. Ett namn som inte är en klass i
+modellens schema gör att testet misslyckas. En sida utan element ger `count` 0, och rapporten har då `empty` med sidan
+och en `note`: inget prövades, vilket inte är detsamma som inga krockar.
+
 ### En byggdels historik
 
 `GET /documents/1.0/documents/{document_id}/ifc-history/{guid}` följer en byggdel

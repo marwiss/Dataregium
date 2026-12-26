@@ -96,7 +96,8 @@ class IfcClashSide(BaseModel):
     types: list[str] | None = Field(
         None,
         max_length=50,
-        description="IFC classes to include, such as IfcWall; every element with a body by default.",
+        description="IFC classes to include, such as IfcWall, each with its subclasses; every element with a body by "
+        "default. A name that is no class of the model's schema fails the check.",
     )
     where: IfcClashWhere | None = Field(
         None,
@@ -195,6 +196,10 @@ class IfcClashReport(BaseModel):
     count: int | None = Field(None, description="The clashes found, once `done`.")
     set_a: int | None = Field(None, description="The elements of side A the check covered.")
     set_b: int | None = None
+    empty: list[Literal["a", "b"]] | None = Field(
+        None, description="Only when a side has no elements: which. Nothing was tried, so 0 clashes says nothing."
+    )
+    note: str | None = Field(None, description="Only with `empty`: the same in words.")
     missing: int | None = Field(None, description="Elements without geometry, left out.")
     demolished: int | None = Field(
         None, description="Elements left out as they are to be demolished; null for a check that did not look."
@@ -234,6 +239,18 @@ def parts_left_out(clashes: list[dict[str, Any]] | None) -> int | None:
     return sum(int(clash["parts_left_out"]) for clash in clashes)
 
 
+def nothing_tried(row: dict[str, Any]) -> dict[str, Any]:
+    """``empty`` and ``note`` of a check that is done and had nothing on a side; else nothing to say."""
+    empty = [side for side in ("a", "b") if row.get(f"set_{side}") == 0]
+    if not empty:
+        return {}
+    which = " and ".join(empty)
+    return {
+        "empty": empty,
+        "note": f"Nothing was tried: no elements in {which}. This does not say there are no clashes.",
+    }
+
+
 def _report(request: Request, row: dict[str, Any]) -> IfcClashReport:
     return IfcClashReport(
         id=row["id"],
@@ -246,6 +263,7 @@ def _report(request: Request, row: dict[str, Any]) -> IfcClashReport:
         count=row.get("count"),
         set_a=row.get("set_a"),
         set_b=row.get("set_b"),
+        **nothing_tried(row),
         missing=row.get("missing"),
         demolished=row.get("demolished"),
         parts_left_out=parts_left_out(row.get("clashes")),

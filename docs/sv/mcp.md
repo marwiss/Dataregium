@@ -159,7 +159,7 @@ namnen på alla verktyg och REST-ändpunkter, för program som jämför dem.
 - `get_clash_check` (scopet `mcp`): rapporten för ett test, med `project_id` och
   `clash_id`, och väntar högst `wait_seconds` (som mest 20) på ett som är köat
   eller körs: dess `state`, begäran, `count`, `set_a`, `set_b`, `missing`,
-  `demolished`, `seconds` och högst 200 `clashes`, med `truncated` när det fanns fler. Båda
+  `demolished`, `seconds`, `empty` och `note` när en sida saknade element, och högst 200 `clashes`, med `truncated` när det fanns fler. Båda
   krockverktygen vägrar om inte `DATAREGIUM_IFC_DB_CLASH_ENABLED=true`.
   De tre listas bara när IFC-DB-modulen är på. En användare har högst två
   krocktester som väntar eller körs, i alla sina projekt tillsammans; ett tredje
