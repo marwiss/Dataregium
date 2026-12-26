@@ -1597,9 +1597,11 @@ ON_A_DRAFT: dict[str, dict[str, Any]] = {
 STAIR = {"risers": 16, "riser_height": 0.175, "tread_length": 0.27, "width": 1, "thickness": 0.2, "landing": None,
          "turn": None, "first": None, "angle": None, "rise": None, "max_riser": None, "end": None,
          "tread_thickness": None, "riser_thickness": None, "stringers": None, "spiral": None,
-         "winders": None, "nosing": None}  # fmt: skip
+         "winders": None, "more_turns": None, "nosing": None}  # fmt: skip
 TURNING = {**STAIR, "turn": "left", "first": 8, "angle": 180}
 WINDING = {**TURNING, "first": 6, "angle": None, "winders": 3}
+#: One that winds through a second corner too (catalogue 1.128.0).
+WINDING_ON = {**WINDING, "first": 4, "more_turns": [{"turn": "left", "first": 10, "winders": 3}]}
 SPIRAL = {**STAIR, "tread_length": None, "width": None,
           "spiral": {"inner_radius": 0.1, "outer_radius": 1.1, "angle": 360, "column": 0.1}}  # fmt: skip
 #: A stair from its rise to an end on the plan (catalogue 1.34.0).
@@ -1691,6 +1693,8 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
         | {"ifc_class": "IfcStair", "predefined_type": None, "shape": None, "stair": TURNING},
         ON_A_DRAFT["create_element"]
         | {"ifc_class": "IfcStair", "predefined_type": None, "shape": None, "stair": WINDING},
+        ON_A_DRAFT["create_element"]
+        | {"ifc_class": "IfcStair", "predefined_type": None, "shape": None, "stair": WINDING_ON},
         ON_A_DRAFT["create_element"]
         | {"ifc_class": "IfcStair", "predefined_type": None, "shape": None, "stair": SPIRAL},
         ON_A_DRAFT["create_element"]
@@ -1832,6 +1836,7 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
             | {"tread_thickness": 0.04, "stringers": {"thickness": 0.05, "depth": 0.3, "sides": "both"}}
         },
         UNMEASURED | {"stair": dict.fromkeys(EDITED_STAIR) | {"winders": 3}},
+        UNMEASURED | {"stair": dict.fromkeys(EDITED_STAIR) | {"more_turns": WINDING_ON["more_turns"]}},
         UNMEASURED | {"stair": dict.fromkeys(EDITED_STAIR) | {"spiral": SPIRAL["spiral"]}},
         UNMEASURED | {"shape": dict.fromkeys(EDITED_SHAPE) | {"outer_fillet": 0.01, "edge_radius": 0.002}},
         UNMEASURED | {"straight": True},

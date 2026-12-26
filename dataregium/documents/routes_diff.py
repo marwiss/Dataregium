@@ -68,20 +68,29 @@ class IfcDiffMoved(BaseModel):
     turned: float = Field(description="How much it turned, in degrees.")
 
 
-class IfcDiffReplaced(BaseModel):
+class _IfcDiffPair(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     old: str = Field(description="The GlobalId in `a`, also in `removed`.")
     new: str = Field(description="The GlobalId in `b`, also in `added`.")
 
 
-class IfcDiffReplacedUnsure(IfcDiffReplaced):
-    why: Literal["shape", "moved"] = Field(
-        description="`shape`: another shape in nearly the same room; `moved`: the same shape at another place."
+class IfcDiffReplaced(_IfcDiffPair):
+    why: Literal["place", "tag", "name"] = Field(
+        description="`place`: the same class, place and shape; in a file whose GlobalIds are nearly all new also `tag`: "
+        "the only one of its class with the Tag, and `name`: the only one of its class and name in the storey, which "
+        "has no shape."
+    )
+
+
+class IfcDiffReplacedUnsure(_IfcDiffPair):
+    why: Literal["shape", "moved", "name"] = Field(
+        description="`shape`: another shape in nearly the same room; `moved`: the same shape at another place; `name`: "
+        "in a file whose GlobalIds are nearly all new, the only one of its class and name in the storey."
     )
     shared: float | None = Field(
-        description="How much of the room the two take up together both take up, 0 to 1; null when the same shape is "
-        "what paired them."
+        description="How much of the room the two take up together both take up, 0 to 1; null when the same shape or "
+        "the name is what paired them."
     )
 
 

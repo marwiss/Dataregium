@@ -11,7 +11,7 @@ from dataregium.postgres.database import Postgres
 from dataregium.timeutil import now_iso
 
 #: The form of the kept comparisons: raised when what is compared changes, so that the server makes them again.
-FORM = 4  # 2: unit_scale, moved, host and replaced; 3: unread; 4: replaced_unsure
+FORM = 5  # 2: unit_scale, moved, host and replaced; 3: unread; 4: replaced_unsure; 5: why in replaced
 MAX_VERSIONS = 500  # the latest versions an element's history reaches
 
 #: The newest version without a comparison of this form, and the IFC version before it. ``.ifczip`` is IFC too.

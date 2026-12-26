@@ -268,5 +268,5 @@ def test_a_part_under_another_guid_is_replaced(tmp_path: Path) -> None:
     again = tmp_path / "again.ifc"
     again.write_bytes(MODEL.read_bytes().replace(WALLS[0].encode(), other.encode()))
     report = compare(MODEL, again)
-    assert report["replaced"] == [{"old": WALLS[0], "new": other}]
+    assert report["replaced"] == [{"old": WALLS[0], "new": other, "why": "place"}]
     assert [one["guid"] for one in (*report["removed"], *report["added"])] == [WALLS[0], other]
