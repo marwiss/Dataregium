@@ -151,6 +151,12 @@ def test_the_app_and_the_server_answer_the_same_clashes_alike(case: dict[str, An
     asked = {key: value for key, value in case["arguments"].items() if value is not None}
     told = {"limit": 200, "names": names} | ({"group_limit": 200} if "group_by" in asked else {}) | asked
     clashes = [clash | {"a": side(clash["a"]), "b": side(clash["b"])} for clash in case["clashes"]]
+    for clash in clashes:
+        parts = [
+            {"class" if key == "ifc_class" else key: value for key, value in part.items()}
+            for part in clash.pop("parts", [])
+        ]
+        clash.update({"parts": parts} if parts else {})
     row = {"id": "j", "state": "done", "request": {"answer": told}, "clashes": clashes, "count": len(clashes)}
     row |= {"set_a": case["set_a"], "set_b": case["set_b"], "missing": case["untried"], "truncated": case["cut"]}
     answer = shared_commands._job(row)

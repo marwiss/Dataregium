@@ -30,6 +30,10 @@ _CLASSES = {
     "pipes": """IfcPipeSegment IfcPipeFitting IfcValve IfcPump IfcTank IfcSanitaryTerminal IfcWasteTerminal
         IfcInterceptor IfcBoiler IfcSpaceHeater IfcFlowMeter IfcStackTerminal""",
 }
+#: How strongly each discipline speaks for a whole that is told for its parts.
+_RANK = ("str", "arc", "drn", "hvac", "plu", "mep", "fp", "ele", "other")
+#: Wholes whose class says nothing of who draws what they are made of.
+_MADE = frozenset({"IfcRoof", "IfcStair", "IfcRamp"})
 _KIND = {name: kind for kind, names in _CLASSES.items() for name in names.split()}
 _GENERAL = re.compile(r"IfcFlow|IfcDistribution|IfcEnergyConversion")
 _FOLD = re.IGNORECASE | re.ASCII
@@ -80,6 +84,19 @@ def discipline_of(element: dict[str, Any], model_name: str) -> str:
     return next((discipline for words, discipline in _MODELS if words.search(model)), "other")
 
 
+def _speakers(clash: dict[str, Any], side: str) -> list[dict[str, Any]]:
+    """What says whose a side is: the parts hit of a roof, a stair, a ramp or a whole that its class and name say
+    nothing of, before its model's name does; else the element itself."""
+    element = clash[side]
+    parts = [
+        {"type": part.get("class"), "name": part.get("name")}
+        for part in clash.get("parts") or ()
+        if part.get("side") == side
+    ]
+    made = element.get("type") in _MADE or discipline_of(element, "") == "other"
+    return parts if parts and made and not element.get("covers") else [element]
+
+
 def severity_of(clash: dict[str, Any], names: dict[str, str]) -> str:
     """``critical``, ``major`` or ``minor``; ``names`` are the two models' by side."""
     depth = float(clash.get("depth") or 0)
@@ -87,8 +104,12 @@ def severity_of(clash: dict[str, Any], names: dict[str, str]) -> str:
         severity = "minor"
     else:
         severity = "critical" if depth >= CRITICAL else "major" if depth >= MAJOR else "minor"
-    a, b = (discipline_of(clash[side], names.get(side, "")) for side in ("a", "b"))
-    structure = [_KIND.get(str(clash[side].get("type"))) == "str" for side in ("a", "b")]
+    said = {side: _speakers(clash, side) for side in ("a", "b")}
+    a, b = (
+        min((discipline_of(one, names.get(side, "")) for one in speakers), key=_RANK.index)
+        for side, speakers in said.items()
+    )
+    structure = [any(_KIND.get(str(one.get("type"))) == "str" for one in speakers) for speakers in said.values()]
     if severity == "minor" and a != b and ((structure[0] and b != "str") or (structure[1] and a != "str")):
         return "major"
     return severity

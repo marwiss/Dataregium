@@ -5,6 +5,12 @@ series from main, in beta from 0.1.0: a client and a server of the same tier
 work together, not the same number, and the two are released the same day,
 Dataspatium first. Every release lists what a client can see.
 
+## Unreleased
+
+- **A roof, a stair or a ramp made of slabs is tried by its slabs** in a clash check, when it has no body of its own, and
+  its clash names them in `parts`. A slab under anything else is its own, as before. With `group_by`, the severity of a
+  clash with such a whole, or with an assembly, comes from the parts that were hit: a duct through a roof's rafter is major.
+
 ## 0.5.1 — 2026-12-26
 
 - **ifc-model-ops 1.156.3**, catalogue 1.130.0. A change set writes only what was asked for: from the second one on, every
@@ -17,8 +23,6 @@ Dataspatium first. Every release lists what a client can see.
   and a class the model's schema does not have, such as `IfcBuildingElement` in IFC4X3, fails the check; before, both
   answered 0 clashes and no more. `set_a` and `set_b` count the elements that were tried, and `missing` every one without
   a shape. A class still stands for its subclasses. Within one model `a` and `b` could be told the wrong way round.
-- **A roof, a stair or a ramp made of slabs is tried by its slabs** in a clash check, when it has no body of its own, and
-  its clash names them in `parts`. A slab under anything else is its own, as before.
 
 ## 0.5.0 — 2026-12-26
 
