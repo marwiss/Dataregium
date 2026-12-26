@@ -611,6 +611,8 @@ def check(
         _coverings(ifc_a, ifc_b),
         lambda key, guid: _side(sides[key][0], guid, sides[key][1]),
     )
+    untried_a = {one.GlobalId for one in selected_a} - shaped_a - gone_a
+    untried_b = {one.GlobalId for one in selected_b} - shaped_b - gone_b
     if len(clashes) > max_clashes:
         clashes, truncated = clashes[:max_clashes], True
     return {
@@ -620,12 +622,7 @@ def check(
         "set_a": len(shaped_a - gone_a),
         "set_b": len(shaped_b - gone_b),
         "demolished": len(gone_a) + len(gone_b),
-        "missing": len(selected_a)
-        - len(shaped_a)
-        + len(selected_b)
-        - len(shaped_b)
-        - len(gone_a - shaped_a)
-        - len(gone_b - shaped_b),
+        "missing": len(untried_a | untried_b) if a == b else len(untried_a) + len(untried_b),
         "seconds": seconds,
         "count": len(clashes),
         "truncated": truncated,

@@ -130,6 +130,8 @@ def test_what_has_no_shape_is_not_counted_as_tried(
     for pair, sets in (((a, bare), (3, 3 - without)), ((bare, a), (3 - without, 3))):
         report = check(*pair, mode="intersection", **asked)
         assert (report["set_a"], report["set_b"], report["missing"]) == (*sets, without), pair
+    itself = check(bare, bare, mode="intersection", **asked)
+    assert (itself["set_a"], itself["missing"]) == (3 - without, without), "within one model each is told once"
 
 
 def test_a_report_says_when_a_side_was_empty() -> None:

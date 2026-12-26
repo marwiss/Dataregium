@@ -2470,7 +2470,8 @@ class IfcGraphService:
             try:
                 with tempfile.TemporaryDirectory(prefix="ifcclash-") as tmp:
                     a = await self._clash_input(project_id, request["a"], Path(tmp) / "a")
-                    b = await self._clash_input(project_id, request["b"], Path(tmp) / "b")
+                    same = all(request["a"][key] == request["b"][key] for key in ("document_id", "version_index"))
+                    b = a if same else await self._clash_input(project_id, request["b"], Path(tmp) / "b")
                     command = [
                         sys.executable,
                         "-m",
