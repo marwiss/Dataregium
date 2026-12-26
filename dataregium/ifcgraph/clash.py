@@ -410,6 +410,18 @@ def _shaped(ifc: Any, elements: set[Any]) -> set[str]:
     return {one.GlobalId for one in elements if _drawn(one) or one.GlobalId in parts}
 
 
+def _untried(ifc: Any, elements: set[Any], shaped: set[str], gone: set[str]) -> set[str]:
+    """The GlobalIds of what cannot be tried: elements without a shape, and such parts of the elements."""
+    wholes = _Wholes(ifc)
+    made, asked = wholes.parts(), {one.GlobalId for one in elements}
+    bare = {
+        part
+        for part in wholes.above
+        if part not in made and not _drawn(wholes.kinds[part]) and asked & set(wholes.belongs(part)) - gone
+    }
+    return (asked - shaped | bare) - gone
+
+
 def _once(
     clashes: list[dict[str, Any]],
     wholes: dict[str, _Wholes],
@@ -613,8 +625,8 @@ def check(
         _coverings(ifc_a, ifc_b),
         lambda key, guid: _side(sides[key][0], guid, sides[key][1]),
     )
-    untried_a = {one.GlobalId for one in selected_a} - shaped_a - gone_a
-    untried_b = {one.GlobalId for one in selected_b} - shaped_b - gone_b
+    untried_a = _untried(ifc_a, selected_a, shaped_a, gone_a)
+    untried_b = _untried(ifc_b, selected_b, shaped_b, gone_b)
     if len(clashes) > max_clashes:
         clashes, truncated = clashes[:max_clashes], True
     return {

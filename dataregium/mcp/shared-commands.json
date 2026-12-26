@@ -1,6 +1,6 @@
 {
  "form": "dataspatium-shared-commands/1",
- "version": "1.3.0",
+ "version": "1.4.1",
  "about": "The commands that the app (Dataspatium) and the server (Dataregium) both have, with the same name, arguments and answer (B-402, F824 a). `parameters` are common to both; `where` says how each names the model and is added to them, or stands in place of an argument with `where_of`. A command with `job` may answer on the server with a job instead of the answer (`server`); the job's result then has the form in `returns`. The app always answers with `returns`. Dataspatium's repository owns the file; Dataregium copies it unchanged and tries itself against it. shared-clash-cases.json beside it holds what both try find_clashes on: clashes with the groups they give, and a small model with the elements each `where` leaves.",
  "job": {
   "type": "object",
@@ -375,7 +375,7 @@
     "sv": "Söker krockar mellan element i en eller två modeller.",
     "en": "Finds clashes between elements in one or two models."
    },
-   "description": "Finds where elements of set a meet elements of set b, within a model or between two: mode intersection for elements that go into each other, clearance for elements closer than the clearance. Lengths are metres. `where` narrows a set to a storey, a system or a property; a name the model does not have is an error of at most 300 characters that lists at most ten it has and how many more there are, never an answer without clashes, and a set of which nothing is left gives count 0 with 0 in set_a or set_b, no error. With group_by the answer also has groups, over all the clashes found before limit cuts the list (when the clashes were cut at a ceiling, over those kept, and truncated is true), in this order: severity, the most clashes, the deepest clash, the element's guid. severity is critical from 0.10 m deep, major from 0.025 m, else minor; a clearance is minor, and a beam, a column or another structural part against another discipline is at least major. A wall or a slab counts as structure or as architecture by the model's name (the dataset's in the app, the version's file name without its ending on the server), so the two can differ. No clashes says nothing of the objects in untried. It changes nothing and approves nothing.",
+   "description": "Finds where elements of set a meet elements of set b, within a model or between two: mode intersection for elements that go into each other, clearance for elements closer than the clearance. Lengths are metres. `where` narrows a set to a storey, a system or a property; a name the model does not have is an error of at most 300 characters that lists at most ten it has and how many more there are, never an answer without clashes, and a set of which nothing is left gives count 0 with 0 in set_a or set_b, no error: then empty names the set and note says that nothing was tried. A class stands for its subclasses too (IfcElement is every element), and a name that is no class of the model's schema, or no class of objects (IfcWallType, IfcRoot), is an error; one that has another name in that schema is told it (IfcBuildingElement of IFC2X3 and IFC4 is IfcBuiltElement in IFC4X3). Openings and IfcVirtualElement take no part and are not counted in set_a and set_b. With group_by the answer also has groups, over all the clashes found before limit cuts the list (when the clashes were cut at a ceiling, over those kept, and truncated is true), in this order: severity, the most clashes, the deepest clash, the element's guid. severity is critical from 0.10 m deep, major from 0.025 m, else minor; a clearance is minor, and a beam, a column or another structural part against another discipline is at least major. A wall or a slab counts as structure or as architecture by the model's name (the dataset's in the app, the version's file name without its ending on the server), so the two can differ. No clashes says nothing of the objects in untried. It changes nothing and approves nothing.",
    "where": {
     "app": {
      "type": "object",
@@ -411,7 +411,7 @@
          "array",
          "null"
         ],
-        "description": "IFC classes, null for every element",
+        "description": "IFC classes, each with its subclasses, null for every element",
         "items": {
          "type": "string"
         }
@@ -513,7 +513,7 @@
          "array",
          "null"
         ],
-        "description": "IFC classes, null for every element",
+        "description": "IFC classes, each with its subclasses, null for every element",
         "items": {
          "type": "string"
         }
@@ -610,7 +610,7 @@
          "array",
          "null"
         ],
-        "description": "IFC classes, null for every element",
+        "description": "IFC classes, each with its subclasses, null for every element",
         "items": {
          "type": "string"
         }
@@ -712,7 +712,7 @@
          "array",
          "null"
         ],
-        "description": "IFC classes, null for every element",
+        "description": "IFC classes, each with its subclasses, null for every element",
         "items": {
          "type": "string"
         }
@@ -1063,6 +1063,21 @@
      "groups_truncated": {
       "type": "boolean",
       "description": "only with group_by: whether group_limit cut any away"
+     },
+     "empty": {
+      "type": "array",
+      "description": "only when a set is empty and nothing was tried: which, a or b",
+      "items": {
+       "type": "string",
+       "enum": [
+        "a",
+        "b"
+       ]
+      }
+     },
+     "note": {
+      "type": "string",
+      "description": "only with empty: why this answer does not say that there are no clashes"
      }
     },
     "required": [
