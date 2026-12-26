@@ -7,9 +7,11 @@ Dataspatium first. Every release lists what a client can see.
 
 ## Unreleased
 
-- **ifc-model-ops 1.149.0**, catalogue 1.124.0. `create_run` lays a whole run of pipe, duct or cable along points, with its
+- **ifc-model-ops 1.151.0**, catalogue 1.126.0. `create_run` lays a whole run of pipe, duct or cable along points, with its
   bends and connected ports, and `create_elements` makes several drawings in one step. A model whose unit of length cannot
   be read is not changed until `set_units` says which unit its numbers are in; before, they were taken for metres.
+  `set_type_solids` turns an outline about an axis too, and cuts pockets of a depth out of a solid; `layers_to_parts` takes
+  a wall that leans or curves.
 - **Parts that were probably replaced.** A comparison of two versions names in `replaced_unsure` the parts that were
   removed and added again with another shape or place too, and the document's page says how many parts only got a new
   GlobalId.
