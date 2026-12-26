@@ -10,6 +10,8 @@ import shutil
 import subprocess  # nosec B404  # age and age-keygen, fixed arguments
 import tarfile
 from pathlib import Path
+from types import SimpleNamespace
+from typing import IO
 
 import pytest
 
@@ -86,6 +88,24 @@ def test_a_bad_recipient_leaves_no_file(tmp_path: Path) -> None:
     with pytest.raises(BackupError, match="age could not encrypt"):
         backup_age.seal(_backup(tmp_path), sealed, [KEY])  # not a point on the curve
     assert list(tmp_path.glob("dataregium-backup-x*")) == []
+
+
+def test_age_that_stops_as_the_last_bytes_are_written_is_told_as_any_other_way(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Gone(io.BytesIO):
+        def close(self) -> None:
+            super().close()
+            raise BrokenPipeError(32, "Broken pipe")
+
+    def stopped(*_: object, stderr: IO[bytes], **__: object) -> SimpleNamespace:
+        stderr.write(b"age: error: malformed recipient\n")
+        return SimpleNamespace(stdin=Gone(), wait=lambda: 1)
+
+    monkeypatch.setattr(backup_age.shutil, "which", lambda _: "age")
+    monkeypatch.setattr(backup_age.subprocess, "Popen", stopped)
+    with pytest.raises(BackupError, match=r"age could not encrypt the backup: .*malformed recipient"):
+        backup_age.seal(_backup(tmp_path), tmp_path / ("x" + backup_age.SUFFIX), [KEY])
 
 
 def _sealed_archive(tmp_path: Path, public: str, members: list[tuple[str, bytes]]) -> Path:

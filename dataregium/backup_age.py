@@ -12,6 +12,7 @@ outside the working folder, no links out of it, no devices.
 
 from __future__ import annotations
 
+import contextlib
 import shutil
 import subprocess  # nosec B404  # age, by its full path, with fixed arguments
 import tarfile
@@ -57,7 +58,8 @@ def seal(folder: Path, target: Path, to: list[str]) -> None:
         except BrokenPipeError:
             pass  # age stopped: its exit code and message say why
         finally:
-            process.stdin.close()
+            with contextlib.suppress(BrokenPipeError):  # which the last bytes may meet first here
+                process.stdin.close()
         code = process.wait()
         if code != 0:
             partial.unlink(missing_ok=True)

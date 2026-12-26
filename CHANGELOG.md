@@ -11,6 +11,8 @@ Dataspatium first. Every release lists what a client can see.
   license included, and `read_library_information` reads it. `fit_spaces` draws rooms anew to the walls round them.
   `leaf_gap` is the gap under a door's leaf. `list_rooms` gives a room's outline and floor, and `read_element` where an
   element stands.
+- **A backup that `age` stops says why every time.** When `age` ended as the last bytes were written, the command ended
+  with "Broken pipe" in place of `age`'s own words.
 - **An approved change set's commit names its topic as `Dataregium-Topic`**, among the server's own lines last in the message;
   before, "Change set" and the id stood where the sender's words do.
 
