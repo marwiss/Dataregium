@@ -61,7 +61,9 @@ class IfcClashProperty(BaseModel):
         description="The value: a text as it is, a number as a number in the file's unit, a boolean as a boolean; null "
         "for any value.",
     )
-    missing: bool = Field(False, description="Only the elements without the property, with `value` null.")
+    missing: bool | None = Field(
+        None, description="true for only the elements without the property, with `value` null; null for false."
+    )
 
     @model_validator(mode="after")
     def _missing_has_no_value(self) -> IfcClashProperty:

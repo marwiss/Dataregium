@@ -17,7 +17,8 @@ Dataspatium first. Every release lists what a client can see.
   `ApprovedBy`) is refused, by the words Dataspatium refuses too, and an edit or a change set that makes or changes an
   `IfcApproval` is not taken. A person's client may do both.
 - **Clashes of a part of a model.** A side of the clash check takes `where`: a storey, a system, or a property the elements
-  have or lack. A side with nothing in it gives no clashes; before, the check failed.
+  have or lack. A side with nothing in it gives no clashes; before, the check failed. Over MCP `find_clashes` takes it too, and groups the
+  clashes by element with their severity (`group_by`), as Dataspatium does.
 - **Why a check failed** is said in the worker's own words, such as the storeys a model has; before, it said `RuntimeError`.
 
 ## 0.3.0 — 2026-12-26

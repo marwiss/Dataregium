@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +15,9 @@ from dataregium.ifcgraph.clash_triage import discipline_of, grouped, severity_of
 from dataregium.mcp import shared_commands
 from dataregium.mcp.registry import ToolRefusal
 from tests.conftest import FIXTURES_DIR
+
+#: Dataspatium's file, copied unchanged: what both try find_clashes on.
+CASES = json.loads((FIXTURES_DIR / "shared-clash-cases.json").read_text(encoding="utf-8"))
 
 
 def _element(guid: str | None, ifc_class: str = "IfcWall", name: str | None = None, **more: Any) -> dict[str, Any]:
@@ -134,6 +138,47 @@ def test_a_condition_that_says_nothing_clear_is_refused(where: dict[str, Any]) -
         IfcClashWhere.model_validate(where)
 
 
+@pytest.mark.parametrize("case", CASES["cases"], ids=lambda case: case["name"])
+def test_the_app_and_the_server_answer_the_same_clashes_alike(case: dict[str, Any]) -> None:
+    def side(element: dict[str, Any]) -> dict[str, Any]:
+        named = {"guid": element["guid"], "type": element["ifc_class"], "name": element["name"], "id": element["id"]}
+        return named | {"document_id": element["model"], "version_index": 1}
+
+    names = {key: f"{case['models'][clash[key]['model']]}.ifc" for clash in case["clashes"] for key in ("a", "b")} or {
+        "a": "a.ifc",
+        "b": "b.ifc",
+    }
+    asked = {key: value for key, value in case["arguments"].items() if value is not None}
+    told = {"limit": 200, "names": names} | ({"group_limit": 200} if "group_by" in asked else {}) | asked
+    clashes = [clash | {"a": side(clash["a"]), "b": side(clash["b"])} for clash in case["clashes"]]
+    row = {"id": "j", "state": "done", "request": {"answer": told}, "clashes": clashes, "count": len(clashes)}
+    row |= {"set_a": case["set_a"], "set_b": case["set_b"], "missing": case["untried"], "truncated": case["cut"]}
+    assert shared_commands._job(row) == case["answer"]
+
+
+@pytest.mark.parametrize("case", CASES["where"], ids=lambda case: case["name"])
+def test_the_app_and_the_server_narrow_a_side_alike(case: dict[str, Any]) -> None:
+    pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
+    import ifcopenshell
+
+    from dataregium.ifcgraph.clash import _selected
+    from dataregium.ifcgraph.clash_sides import CannotCheck, narrowed
+
+    ifc = ifcopenshell.file.from_string("\n".join(CASES["ifc"]))
+
+    def left() -> list[str]:
+        where = IfcClashWhere.model_validate(case["where"]).model_dump()
+        return sorted(element.GlobalId for element in narrowed(ifc, _selected(ifc, case["types"]), where))
+
+    if "error" not in case:
+        assert left() == sorted(case["guids"])
+        return
+    with pytest.raises((CannotCheck, ValidationError)) as refused:
+        left()
+    said = str(refused.value)
+    assert all(name in said for name in case["error"]), said
+
+
 @pytest.fixture(scope="module")
 def house() -> Any:
     """Three walls: two on Plan 1, one of them in a room there, and one on Plan 2 whose type gives the property."""
@@ -202,10 +247,10 @@ def test_a_side_is_narrowed_by_storey_system_and_property(house: Any, where: Any
 @pytest.mark.parametrize(
     ("where", "said"),
     [
-        ({"storey": "Plan 9"}, "no storey named Plan 9; it has Plan 1, Plan 2"),
-        ({"system": "Zone A"}, "no system named Zone A; it has KV01"),
-        (_property("FireRating", pset="Pset_X"), "no property set named Pset_X; it has Pset_WallCommon"),
-        (_property("Fire"), "no property named Fire; it has FireRating, LoadBearing, Width"),
+        ({"storey": "Plan 9"}, "no storey of that name; it has Plan 1, Plan 2"),
+        ({"system": "Zone A"}, "no system of that name; it has KV01"),
+        (_property("FireRating", pset="Pset_X"), "no property set of that name; it has Pset_WallCommon"),
+        (_property("Fire"), "no property of that name; it has FireRating, LoadBearing, Width"),
     ],
 )
 def test_a_name_the_model_lacks_is_said_with_those_it_has(house: Any, where: Any, said: str) -> None:
@@ -219,10 +264,10 @@ def test_a_name_the_model_lacks_is_said_with_those_it_has(house: Any, where: Any
 def test_the_names_said_fit_in_what_a_check_keeps_of_its_failure() -> None:
     from dataregium.ifcgraph.clash_sides import _said
 
-    said = str(_said("property set", "x" * 255, [f"{number:02}" + "n" * 60 for number in range(30)]))
+    said = str(_said("property set", [f"{number:02}" + "n" * 60 for number in range(30)]))
     assert len(said) < 280 and said.endswith(" more"), said
-    assert str(_said("storey", "x", [str(number) for number in range(12)])).endswith(" and 2 more")
-    assert str(_said("storey", "x", [None])).endswith("it has none")
+    assert str(_said("storey", [str(number) for number in range(12)])).endswith(" and 2 more")
+    assert str(_said("storey", [None])).endswith("it has none")
 
 
 def test_the_worker_checks_only_what_a_side_is_narrowed_to(tmp_path: Path) -> None:

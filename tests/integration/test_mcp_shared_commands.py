@@ -71,20 +71,38 @@ def test_a_member_checks_a_version_and_finds_the_clashes(settings: Settings, cle
         assert no_such["isError"] is True
 
         sides = {
-            "a": {"document_id": original, "version_index": None, "types": None},
-            "b": {"document_id": moved, "version_index": None, "types": ["IfcWall"]},
+            "a": {"document_id": original, "version_index": None, "types": None, "where": None},
+            "b": {"document_id": moved, "version_index": None, "types": ["IfcWall"], "where": None},
         }
         clashes = {"project_id": world.project_id, "mode": "intersection", "tolerance": None, "clearance": None}
-        found = _ok(tool(client, ai, "find_clashes", clashes | sides | {"limit": 1}))
-        deadline = time.monotonic() + 300
-        while "job" in found:
-            assert found["state"] in ("queued", "running") and time.monotonic() < deadline, found
-            job = {"project_id": world.project_id, "job": found["job"], "wait_seconds": 20}
-            found = _ok(tool(client, ai, "get_job", job))
+        clashes |= {"group_by": None, "group_limit": None}
+
+        def done(answer: dict[str, Any]) -> dict[str, Any]:
+            deadline = time.monotonic() + 300
+            while answer["isError"] is False and "job" in (told := _ok(answer)):
+                assert told["state"] in ("queued", "running") and time.monotonic() < deadline, told
+                job = {"project_id": world.project_id, "job": told["job"], "wait_seconds": 20}
+                answer = tool(client, ai, "get_job", job)
+            return answer
+
+        found = _ok(done(tool(client, ai, "find_clashes", clashes | sides | {"limit": 1})))
+        assert "groups" not in found and "group" not in found["clashes"][0]
         assert found["count"] >= 1 and (found["set_a"], found["set_b"]) == (3, 3), found
         assert found["clashes"][0]["a"]["ifc_class"].startswith("IfcWall")
         (event,) = audited(settings, "mcp.clash.started")
         job = {"project_id": world.project_id, "job": json.loads(event["details"])["clash_id"], "wait_seconds": None}
         assert _ok(tool(client, ai, "get_job", job))["count"] == found["count"]
         assert tool(client, outsider, "get_job", job)["isError"] is True
+
+        def narrowed(name: str) -> dict[str, Any]:
+            where = {"storey": name, "system": None, "property": None}
+            only = clashes | sides | {"a": sides["a"] | {"where": where}, "limit": 1}
+            return done(tool(client, ai, "find_clashes", only | {"group_by": "element", "group_limit": 1}))
+
+        refused = narrowed("No such storey")
+        said = refused["content"][0]["text"]
+        assert refused["isError"] is True and said.startswith("the model has no storey of that name; it has ")
+        grouped = _ok(narrowed(said.split("; it has ")[1].split(", ")[0]))
+        assert len(grouped["groups"]) == 1 and grouped["group_count"] >= 1, grouped
+        assert grouped["groups"][0]["side"] in ("a", "b") and "group" in grouped["clashes"][0]
         assert tool(client, outsider, "find_clashes", clashes | sides | {"limit": None})["isError"] is True

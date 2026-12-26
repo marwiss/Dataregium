@@ -41,7 +41,8 @@ def _ids(*specifications: str) -> str:
 
 
 def _held(value: Any, schema: dict[str, Any], where: str = "answer") -> None:
-    """The value has the form the file gives: every property, no other, of the types and the words listed."""
+    """The value has the form the file gives: every property required, no unknown one, of the types and the words
+    listed."""
     kinds = schema["type"] if isinstance(schema["type"], list) else [schema["type"]]
     of = {"object": dict, "array": list, "string": str, "integer": int, "number": (int, float), "boolean": bool}
     if value is None:
@@ -50,7 +51,7 @@ def _held(value: Any, schema: dict[str, Any], where: str = "answer") -> None:
     assert any(isinstance(value, of[kind]) for kind in kinds if kind != "null"), (where, value)
     assert value in schema.get("enum", [value]), (where, value)
     if isinstance(value, dict):
-        assert set(value) == set(schema["properties"]), where
+        assert set(schema["required"]) <= set(value) <= set(schema["properties"]), where
         for key, item in value.items():
             _held(item, schema["properties"][key], f"{where}.{key}")
     if isinstance(value, list):

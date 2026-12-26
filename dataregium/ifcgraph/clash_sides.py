@@ -18,7 +18,8 @@ class CannotCheck(ValueError):
     """A side that names what its model does not have."""
 
 
-def _said(what: str, asked: str, has: Iterable[Any]) -> CannotCheck:
+def _said(what: str, has: Iterable[Any]) -> CannotCheck:
+    """The refusal, which an assistant may read: it does not repeat the name that was asked for."""
     names = sorted({str(name) for name in has if name})
     told: list[str] = []
     for name in names[:NAMED]:
@@ -26,7 +27,7 @@ def _said(what: str, asked: str, has: Iterable[Any]) -> CannotCheck:
             break
         told.append(name[:SHOWN])
     more = f" and {len(names) - len(told)} more" if len(names) > len(told) else ""
-    return CannotCheck(f"the model has no {what} named {asked[:SHOWN]}; it has {', '.join(told) or 'none'}{more}")
+    return CannotCheck(f"the model has no {what} of that name; it has {', '.join(told) or 'none'}{more}")
 
 
 def _same(held: Any, asked: Any) -> bool:
@@ -44,7 +45,7 @@ def _on_storey(ifc: Any, elements: set[Any], name: str) -> set[Any]:
     import ifcopenshell.util.element
 
     if not any(storey.Name == name for storey in ifc.by_type("IfcBuildingStorey")):
-        raise _said("storey", name, (storey.Name for storey in ifc.by_type("IfcBuildingStorey")))
+        raise _said("storey", (storey.Name for storey in ifc.by_type("IfcBuildingStorey")))
     kept = set()
     for element in elements:
         storey = ifcopenshell.util.element.get_container(element)
@@ -59,7 +60,7 @@ def _in_system(ifc: Any, elements: set[Any], name: str) -> set[Any]:
     systems = [one for one in ifc.by_type("IfcSystem") if not one.is_a("IfcZone")]
     asked = [one for one in systems if one.Name == name]
     if not asked:
-        raise _said("system", name, (one.Name for one in systems))
+        raise _said("system", (one.Name for one in systems))
     inside = {one for system in asked for relation in system.IsGroupedBy or () for one in relation.RelatedObjects or ()}
     return elements & inside
 
@@ -76,9 +77,9 @@ def _with_property(ifc: Any, elements: set[Any], asked: dict[str, Any]) -> set[A
             if value is not None and value != "" and value != []:
                 held[element] = value
     if asked["set"] not in seen:
-        raise _said("property set", asked["set"], seen)
+        raise _said("property set", seen)
     if asked["name"] not in seen[asked["set"]]:
-        raise _said("property", asked["name"], seen[asked["set"]])
+        raise _said("property", seen[asked["set"]])
     if asked.get("missing"):
         return elements - set(held)
     wanted = asked.get("value")

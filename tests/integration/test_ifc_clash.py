@@ -94,7 +94,7 @@ def test_a_member_compares_two_versions_and_makes_topics_of_the_clashes(
         assert narrowed["state"] == "done" and 1 <= narrowed["set_a"] <= 3 and narrowed["count"] >= 1, narrowed
         refused = on("No such storey")
         assert refused["state"] == "failed", refused
-        assert "no storey named No such storey; it has" in refused["error"], refused
+        assert "no storey of that name; it has" in refused["error"], refused
         unclear = {**request, "a": {**request["a"], "where": {"room": "1"}}}
         assert client.post(base, json=unclear, headers=editor.headers).status_code == 400
 

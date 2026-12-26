@@ -132,7 +132,8 @@ def _job(row: dict[str, Any]) -> dict[str, Any]:
     found, limit = row["clashes"] or [], int(told.get("limit") or LIMIT)
     clashes = [
         {"a": _element(pair["a"]), "b": _element(pair["b"]), "kind": pair["kind"]}
-        | {key: pair.get(key) for key in ("depth", "distance", "point")}
+        | {"depth": pair.get("depth"), "point": pair.get("point")}
+        | {"distance": pair.get("distance") if pair["kind"] == "clearance" else None}  # as the app says it
         for pair in found[:limit]
     ]
     answer = {key: row[key] for key in ("count", "set_a", "set_b")} | {"untried": row.get("missing") or 0}
@@ -149,7 +150,9 @@ def _job(row: dict[str, Any]) -> dict[str, Any]:
 async def find_clashes(context: ToolContext, arguments: Any) -> dict[str, Any]:
     asked = arguments.model_dump(exclude={"limit", "group_by", "group_limit"})
     told: dict[str, Any] = {"limit": _limit(arguments), "names": {}}
-    if getattr(arguments, "group_by", None) is not None:
+    if arguments.group_by is not None:
+        if arguments.group_by != "element":
+            raise ToolRefusal("group_by is element, or null for no groups")
         most = LIMIT if arguments.group_limit is None else arguments.group_limit
         if not 1 <= most <= MAX_LIMIT:
             raise ToolRefusal(f"group_limit is a number from 1 to {MAX_LIMIT}")

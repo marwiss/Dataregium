@@ -104,8 +104,9 @@ def grouped(
 ) -> tuple[list[dict[str, Any]], int, list[int | None]]:
     """The groups, at most ``most`` of them, how many there are in all, and each clash's place among those given.
 
-    A clash belongs to the one of its two elements that has the most clashes, side a's when they have as many. The
-    order is the severity, the number of clashes, the deepest of them and the element's GlobalId."""
+    A clash belongs to the one of its two elements that has the most clashes, side a's when they have as many, and a
+    group's side is the one its element stands on in most of them. The order is the severity, the number of clashes,
+    the deepest of them and the element's GlobalId; those without one last, by their STEP id."""
     counts = Counter(_key(clash[side]) for clash in clashes for side in ("a", "b"))
     groups: dict[tuple[Any, ...], dict[str, Any]] = {}
     of: list[tuple[Any, ...]] = []
@@ -113,9 +114,10 @@ def grouped(
         side = "b" if counts[_key(clash["b"])] > counts[_key(clash["a"])] else "a"
         key = _key(clash[side])
         group = groups.setdefault(
-            key, {"element": clash[side], "side": side, "count": 0, "severity": SEVERITIES[-1], "deepest": 0.0}
+            key, {"element": clash[side], "b": 0, "count": 0, "severity": SEVERITIES[-1], "deepest": 0.0}
         )
         group["count"] += 1
+        group["b"] += side == "b"
         group["severity"] = min(group["severity"], severity_of(clash, names), key=SEVERITIES.index)
         group["deepest"] = max(group["deepest"], float(clash.get("depth") or 0))
         of.append(key)
@@ -125,10 +127,19 @@ def grouped(
             SEVERITIES.index(groups[key]["severity"]),
             -groups[key]["count"],
             -groups[key]["deepest"],
+            not groups[key]["element"].get("guid"),
             str(groups[key]["element"].get("guid") or ""),
             int(groups[key]["element"].get("id") or 0),
         ),
     )
     place = {key: index for index, key in enumerate(order[:most])}
-    said = [{name: groups[key][name] for name in ("element", "side", "count", "severity")} for key in order[:most]]
+    said = [
+        {
+            "element": groups[key]["element"],
+            "side": "b" if 2 * groups[key]["b"] > groups[key]["count"] else "a",
+            "count": groups[key]["count"],
+            "severity": groups[key]["severity"],
+        }
+        for key in order[:most]
+    ]
     return said, len(groups), [place.get(key) for key in of]

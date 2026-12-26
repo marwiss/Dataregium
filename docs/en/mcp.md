@@ -292,9 +292,12 @@ most 1,000 rows, 200 when it is `null`.
 - `check_schema` (`document_id`, `version_index`, `express_rules`, `limit`)
   tries a version against its IFC schema, with `express_rules` also against the
   schema's own rules, which takes longer.
-- `find_clashes` (`a`, `b`, `mode`, `tolerance`, `clearance`, `limit`) finds the
-  clashes between two versions, or within one. `untried` counts the objects
-  without a shape, which no clash is found for. A check that takes more than 20
+- `find_clashes` (`a`, `b`, `mode`, `tolerance`, `clearance`, `limit`,
+  `group_by`, `group_limit`) finds the clashes between two versions, or within
+  one. A side's `where` narrows it to a storey, a system or a property. With
+  `group_by` `element` the answer also has `groups`: each clash under the
+  element that has the most of them, with `severity`, the worst first. `untried`
+  counts the objects without a shape, which no clash is found for. A check that takes more than 20
   seconds answers `job` and `state`, and `get_job` (`job`, `wait_seconds`) then
   gives the clashes. `start_clash_check` and `get_clash_check` remain, with more
   about each clash.

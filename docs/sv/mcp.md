@@ -292,9 +292,12 @@ rader, 200 när det är `null`.
 - `check_schema` (`document_id`, `version_index`, `express_rules`, `limit`)
   prövar en version mot dess IFC-schema, med `express_rules` också mot schemats
   egna regler, vilket tar längre tid.
-- `find_clashes` (`a`, `b`, `mode`, `tolerance`, `clearance`, `limit`) söker
-  krockarna mellan två versioner, eller inom en. `untried` räknar objekten
-  utan form, som aldrig ger en krock. En sökning som tar mer än 20
+- `find_clashes` (`a`, `b`, `mode`, `tolerance`, `clearance`, `limit`,
+  `group_by`, `group_limit`) söker krockarna mellan två versioner, eller inom
+  en. En sidas `where` avgränsar den till ett våningsplan, ett system eller en
+  egenskap. Med `group_by` `element` har svaret också `groups`: varje krock
+  under det element som har flest, med `severity`, den värsta först. `untried`
+  räknar objekten utan form, som aldrig ger en krock. En sökning som tar mer än 20
   sekunder svarar `job` och `state`, och `get_job` (`job`, `wait_seconds`) ger
   sedan krockarna. `start_clash_check` och `get_clash_check` finns kvar, med mer
   om varje krock.

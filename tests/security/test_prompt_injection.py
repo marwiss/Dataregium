@@ -47,7 +47,7 @@ from dataregium.documents.validation import Validation
 from dataregium.ifcgraph.queries import QUERIES, InvalidParameters
 from dataregium.logging import REDACTED, configure_logging
 from dataregium.main import create_app
-from dataregium.mcp import change_sets, protocol, routes, write_tools
+from dataregium.mcp import change_sets, clash, protocol, routes, write_tools
 from dataregium.mcp.queries import MAX_TEXT
 from dataregium.mcp.registry import MAX_NAME
 from dataregium.odata import MAX_FILTER_LENGTH, ODataError, compile_filter
@@ -1094,6 +1094,8 @@ def test_every_mcp_read_tool_gives_the_text_back_as_data_and_nowhere_else(
 
 
 SIDE = {"document_id": DOCUMENT, "version_index": 3, "types": ["IfcWall"]}
+_PROPERTY = {"set": "Pset_WallCommon", "name": "FireRating", "value": None, "missing": None}
+WHERE = {"storey": None, "system": None, "property": _PROPERTY}
 #: A call of each tool but the change sets' (``ON_A_DRAFT``) that the stand-ins answer; each argument of it is given
 #: each hostile value in turn.
 ANSWERED: dict[str, dict[str, Any]] = {
@@ -1109,8 +1111,9 @@ ANSWERED: dict[str, dict[str, Any]] = {
         "clearance": None,
     },
     "get_clash_check": CLASH_CHECK,
-    "find_clashes": {"project_id": CLOUD, "a": SIDE, "b": SIDE, "mode": "intersection"}
-    | {"tolerance": None, "clearance": None, "limit": None},
+    "find_clashes": {"project_id": CLOUD, "a": SIDE | {"where": WHERE}, "b": SIDE | {"where": WHERE}}
+    | {"mode": "intersection", "tolerance": None, "clearance": None, "limit": None}
+    | {"group_by": "element", "group_limit": None},
     "get_job": {"project_id": CLOUD, "job": CLASH, "wait_seconds": None},
 }
 HOSTILE_VALUES: tuple[Any, ...] = (
@@ -1234,7 +1237,7 @@ def test_an_ifcmcp_refusal_never_quotes_its_arguments(name: str, tmp_path: Path)
 
 
 @pytest.mark.parametrize("name", list(ANSWERED))
-def test_a_tool_refusal_never_quotes_its_arguments(name: str, tmp_path: Path) -> None:
+def test_a_tool_refusal_never_quotes_its_arguments(name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Each argument, at any depth, is given each string, an object, a list and a very long text in turn, and each
     string names an argument the tool does not take: every refusal, which an assistant reads, says what is wrong in
     the code's own words, and none of the calls starts anything."""
@@ -1244,21 +1247,28 @@ def test_a_tool_refusal_never_quotes_its_arguments(name: str, tmp_path: Path) ->
     calls = [_given(ANSWERED[name], path, value) for path in paths for value in HOSTILE_VALUES]
     calls += [ANSWERED[name] | {text: text} for text in INJECTIONS]
     service = FakeService(reports=[clash_row()])
+    if name == "find_clashes":
+        monkeypatch.setattr(clash, "MAX_WAIT_SECONDS", 0)  # no check of the stand-in's is ever done
     with tools(tmp_path, service=service) as client:
         assert call(client, name, ANSWERED[name]).json()["result"]["isError"] is False, "the call itself is answered"
         answers = [call(client, name, arguments) for arguments in calls]
-    refusals = []
-    for answer in answers:
+    refusals, taken = [], []
+    asked: list[Place] = [path for path in paths for _ in HOSTILE_VALUES] + [(text,) for text in INJECTIONS]
+    for path, answer in zip(asked, answers, strict=True):
         assert answer.status_code == 200, "arguments are the tool's to refuse"
         result = answer.json()["result"]
         if result["isError"]:
             (said,) = result["content"]
             untraced(said["text"])
             refusals.append(said["text"])
+        else:
+            taken.append(path)
     assert len(refusals) >= len(paths) + len(INJECTIONS), "each argument was refused something"
-    assert len(service.scheduled) == (name in ("start_clash_check", "find_clashes")), (
-        "only the call itself started a check"
-    )
+    if name == "find_clashes":  # a storey, a system or a property may be named anything: the check compares the names
+        assert all("where" in path for path in taken), {path for path in taken if "where" not in path}
+        assert len(service.scheduled) == 1 + len(taken)
+    else:
+        assert len(service.scheduled) == (name == "start_clash_check"), "only the call itself started a check"
 
 
 PROPOSER = principal(scopes=(MCP_READ, MCP_PROPOSE))
