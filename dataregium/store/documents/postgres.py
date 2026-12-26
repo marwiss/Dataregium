@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING, Any
 from fastapi import HTTPException
 
 from dataregium import audit
-from dataregium.documents import revisions
+from dataregium.documents import open_latest, revisions
 from dataregium.ids import hash_secret, new_id, new_secret
 from dataregium.store.documents.sessions import (
     STATE_NEW,
@@ -471,6 +471,9 @@ class PostgresDocumentRepository:
                 raise HTTPException(404, "Project not found")
             raised = await tx.one(DOCUMENT_MAX_STEP_ID, project_id, new_document_id, max_step_id)
             await revisions.attach(tx, new_document_id, version_id, author)  # its container's revision (ADR 0035)
+            # opened as the one before where every version is, by the fixed address's decision (F331 b)
+            if document_id is not None and (by := await open_latest.follow_document(tx, document_id, version_id)):
+                await revisions.journal(tx, new_document_id, by, "made_open", version_index=index)
             if commit is not None and made is not None:
                 await tx.execute(PROJECT_HEAD_SET, project_id, made, now)
                 await commit.move(new=made, old=head)

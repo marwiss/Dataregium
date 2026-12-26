@@ -11,6 +11,10 @@ Dataspatium first. Every release lists what a client can see.
 - **A version the server merged says what the merge left behind.** `ifc_stale_values` in its metadata counts the base
   quantities and room boundaries that do not follow the forms, as when one side raised a wall and the other measured it,
   and `ifc_stale_elements` names their elements. It is read in the background; `git.stale_values` in the capabilities.
+- **A fixed open address for a type library or an IDS**, `/open/latest/<id>`, to write in the file: it gives the version that
+  was opened last, for anyone. Each version is opened by itself, or every new one at once where the publisher chose so and
+  confirmed it. An organisation's and the server's uploaded libraries can be opened too, and a version that is open says so in
+  its metadata (`open_url`). Off until the operator sets `DATAREGIUM_OPEN_FILES_ENABLED`.
 
 ## 0.5.3 — 2026-12-26
 

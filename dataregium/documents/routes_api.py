@@ -35,8 +35,17 @@ from dataregium import audit
 from dataregium.accounts.roles import may_upload
 from dataregium.auth.dependencies import DocumentsPrincipal
 from dataregium.bcf.binary import file_response, receive_upload
-from dataregium.deps import AuditLogDep, ClientsDep, ProjectsDep, SettingsDep, StorageDep, UsersDep, client_ip
-from dataregium.documents import dangling, patching, three_way
+from dataregium.deps import (
+    AuditLogDep,
+    ClientsDep,
+    PostgresDep,
+    ProjectsDep,
+    SettingsDep,
+    StorageDep,
+    UsersDep,
+    client_ip,
+)
+from dataregium.documents import dangling, open_files, patching, three_way
 from dataregium.documents.assembly import AssemblyError, assemble
 from dataregium.documents.links import api_base, part_ranges, precheck_url, publication_url, validation_report_url
 from dataregium.documents.locks import not_locked
@@ -1145,9 +1154,10 @@ async def document_metadata(
     documents: DocumentsDep,
     settings: SettingsDep,
     ifcgraph: IfcGraphDep,
+    postgres: PostgresDep,
 ) -> DocumentMetadata:
     """The metadata given at upload, for an IFC file the result of checking it (``ifc_validation_*``), for one the
-    server merged what does not follow its forms (``ifc_stale_*``), and for a published version when and by whom
+    server merged what does not follow its forms (``ifc_stale_*``), for one anyone may fetch its address (``open_url``), and for a published version when and by whom
     (``published_*``, ``publication``)."""
     record = await _version(principal, documents, document_id, version_index)
     entries = record.metadata_entries()
@@ -1164,6 +1174,7 @@ async def document_metadata(
     if published is not None:
         url = publication_url(api_base(settings), record.document_id, record.version_index)
         entries += publication_metadata(published, url)
+    entries += await open_files.metadata(postgres, settings, record.version_id)
     return DocumentMetadata(metadata=entries)
 
 

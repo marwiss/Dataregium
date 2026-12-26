@@ -12,10 +12,12 @@ import re
 from typing import IO, Any
 
 from dataregium.documents.revisions import journal
+from dataregium.documents.schemas import DocumentMetadataEntry
 from dataregium.documents.step import MAX_LINE
 from dataregium.documents.trash import LOCK
 from dataregium.ids import new_id
 from dataregium.postgres.database import Postgres, Tx
+from dataregium.settings import Settings
 from dataregium.timeutil import now_iso
 
 MOST = 1000  # how many the list gives
@@ -46,12 +48,9 @@ ORDER BY o.opened_at COLLATE "C" DESC, o.id
 LIMIT $4
 """
 #: The one statement that begins at no user: the id is the whole of what the caller has.
-OPEN = """
-SELECT o.id, o.title, o.licence, o.opened_at, o.project_id, v.document_id, v.file_name, v.size_in_bytes, v.sha256,
-       v.storage_key, v.commit
-FROM open_files o JOIN document_versions v ON v.id = o.version_id JOIN documents d ON d.document_id = v.document_id
-WHERE o.id = $1
-"""
+OPEN = "SELECT * FROM opened_files WHERE id = $1"
+#: What a version's metadata says while it is open.
+OF_VERSION = "SELECT id, licence FROM open_files WHERE version_id = $1"
 
 
 async def put(
@@ -104,6 +103,20 @@ async def opened(database: Postgres, open_id: str) -> dict[str, Any] | None:
     """The open file with that id, for anyone."""
     rows = await database.run(OPEN, open_id)
     return dict(rows[0]) if rows else None
+
+
+async def metadata(database: Postgres | None, settings: Settings, version_id: str) -> list[DocumentMetadataEntry]:
+    """What a version's metadata says while anyone may fetch it, so that whoever uploaded it knows (F331 b)."""
+    if database is None or not settings.open_files_on:
+        return []
+    row = await database.one(OF_VERSION, version_id)
+    if row is None:
+        return []
+    url = f"{settings.public_url.rstrip('/')}/open/{row['id']}"
+    return [
+        DocumentMetadataEntry(name="open_url", value=[url], data_type="string"),
+        DocumentMetadataEntry(name="open_licence", value=[str(row["licence"])], data_type="string"),
+    ]
 
 
 # ---- what a file says of people -------------------------------------------------------------------------------------

@@ -30,6 +30,9 @@
     <div class="cluster">{{ button(t("admin.type_libraries.upload_version"), "secondary") }}</div>
   </form>
   {% endif %}
+  {% if open_files and latest %}
+  <p><a class="btn btn--secondary" href="/admin/cde/type-libraries/{{ library.id }}/open">{{ t("open.title") }}</a>{% if latest.open %} <span class="muted">{{ t("open.is_open") }}</span>{% endif %}</p>
+  {% endif %}
   <form method="post" action="/admin/cde/type-libraries/{{ library.id }}" enctype="multipart/form-data" class="stack">
     <input type="hidden" name="form_token" value="{{ tokens[library.id] }}">
     <input type="hidden" name="action" value="remove">

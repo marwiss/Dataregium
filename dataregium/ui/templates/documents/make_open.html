@@ -9,7 +9,7 @@
   <h1 class="card__title">{{ t("open.title") }}</h1>
   <p class="card__lead">{{ record.title }}, {{ t("common.version") }} {{ record.version_number }}: <code>{{ record.file_name }}</code></p>
   {% if state.open %}
-  <p>{{ t("open.is_open") }}</p>
+  <p>{{ t("open.is_open") }}{% if not (address and address.every_version) %} {{ t("open.later_not") }}{% endif %}</p>
   <dl class="facts">
     <dt>{{ t("open.address") }}</dt><dd><a href="{{ state.open.url }}">{{ state.open.url }}</a></dd>
     <dt>{{ t("open.licence") }}</dt><dd><a href="{{ state.open.licence_url }}" rel="noopener">{{ state.open.licence }}</a></dd>
@@ -32,6 +32,7 @@
   <form method="post" action="{{ action }}" class="stack">
     <input type="hidden" name="form_token" value="{{ form_token }}">
     <input type="hidden" name="action" value="open">
+    <input type="hidden" name="version" value="{{ record.version_index }}">
     <div class="field">
       <label class="field__label" for="title">{{ t("open.name") }}</label>
       <input class="input" id="title" name="title" type="text" required maxlength="255" value="{{ record.title }}">
@@ -50,6 +51,41 @@
     </div>
   </form>
   {% endif %}
-  {% if state.open %}<p class="cluster"><a class="btn btn--secondary" href="{{ back }}">{{ t("common.back") }}</a></p>{% endif %}
 </section>
+{% if fixed %}
+<section class="card">
+  <h2 class="card__title">{{ t("open.fixed") }}</h2>
+  <p>{{ t("open.fixed_lead") }}</p>
+  {% if address %}
+  <dl class="facts">
+    <dt>{{ t("open.fixed_address") }}</dt><dd><code>{{ address.url }}</code></dd>
+    <dt>{{ t("open.fixed_gives") }}</dt><dd>{% if address.open %}{{ t("common.version") }} {{ address.open.version_index }}, {{ address.open.licence }}{% else %}{{ t("open.fixed_nothing") }}{% endif %}</dd>
+    <dt>{{ t("open.fixed_new") }}</dt><dd>{{ t("open.fixed_every") if address.every_version else t("open.fixed_each") }}</dd>
+  </dl>
+  {% endif %}
+  <form method="post" action="{{ action }}" class="stack">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <input type="hidden" name="action" value="address">
+    {% if address and address.every_version %}
+    <div class="cluster"><button class="btn btn--primary" type="submit">{{ t("open.fixed_stop") }}</button></div>
+    {% elif address %}
+    <input type="hidden" name="every_version" value="yes">
+    <p>{{ t("open.fixed_every_lead") }}</p>
+    <div><label class="checkbox"><input type="checkbox" name="confirm_every" value="yes" required> <span>{{ t("open.fixed_every_confirm") }}</span></label></div>
+    <div class="cluster"><button class="btn btn--secondary" type="submit">{{ t("open.fixed_start") }}</button></div>
+    {% else %}
+    <div class="cluster"><button class="btn btn--primary" type="submit">{{ t("open.fixed_make") }}</button></div>
+    {% endif %}
+  </form>
+  {% if address %}
+  <form method="post" action="{{ action }}" class="cluster">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <input type="hidden" name="action" value="no_address">
+    <button class="btn btn--danger" type="submit">{{ t("open.fixed_remove") }}</button>
+    <p class="muted">{{ t("open.fixed_remove_hint") }}</p>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{% if state.open or fixed %}<p class="cluster"><a class="btn btn--secondary" href="{{ back }}">{{ t("common.back") }}</a></p>{% endif %}
 {% endblock %}

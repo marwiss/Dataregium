@@ -19,7 +19,7 @@ from dataregium.admin.access import NO_STORE, AdminForm, text
 from dataregium.auth.dependencies import DocumentsPrincipal
 from dataregium.bcf.binary import attachment_header
 from dataregium.deps import AuditLogDep, PostgresDep, SettingsDep, StorageDep, UsersDep, client_ip
-from dataregium.documents import open_files
+from dataregium.documents import open_files, open_latest
 from dataregium.documents.routes_containers import TAG, ProjectId, _role
 from dataregium.documents.step import is_step
 from dataregium.errors import CODE_CONFLICT, ApiError
@@ -47,7 +47,7 @@ Licence = Literal["CC-BY-4.0", "CC-BY-SA-4.0", "CC0-1.0"]
 #: Any web page may read what is open to all; no cookie or token is sent with it or read.
 ANYWHERE = {
     "Access-Control-Allow-Origin": "*",
-    "Access-Control-Expose-Headers": "Content-Disposition, Content-Length, Content-Range, ETag, Accept-Ranges",
+    "Access-Control-Expose-Headers": "Content-Disposition, Content-Length, Content-Range, ETag, Accept-Ranges, Link",
     "Cross-Origin-Resource-Policy": "cross-origin",
 }
 
@@ -112,7 +112,13 @@ async def people_in(git: Any, storage: LocalStorage, record: VersionRecord) -> l
     if not is_step(record.file_name):
         return None
     await restore_record(git, storage, record)
-    key = record.storage_key
+    return await names_in(storage, record.storage_key, record.file_name)
+
+
+async def names_in(storage: LocalStorage, key: str, file_name: str) -> list[str] | None:
+    """The names a stored file gives, as :func:`people_in` tells them."""
+    if not is_step(file_name):
+        return None
     if not storage.exists(key):
         raise HTTPException(404, "File not found")
 
@@ -252,7 +258,13 @@ async def version_withdraw(
 
 
 async def recorded(
-    audit_log: Any, request: Request, action: str, user_id: str, record: VersionRecord, client_id: str | None = None
+    audit_log: Any,
+    request: Request,
+    action: str,
+    user_id: str,
+    record: VersionRecord,
+    client_id: str | None = None,
+    **more: Any,
 ) -> None:
     await audit.record(
         audit_log,
@@ -264,6 +276,7 @@ async def recorded(
             "project_id": record.project_id,
             "document_id": record.document_id,
             "version_index": record.version_index,
+            **more,
         },
     )
 
@@ -298,6 +311,10 @@ async def open_form(
         state=await _state(database, settings, git, storage, record),
         action=request.url.path,
         back=request.url.path.removesuffix("/open"),
+        fixed=await open_latest.suits(database, record.document_id),
+        address=open_latest.described(
+            settings.public_url, await open_latest.find(database, document_id=record.document_id)
+        ),
         form_token=AdminForm(request, web_user, PURPOSE, record.version_id).token(),
     )
     return render(request, "documents/make_open.html", context, headers=NO_STORE)
@@ -341,6 +358,10 @@ async def open_submit(
             and await open_files.put(database, *named, title=title or record.title, licence=licence, username=username)
         ):
             await recorded(audit_log, request, "documents.open", web_user.user.id, record)
+        elif await open_latest.suits(database, record.document_id):
+            changed = await open_latest.address_form(database, data, username, document_id=record.document_id)
+            if changed is not None:
+                await recorded(audit_log, request, f"documents.{changed[0]}", web_user.user.id, record, **changed[1])
     return RedirectResponse(request.url.path, status_code=303, headers=NO_STORE)
 
 
@@ -376,23 +397,31 @@ async def open_file(
     open_id: OpenId, settings: SettingsDep, postgres: PostgresDep, storage: StorageDep, git: GitDep
 ) -> FileResponse:
     """The file as an attachment, for anyone and from any web page, whole or the part ``Range`` asks for."""
-    row = await _opened(settings, postgres, open_id)
-    key = str(row["storage_key"])
-    await restore(
-        git,
-        storage,
-        storage_key=key,
-        project_id=row["project_id"],
-        document_id=row["document_id"],
-        file_name=row["file_name"],
-        commit=row["commit"],
-    )
-    if not storage.exists(key):
-        raise HTTPException(404, "File not found", headers=ANYWHERE)
-    headers = {
+    return await given(await _opened(settings, postgres, open_id), storage, git)
+
+
+def sent(row: dict[str, Any]) -> dict[str, str]:
+    """The headers an open file goes out with, but those of its content."""
+    return {
         **ANYWHERE,
-        "Content-Disposition": attachment_header(row["file_name"]),
         "ETag": f'"{row["sha256"]}"',
         "Link": f'<{open_files.LICENCES[row["licence"]]}>; rel="license"',
     }
+
+
+async def given(row: dict[str, Any], storage: LocalStorage, git: Any) -> FileResponse:
+    key = str(row["storage_key"])
+    if row["document_id"] is not None:  # an uploaded library's file is always kept
+        await restore(
+            git,
+            storage,
+            storage_key=key,
+            project_id=row["project_id"],
+            document_id=row["document_id"],
+            file_name=row["file_name"],
+            commit=row["commit"],
+        )
+    if not storage.exists(key):
+        raise HTTPException(404, "File not found", headers=ANYWHERE)
+    headers = {**sent(row), "Content-Disposition": attachment_header(row["file_name"])}
     return FileResponse(storage.path(key), media_type="application/octet-stream", headers=headers)

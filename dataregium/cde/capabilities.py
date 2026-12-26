@@ -202,6 +202,14 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                     "list_url": "/documents/1.0/projects/{project_id}/open-files",
                     "about_url": "/open/{open_id}/about",
                     "file_url": "/open/{open_id}/file",
+                    # the fixed address of an IDS or a type library, which gives the version opened last (F331)
+                    "latest": {
+                        "url": "/open/latest/{address_id}",
+                        "about_url": "/open/latest/{address_id}/about",
+                        "document_url": "/documents/1.0/documents/{document_id}/open-address",
+                        "library_url": "/documents/1.0/type-libraries/{library_id}/open-address",
+                        "library_open_url": "/documents/1.0/type-libraries/{library_id}/versions/{version_index}/open",
+                    },
                 }
                 if settings.offers("documents") and settings.open_files_on
                 else {"enabled": False}

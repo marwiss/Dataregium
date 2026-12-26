@@ -34,7 +34,7 @@ from dataregium.admin.api import _record as _admin_record
 from dataregium.auth.dependencies import AdminPrincipal, DocumentsPrincipal, FreshAdminPrincipal
 from dataregium.bcf.binary import filename_from_content_disposition, receive_upload
 from dataregium.deps import AuditLogDep, PostgresDep, SettingsDep, StorageDep, client_ip
-from dataregium.documents import type_libraries
+from dataregium.documents import open_latest, type_libraries
 from dataregium.documents.routes_requirements import TEXT
 from dataregium.errors import CODE_CONFLICT, CODE_VALIDATION, ApiError
 from dataregium.ids import is_uuid, new_id, normalize_guid
@@ -157,6 +157,7 @@ async def add_version(
             by,
             now_iso(),
         )
+        await open_latest.follow_library(tx, library_id, version)  # where every version is opened (F331 b)
         return version
 
     try:

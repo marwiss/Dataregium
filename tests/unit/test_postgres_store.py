@@ -24,7 +24,7 @@ from dataregium.auth import pkce
 from dataregium.auth.dependencies import get_tokens
 from dataregium.bcf.schemas import CommentPOST, TopicPOST
 from dataregium.deps import get_clients, get_projects, get_users
-from dataregium.documents import revisions
+from dataregium.documents import open_latest, revisions
 from dataregium.graph.cleanup import ExpiryCleaner
 from dataregium.ids import hash_secret
 from dataregium.logging import REDACTED
@@ -246,6 +246,7 @@ def test_the_migrations_are_numbered_from_one_without_gaps(tmp_path: Path) -> No
         (44, "0044_document_trash"),
         (45, "0045_open_files"),
         (46, "0046_version_stale_values"),
+        (47, "0047_open_addresses"),
     ], "every area's, in order"
     for names, words in ((["0001_a.sql", "0003_c.sql"], "without gaps"), (["1_a.sql"], "NNNN_name.sql")):
         folder = tmp_path / names[0]
@@ -1011,6 +1012,7 @@ async def test_a_version_is_made_in_one_transaction_with_the_next_index_and_its_
         documents.VERSION_INSERT,
         documents.DOCUMENT_MAX_STEP_ID,
         *FIRST_REVISION,
+        open_latest.FOLLOW_DOCUMENT,
     ]
     assert fake.statements[0][1] == ("p-1", "d-9", "Plan") and record.version_index == 4
     assert fake.statements[1][1][13:] == (3, "manager", "t-1", "x", None)

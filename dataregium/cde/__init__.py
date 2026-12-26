@@ -30,6 +30,7 @@ from dataregium.documents import routes_model_ops as documents_model_ops
 from dataregium.documents import routes_model_publication as documents_model_publication
 from dataregium.documents import routes_models as documents_models
 from dataregium.documents import routes_open_files as documents_open_files
+from dataregium.documents import routes_open_latest as documents_open_latest
 from dataregium.documents import routes_organisations as documents_organisations
 from dataregium.documents import routes_precheck as documents_precheck
 from dataregium.documents import routes_projects as documents_projects
@@ -127,6 +128,9 @@ def routers(settings: Settings) -> list[APIRouter]:
             documents_open_files.router,
             documents_open_files.page_router,
             documents_open_files.public_router,
+            documents_open_latest.router,
+            documents_open_latest.admin_router,
+            documents_open_latest.public_router,
             documents_revision_signatures.router,
             documents_revision_decisions.router,
             documents_models.router,

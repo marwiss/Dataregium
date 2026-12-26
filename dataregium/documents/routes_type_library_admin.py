@@ -82,6 +82,7 @@ async def libraries_page(request: Request, admin: AdminDep, postgres: PostgresDe
             "type_libraries",
             libraries=found,
             available=postgres is not None,
+            open_files=settings.open_files_on,
             max_bytes=min(settings.max_upload_bytes, type_libraries.MAX_BYTES),
             max_versions=type_libraries.MAX_VERSIONS,
             name_length=type_libraries.NAME,

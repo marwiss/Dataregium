@@ -124,7 +124,9 @@ UPLOADED = """
 SELECT l.id AS library_id, l.level, l.organisation_id, l.asset_id, l.user_id, l.name, l.added_by, l.added_at,
        coalesce(jsonb_agg(jsonb_build_object('version', v.version_index, 'file_name', v.file_name,
                                              'size_in_bytes', v.size_in_bytes, 'sha256', v.sha256,
-                                             'uploaded_at', v.uploaded_at)
+                                             'uploaded_at', v.uploaded_at,
+                                             'open', EXISTS (SELECT 1 FROM open_files o WHERE o.library_id = l.id
+                                                             AND o.library_version = v.version_index))
                           ORDER BY v.version_index DESC) FILTER (WHERE v.library_id IS NOT NULL), '[]') AS versions
 FROM type_libraries l LEFT JOIN type_library_versions v ON v.library_id = l.id
 WHERE l.level = $1 AND l.document_id IS NULL AND l.organisation_id IS NOT DISTINCT FROM $2
