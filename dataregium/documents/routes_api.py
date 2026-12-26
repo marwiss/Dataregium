@@ -65,6 +65,7 @@ from dataregium.documents.validation import metadata_entries as validation_metad
 from dataregium.errors import (
     CODE_IFC_VALIDATION_FAILED,
     CODE_UPLOAD_TOO_LARGE,
+    CODE_VALIDATION,
     CODE_VERSION_CONFLICT,
     ApiError,
     error_body,
@@ -76,7 +77,7 @@ from dataregium.ratelimit import RATE_UPLOAD, limiter
 from dataregium.repos.deps import GitDep
 from dataregium.repos.git import Git
 from dataregium.repos.reading import restore_record
-from dataregium.repos.writer import keep_conflict, prepare
+from dataregium.repos.writer import close_conflict, keep_conflict, open_conflict, prepare
 from dataregium.storage import LocalStorage, make_key
 from dataregium.store.documents.sessions import (
     FILE_CANCELLED,
@@ -135,6 +136,17 @@ async def _may_upload(users: UsersDep, user_id: str, project_id: str | None) -> 
         raise HTTPException(403, "You may not add documents to this project")
 
 
+async def conflict_is_open(git: Git | None, project_id: str, document_id: str, commit: str) -> None:
+    """Refuse an upload that says it settles a conflict the document does not have, or no longer has."""
+    if await open_conflict(git, project_id, document_id, commit) is None:
+        raise ApiError(
+            400,
+            "resolves_conflict_commit names no open conflict of the document; it may have expired. Upload without it.",
+            code=CODE_VALIDATION,
+            details={"field": "resolves_conflict_commit"},
+        )
+
+
 def _versions_payload(records: list[VersionRecord], base: str) -> list[DocumentVersion]:
     return [record.to_model(base) for record in records]
 
@@ -158,6 +170,7 @@ async def upload_documents(
     users: UsersDep,
     clients: ClientsDep,
     audit_log: AuditLogDep,
+    git: GitDep,
 ) -> DocumentUploadSessionInitialization:
     """The client names the files and its callback; the user continues in the browser at ``upload_ui_url``.
 
@@ -194,6 +207,8 @@ async def upload_documents(
             )
         if item.base_version_index is not None and not item.document_id:
             raise HTTPException(400, f"base_version_index of '{item.session_file_id}' needs a document_id")
+        if item.resolves_conflict_commit is not None and item.base_version_index is None:
+            raise HTTPException(400, f"resolves_conflict_commit of '{item.session_file_id}' needs base_version_index")
         if item.document_id:
             latest = await documents.latest(user_id=principal.user_id, document_id=_document_id(item.document_id))
             if latest is None:
@@ -209,6 +224,9 @@ async def upload_documents(
             )
             if headless and latest.project_id != body.project_id:
                 raise HTTPException(400, f"document_id of '{item.session_file_id}' belongs to another project")
+            if item.resolves_conflict_commit is not None:
+                await conflict_is_open(git, latest.project_id, latest.document_id, item.resolves_conflict_commit)
+                entry.update(resolves_conflict_commit=item.resolves_conflict_commit)
         files.append(entry)
     session_id, token = await sessions.create(
         user_id=principal.user_id,
@@ -433,9 +451,10 @@ async def _merge_upload(
     item: dict[str, Any],
     merging: tuple[VersionRecord, VersionRecord],
     session: UploadSession,
+    conflict: tuple[str, str] | None = None,
 ) -> tuple[str, int, str, list[DocumentMetadataEntry]]:
     """Merge the upload at ``target`` (its ids already above the document's history) with the versions since its
-    base, in its place (``three_way.merged``): the upload's own blob for the side commit, and the merged file's size
+    base, in its place (``three_way.merged``); ``conflict`` is the branch and commit of the one it settles: the upload's own blob for the side commit, and the merged file's size
     and SHA-256. An upload that does not merge is kept a day on a conflict's branch (F96 b), named in the 412."""
     based, latest = merging
     repository = await git.ensure(project_id)
@@ -469,7 +488,10 @@ async def _merge_upload(
                 created=now_iso(),
                 expires_at=expires_at,
                 message=item.get("message"),
+                resolves=conflict[1] if conflict else None,
             )
+            if commit is not None and conflict is not None:
+                await close_conflict(git, project_id, *conflict)
             if commit is not None and exc.details is not None:
                 exc.details.update(conflict_commit=commit, conflict_expires_at=expires_at)
             raise
@@ -537,6 +559,11 @@ async def _complete(
                 f"{latest.version_index if latest else 'unknown'}",
                 code=CODE_VERSION_CONFLICT,
             )
+    conflict: tuple[str, str] | None = None  # the branch and commit of the conflict this upload settles
+    if (settles := item.get("resolves_conflict_commit")) and item.get("document_id"):
+        # One whose day passed since the upload began is gone, and the version is kept without it.
+        branch = await open_conflict(git, project_id, str(item["document_id"]), str(settles))
+        conflict = (branch, str(settles)) if branch is not None else None
     version_id = new_id()
     target = make_key("documents", version_id)
     try:
@@ -583,7 +610,7 @@ async def _complete(
     if merging is not None and git is not None and ifcgraph is not None:
         try:
             side_blob, size, sha256, merge_entries = await _merge_upload(
-                git, ifcgraph, storage, project_id, target, item, merging, session
+                git, ifcgraph, storage, project_id, target, item, merging, session, conflict
             )
         except BaseException:
             storage.delete(target)
@@ -631,6 +658,13 @@ async def _complete(
         if commit is not None and merging is not None:
             commit.side_blob, commit.side_parent = side_blob, merging[0].commit
             commit.merged_with = merging[1].version_index
+        merged_with = merging[1].version_index if merging is not None else None
+        if commit is None:
+            conflict = None
+        elif conflict is not None and base_version is not None:
+            commit.resolves = conflict[1]
+            if merged_with is None:  # the client merged with the version it then built on
+                merged_with = commit.merged_with = int(base_version)
         record = await documents.create_version(
             project_id=project_id,
             document_id=item.get("document_id"),
@@ -663,10 +697,15 @@ async def _complete(
             + (
                 [
                     DocumentMetadataEntry(
-                        name="merged_with_version_index", value=[str(merging[1].version_index)], data_type="integer32"
+                        name="merged_with_version_index", value=[str(merged_with)], data_type="integer32"
                     )
                 ]
-                if merging is not None
+                if merged_with is not None
+                else []
+            )
+            + (
+                [DocumentMetadataEntry(name="resolves_conflict", value=["true"], data_type="boolean")]
+                if conflict is not None
                 else []
             ),
             parent_version_index=None if base_version is None else int(base_version),
@@ -678,6 +717,8 @@ async def _complete(
     except BaseException:
         storage.delete(target)
         raise
+    if git is not None and conflict is not None:
+        await close_conflict(git, project_id, *conflict)
     await sessions.delete_parts(session.id, file_index)
     item.update(state=FILE_DONE, document_id=record.document_id, version_index=record.version_index)
     await sessions.update(session.id, files=files)

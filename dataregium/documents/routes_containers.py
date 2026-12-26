@@ -35,7 +35,7 @@ from dataregium.auth.dependencies import DocumentsPrincipal
 from dataregium.deps import AuditLogDep, PostgresDep, SettingsDep, StorageDep, UsersDep, client_ip
 from dataregium.documents import containers, delivery, locks, requirements, revisions, trash
 from dataregium.documents.containers import Template, TemplateError
-from dataregium.documents.routes_api import plan_upload
+from dataregium.documents.routes_api import conflict_is_open, plan_upload
 from dataregium.documents.schemas import MAX_MESSAGE, MAX_NAME, UploadFileDetail, UploadFileDetails
 from dataregium.errors import CODE_CONFLICT, CODE_UPLOAD_TOO_LARGE, CODE_VALIDATION, ApiError
 from dataregium.ids import is_uuid, new_id, normalize_guid
@@ -763,6 +763,7 @@ class VersionPOST(BaseModel):
     file: FileGiven
     base_version_index: int | None = Field(None, ge=1, le=1_000_000_000)
     message: str | None = Field(None, max_length=MAX_MESSAGE)
+    resolves_conflict_commit: str | None = Field(None, pattern=r"^[0-9a-f]{40}$")
 
 
 class TransitionPOST(BaseModel):
@@ -805,6 +806,7 @@ async def _upload(
     settings: Any,
     base_version_index: int | None,
     message: str | None,
+    resolves: str | None = None,
 ) -> dict[str, Any]:
     """The Documents API's part instructions for the container's next version, with the user's own token and without
     the browser step (F237 b); the completion makes the version, merging or answering 412 as the API does."""
@@ -829,6 +831,8 @@ async def _upload(
         "message": message,
         "project_id": pid,
     }
+    if resolves is not None:
+        entry["resolves_conflict_commit"] = resolves
     session_id, _ = await sessions.create(
         user_id=principal.user_id,
         username=principal.username,
@@ -983,6 +987,7 @@ async def container_version(
     settings: SettingsDep,
     sessions: UploadSessionsDep,
     storage: StorageDep,
+    git: GitDep,
     response: Response,
     if_match: Annotated[str | None, Header(alias="If-Match", max_length=100)] = None,
 ) -> dict[str, Any]:
@@ -993,6 +998,10 @@ async def container_version(
     current = await _held(database, principal, pid, document_id, role, _base(settings), if_match)
     if "upload" not in current["actions"]:
         raise HTTPException(403, "Only the container's team or a manager adds its versions, with an editor's role")
+    if body.resolves_conflict_commit is not None:
+        if body.base_version_index is None:
+            raise _invalid("resolves_conflict_commit needs base_version_index", "resolves_conflict_commit")
+        await conflict_is_open(git, pid, current["document_id"], body.resolves_conflict_commit)
     upload = await _upload(
         principal,
         pid,
@@ -1003,6 +1012,7 @@ async def container_version(
         settings=settings,
         base_version_index=body.base_version_index,
         message=body.message,
+        resolves=body.resolves_conflict_commit,
     )
     response.headers["ETag"] = _etag(current)
     return {"upload": upload}

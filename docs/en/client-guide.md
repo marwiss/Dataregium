@@ -410,6 +410,15 @@ as `conflict_commit` with `conflict_expires_at`, for the client to compare it
 with the latest version before it uploads again; the history gives its commit's
 whole `message`, with the uploader's own in it.
 
+When the person settles the conflict in the client, the client uploads the result with `base_version_index` as the
+version it merged with and `resolves_conflict_commit` as the 412's `conflict_commit` (when the capabilities say
+`"resolves_conflicts": true` in `git`). The upload that did not merge then stays for good, as a parent of the new
+version's commit (`side_commit`), and the version's metadata says `resolves_conflict`; what was chosen belongs in
+`message`. Anyone who may add versions to the document may settle its conflicts. A commit that is no open conflict
+of the document gets `400`: upload without the field. If the day passes while the file is on its way, the version is
+kept without the conflict and without `resolves_conflict`. If the document has got a newer version meanwhile, the
+server merges as above; a new conflict then holds the first, and its own `conflict_commit` is the one to settle.
+
 A completion (`POST …/upload-sessions/{id}/files/{n}/complete`, or a new version sent as a STEP patch to
 `POST …/upload-sessions/{id}/patches/{session_file_id}`, an extension described in [ifc-db.md](ifc-db.md)) that takes more than 15 seconds, as a large file or a
 merge may, answers `200` at once and keeps the connection open with spaces, one a second, before the JSON; a JSON
@@ -423,12 +432,12 @@ commits that change the document's file, newest first, for a member of its
 project: per commit `commit`, `parents`, `kind` (`version`, `upload` for an upload
 as it came beside the merge it became, `proposal` for the trial of a change set
 with its `proposal_url`, `conflict` for an upload that did not merge, with
-`expires_at`), `version_index`, `base_version_index`, `merged_with_version_index`,
+`expires_at` until a version settles it), `version_index`, `base_version_index`, `merged_with_version_index`,
 `author`, `date` and `subject`; `$top` (at most 500) and `$skip` page through it. A change set's trial and the
 version it became have the topic's title as `subject` (at most 72 characters), with the file and version and the
 topic's description in the commit's message below it.
 `GET …/versions/{index}/commit` gives a version's commit with its parents, author,
-committer, whole message, and the upload as it came (`side_commit`) or the trial
+committer, whole message, and the upload as it came or the conflict it settled (`side_commit`) or the trial
 it was approved from (`proposal_commit`).
 `GET /documents/1.0/documents/{id}/commits/{commit}/file` gives the document's file
 as it was at any commit the history lists. `GET /documents/1.0/documents/{id}/ifc-diff?a=&b=`

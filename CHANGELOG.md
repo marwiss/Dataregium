@@ -13,6 +13,9 @@ Dataspatium first. Every release lists what a client can see.
 - **Dataspatium opened as a file can sign in to a server on the same computer**, off by default
   (`DATAREGIUM_FILE_RETURN_ENABLED`, the local environment alone). A page asks the person whether they started the sign-in
   before it hands the answer to the file.
+- **A conflict settled in the client stays in the history.** An upload names the upload that did not merge
+  (`resolves_conflict_commit`), and the server keeps it as a parent of the new version, so that the history shows what
+  each side built on, that they met and what was chosen. Before, it was gone after a day.
 - **The access log leaves the query out of every address.** A sign-in's code and state stood there.
 - **ifc-model-ops 1.155.0**, catalogue 1.129.0. A stair winds through two or three corners in one flight
   (`stair.more_turns`), and changes in houses of many storeys go faster. `layers_to_parts` frames walls that lean or curve,

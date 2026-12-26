@@ -419,6 +419,15 @@ en egen commit: 412 ger den som `conflict_commit` med `conflict_expires_at`, så
 att klienten kan jämföra den med den senaste versionen innan den laddar upp igen;
 historiken ger commitens hela `message`, med uppladdarens eget i.
 
+När personen avgör krocken i klienten laddar klienten upp resultatet med `base_version_index` som versionen den slog
+ihop med och `resolves_conflict_commit` som `conflict_commit` ur 412 (när kapabiliteterna säger
+`"resolves_conflicts": true` i `git`). Uppladdningen som inte gick ihop finns då kvar för gott, som förälder till den
+nya versionens commit (`side_commit`), och versionens metadata säger `resolves_conflict`; vad som valdes skrivs i
+`message`. Den som får lägga till versioner i dokumentet får avgöra dess krockar. En commit som inte är en öppen krock
+i dokumentet ger `400`: ladda upp utan fältet. Går dygnet ut medan filen är på väg sparas versionen utan krocken och
+utan `resolves_conflict`. Har dokumentet fått en nyare version under tiden slår servern ihop som ovan; en ny krock
+bygger då på den första, och det är dess egen `conflict_commit` som ska avgöras.
+
 En slutförd uppladdning (`POST …/upload-sessions/{id}/files/{n}/complete`, eller en ny version skickad som STEP-patch
 till `POST …/upload-sessions/{id}/patches/{session_file_id}`, ett tillägg som beskrivs i [ifc-db.md](ifc-db.md)) som tar mer än 15 sekunder, som en stor fil
 eller en sammanfogning kan, svarar `200` direkt och håller förbindelsen öppen med mellanslag, ett i sekunden, före
@@ -432,12 +441,12 @@ Med repona listar `GET /documents/1.0/documents/{id}/history` de commits som
 `commit`, `parents`, `kind` (`version`, `upload` för en uppladdning som den kom
 bredvid sammanfogningen den blev, `proposal` för prövningen av ett ändringsset med
 dess `proposal_url`, `conflict` för en uppladdning som inte gick ihop, med
-`expires_at`), `version_index`, `base_version_index`, `merged_with_version_index`,
+`expires_at` tills en version avgör den), `version_index`, `base_version_index`, `merged_with_version_index`,
 `author`, `date` och `subject`; `$top` (högst 500) och `$skip` bläddrar. Ett ändringssets prov och versionen
 det blev har ärendets titel som `subject` (högst 72 tecken), med filen och versionen och ärendets beskrivning i
 commitens meddelande under den.
 `GET …/versions/{index}/commit` ger en versions commit med föräldrar, författare,
-committer, hela meddelandet, och uppladdningen som den kom (`side_commit`) eller
+committer, hela meddelandet, och uppladdningen som den kom eller krocken den avgjorde (`side_commit`), eller
 prövningen den godkändes från (`proposal_commit`).
 `GET /documents/1.0/documents/{id}/commits/{commit}/file` ger dokumentets fil som
 den var vid en commit som historiken listar.

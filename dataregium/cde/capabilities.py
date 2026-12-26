@@ -237,6 +237,7 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                     "enabled": True,
                     "ifcmerge": settings.merge_on,
                     "merge_engine": "ifc3way",  # IFC Three-Way Merge, since F227 b; kept for older clients (SA-195)
+                    "resolves_conflicts": True,  # an upload may name the conflict it settles
                     "max_message": 2000,
                     "history_url": "/documents/1.0/documents/{document_id}/history",
                     "commit_url": "/documents/1.0/documents/{document_id}/versions/{version_index}/commit",

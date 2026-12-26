@@ -13,6 +13,7 @@ message are data in the commit's message, cleaned of control characters, never a
 
 from __future__ import annotations
 
+import contextlib
 import re
 import unicodedata
 from dataclasses import dataclass
@@ -84,6 +85,7 @@ def message_of(
     expires_at: str | None = None,
     heading: str | None = None,
     description: str | None = None,
+    resolves: bool = False,
 ) -> str:
     """The commit's message: the title and the version, the client's message, and trailers a clone can be read by;
     a proposal's commit has no version yet. A change set's commits are headed by its topic's title and carry its
@@ -106,6 +108,8 @@ def message_of(
         lines.append(f"Dataregium-Base: {base}")
     if merged_with is not None:
         lines.append(f"Dataregium-Merged-With: {merged_with}")
+    if resolves:
+        lines.append("Dataregium-Resolves-Conflict: yes")
     if proposal is not None:
         lines.append(f"Dataregium-Proposal: {proposal}")
     if topic is not None and (guid := clean(topic, 64).replace("\n", " ")):
@@ -151,6 +155,9 @@ class VersionCommit:
     side_parent: str | None = None
     merged_with: int | None = None
     side: str | None = None  # the side commit ``make`` gave
+    # An upload whose person settled a conflict in the client: the commit of the upload that did not merge
+    # (``keep_conflict``), a parent of this version's commit, or of the side commit when the server merged once more.
+    resolves: str | None = None
     # An approved change set (fas 5.4): its trial's commit on the proposal's branch (``propose``) as the second
     # parent, and the one who approved it as the committer.
     proposal_commit: str | None = None
@@ -171,6 +178,7 @@ class VersionCommit:
         when = created
         author = Person(clean(self.author, 200) or "unknown", f"{self.author_id or 'unknown'}@users.invalid", when)
         parents = [self.parent] if self.parent else []
+        settled = [self.resolves] if self.resolves and await self.git.has(self.repository, self.resolves) else []
         if self.side_blob is not None:
             side_parent = (
                 self.side_parent if self.side_parent and await self.git.has(self.repository, self.side_parent) else None
@@ -178,7 +186,7 @@ class VersionCommit:
             self.side = await self.git.commit(
                 self.repository,
                 await self.git.tree(self.repository, side_parent, {path: self.side_blob}),
-                [side_parent] if side_parent else [],
+                ([side_parent] if side_parent else []) + settled,
                 author,
                 Person(*SERVER, when),
                 message_of(
@@ -192,6 +200,8 @@ class VersionCommit:
                 ),
             )
             parents.append(self.side)
+        else:
+            parents += settled
         if self.proposal_commit is not None and await self.git.has(self.repository, self.proposal_commit):
             parents.append(self.proposal_commit)
         committer = Person(*SERVER, when)
@@ -217,6 +227,7 @@ class VersionCommit:
                 proposal=self.proposal_id,
                 heading=self.heading,
                 description=self.description,
+                resolves=bool(settled),
             ),
         )
         return self.commit
@@ -337,6 +348,24 @@ async def propose(
     return commit
 
 
+async def open_conflict(git: Git | None, project_id: str, document_id: str, commit: str) -> str | None:
+    """The id of the conflict's branch that names ``commit``, an upload of the document that did not merge; None when
+    there is none, as when its day has passed."""
+    if git is None or not (repository := git.repository(project_id)).is_dir():
+        return None
+    for conflict_id, named in (await git.conflicts(repository)).items():
+        if named == commit:
+            said = trailers(await git.message(repository, commit))
+            return conflict_id if said.get("Document") == document_id else None
+    return None
+
+
+async def close_conflict(git: Git, project_id: str, conflict_id: str, commit: str) -> None:
+    """Take away the branch of a conflict that a commit now holds as its parent; the upkeep may have been first."""
+    with contextlib.suppress(GitError):
+        await git.delete_ref(git.repository(project_id), conflict_ref(conflict_id), commit)
+
+
 async def keep_conflict(
     git: Git,
     *,
@@ -353,17 +382,18 @@ async def keep_conflict(
     created: str,
     expires_at: str,
     message: str | None = None,
+    resolves: str | None = None,
 ) -> str | None:
     """An upload that did not merge, as a commit on a conflict's branch (``conflict_ref``, F96 b, fas 5.5) on its
     base's commit, so that it can be compared with the latest version until ``expires_at``, when the upkeep takes
-    it. None for a base without a commit."""
+    it. ``resolves`` is the conflict it was to settle, kept as its second parent. None for a base without a commit."""
     where = tree_path(document_id, file_name)
     if where is None or base_commit is None or not await git.has(repository, base_commit):
         return None
     commit = await git.commit(
         repository,
         await git.tree(repository, base_commit, {where: blob}),
-        [base_commit],
+        [base_commit] + ([resolves] if resolves and await git.has(repository, resolves) else []),
         Person(clean(author, 200) or "unknown", f"{author_id or 'unknown'}@users.invalid", created),
         Person(*SERVER, created),
         message_of(

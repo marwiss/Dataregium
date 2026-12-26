@@ -56,8 +56,13 @@ class HistoryEntry(BaseModel):
     )
     base_version_index: int | None = Field(None, description="The version it was built on.")
     merged_with_version_index: int | None = Field(None, description="The latest version a merge took in.")
+    resolves_conflict: bool | None = Field(
+        None, description="True for a version whose upload settled a conflict, which is among its commit's parents."
+    )
     proposal_url: str | None = Field(None, description="For `proposal`: the trial's address.")
-    expires_at: str | None = Field(None, description="For `conflict`: when the server takes it away.")
+    expires_at: str | None = Field(
+        None, description="For `conflict`: when the server takes it away; none for one a version settled, which stays."
+    )
     author: str
     date: str = Field(description="When it was made, ISO 8601 in UTC.")
     subject: str = Field(description="The first line of its message.")
@@ -75,7 +80,10 @@ class VersionCommit(BaseModel):
     message: str = Field(description="The whole message, with its `Dataregium-` trailers.")
     base_version_index: int | None = None
     merged_with_version_index: int | None = None
-    side_commit: str | None = Field(None, description="The upload as it came, when the version merged one.")
+    side_commit: str | None = Field(
+        None, description="The upload as it came, when the version merged one, or the conflict it settled."
+    )
+    resolves_conflict: bool | None = None
     proposal_commit: str | None = Field(None, description="The trial of the change set the version was approved from.")
 
 
@@ -122,7 +130,9 @@ def _number(value: str | None) -> int | None:
     return int(value) if value is not None and value.isdigit() else None
 
 
-def _entry(found: Logged, versions: dict[str, int], bcf: str, project_id: str) -> HistoryEntry:
+def _entry(
+    found: Logged, versions: dict[str, int], bcf: str, project_id: str, open_conflicts: set[str]
+) -> HistoryEntry:
     named = trailers(found.message)
     kind: Kind = "upload"
     version_index = _number(named.get("Version"))
@@ -142,8 +152,9 @@ def _entry(found: Logged, versions: dict[str, int], bcf: str, project_id: str) -
         version_index=version_index,
         base_version_index=_number(named.get("Base")),
         merged_with_version_index=_number(named.get("Merged-With") or named.get("Conflict-With")),
+        resolves_conflict=True if kind == "version" and "Resolves-Conflict" in named else None,
         proposal_url=proposal_url,
-        expires_at=named.get("Expires-At") if kind == "conflict" else None,
+        expires_at=named.get("Expires-At") if kind == "conflict" and found.commit in open_conflicts else None,
         author=found.author,
         date=canonical_iso(found.date),
         subject=found.message.split("\n", 1)[0],
@@ -191,7 +202,8 @@ async def document_history(
         response.headers["X-Total-Count"] = str(total)
         response.headers["Link"] = f'<{following}>; rel="next"'
     bcf = f"{settings.public_url}/bcf/3.0"
-    return [_entry(found, versions, bcf, latest.project_id) for found in commits]
+    open_conflicts = set((await found_git.conflicts(repository)).values())
+    return [_entry(found, versions, bcf, latest.project_id, open_conflicts) for found in commits]
 
 
 @router.get(
@@ -238,6 +250,7 @@ async def version_commit(
         base_version_index=_number(named.get("Base")),
         merged_with_version_index=_number(named.get("Merged-With")),
         side_commit=side,
+        resolves_conflict=True if "Resolves-Conflict" in named else None,
         proposal_commit=proposal,
     )
 

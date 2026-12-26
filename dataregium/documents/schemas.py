@@ -164,6 +164,13 @@ class FileToUpload(DocumentsModel):
         "project (`git` in the capabilities): text of at most 2000 characters, whose control characters but line "
         "breaks the server leaves out.",
     )
+    resolves_conflict_commit: str | None = Field(
+        None,
+        pattern=r"^[0-9a-f]{40}$",
+        description="Extension: the `conflict_commit` of a 412 this upload settles, when the server says `resolves_conflicts` "
+        "under `git` in the capabilities. Needs `base_version_index`. The upload that did not merge is then kept in the "
+        "history, as a parent of the new version's commit.",
+    )
 
 
 class UploadDocuments(DocumentsModel):
