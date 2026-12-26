@@ -180,15 +180,16 @@ adress att skickas tillbaka till. Med `DATAREGIUM_FILE_RETURN_ENABLED=true` tar
 serverns egen sida `<public_url>/return-to-file` emot svaret; registrera den som
 redirect-URI och öppna inloggningen med `window.open`. Sidan frågar personen om
 de själva startade inloggningen från filen och skickar inget före ett ja. Sedan
-går de här meddelandena mellan fönstren med `postMessage`, alla med samma `id`:
+går de här meddelandena, alla med samma `id`:
 
 1. Sidan till appen: `{"type": "dataregium-file-hello", "id"}`.
-2. Appen svarar `event.source`: `{"type": "dataregium-file-here", "id"}`. Sidan
-   går vidare bara när svaret kommer från fönstret som öppnade den och dess
-   origin är `null`, som en fils är; en webbsida får aldrig svaret.
-3. Sidan till appen, en gång: `{"type": "dataspatium-oauth-callback", "url", "id"}`,
+2. Appen gör en `MessageChannel` och svarar `event.source`, med servern som mål:
+   `{"type": "dataregium-file-here", "id"}` och `port2`. Sidan går vidare bara när
+   svaret kommer från fönstret som öppnade den och dess origin är `null`, som en
+   fils är; en webbsida får aldrig svaret. Appen har tio sekunder på sig.
+3. Sidan till appen genom porten, en gång: `{"type": "dataspatium-oauth-callback", "url", "id"}`,
    där `url` är hela adressen med `code`, `state` och `iss`, eller `error`.
-4. Appen svarar `{"type": "dataspatium-oauth-ack", "id"}`, och sidan stänger sig.
+4. Appen svarar i porten `{"type": "dataspatium-oauth-ack", "id"}`, och sidan stänger sig.
 
 Appen kontrollerar att `event.origin` är servern, och `state` som vanligt. En annan
 fil har också origin `null`, så personens svar är skyddet: slå på sidan bara om du

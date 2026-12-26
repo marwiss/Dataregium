@@ -177,16 +177,16 @@ address to be sent back to. With `DATAREGIUM_FILE_RETURN_ENABLED=true` the
 server's own page `<public_url>/return-to-file` takes the answer; register it as
 the redirect URI and open the sign-in with `window.open`. The page asks the person
 whether they started the sign-in from the file themselves, and sends nothing before
-a yes. Then these messages go between the windows with `postMessage`, all with the
-same `id`:
+a yes. Then these messages go between the windows, all with the same `id`:
 
 1. The page to the app: `{"type": "dataregium-file-hello", "id"}`.
-2. The app answers `event.source`: `{"type": "dataregium-file-here", "id"}`. The
-   page goes on only when the answer comes from the window that opened it and its
-   origin is `null`, as a file's is; a web page never gets the answer.
-3. The page to the app, once: `{"type": "dataspatium-oauth-callback", "url", "id"}`,
+2. The app makes a `MessageChannel` and answers `event.source`, with the server as
+   the target: `{"type": "dataregium-file-here", "id"}` and `port2`. The page goes on
+   only when the answer comes from the window that opened it and its origin is
+   `null`, as a file's is; a web page never gets the answer. The app has ten seconds.
+3. The page to the app through the port, once: `{"type": "dataspatium-oauth-callback", "url", "id"}`,
    where `url` is the whole address with `code`, `state` and `iss`, or `error`.
-4. The app answers `{"type": "dataspatium-oauth-ack", "id"}`, and the page closes.
+4. The app answers in the port `{"type": "dataspatium-oauth-ack", "id"}`, and the page closes.
 
 The app checks that `event.origin` is the server, and `state` as always. Another
 file has the origin `null` too, so the person's answer is the protection: turn the

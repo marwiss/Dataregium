@@ -24,14 +24,21 @@ ANSWER = "/return-to-file?code=c-1&state=s-1"
 # The app's side: it says that it is there, and notes what it is sent and from where.
 APP = """<!doctype html><title>app</title><script>
 const got = [];
+function here(event, id) {
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = ({ data }) => {
+    got.push(data);
+    port1.postMessage({ type: "dataspatium-oauth-ack", id });
+  };
+  event.source.postMessage({ type: "dataregium-file-here", id }, event.origin, [port2]);
+}
 addEventListener("message", (event) => {
   got.push({ ...event.data, origin: event.origin });
-  if (QUIET) return;
-  if (event.data.type === "dataregium-file-hello") {
-    event.source.postMessage({ type: "dataregium-file-here", id: "another" }, event.origin);
-    event.source.postMessage({ type: "dataregium-file-here", id: event.data.id }, event.origin);
-    event.source.postMessage({ type: "dataregium-file-here", id: event.data.id }, event.origin);
-  } else event.source.postMessage({ type: "dataspatium-oauth-ack", id: event.data.id }, event.origin);
+  if (event.data.type !== "dataregium-file-hello") return;
+  event.source.postMessage({ type: "dataregium-file-here", id: event.data.id }, event.origin); // without a port
+  here(event, "another");
+  here(event, event.data.id);
+  here(event, event.data.id);
 });
 </script>"""
 
@@ -72,9 +79,9 @@ def _opened(browser, address: str, server: str):
     return page, popup.value
 
 
-def _file(tmp_path: Path, quiet: str = "false") -> str:
+def _file(tmp_path: Path) -> str:
     app = tmp_path / "app.html"
-    app.write_text(APP.replace("QUIET", quiet), encoding="utf-8")
+    app.write_text(APP, encoding="utf-8")
     return app.as_uri()
 
 
@@ -87,7 +94,7 @@ def test_a_file_gets_the_answer_once_after_a_yes(browser, server: str, tmp_path:
     got = page.evaluate("got")
     assert [message["type"] for message in got] == ["dataregium-file-hello", "dataspatium-oauth-callback"]
     assert got[1]["url"] == server + ANSWER and got[1]["id"] == got[0]["id"]
-    assert {message["origin"] for message in got} == {server}
+    assert got[0]["origin"] == server
 
 
 def test_a_no_sends_nothing(browser, server: str, tmp_path: Path) -> None:
@@ -101,9 +108,7 @@ def test_a_web_page_never_gets_the_answer(browser, server: str, tmp_path: Path) 
     """Another website that opens the sign-in and answers just as the app does has an origin of its own."""
     context = browser.new_context(locale="en-GB")
     site = "http://localhost:8099"
-    context.route(
-        f"{site}/**", lambda route: route.fulfill(content_type="text/html", body=APP.replace("QUIET", "false"))
-    )
+    context.route(f"{site}/**", lambda route: route.fulfill(content_type="text/html", body=APP))
     page = context.new_page()
     page.goto(f"{site}/")
     with page.expect_popup() as opened:
