@@ -88,6 +88,7 @@ def test_a_trial_is_a_branch_and_its_approval_merges_it(merging: tuple[TestClien
     assert _parents(settings, world.project_id, commit) == [on_first, branch], "main, and the proposal's branch"
     message = _git(settings, world.project_id, "log", "-1", "--format=%an|%cn|%B", commit)
     assert message.startswith("editor|manager|Topic\n\n") and "Dataregium-Approved-By: manager" in message
+    assert "Change set" not in message and "\nDataregium-Topic: " in message, "the server's own lines stand last"
     assert _branches(settings, world.project_id) == {}, "the branch goes once it is merged"
 
 

@@ -568,12 +568,12 @@ async def proposal_approve(
             title=latest.title,
             author=proposer,
             author_id=proposing.id if proposing else None,
-            message=f"Change set {topic.guid}",
+            message=None,
             base=base_index,
         )
         if commit is not None:
             commit.proposal_commit, commit.proposal_id = branch, str(node["id"])
-            commit.approver, commit.approver_id = topic.username, topic.user_id
+            commit.topic, commit.approver, commit.approver_id = topic.guid, topic.username, topic.user_id
             commit.heading, commit.description = topic.topic.title, topic.topic.description
             commit.merged_with = merged_with
         record = await documents.create_version(

@@ -162,6 +162,7 @@ class VersionCommit:
     # parent, and the one who approved it as the committer.
     proposal_commit: str | None = None
     proposal_id: str | None = None
+    topic: str | None = None
     approver: str | None = None
     approver_id: str | None = None
     heading: str | None = None  # the topic's title and description (F283 a)
@@ -225,6 +226,7 @@ class VersionCommit:
                 merged_with=self.merged_with,
                 approved_by=self.approver,
                 proposal=self.proposal_id,
+                topic=self.topic,
                 heading=self.heading,
                 description=self.description,
                 resolves=bool(settled),
