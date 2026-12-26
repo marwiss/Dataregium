@@ -373,6 +373,16 @@ class Settings(BaseSettings):
         "(RFC 8707), its protected resource metadata is served, and the capabilities document announces it. Off "
         "unless an AI program needs it.",
     )
+    app_relay_enabled: bool = Field(
+        False,
+        description="Offer the relay to the app (ADR 0048): an AI program that cannot reach the user's device, as Claude "
+        "on a tablet, sends its commands to <public_url>/app/mcp, and the same user's open Dataspatium fetches them at "
+        "/app/1.0, runs them under its own rules and answers. Only for the accounts DATAREGIUM_APP_RELAY_USERS names.",
+    )
+    app_relay_users: list[str] = Field(
+        default_factory=list,
+        description='The usernames that may use the relay to the app, as ["anna"]; none unless named.',
+    )
     ifcmcp_residents: int = Field(
         2,
         ge=0,
@@ -766,6 +776,8 @@ class Settings(BaseSettings):
                 )
             if self.mcp_enabled:
                 raise ValueError(f"DATAREGIUM_MCP_ENABLED is tier 2 (bim-gis), beyond {name}")
+            if self.app_relay_enabled:
+                raise ValueError(f"DATAREGIUM_APP_RELAY_ENABLED is tier 2 (bim-gis), beyond {name}")
             if self.bim_enabled:
                 raise ValueError(f"DATAREGIUM_BIM_ENABLED is tier 2 (bim-gis), beyond {name}")
             if self.git_enabled:

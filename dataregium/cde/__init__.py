@@ -57,6 +57,10 @@ from dataregium.ifcgraph.service import IfcGraphService
 from dataregium.mcp import auth as mcp_auth
 from dataregium.mcp import routes as mcp_routes
 from dataregium.modules import Module, Trash
+from dataregium.relay import auth as relay_auth
+from dataregium.relay import mcp as relay_mcp
+from dataregium.relay import routes as relay_routes
+from dataregium.relay.state import Relay
 from dataregium.repos import doctor
 from dataregium.repos import routes as routes_remote
 from dataregium.repos.git import Git
@@ -79,7 +83,8 @@ if TYPE_CHECKING:
 
 
 def routers(settings: Settings) -> list[APIRouter]:
-    """The module's routes: only the APIs the server offers (DATAREGIUM_APIS), and MCP while it is on."""
+    """The module's routes: only the APIs the server offers (DATAREGIUM_APIS), and MCP and the relay to the app while
+    each is on."""
     mounted: list[APIRouter] = []
     if settings.offers("foundation"):
         mounted.append(foundation_routes.router)
@@ -87,6 +92,8 @@ def routers(settings: Settings) -> list[APIRouter]:
         mounted.append(foundation_routes.alias_router)
     if settings.mcp_enabled:
         mounted += [mcp_auth.router, mcp_routes.router]
+    if settings.app_relay_enabled:
+        mounted += [relay_auth.router, relay_routes.router, relay_mcp.router]
     if settings.offers("bcf-3.0"):
         mounted.append(bcf_router.v30)
     if settings.offers("bcf-2.1"):
@@ -161,6 +168,7 @@ async def start(state: Any, settings: Settings) -> None:
         if settings.bim_on
         else None
     )
+    state.app_relay = Relay()  # what waits between an AI program and the app (ADR 0048), in memory alone
     state.pushing = None  # the mirrors' pushes to the forges (ADR 0032)
 
 
@@ -174,6 +182,7 @@ async def prepared(state: Any, settings: Settings) -> None:
 
 async def each_round(state: Any, settings: Settings) -> None:
     """Interrupted jobs taken up again, and the repositories' leftovers, branches, old files and mirrors."""
+    state.app_relay.sweep()
     if state.ifcgraph is not None:
         await state.ifcgraph.resume_interrupted()
     if state.git is None:

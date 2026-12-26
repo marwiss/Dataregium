@@ -182,14 +182,15 @@ värdet av `iss` i varje auktoriseringssvar (RFC 9207,
 ändpunkterna för auktorisering, token och återkallelse, `registration_endpoint`
 när självregistreringen är på, `code_challenge_methods_supported: ["S256"]`,
 granttyperna `authorization_code` och `refresh_token` och `scopes_supported`,
-som nämner `mcp` och `mcp:propose` bara medan MCP-ändpunkten är på.
+som nämner `mcp` och `mcp:propose` bara medan MCP-ändpunkten är på, och
+`app:control` och `app:serve` bara medan [reläet till appen](app-relay.md) är det.
 
 MCP-ändpunkten, där AI-verktyg föreslår och en människa godkänner, är avstängd
 tills operatören sätter `DATAREGIUM_MCP_ENABLED=true`. Dess tokens är bundna till
 den:
 
 - Klienten anger ändpunkten som `resource` (RFC 8707) både i
-  auktoriseringsbegäran och i tokenbegäran. Det enda värde som godtas är
+  auktoriseringsbegäran och i tokenbegäran. För den är värdet
   `<public_url>/mcp`, jämfört utan avslutande snedstreck och med schema och
   värd i gemener; varje annat värde, fler än ett, eller en resurs medan
   ändpunkten är avstängd ger `invalid_target`.

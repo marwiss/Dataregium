@@ -7,6 +7,9 @@ Dataspatium first. Every release lists what a client can see.
 
 ## Unreleased
 
+- **The relay to the app**, off by default. Claude on a tablet, or another AI program that cannot reach the device, uses the
+  same person's open Dataspatium through the server. The person lets each program in and approves each change in the app;
+  only the accounts the operator names may use it. See [The relay to the app](docs/en/app-relay.md).
 - **ifc-model-ops 1.154.0**, catalogue 1.128.0. A stair winds through two or three corners in one flight
   (`stair.more_turns`), and changes in houses of many storeys go faster.
 - **Two versions are paired by Dataspatium's rule.** `replaced` says `why` two parts are the same: by their place and shape,

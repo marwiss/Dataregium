@@ -21,7 +21,7 @@
 	# The OpenCDE module's paths go to its process when it runs apart (compose.roles.yaml, ADR 0033); without the
 	# overlay DATAREGIUM_CDE_UPSTREAM is unset, and one process serves every role.
 	@cde {
-		path /foundation/* /bcf/* /documents/* /open/* /mcp /mcp/* /.well-known/oauth-protected-resource/mcp
+		path /foundation/* /bcf/* /documents/* /open/* /mcp /mcp/* /app/* /.well-known/oauth-protected-resource/*
 		path /manage/1.0/projects/*/teams /manage/1.0/projects/*/teams/* /manage/1.0/projects/*/remote /manage/1.0/projects/*/remote/*
 		path /admin/api/type-libraries /admin/api/type-libraries/* /admin/cde/*
 		not path /foundation/oauth2/*

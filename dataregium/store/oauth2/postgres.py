@@ -291,7 +291,8 @@ WITH a AS (DELETE FROM access_tokens WHERE family_id = $1 RETURNING 1),
 SELECT (SELECT count(*) FROM a) + (SELECT count(*) FROM r) AS n
 """
 PRINCIPAL = """
-SELECT a.scope, u.id AS user_id, u.username, u.full_name, u.is_admin, c.client_id, a.auth_time, a.resource
+SELECT a.scope, u.id AS user_id, u.username, u.full_name, u.is_admin, c.client_id, a.auth_time, a.resource,
+       a.family_id
 FROM access_tokens a
 JOIN users u ON u.id = a.user_id
 JOIN oauth_clients c ON c.client_id = a.client_id

@@ -91,6 +91,8 @@
   "scope.admin": "Run the whole server: users, projects, clients and logs",
   "scope.mcp": "AI tools (MCP): reading the models, queries and proposals of your projects, and running clash checks. Nothing is approved or published this way.",
   "scope.mcp:propose": "AI tools (MCP): proposing change sets, which a person then approves or rejects. Nothing is approved or published this way.",
+  "scope.app:control": "AI program: using your open Dataspatium through this server. It reads what the app shows it, and you approve each change in the app.",
+  "scope.app:serve": "Dataspatium: fetching what your AI program asks for from this server, and answering it.",
   "auth.error.title": "Cannot continue",
   "auth.error.hint": "The application that sent you here made a request this server cannot accept, so you were not redirected anywhere. Close this window and contact the application's maintainers if the problem persists.",
   "auth.error.form_expired": "The sign-in form has expired or was tampered with. Start again.",

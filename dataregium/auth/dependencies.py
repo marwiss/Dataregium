@@ -8,7 +8,8 @@ a token without the scope a route needs yields ``403``. A token bound to a
 resource (RFC 8707), the MCP endpoint's, is no token here either: every REST
 route reaches its principal through ``current_principal``, which answers it
 ``401 invalid_token`` (ADR 0028), so that an AI's token never reaches the
-approval or the publication.
+approval or the publication. The app's token for the relay (ADR 0048) opens
+the relay alone and is answered the same way.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from dataregium.auth import two_step
+from dataregium.auth.scopes import APP_SERVE
 from dataregium.deps import GraphDep, PostgresDep, SettingsDep
 from dataregium.errors import (
     CODE_INSUFFICIENT_SCOPE,
@@ -87,6 +89,12 @@ async def current_principal(
         raise HTTPException(
             401,
             "This access token is for the MCP endpoint, not for this API",
+            headers={"WWW-Authenticate": 'Bearer realm="dataregium", error="invalid_token"'},
+        )
+    if principal.has_scope(APP_SERVE):
+        raise HTTPException(
+            401,
+            "This access token is for the relay to the app, not for this API",
             headers={"WWW-Authenticate": 'Bearer realm="dataregium", error="invalid_token"'},
         )
     request.state.principal = principal

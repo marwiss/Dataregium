@@ -10,6 +10,8 @@ from __future__ import annotations
 from typing import Any, get_args
 
 from dataregium.accounts.templates import TEMPLATES
+from dataregium.auth.resources import APP_API, APP_MCP_PATH
+from dataregium.auth.scopes import APP_SCOPES
 from dataregium.documents import requirements
 from dataregium.documents.changes import (
     FILE_SNIPPET_TYPE,
@@ -359,6 +361,11 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                     "default": DEFAULT_AI_POLICY,
                 }
                 if settings.offers("documents")
+                else {"enabled": False}
+            ),
+            "app_relay": (
+                {"enabled": True, "url": APP_API, "mcp_url": APP_MCP_PATH, "scopes": list(APP_SCOPES)}
+                if settings.app_relay_enabled
                 else {"enabled": False}
             ),
             "mcp": (

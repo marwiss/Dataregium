@@ -179,14 +179,15 @@ the value of `iss` in every authorization response (RFC 9207,
 authorization, token and revocation endpoints, `registration_endpoint` while
 self-registration is on, `code_challenge_methods_supported: ["S256"]`, the grant
 types `authorization_code` and `refresh_token`, and `scopes_supported`, which
-names `mcp` and `mcp:propose` only while the MCP endpoint is on.
+names `mcp` and `mcp:propose` only while the MCP endpoint is on, and
+`app:control` and `app:serve` only while the [relay to the app](app-relay.md) is.
 
 The MCP endpoint, through which AI tools propose and a person approves, is off
 unless the operator sets `DATAREGIUM_MCP_ENABLED=true`. Its tokens are bound to
 it:
 
 - The client names the endpoint as `resource` (RFC 8707) in both the
-  authorization request and the token request. The one value accepted is
+  authorization request and the token request. For it the value is
   `<public_url>/mcp`, compared without a trailing slash and with the scheme
   and host in lower case; any other value, more than one, or a resource while
   the endpoint is off is `invalid_target`.

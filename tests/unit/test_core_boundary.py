@@ -25,6 +25,7 @@ MODULES = {
         "dataregium.documents",
         "dataregium.ifcgraph",
         "dataregium.mcp",
+        "dataregium.relay",
         "dataregium.repos",
         "dataregium.store.documents",
         "dataregium.store.bcf",

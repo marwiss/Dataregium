@@ -91,6 +91,8 @@
   "scope.admin": "Den ganzen Server verwalten: Benutzer, Projekte, Clients und Protokolle",
   "scope.mcp": "KI-Werkzeuge (MCP): Modelle, Abfragen und Vorschläge Ihrer Projekte lesen und Kollisionsprüfungen ausführen. Auf diesem Weg wird nichts freigegeben oder veröffentlicht.",
   "scope.mcp:propose": "KI-Werkzeuge (MCP): Änderungen vorschlagen, die dann ein Mensch freigibt oder ablehnt. Auf diesem Weg wird nichts freigegeben oder veröffentlicht.",
+  "scope.app:control": "KI-Programm: Ihr geöffnetes Dataspatium über diesen Server verwenden. Es liest, was die App ihm zeigt, und jede Änderung geben Sie in der App frei.",
+  "scope.app:serve": "Dataspatium: von diesem Server abholen, worum Ihr KI-Programm bittet, und darauf antworten.",
   "auth.error.title": "Es geht nicht weiter",
   "auth.error.hint": "Die Anwendung, die Sie hierher geschickt hat, hat eine Anfrage gestellt, die dieser Server nicht annehmen kann. Deshalb wurden Sie nicht weitergeleitet. Schließen Sie dieses Fenster und wenden Sie sich an die Betreuung der Anwendung, wenn das Problem bestehen bleibt.",
   "auth.error.form_expired": "Das Anmeldeformular ist abgelaufen oder wurde verändert. Beginnen Sie von vorn.",

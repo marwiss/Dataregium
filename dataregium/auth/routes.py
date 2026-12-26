@@ -39,7 +39,7 @@ from dataregium import audit
 from dataregium.auth import pkce, resources, throttle, two_step
 from dataregium.auth.dependencies import BEARER_CHALLENGE, TokensDep, bearer_token
 from dataregium.auth.forms import FormTokenError, FormTokens
-from dataregium.auth.scopes import SCOPES, ScopeError, parse_scope, scope_string
+from dataregium.auth.scopes import APP_CONTROL, SCOPES, ScopeError, parse_scope, scope_string
 from dataregium.deps import AuditLogDep, ClientsDep, SettingsDep, SignInThrottleDep, UsersDep, client_ip
 from dataregium.errors import CODE_LOCALHOST_REDIRECT, CODE_UNAUTHENTICATED, CODE_VALIDATION, ApiError
 from dataregium.ids import secrets_equal
@@ -156,7 +156,10 @@ async def authorize_page(
     scope: str | None = None,
     code_challenge: str | None = None,
     code_challenge_method: str | None = None,
-    resource: Annotated[list[str] | None, Query(description="RFC 8707: the MCP endpoint, <public_url>/mcp")] = None,
+    resource: Annotated[
+        list[str] | None,
+        Query(description="RFC 8707: the MCP endpoint, <public_url>/mcp, or the relay's, <public_url>/app/mcp"),
+    ] = None,
     own: Annotated[bool, Query(include_in_schema=False)] = False,
     signed_in: Annotated[bool, Query(include_in_schema=False)] = False,
 ) -> Response:
@@ -195,6 +198,11 @@ async def authorize_page(
         return _error_redirect(redirect_to, "invalid_scope", str(exc), state, issuer)
     except resources.TargetError as exc:
         return _error_redirect(redirect_to, "invalid_target", str(exc), state, issuer)
+    if client.dynamic and APP_CONTROL in scopes:
+        # The relay to the app is for a program an administrator has registered, never one that registered itself.
+        return _error_redirect(
+            redirect_to, "unauthorized_client", "an administrator registers the clients of the relay", state, issuer
+        )
     if is_localhost(redirect_to) and bound_to is None and not settings.allow_localhost_redirects:
         # F40 b: the way back to localhost is the MCP programs'; no other sign-in is sent there
         message = tr(request, "auth.error.localhost_mcp")

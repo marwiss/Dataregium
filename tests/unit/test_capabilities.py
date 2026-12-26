@@ -24,6 +24,7 @@ def test_capabilities_document_has_the_agreed_shape_and_no_secrets(client: TestC
     extensions = body["extensions"]
     assert set(extensions) == {
         "dynamic_client_registration",
+        "app_relay",
         "request_log",
         "admin_api",
         "ifcgraph",

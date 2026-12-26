@@ -26,7 +26,7 @@ from dataregium.admin import router as admin_router
 from dataregium.admin.access import install_page_handlers
 from dataregium.auth import metadata as oauth2_metadata
 from dataregium.auth import routes as oauth2_routes
-from dataregium.auth.resources import MCP_PATH
+from dataregium.auth.resources import APP_API, MCP_PATH
 from dataregium.bootstrap import (
     make_graph,
     make_postgres,
@@ -103,6 +103,11 @@ OPENAPI_TAGS = [
         "name": "MCP (extension)",
         "description": "Outside the OpenCDE specifications: the Model Context Protocol endpoint for AI programs, while "
         "it is on (ADR 0028). Its tools read the projects' models; nothing is approved or published through it.",
+    },
+    {
+        "name": "Relay to the app (extension)",
+        "description": "Outside the OpenCDE specifications: the commands of a user's AI program on their way to the same "
+        "user's open Dataspatium, while it is on (ADR 0048).",
     },
     {
         "name": "IFC validation (extension)",
@@ -340,6 +345,20 @@ def create_app(settings: Settings | None = None, *, startup_wait_seconds: float 
             ],
             # The challenge names the metadata and the scope to ask for.
             expose_headers=["WWW-Authenticate", "X-Request-ID"],
+            max_age=600,
+        )
+    if settings.app_relay_enabled and settings.named_origins:
+        # The app's side of the relay, for the named origins only; the AI program's side is shared with no page.
+        app.add_middleware(
+            ApiCORSMiddleware,
+            include_prefixes=(f"{APP_API}/",),
+            exclude_patterns=(),
+            allow_private_network=settings.is_local,
+            allow_origins=settings.named_origins,
+            allow_credentials=False,
+            allow_methods=["GET", "POST", "DELETE"],
+            allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+            expose_headers=["Retry-After", "X-Request-ID"],
             max_age=600,
         )
     if settings.is_local:

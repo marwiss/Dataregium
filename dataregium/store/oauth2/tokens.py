@@ -65,6 +65,7 @@ class Principal:
     token_hash: str
     auth_time: str | None = None  # when the user authenticated for this token family (ISO 8601 UTC)
     resource: str | None = None  # the resource the token is bound to (RFC 8707); None is the REST APIs
+    family_id: str | None = None  # the sign-in it comes from: the same after a refresh, another after a new sign-in
 
     def has_scope(self, scope: str) -> bool:
         return scope in self.scopes
@@ -161,6 +162,7 @@ def principal_of(row: dict[str, Any], access_token: str) -> Principal:
         token_hash=hash_secret(access_token),
         auth_time=row.get("auth_time"),
         resource=row.get("resource"),
+        family_id=row.get("family_id"),
     )
 
 
@@ -402,7 +404,7 @@ class TokenRepository:
             WHERE at.expires_at > $now AND coalesce(u.disabled, false) = false AND coalesce(c.disabled, false) = false
             RETURN at.scope AS scope, u.id AS user_id, u.username AS username, u.full_name AS full_name,
                    u.is_admin AS is_admin, c.client_id AS client_id, at.auth_time AS auth_time,
-                   at.resource AS resource
+                   at.resource AS resource, at.family_id AS family_id
             """,
             token_hash=hash_secret(access_token),
             now=now_iso(),

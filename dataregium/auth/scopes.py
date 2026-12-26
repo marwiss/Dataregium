@@ -13,6 +13,9 @@ explicitly as well; the role in each project decides. ``mcp`` opens the read
 tools of the MCP endpoint and ``mcp:propose`` its change sets too (ADR 0028):
 asked for explicitly, and only together with the endpoint as the token's
 resource (:mod:`dataregium.auth.resources`), so that they never reach the REST APIs.
+``app:control`` and ``app:serve`` are the two sides of the relay to the app
+(ADR 0048): the AI program's, with the relay's own MCP endpoint as the resource,
+and the app's, which opens the relay and nothing else. Each is asked for alone.
 """
 
 from __future__ import annotations
@@ -32,12 +35,18 @@ SCOPES: dict[str, str] = {
     "Nothing is approved or published this way.",
     "mcp:propose": "AI tools (MCP): proposing change sets, which a person then approves or rejects. "
     "Nothing is approved or published this way.",
+    "app:control": "AI program: using your open Dataspatium through this server. It reads what the app shows it, and "
+    "you approve each change in the app.",
+    "app:serve": "Dataspatium: fetching what your AI program asks for, from this server, and answering it.",
 }
 
 DEFAULT_SCOPES = ("profile", "bcf", "documents")
 MCP_READ = "mcp"
 MCP_PROPOSE = "mcp:propose"
 MCP_SCOPES = (MCP_READ, MCP_PROPOSE)
+APP_CONTROL = "app:control"
+APP_SERVE = "app:serve"
+APP_SCOPES = (APP_CONTROL, APP_SERVE)
 
 
 class ScopeError(ValueError):
@@ -62,5 +71,6 @@ def scope_string(scopes: list[str]) -> str:
 
 
 def offered_scopes(settings: Settings) -> list[str]:
-    """The scopes this server grants: the MCP ones only while its MCP endpoint is on."""
-    return [name for name in SCOPES if settings.mcp_enabled or name not in MCP_SCOPES]
+    """The scopes this server grants: the MCP ones only while its MCP endpoint is on, the relay's while it is."""
+    off = (() if settings.mcp_enabled else MCP_SCOPES) + (() if settings.app_relay_enabled else APP_SCOPES)
+    return [name for name in SCOPES if name not in off]

@@ -91,6 +91,8 @@
   "scope.admin": "Sköta hela servern: användare, projekt, klienter och loggar",
   "scope.mcp": "AI-verktyg (MCP): läsa modellerna, frågorna och förslagen i dina projekt och köra krocktest. Inget godkänns eller publiceras den vägen.",
   "scope.mcp:propose": "AI-verktyg (MCP): föreslå ändringsset, som en person sedan godkänner eller avvisar. Inget godkänns eller publiceras den vägen.",
+  "scope.app:control": "AI-program: använda ditt öppna Dataspatium genom den här servern. Det läser det som appen visar det, och varje ändring godkänner du i appen.",
+  "scope.app:serve": "Dataspatium: hämta det som ditt AI-program ber om från den här servern, och svara på det.",
   "auth.error.title": "Kan inte fortsätta",
   "auth.error.hint": "Applikationen som skickade dig hit gjorde en begäran som den här servern inte kan godta, så du skickades inte vidare någonstans. Stäng fönstret och kontakta applikationens utvecklare om problemet kvarstår.",
   "auth.error.form_expired": "Inloggningsformuläret har gått ut eller manipulerats. Börja om.",
