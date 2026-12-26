@@ -48,6 +48,8 @@ ITSELF = (
     "IfcStair",
     "IfcRamp",
 )
+# What is made of slabs when it has no body of its own: a slab right under one is a part of it, not one of ITSELF.
+OF_SLABS = ("IfcRoof", "IfcStair", "IfcRamp")
 FASTENERS = ("IfcFastener", "IfcMechanicalFastener")
 # The representations that are no body, by RepresentationIdentifier.
 NO_BODY = {
@@ -359,11 +361,15 @@ class _Wholes:
         return found
 
     def _itself(self, guid: str) -> bool:
-        return guid in self.kinds and any(self.kinds[guid].is_a(name) for name in ITSELF)
+        if guid not in self.kinds or not any(self.kinds[guid].is_a(name) for name in ITSELF):
+            return False
+        above = self.above.get(guid)
+        made_of_slabs = above in self.bare and any(self.kinds[above].is_a(name) for name in OF_SLABS)
+        return not (made_of_slabs and self.kinds[guid].is_a("IfcSlab"))
 
     def _belongs(self, guid: str) -> list[str]:
         """The wholes it is a part of, the nearest first: up to the first of ``ITSELF``, else to the outermost. One of
-        ``ITSELF`` is a part of nothing: a door is no part of its wall."""
+        ``ITSELF`` is a part of nothing: a door is no part of its wall, but a slab is one of a roof without a body."""
         found: list[str] = []
         if not self._itself(guid):
             for whole in self.over(guid):

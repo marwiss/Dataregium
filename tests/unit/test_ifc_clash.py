@@ -545,6 +545,49 @@ def _built() -> tuple[Any, dict[str, str]]:
     return model, {name: one.GlobalId for name, one in made.items()}
 
 
+@pytest.mark.parametrize(
+    ("whole", "own_body", "is_part"),
+    [
+        ("IfcRoof", False, True),
+        ("IfcStair", False, True),
+        ("IfcRamp", False, True),
+        ("IfcRoof", True, False),
+        ("IfcElementAssembly", False, False),
+    ],
+)
+def test_a_slab_is_a_part_of_a_roof_a_stair_or_a_ramp_without_a_body(
+    whole: str, own_body: bool, is_part: bool, shifted_walls: tuple[Path, Path], tmp_path: Path
+) -> None:
+    pytest.importorskip("ifcclash", reason="the ifc-db extra is not installed")
+    import ifcopenshell
+    import ifcopenshell.guid
+
+    from dataregium.ifcgraph.clash import check
+
+    a, shifted = shifted_walls
+    model = ifcopenshell.open(str(shifted))
+    guids = set()
+    for wall in model.by_type("IfcWall"):
+        shape = {"ObjectPlacement": wall.ObjectPlacement, "Representation": wall.Representation}
+        made = model.create_entity(whole, GlobalId=ifcopenshell.guid.new(), Name="Whole", **(shape if own_body else {}))
+        slab = model.create_entity("IfcSlab", GlobalId=ifcopenshell.guid.new(), Name="Slab", **shape)
+        model.create_entity("IfcRelAggregates", ifcopenshell.guid.new(), None, None, None, made, [slab])
+        guids.add(slab.GlobalId)
+    b = tmp_path / "slabs.ifc"
+    model.write(str(b))
+    asked: dict[str, Any] = {"tolerance": 0.001, "clearance": 0.05, "types_a": [], "max_clashes": 50}
+
+    report = check(a, b, mode="intersection", types_b=[whole], **asked)
+    if is_part:
+        assert (report["set_b"], report["missing"]) == (3, 0) and report["clashes"]
+        assert {one["b"]["type"] for one in report["clashes"]} == {whole}
+        assert {part["global_id"] for one in report["clashes"] for part in one["parts"]} <= guids
+    elif not own_body:
+        assert (report["set_b"], report["missing"], report["count"]) == (0, 3, 0), "a slab under another is its own"
+    alone = check(a, b, mode="intersection", types_b=["IfcSlab"], **asked)
+    assert alone["set_b"] == 3 and {one["b"]["type"] for one in alone["clashes"]} == {"IfcSlab"}
+
+
 def test_a_whole_and_its_parts_count_once_by_the_rule_the_app_has() -> None:
     pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
     from dataregium.ifcgraph.clash import _coverings, _once, _selected, _Wholes
