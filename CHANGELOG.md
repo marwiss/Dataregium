@@ -5,7 +5,7 @@ series from main, in beta from 0.1.0: a client and a server of the same tier
 work together, not the same number, and the two are released the same day,
 Dataspatium first. Every release lists what a client can see.
 
-## Unreleased
+## 0.5.2 — 2026-12-26
 
 - **ifc-model-ops 1.162.0**, catalogue 1.136.0. `edit_element` gives a room another `height`. The walls that were fitted to a roof or a
   slab follow it when it is changed or moved. A schedule keeps the start and the finish it was given. `create_footings`
