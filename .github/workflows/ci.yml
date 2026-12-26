@@ -79,9 +79,9 @@ jobs:
       # Every test but those that need a graph, which are skipped (F69 b): the API tests have the graph's address on a
       # port where nothing listens. The jobs of tier 3 below run the rest.
       # With buildingSMART's ifc-gherkin-rules in an environment of their own, as the image has them (ADR 0012).
-      # Its download is tried three times: GitHub's own answer is a 503 now and then.
+      # Its download is tried five times: GitHub's own answer is a 503 now and then.
       - run: |
-          for wait in 20 60 0; do
+          for wait in 20 60 120 240 0; do
             uv run python -m ifc_db.gherkin_install "$RUNNER_TEMP/gherkin" && exit 0
             rm -rf "$RUNNER_TEMP/gherkin"; sleep "$wait"
           done
@@ -145,9 +145,9 @@ jobs:
           enable-cache: true
       - run: uv sync --extra ifc-db
       # buildingSMART's ifc-gherkin-rules in an environment of their own, as the image has them (ADR 0012).
-      # Its download is tried three times: GitHub's own answer is a 503 now and then.
+      # Its download is tried five times: GitHub's own answer is a 503 now and then.
       - run: |
-          for wait in 20 60 0; do
+          for wait in 20 60 120 240 0; do
             uv run python -m ifc_db.gherkin_install "$RUNNER_TEMP/gherkin" && exit 0
             rm -rf "$RUNNER_TEMP/gherkin"; sleep "$wait"
           done
@@ -170,9 +170,9 @@ jobs:
           enable-cache: true
       - run: uv sync --extra ifc-db
       # buildingSMART's ifc-gherkin-rules in an environment of their own, as the image has them (ADR 0012).
-      # Its download is tried three times: GitHub's own answer is a 503 now and then.
+      # Its download is tried five times: GitHub's own answer is a 503 now and then.
       - run: |
-          for wait in 20 60 0; do
+          for wait in 20 60 120 240 0; do
             uv run python -m ifc_db.gherkin_install "$RUNNER_TEMP/gherkin" && exit 0
             rm -rf "$RUNNER_TEMP/gherkin"; sleep "$wait"
           done
