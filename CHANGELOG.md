@@ -17,6 +17,8 @@ Dataspatium first. Every release lists what a client can see.
   and a class the model's schema does not have, such as `IfcBuildingElement` in IFC4X3, fails the check; before, both
   answered 0 clashes and no more. `set_a` and `set_b` count the elements that were tried, and `missing` every one without
   a shape. A class still stands for its subclasses. Within one model `a` and `b` could be told the wrong way round.
+- **A roof, a stair or a ramp made of slabs is tried by its slabs** in a clash check, when it has no body of its own, and
+  its clash names them in `parts`. A slab under anything else is its own, as before.
 
 ## 0.5.0 — 2026-12-26
 
