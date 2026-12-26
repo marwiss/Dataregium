@@ -52,8 +52,11 @@ it sends nothing. No command sets an approval. An answer holds at most 150,000
 characters of text and a picture of one million characters in base64.
 
 The [AI policy](mcp.md#the-ai-policy) of a project decides what the server itself
-gives to AI programs through `/mcp`. It does not decide what the app shows a
-program that the person has let in; the app's own rules do.
+gives to AI programs through `/mcp`. Dataspatium goes by it too, from 0.7.0: a
+program that reaches the app through the relay counts as a cloud service, so data
+of a project with `local`, or whose policy cannot be read, is not handed out. A
+changed policy holds in the app within two minutes. An older Dataspatium does not
+go by it.
 
 ## For whoever builds the app's side
 

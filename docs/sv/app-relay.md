@@ -52,8 +52,10 @@ att det inte skickar något. Inget kommando sätter ett godkännande. Ett svar r
 högst 150 000 tecken text och en bild på en miljon tecken i base64.
 
 Ett projekts [AI-policy](mcp.md#ai-policyn) avgör vad servern själv ger AI-program
-genom `/mcp`. Den avgör inte vad appen visar ett program som personen har släppt
-in; det gör appens egna regler.
+genom `/mcp`. Dataspatium följer den också, från 0.7.0: ett program som når appen
+genom reläet räknas som ett moln, så data från ett projekt med `local`, eller vars
+policy inte kan läsas, lämnas inte ut. En ändrad policy gäller i appen inom två
+minuter. En äldre Dataspatium följer den inte.
 
 ## För den som bygger appens sida
 
