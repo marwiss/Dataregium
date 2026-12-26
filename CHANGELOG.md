@@ -7,6 +7,9 @@ Dataspatium first. Every release lists what a client can see.
 
 ## Unreleased
 
+- **ifc-model-ops 1.162.0**, catalogue 1.136.0. `edit_element` gives a room another `height`. The walls that were fitted to a roof or a
+  slab follow it when it is changed or moved. A schedule keeps the start and the finish it was given. `create_footings`
+  without `below` puts a footing under the slab its wall stands on, and not in it; `below` 0 gives the place it had before.
 - **A roof, a stair or a ramp made of slabs is tried by its slabs** in a clash check, when it has no body of its own, and
   its clash names them in `parts`. A slab under anything else is its own, as before. With `group_by`, the severity of a
   clash with such a whole, or with an assembly, comes from the parts that were hit: a duct through a roof's rafter is major.
