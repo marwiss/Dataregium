@@ -275,7 +275,7 @@ def _coverings(*files: Any) -> set[frozenset[str]]:
 def _sharing_faces(
     clasher: Any,
     found: list[Any],
-    in_a: Any,
+    ordered: Callable[[str, str], tuple[str, str]],
     ifc_a: Any,
     ifc_b: Any,
     tolerance: float,
@@ -307,8 +307,7 @@ def _sharing_faces(
         if pair in known:
             continue
         known.add(pair)
-        if not in_a(first):
-            first, second = second, first
+        first, second = ordered(first, second)
         if first in gone_a or second in gone_b:
             continue
         one, other = ifc_a.by_guid(first), ifc_b.by_guid(second)
@@ -552,17 +551,16 @@ def check(
     gone_b = set() if with_demolished else _demolished(ifc_b, selected_b)
     document_a, document_b = document_a or {}, document_b or {}
 
-    def in_a(guid: str) -> bool:
-        """Whether a GlobalId belongs to file A; IfcClash may hand a pair back with the sides swapped."""
-        try:
-            ifc_a.by_guid(guid)
-        except RuntimeError:
-            return False
-        return True
+    def ordered(first: str, second: str) -> tuple[str, str]:
+        """A pair with side A's element first, by what each side was asked to try, which holds within one model too:
+        IfcClash may hand it back with the sides swapped."""
+        in_a, in_b = clasher.groups["a"]["elements"], clasher.groups["b"]["elements"]
+        swapped = second in in_a and first in in_b and not (first in in_a and second in in_b)
+        return (second, first) if swapped else (first, second)
 
     def is_gone(first: str, second: str) -> bool:
         """Whether either side is to be demolished, each by its own file: two versions may share the GlobalIds."""
-        one, other = (first, second) if in_a(first) else (second, first)
+        one, other = ordered(first, second)
         return one in gone_a or other in gone_b
 
     together = _of_one_another(ifc_a, ifc_b)
@@ -574,7 +572,7 @@ def check(
     ]
     if tried and mode == "intersection" and len(results) <= max_clashes:
         most = max_clashes + 1 - len(results)
-        results += _sharing_faces(clasher, results, in_a, ifc_a, ifc_b, tolerance, most, together, gone_a, gone_b)
+        results += _sharing_faces(clasher, results, ordered, ifc_a, ifc_b, tolerance, most, together, gone_a, gone_b)
     seconds = round(time.monotonic() - started, 3)
 
     clashes: list[dict[str, Any]] = []
@@ -588,9 +586,7 @@ def check(
         kind = KINDS.get(result["type"], "intersection")
         point = [round((p + q) / 2, 4) for p, q in zip(result["p1"], result["p2"], strict=True)]
         distance = float(result["distance"])
-        first, second = result["a_global_id"], result["b_global_id"]
-        if not in_a(first):
-            first, second = second, first
+        first, second = ordered(result["a_global_id"], result["b_global_id"])
         clashes.append(
             {
                 "a": _side(ifc_a, first, document_a),

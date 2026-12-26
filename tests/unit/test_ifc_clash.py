@@ -111,6 +111,31 @@ def test_a_class_stands_for_its_subclasses_and_one_the_schema_lacks_fails(shifte
         assert ("IfcBuildingElement" in str(refused.value)) is (wrong == "IfcBuiltElement")
 
 
+def test_the_sides_are_as_asked_within_one_model(shifted_walls: tuple[Path, Path], tmp_path: Path) -> None:
+    pytest.importorskip("ifcclash", reason="the ifc-db extra is not installed")
+    import ifcopenshell
+    import ifcopenshell.guid
+
+    from dataregium.ifcgraph.clash import check
+
+    model = ifcopenshell.open(str(shifted_walls[0]))
+    for wall in model.by_type("IfcWall"):
+        at = model.create_entity("IfcCartesianPoint", Coordinates=(0.2, 0.1, 0.3))
+        moved = model.create_entity(
+            "IfcLocalPlacement",
+            PlacementRelTo=wall.ObjectPlacement,
+            RelativePlacement=model.create_entity("IfcAxis2Placement3D", Location=at),
+        )
+        shape = {"ObjectPlacement": moved, "Representation": wall.Representation}
+        model.create_entity("IfcSlab", GlobalId=ifcopenshell.guid.new(), Name="Through the wall", **shape)
+    one = tmp_path / "one.ifc"
+    model.write(str(one))
+    asked: dict[str, Any] = {"tolerance": 0.001, "clearance": 0.05, "max_clashes": 50}
+    for a, b in (("IfcWall", "IfcSlab"), ("IfcSlab", "IfcWall")):
+        found = check(one, one, mode="intersection", types_a=[a], types_b=[b], **asked)["clashes"]
+        assert found and all(c["a"]["type"].startswith(a) and c["b"]["type"].startswith(b) for c in found), (a, b)
+
+
 @pytest.mark.parametrize("without", [1, 3])
 def test_what_has_no_shape_is_not_counted_as_tried(
     without: int, shifted_walls: tuple[Path, Path], tmp_path: Path

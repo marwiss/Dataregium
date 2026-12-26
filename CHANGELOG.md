@@ -16,7 +16,7 @@ Dataspatium first. Every release lists what a client can see.
 - **A clash check that tried nothing says so.** A side with no elements, or none with a shape, gives `empty` and a `note` beside the 0 clashes,
   and a class the model's schema does not have, such as `IfcBuildingElement` in IFC4X3, fails the check; before, both
   answered 0 clashes and no more. `set_a` and `set_b` count the elements that were tried, and `missing` every one without
-  a shape. A class still stands for its subclasses.
+  a shape. A class still stands for its subclasses. Within one model `a` and `b` could be told the wrong way round.
 
 ## 0.5.0 — 2026-12-26
 
