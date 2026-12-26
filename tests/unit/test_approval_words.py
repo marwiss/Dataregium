@@ -122,6 +122,8 @@ def test_an_edit_that_makes_or_changes_an_approval_is_not_written(tmp_path: Path
 def test_a_change_set_of_an_ai_that_changes_an_approval_has_a_problem(tmp_path: Path) -> None:
     base, out = tmp_path / "base.ifc", tmp_path / "out.ifc"
     approval, _, guid = _with_an_approval(base)
+    import ifcopenshell
+
     from dataregium.ifcgraph import apply
     from dataregium.ifcgraph.service import _problem_issue
 
@@ -135,6 +137,17 @@ def test_a_change_set_of_an_ai_that_changes_an_approval_has_a_problem(tmp_path: 
     assert apply.apply_all(base, [name], out, by_ai=True)["problems"] == []
     gone = apply.apply_all(base, [], out, ops=[{"tool": "delete_elements", "ids": [guid], "confirm": True}], by_ai=True)
     assert gone["ops"]["failed"] is None and gone["problems"] == [], "an element under it is deleted as before"
+    walls = [wall.GlobalId for wall in ifcopenshell.open(str(base)).by_type("IfcWall")]
+    every = apply.apply_all(base, [], out, ops=[{"tool": "delete_elements", "ids": walls, "confirm": True}], by_ai=True)
+    assert every["problems"] == [] and not ifcopenshell.open(str(out)).by_type("IfcApproval"), "it goes with its last"
+    from dataregium.ifcgraph.approvals import approvals, written
+
+    model = ifcopenshell.open(str(base))
+    standing = approvals(model)
+    model.remove(model.by_type("IfcRelAssociatesApproval")[0])
+    assert not written(standing, model), "what is under it may leave it"
+    model.remove(model.by_id(approval))
+    assert written(standing, model), "an approval of what is left is not taken away"
 
 
 def test_the_worker_knows_an_ais_change_set_by_its_provenance(
