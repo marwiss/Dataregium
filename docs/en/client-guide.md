@@ -396,6 +396,20 @@ commit is a merge of `main` and a side commit that holds the upload as it came,
 on the base's commit. The client fetches the new version, which holds both sides;
 the actors both sides made alike, such as the application of their owner
 histories, stand once.
+
+Two changes that go together can still leave values that do not follow the forms:
+one side raised a wall, the other measured it. With `"stale_values": true` in `git`
+the server reads each version it merged once more, in the background, beside the
+version before it, and the metadata then has `ifc_stale_values`, how many base
+quantities and room boundaries do not hold, 0 when all do, and
+`ifc_stale_elements`, the GlobalIds of at most 50 of their elements.
+`ifc_stale_untried_count` is how many elements had something that could not be
+compared. When nothing could be said, `ifc_stale_untried` says why in place of the
+number: `limits` when it took too much time or memory, `many` when the change
+concerns too many elements, or another word of ifc-model-ops's `stale_values`. None
+of them is there before the version is read, or for one the client merged. What did
+not hold in the version before is not counted, and nothing in the file is changed.
+
 What both sides changed differently, and a placement both moved, is `412
 version_conflict` in the form of an approval's: `conflicts` as `#<step>.<attribute>`
 (or `#<step>` for an instance deleted on one side or of another class),

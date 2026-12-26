@@ -72,6 +72,7 @@ from dataregium.errors import (
 )
 from dataregium.etag import etag_for, matches
 from dataregium.ids import is_uuid, new_id, normalize_guid
+from dataregium.ifcgraph import leftovers
 from dataregium.ifcgraph.service import IfcGraphDep, IfcGraphService
 from dataregium.ratelimit import RATE_UPLOAD, limiter
 from dataregium.repos.deps import GitDep
@@ -1143,9 +1144,11 @@ async def document_metadata(
     version_index: VersionIndex,
     documents: DocumentsDep,
     settings: SettingsDep,
+    ifcgraph: IfcGraphDep,
 ) -> DocumentMetadata:
-    """The metadata given at upload, for an IFC file the result of checking it (``ifc_validation_*``), and for a
-    published version when and by whom (``published_*``, ``publication``)."""
+    """The metadata given at upload, for an IFC file the result of checking it (``ifc_validation_*``), for one the
+    server merged what does not follow its forms (``ifc_stale_*``), and for a published version when and by whom
+    (``published_*``, ``publication``)."""
     record = await _version(principal, documents, document_id, version_index)
     entries = record.metadata_entries()
     validation = await documents.validation(
@@ -1154,6 +1157,7 @@ async def document_metadata(
     if validation is not None:
         url = validation_report_url(api_base(settings), record.document_id, record.version_index)
         entries += validation_metadata(validation, url)
+    entries += await leftovers.metadata(ifcgraph, record.version_id)
     published = await documents.publication(
         user_id=principal.user_id, document_id=record.document_id, version_index=record.version_index
     )

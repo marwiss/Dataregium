@@ -5,6 +5,13 @@ series from main, in beta from 0.1.0: a client and a server of the same tier
 work together, not the same number, and the two are released the same day,
 Dataspatium first. Every release lists what a client can see.
 
+## Unreleased
+
+- **ifc-model-ops 1.167.0**, catalogue 1.140.0. `stale_values` tells what a merge left that does not follow the forms.
+- **A version the server merged says what the merge left behind.** `ifc_stale_values` in its metadata counts the base
+  quantities and room boundaries that do not follow the forms, as when one side raised a wall and the other measured it,
+  and `ifc_stale_elements` names their elements. It is read in the background; `git.stale_values` in the capabilities.
+
 ## 0.5.3 — 2026-12-26
 
 - **ifc-model-ops 1.166.0**, catalogue 1.140.0. `set_library_information` writes what a library's file says of itself, its

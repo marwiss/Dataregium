@@ -53,7 +53,7 @@ from dataregium.documents.validation import IfcRooms
 from dataregium.graph.graph import Graph
 from dataregium.graph.schema import SchemaGraph, library_dialect
 from dataregium.ids import new_id
-from dataregium.ifcgraph import extracts, facts, histories, merging, runs
+from dataregium.ifcgraph import extracts, facts, histories, leftovers, merging, runs
 from dataregium.ifcgraph.bsdd import BsddClient, BsddUnavailable
 from dataregium.ifcgraph.bsdd import check as check_bsdd
 from dataregium.ifcgraph.bsdd import ruleset as bsdd_ruleset
@@ -291,6 +291,11 @@ def unpacked(node: dict[str, Any]) -> dict[str, Any]:
     return node
 
 
+#: What the reading of a merge's leftovers may take, at most: it is a word on the version, not a check of it.
+STALE_MEMORY_MB = 2048
+STALE_SECONDS = 180.0
+
+
 class IfcGraphService:
     def __init__(
         self,
@@ -375,6 +380,7 @@ class IfcGraphService:
             self._spawn(self._sign_version(project_id, version_id, storage_key, file_name), f"kplversion-{version_id}")
         if version_id is not None:
             histories.start(self)  # what it changed since the version before it (F300 d)
+            leftovers.start(self)  # what a merge left that does not follow the forms
             if document_id is not None and version_index is not None and extracts.serves(self):
                 await extracts.replaced(
                     self, project_id=project_id, document_id=document_id, version_index=version_index
@@ -459,6 +465,7 @@ class IfcGraphService:
         """
         await self.tidy_workcopy()
         histories.start(self)
+        leftovers.start(self)
         given_up = later_iso(-2 * self.settings.ifcgraph_timeout_seconds)
         rows: list[dict[str, Any]] = []
         # The conversions and the merges are the graph's (tier 3); without it they wait for IFC-DB to come back.
@@ -1966,6 +1973,28 @@ class IfcGraphService:
                 ]
                 answer = await self._in_a_process(command, "the comparison")
             return dict(json.loads(answer.strip().splitlines()[-1]))
+
+    async def stale(self, *, before: tuple[str, str], merged: tuple[str, str]) -> dict[str, Any]:
+        """The quantities and room boundaries of a merged file that do not follow its forms (``stale.py``), each side a
+        storage key and a file name. It waits behind the checks, with less memory and time than they have: 100 MB took
+        half a minute and 1.6 GB."""
+        async with self._lock:
+            with tempfile.TemporaryDirectory(prefix="ifcstale-") as folder:
+                paths = []
+                for name, (key, called) in (("before", before), ("merged", merged)):
+                    (Path(folder) / name).mkdir()
+                    paths.append(await asyncio.to_thread(self._prepare_input, key, called, Path(folder) / name))
+                command = [
+                    sys.executable,
+                    "-m",
+                    "dataregium.ifcgraph.stale",
+                    *(File(path) for path in paths),
+                    "--memory-mb",
+                    str(min(STALE_MEMORY_MB, self.settings.ifcgraph_memory_mb)),
+                ]
+                seconds = min(STALE_SECONDS, self.settings.ifcgraph_timeout_seconds)
+                answer = await self._in_a_process(command, "what the merge left behind", seconds=seconds)
+        return dict(json.loads(answer.strip().splitlines()[-1]))
 
     async def proposal(self, *, user_id: str, project_id: str, topic_guid: str) -> dict[str, Any] | None:
         """The trial of a topic's change set, for a member of the project, its issues unpacked; None without one."""

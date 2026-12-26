@@ -274,6 +274,12 @@ IFC_RUNS_OUT = "SELECT to_jsonb(t) AS data FROM ifc_runs t WHERE false ORDER BY 
 IFC_RUNS_IN = "INSERT INTO ifc_runs SELECT * FROM jsonb_populate_recordset(NULL::ifc_runs, $1::jsonb)"
 VERSION_DIFFS_OUT = "SELECT to_jsonb(t) AS data FROM version_diffs t ORDER BY t.version_id OFFSET $1 LIMIT $2"
 VERSION_DIFFS_IN = "INSERT INTO version_diffs SELECT * FROM jsonb_populate_recordset(NULL::version_diffs, $1::jsonb)"
+VERSION_STALE_VALUES_OUT = """
+SELECT to_jsonb(t) AS data FROM version_stale_values t ORDER BY t.version_id OFFSET $1 LIMIT $2
+"""
+VERSION_STALE_VALUES_IN = """
+INSERT INTO version_stale_values SELECT * FROM jsonb_populate_recordset(NULL::version_stale_values, $1::jsonb)
+"""
 MODEL_EXTRACTS_IN = "INSERT INTO model_extracts SELECT * FROM jsonb_populate_recordset(NULL::model_extracts, $1::jsonb)"
 USER_TWO_STEP_OUT = "SELECT to_jsonb(t) AS data FROM user_two_step t ORDER BY t.user_id OFFSET $1 LIMIT $2"
 USER_TWO_STEP_IN = """
@@ -382,6 +388,7 @@ TABLES: tuple[Table, ...] = (
     Table("version_diffs", 41, VERSION_DIFFS_OUT, VERSION_DIFFS_IN),
     Table("sign_in_links", 43, SIGN_IN_LINKS_OUT, SIGN_IN_LINKS_IN),
     Table("open_files", 45, OPEN_FILES_OUT, OPEN_FILES_IN),
+    Table("version_stale_values", 46, VERSION_STALE_VALUES_OUT, VERSION_STALE_VALUES_IN),
 )
 BY_NAME = {table.name: table for table in TABLES}
 #: Every table at once, for ``restore --force`` and ``seed --reset``, into a database with every migration.
@@ -398,7 +405,7 @@ TRUNCATE users, projects, memberships, teams, team_members, web_sessions, oauth_
          container_locks, type_libraries, type_library_versions, type_library_types, revision_signatures,
          server_processes, version_signatures, user_two_step, revision_decisions, element_statuses,
          check_results, model_extracts, ifc_runs, version_diffs, sign_in_links,
-         open_files
+         open_files, version_stale_values
 CASCADE
 """
 #: The tables of the database's own schema, but those an extension owns (PostGIS's spatial_ref_sys, ADR 0033).

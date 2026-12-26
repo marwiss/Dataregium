@@ -405,6 +405,20 @@ uppladdningens nya uppåt, och resultatet blir nästa version, med
 kom, på basens commit. Klienten hämtar den nya versionen, som har båda sidorna;
 de aktörer båda sidor skapat lika, som programmet i deras ägarhistorier, står en
 gång.
+
+Två ändringar som går ihop kan ändå lämna värden som inte följer formerna: den ena
+sidan höjde en vägg, den andra mätte den. Med `"stale_values": true` i `git` läser
+servern varje version den sammanfogat en gång till, i bakgrunden, bredvid versionen
+före, och metadatan får då `ifc_stale_values`, hur många basmängder och
+rumsgränser som inte stämmer, 0 när alla gör det, och `ifc_stale_elements`,
+GlobalId för högst 50 av deras element. `ifc_stale_untried_count` är hur många
+element som hade något som inte gick att jämföra. När inget kunde sägas säger
+`ifc_stale_untried` varför i stället för antalet: `limits` när det tog för mycket
+tid eller minne, `many` när ändringen rör för många element, eller ett annat ord ur
+ifc-model-ops `stale_values`. Ingen av dem finns innan versionen är läst, eller för
+en som klienten sammanfogat. Det som inte stämde redan i versionen före räknas
+inte, och inget i filen ändras.
+
 Det båda sidor ändrat olika, och en placering båda flyttat, ger `412
 version_conflict` i ett godkännandes form: `conflicts` som `#<step>.<attribut>`
 (eller `#<step>` för en instans som tagits bort på ena sidan eller fått en annan
