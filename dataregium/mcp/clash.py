@@ -87,8 +87,10 @@ async def start_clash_check(context: ToolContext, arguments: StartClashCheckArgu
     return {"clash_id": row["id"], "state": row["state"]}
 
 
-async def started(context: ToolContext, arguments: StartClashCheckArguments) -> dict[str, Any]:
-    """A check queued for the caller, recorded as ``mcp.clash.started``."""
+async def started(
+    context: ToolContext, arguments: StartClashCheckArguments, answer: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """A check queued for the caller, recorded as ``mcp.clash.started``; ``answer`` is how it is to be told."""
     service = _service(context)
     project, _role = await member_project(context, arguments.project_id)
     options = {key: getattr(arguments, key) for key in ("mode", "tolerance", "clearance")}
@@ -116,6 +118,7 @@ async def started(context: ToolContext, arguments: StartClashCheckArguments) -> 
                 user_id=context.principal.user_id,
                 author=context.principal.username,
                 body=body,
+                answer=answer,
             )
     request = row["request"]
     await context.record(
@@ -159,6 +162,8 @@ def _report(row: dict[str, Any]) -> dict[str, Any]:
     for side in ("a", "b"):
         types = request[side]["types"]
         request[side]["types"] = [text(name) for name in types] if types is not None else None
+        if request[side]["where"] is None:
+            del request[side]["where"]
     error = row.get("error")
     report: dict[str, Any] = {
         "clash_id": row["id"],

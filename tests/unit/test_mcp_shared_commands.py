@@ -145,8 +145,8 @@ def test_a_model_is_tried_against_its_schema(tmp_path: Path) -> None:
 def test_a_clash_check_is_a_job_until_it_is_done() -> None:
     side = {"guid": "1" * 22, "type": "IfcWall", "name": None, "document_id": "d", "id": 5, "storey": None}
     pair = {"a": side, "b": side, "kind": "intersection", "depth": 0.1, "distance": 0.0, "point": [0.0, 1.0, 2.0]}
-    row: dict[str, Any] = {"id": "j", "state": "running"}
-    assert shared_commands._job(row, 200) == {"job": "j", "state": "running"}
+    row: dict[str, Any] = {"id": "j", "state": "running", "request": {"answer": {"limit": 1}}}
+    assert shared_commands._job(row) == {"job": "j", "state": "running"}
     row |= {
         "state": "done",
         "count": 2,
@@ -156,7 +156,7 @@ def test_a_clash_check_is_a_job_until_it_is_done() -> None:
         "truncated": False,
         "clashes": [pair, pair],
     }
-    answer = shared_commands._job(row, 1)
+    answer = shared_commands._job(row)
     _held(answer, SHARED["find_clashes"]["returns"])
     assert answer["untried"] == 3, "without a shape, so not tried"
     assert answer["count"] == 2 and len(answer["clashes"]) == 1 and answer["truncated"] is True

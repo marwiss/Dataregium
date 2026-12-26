@@ -24,6 +24,8 @@ from typing import Any
 
 from ifc_db.worker import keep_stdout_for_the_answer, limit_memory
 
+from dataregium.ifcgraph.clash_sides import narrowed
+
 TWIN_SECONDS = 60.0  # how long pairs of one class are looked at for parts that are there twice
 SHAPED = 10  # how many times the clashes a report keeps are looked at, before a whole's parts become one
 MODES = ("intersection", "clearance")
@@ -91,10 +93,11 @@ def _of_types(ifc: Any) -> set[Any]:
     return found
 
 
-def _asked(ifc: Any, types: list[str]) -> str:
-    """IfcClash's selector for the listed classes: with the parts of the wholes among them that have no body of their
-    own, or a wall that is built up in parts would be passed over without a word."""
-    selected = {element.GlobalId for element in _selected(ifc, types)}
+def _asked(ifc: Any, elements: set[Any], types: list[str] | None) -> str:
+    """IfcClash's selector for a side's elements, by the listed classes or one by one (None): with the parts of the
+    wholes among them that have no body of their own, or a wall that is built up in parts would be passed over without
+    a word."""
+    selected = {element.GlobalId for element in elements}
     wholes = _Wholes(ifc)
     parts = {
         part
@@ -102,7 +105,16 @@ def _asked(ifc: Any, types: list[str]) -> str:
         if whole in wholes.bare & selected
         for part in made
     }
-    return ", ".join([*types, *sorted(parts - selected)])
+    return ", ".join([*(sorted(selected) if types is None else types), *sorted(parts - selected)])
+
+
+def _clashed(clasher: Any) -> bool:
+    """IfcClash run, unless a side has no element with a shape, which it stops at."""
+    try:
+        clasher.clash()
+    except AssertionError:
+        return False
+    return True
 
 
 def _standing(told: set[str]) -> str:
@@ -189,7 +201,20 @@ def _side(ifc: Any, guid: str, document: dict[str, Any]) -> dict[str, Any]:
         "type": element.is_a(),
         "name": element.Name,
         "storey": storey.Name if storey is not None and storey.is_a("IfcBuildingStorey") else None,
-    }
+    } | _covers(element)
+
+
+def _covers(element: Any) -> dict[str, Any]:
+    """What an insulation lies around, by which its discipline is told: of the installations alone, by
+    IfcRelCoversBldgElements or as its part."""
+    if not element.is_a("IfcCovering"):
+        return {}
+    over = [relation.RelatingBuildingElement for relation in getattr(element, "CoversElements", None) or ()]
+    over += [relation.RelatingObject for relation in getattr(element, "Decomposes", None) or ()]
+    for one in over:
+        if one is not None and one.is_a("IfcDistributionElement"):
+            return {"covers": {"type": one.is_a(), "name": one.Name}}
+    return {}
 
 
 def _of_one_another(*files: Any) -> set[frozenset[str]]:
@@ -443,6 +468,7 @@ def check(
     types_a: list[str],
     types_b: list[str],
     max_clashes: int,
+    where: dict[str, Any] | None = None,
     document_a: dict[str, Any] | None = None,
     document_b: dict[str, Any] | None = None,
     with_demolished: bool = False,
@@ -456,12 +482,16 @@ def check(
     settings.logger = logging.getLogger("ifcclash")
     clasher = Clasher(settings)
     sources: list[ClashSource] = []
-    for path, types in ((a, types_a), (b, types_b)):
+    sides_asked: list[set[Any]] = []
+    for path, types, only in ((a, types_a, (where or {}).get("a")), (b, types_b, (where or {}).get("b"))):
+        ifc = clasher.load_ifc(str(path))
+        elements = narrowed(ifc, _selected(ifc, types), only)
         source: ClashSource = {"file": str(path)}
-        if types:
+        if types or only:
             source["mode"] = "i"
-            source["selector"] = _asked(clasher.load_ifc(str(path)), types)
+            source["selector"] = _asked(ifc, elements, None if only else types)
         sources.append(source)
+        sides_asked.append(elements)
     clash_set: ClashSet = {
         "name": "a-b",
         "a": [sources[0]],
@@ -474,12 +504,14 @@ def check(
     }
     started = time.monotonic()
     clasher.clash_sets = [clash_set]
-    clasher.clash()
+    tried = all(sides_asked) and _clashed(clasher)
 
     ifc_a, ifc_b = clasher.ifcs[str(a)], clasher.ifcs[str(b)]
-    selected_a, selected_b = _selected(ifc_a, types_a), _selected(ifc_b, types_b)
-    shaped_a = {one.GlobalId for one in selected_a} & set(clasher.groups["a"]["elements"])
-    shaped_b = {one.GlobalId for one in selected_b} & set(clasher.groups["b"]["elements"])
+    selected_a, selected_b = sides_asked
+    shaped_a, shaped_b = {one.GlobalId for one in selected_a}, {one.GlobalId for one in selected_b}
+    if all(sides_asked):  # with nothing on a side there is nothing to try, and nothing left out
+        shaped_a &= set(clasher.groups["a"]["elements"])
+        shaped_b &= set(clasher.groups["b"]["elements"])
     gone_a = set() if with_demolished else _demolished(ifc_a, selected_a)
     gone_b = set() if with_demolished else _demolished(ifc_b, selected_b)
     document_a, document_b = document_a or {}, document_b or {}
@@ -504,7 +536,7 @@ def check(
         if frozenset((one["a_global_id"], one["b_global_id"])) not in together
         and not is_gone(one["a_global_id"], one["b_global_id"])
     ]
-    if mode == "intersection" and len(results) <= max_clashes:
+    if tried and mode == "intersection" and len(results) <= max_clashes:
         most = max_clashes + 1 - len(results)
         results += _sharing_faces(clasher, results, in_a, ifc_a, ifc_b, tolerance, most, together, gone_a, gone_b)
     seconds = round(time.monotonic() - started, 3)
@@ -578,6 +610,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--clearance", type=float, default=0.05)
     parser.add_argument("--types-a", type=_types, default=[])
     parser.add_argument("--types-b", type=_types, default=[])
+    parser.add_argument("--where", type=Path, help="JSON: what each side is narrowed to beside its classes")
     parser.add_argument("--with-demolished", action="store_true")
     parser.add_argument("--max-clashes", type=int, default=10_000)
     parser.add_argument("--memory-mb", type=int, default=0)
@@ -596,6 +629,7 @@ def main(argv: list[str] | None = None) -> int:
             types_a=args.types_a,
             types_b=args.types_b,
             max_clashes=args.max_clashes,
+            where=json.loads(args.where.read_text(encoding="utf-8")) if args.where else None,
             with_demolished=args.with_demolished,
         )
     except Exception as exc:  # the caller reads the last line of stderr

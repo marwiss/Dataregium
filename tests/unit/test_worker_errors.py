@@ -11,7 +11,16 @@ from typing import cast
 import pytest
 
 from dataregium.ifcgraph.service import IfcGraphService
-from dataregium.ifcgraph.worker_errors import Refused, error_class, from_stderr, kept, said
+from dataregium.ifcgraph.worker_errors import (
+    Refused,
+    TimedOut,
+    WorkerFailed,
+    error_class,
+    from_stderr,
+    kept,
+    logged,
+    said,
+)
 
 
 def test_python_s_own_message_is_reduced_to_its_class() -> None:
@@ -72,3 +81,10 @@ def test_an_encrypted_ifczip_is_refused_without_its_members_name(tmp_path: Path)
     )
     with pytest.raises(Refused, match=r"^the \.ifczip is encrypted$"):
         IfcGraphService._prepare_input(service, "m.ifczip", "m.ifczip", tmp_path)
+
+
+def test_a_workers_kept_words_reach_the_stored_check_and_not_the_log() -> None:
+    failed = WorkerFailed("CannotCheck: the model has no storey named Plan 9")
+    assert said(failed) == "CannotCheck: the model has no storey named Plan 9"
+    assert logged(failed) == "WorkerFailed"
+    assert logged(TimedOut("the clash check exceeded 60 s")) == "TimedOut: the clash check exceeded 60 s"

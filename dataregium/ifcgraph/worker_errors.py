@@ -61,6 +61,10 @@ class TimedOut(RuntimeError):
     """A worker over its time, which is ended."""
 
 
+class WorkerFailed(RuntimeError):
+    """A worker's failure, in the words :func:`from_stderr` kept."""
+
+
 def kept(text: str) -> str:
     """``text`` as an answer may give it: whole when it names one of :data:`OWN` or no class at all, else the class.
     What cannot be seen is written as its code, since the words may name what is in a file and others read them."""
@@ -73,8 +77,16 @@ def kept(text: str) -> str:
 
 
 def said(exc: BaseException) -> str:
-    """An exception raised in the server's own process, as an answer or a stored check may give it."""
+    """An exception raised in the server's own process, as an answer or a stored check may give it; a worker's in the
+    words that were kept of it."""
+    if isinstance(exc, WorkerFailed):
+        return str(exc)
     return kept(f"{type(exc).__name__}: {exc}")
+
+
+def logged(exc: BaseException) -> str:
+    """The same for the log, where a worker's words, which may name what is in a file, are left out."""
+    return type(exc).__name__ if isinstance(exc, WorkerFailed) else said(exc)
 
 
 def from_stderr(lines: list[str], what: str, code: int | None) -> str:

@@ -1165,9 +1165,16 @@ announces the check as `ifc_clash` once the operator has set
 ```http
 POST /documents/1.0/projects/{project_id}/ifc-clash
 {"a": {"document_id": "…", "version_index": 1, "types": ["IfcWall"]},
- "b": {"document_id": "…", "version_index": 2},
+ "b": {"document_id": "…", "version_index": 2, "where": {"storey": "Plan 1"}},
  "mode": "intersection", "tolerance": 0.002}
 ```
+
+A side's `where` narrows it beside its classes, and all that is given holds at
+once: `storey` and `system` by their exact names, and `property` with `set`,
+`name` and `value` (null for any value), or `missing` for the elements without
+it. A text is compared as it is, a number in the file's unit, and an element's
+own value goes before its type's. A name the model does not have fails the
+check, and `error` names some that it has.
 
 ### An element's history
 

@@ -15,7 +15,9 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from dataregium.documents.routes_clash import IfcClashWhere
 from dataregium.documents.step import is_step
+from dataregium.ifcgraph.clash_triage import grouped
 from dataregium.ifcgraph.service import IDS_SUFFIX
 from dataregium.mcp import clash
 from dataregium.mcp.change_sets import arguments_of
@@ -23,13 +25,15 @@ from dataregium.mcp.ifcmcp_tools import _BUDGET, _here
 from dataregium.mcp.registry import Arguments, Tool, ToolContext, ToolRefusal, member_project, member_version, text
 from dataregium.repos.reading import restore_record
 from dataregium.store.documents.versions import VersionRecord
-from dataregium.store.jobs.conversions import STATE_DONE
+from dataregium.store.jobs.conversions import STATE_DONE, STATE_FAILED
 
 _FILE = json.loads(Path(__file__).with_name("shared-commands.json").read_text(encoding="utf-8"))
 SHARED: dict[str, dict[str, Any]] = {command["name"]: command for command in _FILE["commands"]}
 _GET_JOB: dict[str, Any] = next(command for command in _FILE["server"]["commands"] if command["name"] == "get_job")
 LIMIT = 200  # the findings of an answer when the caller does not say
 MAX_LIMIT = 1000
+#: How a clash check that names what the model does not have fails: that is the caller's to mend.
+_NOT_THERE = "CannotCheck: "
 MAX_INDEX = 1_000_000_000  # as the other tools take a version_index
 
 
@@ -108,34 +112,60 @@ def _element(element: dict[str, Any]) -> dict[str, Any]:
     return {"guid": text(element["guid"]), "ifc_class": text(element["type"]), "name": text(element.get("name"))}
 
 
-def _job(row: dict[str, Any], limit: int) -> dict[str, Any]:
-    """A clash check as the file gives the answer: the clashes once it is done, before that the job and its state."""
+class _Side(clash.ClashSide):
+    where: IfcClashWhere | None = None
+
+
+class _Asked(clash.StartClashCheckArguments):
+    a: _Side
+    b: _Side
+
+
+def _job(row: dict[str, Any]) -> dict[str, Any]:
+    """A clash check as the file gives the answer: the clashes once it is done, before that the job and its state. How
+    it is told, ``find_clashes`` kept with it."""
+    if row["state"] == STATE_FAILED and str(row.get("error") or "").startswith(_NOT_THERE):
+        raise ToolRefusal(text(str(row["error"]).removeprefix(_NOT_THERE)))
     if row["state"] != STATE_DONE:
         return {"job": row["id"], "state": row["state"]}
-    found = row["clashes"] or []
+    told = row["request"].get("answer") or {}
+    found, limit = row["clashes"] or [], int(told.get("limit") or LIMIT)
     clashes = [
         {"a": _element(pair["a"]), "b": _element(pair["b"]), "kind": pair["kind"]}
         | {key: pair.get(key) for key in ("depth", "distance", "point")}
         for pair in found[:limit]
     ]
     answer = {key: row[key] for key in ("count", "set_a", "set_b")} | {"untried": row.get("missing") or 0}
+    if told.get("group_by"):
+        groups, count, places = grouped(found, told["names"], int(told["group_limit"]))
+        answer["groups"] = [group | {"element": _element(group["element"])} for group in groups]
+        answer |= {"group_count": count, "groups_truncated": count > len(groups)}
+        for one, place in zip(clashes, places, strict=False):  # the clashes told are the first of those kept
+            one["group"] = place
     more = bool(row.get("truncated")) or len(found) > len(clashes)
     return _within(answer | {"clashes": clashes, "truncated": more}, "clashes")
 
 
 async def find_clashes(context: ToolContext, arguments: Any) -> dict[str, Any]:
-    asked, limit = arguments.model_dump(exclude={"limit"}), _limit(arguments)
-    for side in (asked["a"], asked["b"]):  # null is the latest version, which the check keeps by its number
+    asked = arguments.model_dump(exclude={"limit", "group_by", "group_limit"})
+    told: dict[str, Any] = {"limit": _limit(arguments), "names": {}}
+    if getattr(arguments, "group_by", None) is not None:
+        most = LIMIT if arguments.group_limit is None else arguments.group_limit
+        if not 1 <= most <= MAX_LIMIT:
+            raise ToolRefusal(f"group_limit is a number from 1 to {MAX_LIMIT}")
+        told |= {"group_by": arguments.group_by, "group_limit": int(most)}
+    for key in ("a", "b"):  # null is the latest version, which the check keeps by its number
+        side = asked[key]
         record = await _version(context, arguments.project_id, side["document_id"], side["version_index"])
         side["version_index"] = record.version_index
+        told["names"][key] = record.file_name  # by which a wall's discipline is told
     try:
-        given = clash.StartClashCheckArguments.model_validate(asked)
+        given = _Asked.model_validate(asked)
     except ValidationError as exc:
         where = ", ".join(sorted({".".join(str(part) for part in error["loc"][:2]) for error in exc.errors()}))
         raise ToolRefusal(f"Invalid arguments: {where}") from None
-    row = await clash.started(context, given)
-    row = await clash.waited(context, arguments.project_id, row["id"], clash.MAX_WAIT_SECONDS)
-    return _job(row, limit)
+    row = await clash.started(context, given, told)
+    return _job(await clash.waited(context, arguments.project_id, row["id"], clash.MAX_WAIT_SECONDS))
 
 
 async def get_job(context: ToolContext, arguments: Any) -> dict[str, Any]:
@@ -143,7 +173,7 @@ async def get_job(context: ToolContext, arguments: Any) -> dict[str, Any]:
     seconds = longest if arguments.wait_seconds is None else arguments.wait_seconds
     if not 0 <= seconds <= longest:
         raise ToolRefusal(f"wait_seconds is a number from 0 to {longest}")
-    return _job(await clash.waited(context, arguments.project_id, arguments.job, int(seconds)), LIMIT)
+    return _job(await clash.waited(context, arguments.project_id, arguments.job, int(seconds)))
 
 
 def _shared(name: str, run: Any, *, read_only: bool = True, also: str = "") -> Tool:

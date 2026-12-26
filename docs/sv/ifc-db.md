@@ -1179,9 +1179,16 @@ Kapabilitetsdokumentet annonserar testet som `ifc_clash` när operatören har sa
 ```http
 POST /documents/1.0/projects/{project_id}/ifc-clash
 {"a": {"document_id": "…", "version_index": 1, "types": ["IfcWall"]},
- "b": {"document_id": "…", "version_index": 2},
+ "b": {"document_id": "…", "version_index": 2, "where": {"storey": "Plan 1"}},
  "mode": "intersection", "tolerance": 0.002}
 ```
+
+En sidas `where` avgränsar den utöver klasserna, och allt som anges gäller
+samtidigt: `storey` och `system` med sina exakta namn, och `property` med
+`set`, `name` och `value` (null för vilket värde som helst), eller `missing` för
+elementen som saknar den. En text jämförs som den är, ett tal i filens enhet,
+och elementets eget värde går före typens. Ett namn som modellen inte har gör
+att testet misslyckas, och `error` nämner några som den har.
 
 ### En byggdels historik
 

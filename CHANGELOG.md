@@ -16,6 +16,9 @@ Dataspatium first. Every release lists what a client can see.
 - **An AI writes nowhere that something is approved.** Over MCP a status or a property that says so (`Status` = `Approved`,
   `ApprovedBy`) is refused, by the words Dataspatium refuses too, and an edit or a change set that makes or changes an
   `IfcApproval` is not taken. A person's client may do both.
+- **Clashes of a part of a model.** A side of the clash check takes `where`: a storey, a system, or a property the elements
+  have or lack. A side with nothing in it gives no clashes; before, the check failed.
+- **Why a check failed** is said in the worker's own words, such as the storeys a model has; before, it said `RuntimeError`.
 
 ## 0.3.0 — 2026-12-26
 

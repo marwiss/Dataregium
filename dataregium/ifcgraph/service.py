@@ -64,7 +64,7 @@ from dataregium.ifcgraph.residents import Residents, replace_with
 from dataregium.ifcgraph.room import rules_at_once
 from dataregium.ifcgraph.soon import Soon
 from dataregium.ifcgraph.turns import Turns
-from dataregium.ifcgraph.worker_errors import Refused, TimedOut, error_class, from_stderr, said
+from dataregium.ifcgraph.worker_errors import Refused, TimedOut, WorkerFailed, error_class, from_stderr, logged, said
 from dataregium.logging import get_logger
 from dataregium.postgres.database import Postgres
 from dataregium.repos.git import Git, GitError
@@ -557,7 +557,7 @@ class IfcGraphService:
                     if self.workcopy is not None:
                         await self._copy_to_workcopy(model_id, header, records)
                 except Exception as exc:
-                    log.warning("ifcgraph_failed", model_id=model_id, error=said(exc)[:500])
+                    log.warning("ifcgraph_failed", model_id=model_id, error=logged(exc)[:500])
                     await drop_partial(self.models, model_id, keep_model=True)
                     await self._set_state(model_id, STATE_FAILED, error=said(exc)[:500])
                     return
@@ -579,7 +579,7 @@ class IfcGraphService:
             try:
                 linked = await self._link_model(model_id)
             except Exception as exc:  # the import itself succeeded; linking can be repeated by a new viewpoint
-                log.warning("ifcgraph_link_failed", model_id=model_id, error=said(exc)[:200])
+                log.warning("ifcgraph_link_failed", model_id=model_id, error=logged(exc)[:200])
                 linked = 0
             log.info("ifcgraph_imported", model_id=model_id, linked=linked, **counts)
 
@@ -638,7 +638,7 @@ class IfcGraphService:
                     log.warning("ifcgraph_workcopy_spatial_failed", model_id=model_id, error=type(exc).__name__)
             log.info("ifcgraph_spatial", model_id=model_id, **counts)
         except Exception as exc:
-            log.warning("ifcgraph_spatial_failed", model_id=model_id, error=said(exc)[:300])
+            log.warning("ifcgraph_spatial_failed", model_id=model_id, error=logged(exc)[:300])
             with contextlib.suppress(Exception):
                 await self.conversions.set_fields(model_id, spatial_error=said(exc)[:300])
         finally:
@@ -779,7 +779,7 @@ class IfcGraphService:
                 relationships=counts["relationships"],
             )
         except Exception as exc:
-            log.warning("ifcgraph_workcopy_failed", model_id=model_id, error=said(exc)[:300])
+            log.warning("ifcgraph_workcopy_failed", model_id=model_id, error=logged(exc)[:300])
             await drop_partial(workcopy, model_id)  # the archive is untouched; the copy can be made again
 
     async def in_workcopy(self, model_id: str) -> bool:
@@ -2318,7 +2318,7 @@ class IfcGraphService:
         if process.returncode not in answers or (process.returncode and not stdout.strip()):
             message = stderr.decode("utf-8", "replace").strip().splitlines()
             log.warning("ifc_worker_failed", what=what, code=process.returncode, error_class=error_class(message))
-            raise RuntimeError(from_stderr(message, what, process.returncode))  # its own words alone (SA-282)
+            raise WorkerFailed(from_stderr(message, what, process.returncode))  # its own words alone (SA-282)
         return stdout.decode("utf-8")
 
     # -- writing a model back ------------------------------------------------------------------------
@@ -2490,6 +2490,11 @@ class IfcGraphService:
                     ]
                     if request.get("with_demolished"):
                         command.append("--with-demolished")
+                    where = {side: request[side].get("where") for side in ("a", "b")}
+                    if any(where.values()):
+                        listed = Path(tmp) / "where.json"
+                        listed.write_text(json.dumps(where), encoding="utf-8")
+                        command += ["--where", File(listed)]
                     for flag, side in (("--types-a", "a"), ("--types-b", "b")):
                         if request[side].get("types"):
                             command += [flag, ",".join(request[side]["types"])]

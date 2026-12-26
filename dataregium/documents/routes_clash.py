@@ -16,7 +16,7 @@ import math
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Path, Request, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from dataregium.auth.dependencies import DocumentsPrincipal
 from dataregium.bcf.access import ProjectCtx
@@ -51,6 +51,41 @@ COLOUR_A = "FFE53935"
 COLOUR_B = "FF1E88E5"
 
 
+class IfcClashProperty(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+
+    set: str = Field(min_length=1, max_length=255, description="The property set, or the set of quantities.")
+    name: str = Field(min_length=1, max_length=255, description="The property.")
+    value: str | bool | int | float | None = Field(
+        None,
+        description="The value: a text as it is, a number as a number in the file's unit, a boolean as a boolean; null "
+        "for any value.",
+    )
+    missing: bool = Field(False, description="Only the elements without the property, with `value` null.")
+
+    @model_validator(mode="after")
+    def _missing_has_no_value(self) -> IfcClashProperty:
+        if self.missing and self.value is not None:
+            raise ValueError("missing goes with no value")
+        if isinstance(self.value, str) and len(self.value) > 1000:
+            raise ValueError("a value of at most 1000 characters")
+        return self
+
+
+class IfcClashWhere(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+
+    storey: str | None = Field(
+        None, min_length=1, max_length=255, description="The exact name of the storey they stand on."
+    )
+    system: str | None = Field(
+        None, min_length=1, max_length=255, description="The exact name of the system they belong to."
+    )
+    property: IfcClashProperty | None = Field(
+        None, description="A property they have, or lack; an element's own value goes before its type's."
+    )
+
+
 class IfcClashSide(BaseModel):
     model_config = ConfigDict(strict=True)
 
@@ -60,6 +95,11 @@ class IfcClashSide(BaseModel):
         None,
         max_length=50,
         description="IFC classes to include, such as IfcWall; every element with a body by default.",
+    )
+    where: IfcClashWhere | None = Field(
+        None,
+        description="What the side is narrowed to beside its classes; all that is given holds at once. A name the model "
+        "does not have fails the check, whose `error` names some that it has.",
     )
 
 
@@ -222,12 +262,21 @@ def clash_service(ifcgraph: IfcGraphService | None, settings: Any) -> IfcGraphSe
 
 
 async def start_check(
-    service: IfcGraphService, *, project_id: str, user_id: str, author: str, body: IfcClashRequest
+    service: IfcGraphService,
+    *,
+    project_id: str,
+    user_id: str,
+    author: str,
+    body: IfcClashRequest,
+    answer: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Queue a check of two versions of a project the user is a member of, and its record as it starts; 404 for a
-    document id that is none. Whether both are IFC files of the project the check itself finds out."""
-    spec = body.model_dump()
+    document id that is none. Whether both are IFC files of the project the check itself finds out. ``answer`` is how
+    the caller wants it told, kept with the check for the one who reads it later (``find_clashes``)."""
+    spec = body.model_dump() | ({"answer": answer} if answer else {})
     for side in ("a", "b"):
+        if spec[side]["where"] is None:
+            del spec[side]["where"]
         if not is_uuid(spec[side]["document_id"]):
             raise HTTPException(404, "Document version not found")
         spec[side]["document_id"] = normalize_guid(spec[side]["document_id"])
