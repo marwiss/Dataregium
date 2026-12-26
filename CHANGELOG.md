@@ -5,6 +5,13 @@ series from main, in beta from 0.1.0: a client and a server of the same tier
 work together, not the same number, and the two are released the same day,
 Dataspatium first. Every release lists what a client can see.
 
+## Unreleased
+
+- **ifc-model-ops 1.156.3**, catalogue 1.130.0. A change set writes only what was asked for: from the second one on, every
+  object without an owner history was given one, though nobody had touched it, which made merges conflict. Space boundaries
+  and the joins of walls that are as they were keep their GlobalIds. `layers_to_parts` takes a slab that falls toward
+  drains over a level underside (`taper`).
+
 ## 0.5.0 — 2026-12-26
 
 - **The relay to the app**, off by default. Claude on a tablet, or another AI program that cannot reach the device, uses the
