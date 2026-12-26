@@ -43,7 +43,7 @@ notendur og OAuth2-biðlara sem forritin þín þurfa.
 | Verk | Skipun |
 |---|---|
 | Uppfæra í nýjasta image | `docker compose pull && docker compose up -d` |
-| Festa útgáfu | `DATAREGIUM_IMAGE_TAG=0.4.0` í `.env` (merkin fylgja GitHub-útgáfunum) |
+| Festa útgáfu | `DATAREGIUM_IMAGE_TAG=0.5.0` í `.env` (merkin fylgja GitHub-útgáfunum) |
 | Bjóða aðeins sum forritaskil | `DATAREGIUM_APIS=["bcf-2.1"]` í `.env` fyrir þjón sem býður aðeins BCF API 2.1, `["documents"]` fyrir skjalaþjón; öll þrjú sjálfgefið |
 | Atvikaskrár | `docker compose logs -f api` (JSON-línur) |
 | Heilsa | `https://cde.example.org/readyz`; síðan Stillingar í stjórnuninni |

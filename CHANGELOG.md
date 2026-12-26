@@ -5,7 +5,7 @@ series from main, in beta from 0.1.0: a client and a server of the same tier
 work together, not the same number, and the two are released the same day,
 Dataspatium first. Every release lists what a client can see.
 
-## Unreleased
+## 0.5.0 — 2026-12-26
 
 - **The relay to the app**, off by default. Claude on a tablet, or another AI program that cannot reach the device, uses the
   same person's open Dataspatium through the server. The person lets each program in and approves each change in the app;
