@@ -107,7 +107,29 @@ def test_a_class_stands_for_its_subclasses_and_one_the_schema_lacks_fails(shifte
     for wrong in ("IfcBuiltElement", "IfcNonsense", "IfcWallType", "IfcRoot", "IfcLabel", "IfcWall, material=x"):
         with pytest.raises(CannotCheck, match="IFC2X3") as refused:
             found("IfcWall", wrong)
-        assert len(str(refused.value)) <= 300 and "Nonsense" not in str(refused.value)
+        assert len(str(refused.value)) <= 300 and "material" not in str(refused.value)
+        assert ("IfcBuildingElement" in str(refused.value)) is (wrong == "IfcBuiltElement")
+
+
+@pytest.mark.parametrize("without", [1, 3])
+def test_what_has_no_shape_is_not_counted_as_tried(
+    without: int, shifted_walls: tuple[Path, Path], tmp_path: Path
+) -> None:
+    pytest.importorskip("ifcclash", reason="the ifc-db extra is not installed")
+    import ifcopenshell
+
+    from dataregium.ifcgraph.clash import check
+
+    a, b = shifted_walls
+    model = ifcopenshell.open(str(b))
+    for wall in model.by_type("IfcWall")[:without]:
+        wall.Representation = None
+    bare = tmp_path / "bare.ifc"
+    model.write(str(bare))
+    asked: dict[str, Any] = {"tolerance": 0.001, "clearance": 0.05, "types_a": [], "types_b": [], "max_clashes": 10}
+    for pair, sets in (((a, bare), (3, 3 - without)), ((bare, a), (3 - without, 3))):
+        report = check(*pair, mode="intersection", **asked)
+        assert (report["set_a"], report["set_b"], report["missing"]) == (*sets, without), pair
 
 
 def test_a_report_says_when_a_side_was_empty() -> None:

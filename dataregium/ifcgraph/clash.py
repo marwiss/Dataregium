@@ -34,6 +34,9 @@ KINDS = {"protrusion": "intersection", "pierce": "intersection", "collision": "i
 # Elements without a body of their own, left out of a check as Dataspatium leaves them out.
 EXCLUDED = ("IfcOpeningElement", "IfcOpeningStandardCase", "IfcVirtualElement", "IfcAnnotation")
 
+_CLASS = re.compile(r"Ifc[A-Za-z0-9]{1,64}")
+_RENAMED = ("IfcBuildingElement", "IfcBuiltElement")  # IFC4X3's name for the class of the building's parts
+
 # What is an element of its own also within another, as Dataspatium has it; IfcWall and the others with their subtypes.
 ITSELF = (
     "IfcWall",
@@ -68,21 +71,25 @@ def _classes(ifc: Any, types: list[str]) -> list[str]:
     import ifcopenshell
 
     schema = ifcopenshell.schema_by_name(ifc.schema_identifier)
-    named: list[str] = []
-    for name in types:
+
+    def known(name: str) -> str | None:
         try:
             entity = schema.declaration_by_name(name).as_entity()
         except RuntimeError:
-            entity = None
+            return None
         above = entity
         while above is not None and above.name() != "IfcProduct":
             above = above.supertype()
-        if entity is None or above is None:
-            raise CannotCheck(
-                f"a class that was asked for is no class of objects in the model's schema, {ifc.schema_identifier}; "
-                "what IFC2X3 and IFC4 call IfcBuildingElement is IfcBuiltElement in IFC4X3"
-            )
-        named.append(entity.name())
+        return str(entity.name()) if entity is not None and above is not None else None
+
+    named: list[str] = []
+    for name in types:
+        if (found := known(name)) is None:
+            told = name if _CLASS.fullmatch(name) else "what was asked for"
+            other = next((new for old, new in (_RENAMED, _RENAMED[::-1]) if old == name and known(new)), None)
+            also = f"; it is {other} there" if other else ""
+            raise CannotCheck(f"{told} is no class of objects in the model's schema, {ifc.schema_identifier}{also}")
+        named.append(found)
     return named
 
 
@@ -93,7 +100,7 @@ def _selected(ifc: Any, types: list[str]) -> set[Any]:
 
     of_types = _of_types(ifc)
     if types:
-        found = set(ifcopenshell.util.selector.filter_elements(ifc, ", ".join(types))) - of_types
+        found = set(ifcopenshell.util.selector.filter_elements(ifc, ", ".join(_classes(ifc, types)))) - of_types
         return {element for element in found if element.is_a() not in EXCLUDED}
     elements = set(ifc.by_type("IfcElement")) - set(ifc.by_type("IfcFeatureElement")) - of_types
     return {e for e in elements if not e.is_a("IfcVirtualElement")}
@@ -130,7 +137,7 @@ def _asked(ifc: Any, elements: set[Any], types: list[str] | None) -> str:
         if whole in wholes.bare & selected
         for part in made
     }
-    return ", ".join([*(sorted(selected) if types is None else types), *sorted(parts - selected)])
+    return ", ".join([*(sorted(selected) if types is None else _classes(ifc, types)), *sorted(parts - selected)])
 
 
 def _clashed(clasher: Any) -> bool:
@@ -392,6 +399,12 @@ def _drawn(element: Any) -> bool:
     return any((one.RepresentationIdentifier or "").lower() not in NO_BODY for one in shapes)
 
 
+def _shaped(ifc: Any, elements: set[Any]) -> set[str]:
+    """The GlobalIds of the elements that can be tried: with a body of their own or, for a whole, of their parts."""
+    parts = _Wholes(ifc).parts()
+    return {one.GlobalId for one in elements if _drawn(one) or one.GlobalId in parts}
+
+
 def _once(
     clashes: list[dict[str, Any]],
     wholes: dict[str, _Wholes],
@@ -510,7 +523,6 @@ def check(
     sides_asked: list[set[Any]] = []
     for path, types, only in ((a, types_a, (where or {}).get("a")), (b, types_b, (where or {}).get("b"))):
         ifc = clasher.load_ifc(str(path))
-        types = _classes(ifc, types)
         elements = narrowed(ifc, _selected(ifc, types), only)
         source: ClashSource = {"file": str(path)}
         if types or only:
@@ -530,14 +542,12 @@ def check(
     }
     started = time.monotonic()
     clasher.clash_sets = [clash_set]
-    tried = all(sides_asked) and _clashed(clasher)
-
     ifc_a, ifc_b = clasher.ifcs[str(a)], clasher.ifcs[str(b)]
     selected_a, selected_b = sides_asked
-    shaped_a, shaped_b = {one.GlobalId for one in selected_a}, {one.GlobalId for one in selected_b}
-    if all(sides_asked):  # with nothing on a side there is nothing to try, and nothing left out
-        shaped_a &= set(clasher.groups["a"]["elements"])
-        shaped_b &= set(clasher.groups["b"]["elements"])
+    shaped_a, shaped_b = _shaped(ifc_a, selected_a), _shaped(ifc_b, selected_b)
+    tried = bool(shaped_a and shaped_b) and _clashed(clasher)
+    if shaped_a and shaped_b and not tried:  # no shape could be made of a side: of A, unless it came as far as B
+        (shaped_b if clasher.groups["a"]["elements"] else shaped_a).clear()
     gone_a = set() if with_demolished else _demolished(ifc_a, selected_a)
     gone_b = set() if with_demolished else _demolished(ifc_b, selected_b)
     document_a, document_b = document_a or {}, document_b or {}
@@ -607,8 +617,8 @@ def check(
         "mode": mode,
         "tolerance": tolerance,
         "clearance": clearance,
-        "set_a": len(selected_a) - len(gone_a),
-        "set_b": len(selected_b) - len(gone_b),
+        "set_a": len(shaped_a - gone_a),
+        "set_b": len(shaped_b - gone_b),
         "demolished": len(gone_a) + len(gone_b),
         "missing": len(selected_a)
         - len(shaped_a)

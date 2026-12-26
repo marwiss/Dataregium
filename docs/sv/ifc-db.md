@@ -1192,7 +1192,7 @@ och elementets eget värde går före typens. Ett namn som modellen inte har gö
 att testet misslyckas, och `error` nämner några som den har.
 
 En klass i `types` står också för sina underklasser, så `IfcElement` är varje element. Ett namn som inte är en klass i
-modellens schema gör att testet misslyckas. En sida utan element ger `count` 0, och rapporten har då `empty` med sidan
+modellens schema gör att testet misslyckas. En sida utan element, eller utan något som har en form, ger `count` 0, och rapporten har då `empty` med sidan
 och en `note`: inget prövades, vilket inte är detsamma som inga krockar.
 
 ### En byggdels historik

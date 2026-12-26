@@ -194,10 +194,11 @@ class IfcClashReport(BaseModel):
     done_at: str | None = None
     error: str | None = None
     count: int | None = Field(None, description="The clashes found, once `done`.")
-    set_a: int | None = Field(None, description="The elements of side A the check covered.")
+    set_a: int | None = Field(None, description="The elements of side A that were tried: those with a shape.")
     set_b: int | None = None
     empty: list[Literal["a", "b"]] | None = Field(
-        None, description="Only when a side has no elements: which. Nothing was tried, so 0 clashes says nothing."
+        None,
+        description="Only when a side has no elements with a shape: which. Nothing was tried, so 0 clashes says nothing.",
     )
     note: str | None = Field(None, description="Only with `empty`: the same in words.")
     missing: int | None = Field(None, description="Elements without geometry, left out.")
@@ -247,7 +248,7 @@ def nothing_tried(row: dict[str, Any]) -> dict[str, Any]:
     which = " and ".join(empty)
     return {
         "empty": empty,
-        "note": f"Nothing was tried: no elements in {which}. This does not say there are no clashes.",
+        "note": f"Nothing was tried: no elements with a shape in {which}. This does not say there are no clashes.",
     }
 
 

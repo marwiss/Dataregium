@@ -312,11 +312,11 @@ def test_the_worker_checks_only_what_a_side_is_narrowed_to(tmp_path: Path) -> No
             where={"a": None, "b": {"system": name}} if name else None,
         )
 
-    assert found(None, [])["set_b"] == 3
+    assert found(None, [])["set_b"] == 2, "the third has no shape"
     for types in ([], ["IfcWall"]):
         assert found("S", types)["set_b"] == 1
     nothing = found("Empty", [])
     assert (nothing["set_a"], nothing["set_b"], nothing["count"]) == (3, 0, 0), "nothing left is not everything"
     assert nothing["missing"] == 0
     unshaped = found("Unshaped", [])
-    assert (unshaped["set_b"], unshaped["count"]) == (1, 0) and unshaped["missing"] >= 1
+    assert (unshaped["set_b"], unshaped["count"], unshaped["missing"]) == (0, 0, 1)
