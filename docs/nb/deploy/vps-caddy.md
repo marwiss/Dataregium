@@ -43,7 +43,7 @@ brukerne og OAuth2-klientene programmene dine trenger.
 | Oppgave | Kommando |
 |---|---|
 | Oppdater til nyeste image | `docker compose pull && docker compose up -d` |
-| Lås en versjon | `DATAREGIUM_IMAGE_TAG=0.5.0` i `.env` (taggene følger GitHub-utgivelsene) |
+| Lås en versjon | `DATAREGIUM_IMAGE_TAG=0.5.1` i `.env` (taggene følger GitHub-utgivelsene) |
 | Tilby bare noen API-er | `DATAREGIUM_APIS=["bcf-2.1"]` i `.env` for en server for bare BCF API 2.1, `["documents"]` for en dokumentserver; alle tre som standard |
 | Logger | `docker compose logs -f api` (JSON-linjer) |
 | Helse | `https://cde.example.org/readyz`; siden Innstillinger i administrasjonen |

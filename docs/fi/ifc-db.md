@@ -140,7 +140,7 @@ sääntökokoelman Django-osat, jotka vain kirjoittavat tulokset
 validointipalvelun tietokantaan.
 Julkaistusta levykuvasta ne puuttuvat, koska ne kasvattavat sitä noin 425 Mt.
 Levykuvassa, jonka tunniste päättyy `-gherkin`, kuten `latest-gherkin` tai
-`0.5.0-gherkin`, ympäristö on hakemistossa `/opt/gherkin`, ja
+`0.5.1-gherkin`, ympäristö on hakemistossa `/opt/gherkin`, ja
 `DATAREGIUM_IFC_DB_GHERKIN_ENV` osoittaa siihen, samoin levykuvassa, joka on
 käännetty valinnalla `--build-arg DATAREGIUM_GHERKIN=1`. Docker composessa valinnan
 tekee `DATAREGIUM_IMAGE_TAG` tai `DATAREGIUM_GHERKIN=1` tiedostossa `.env`.

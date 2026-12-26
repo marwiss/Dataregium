@@ -1,6 +1,6 @@
 [project]
 name = "dataregium"
-version = "0.5.0"
+version = "0.5.1"
 description = "OpenCDE and geodata server for building models, maps, documents and issues: buildingSMART's Foundation, BCF and Documents APIs and OGC API Features and Tiles."
 readme = "README.md"
 license = "AGPL-3.0-or-later"
