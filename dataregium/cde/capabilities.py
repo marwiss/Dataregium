@@ -38,6 +38,7 @@ from dataregium.mcp.protocol import PROTOCOL_VERSIONS as MCP_PROTOCOL_VERSIONS
 from dataregium.settings import Settings
 from dataregium.store.accounts.projects import DEFAULT_AI_POLICY
 from dataregium.store.jobs.drafts import MAX_OPEN, MAX_STEPS
+from dataregium.web.file_return import FILE_RETURN_PATH
 
 # The MCP endpoint (ADR 0028): the scopes of its tokens; the revisions it answers are its own (newest first).
 MCP_SCOPES = ("mcp", "mcp:propose")
@@ -362,6 +363,9 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                 }
                 if settings.offers("documents")
                 else {"enabled": False}
+            ),
+            "file_return": (
+                {"enabled": True, "url": FILE_RETURN_PATH} if settings.file_return_enabled else {"enabled": False}
             ),
             "app_relay": (
                 {"enabled": True, "url": APP_API, "mcp_url": APP_MCP_PATH, "scopes": list(APP_SCOPES)}

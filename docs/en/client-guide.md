@@ -98,6 +98,9 @@ AI policy of a project nobody has set, and `ai_policy_url` is where a member
 reads a project's own (§7).
 [mcp.md](mcp.md) describes the endpoint: its protocol, its tools and its limits.
 
+`file_return` is enabled only on a local server that has turned on the return
+page for an app opened as a file; `url` is the address to be sent back to (§2).
+
 ## 2. Sign in (OAuth2 authorization code with PKCE)
 
 1. Ask the server's administrator to register your application: a **public**
@@ -168,6 +171,26 @@ need) do not isolate themselves: they send
 the origin of your redirect URI (or callback URL), so the browser follows
 the redirect that answers the form: Chromium checks `form-action` against
 that redirect, not only against the form's own address.
+
+**An app opened as a file (extension, on a local server alone).** A file has no
+address to be sent back to. With `DATAREGIUM_FILE_RETURN_ENABLED=true` the
+server's own page `<public_url>/return-to-file` takes the answer; register it as
+the redirect URI and open the sign-in with `window.open`. The page asks the person
+whether they started the sign-in from the file themselves, and sends nothing before
+a yes. Then these messages go between the windows with `postMessage`, all with the
+same `id`:
+
+1. The page to the app: `{"type": "dataregium-file-hello", "id"}`.
+2. The app answers `event.source`: `{"type": "dataregium-file-here", "id"}`. The
+   page goes on only when the answer comes from the window that opened it and its
+   origin is `null`, as a file's is; a web page never gets the answer.
+3. The page to the app, once: `{"type": "dataspatium-oauth-callback", "url", "id"}`,
+   where `url` is the whole address with `code`, `state` and `iss`, or `error`.
+4. The app answers `{"type": "dataspatium-oauth-ack", "id"}`, and the page closes.
+
+The app checks that `event.origin` is the server, and `state` as always. Another
+file has the origin `null` too, so the person's answer is the protection: turn the
+page on only if you need it.
 
 ### Metadata and tokens for the MCP endpoint (extension)
 

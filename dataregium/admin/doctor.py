@@ -258,6 +258,9 @@ async def run_checks(
     registration = "registration_on" if settings.dynamic_client_registration else "registration_off"
     checks.append(Check("dynamic_registration", True, registration))
     checks.append(Check("cors", True, "cors_origins", {"origins": ", ".join(settings.cors_origins)}))
+    if settings.file_return_enabled:
+        named = "null" in settings.cors_origins
+        checks.append(Check("file_return", named, "file_return_on" if named else "file_return_no_null"))
     checks.append(await headers_check(settings))
     checks.append(await clock_check(settings.ntp_server))
     checks.append(Check("process", True, "process_pid", {"pid": os.getpid()}))

@@ -886,5 +886,18 @@
   "open.withdraw_hint": "The address stops working at once. Copies already fetched remain.",
   "open.lead": "The project has made this file openly available. You can fetch it without signing in.",
   "event.documents.open": "Made a version openly available",
-  "event.documents.withdraw": "Ended a version's open access"
+  "event.documents.withdraw": "Ended a version's open access",
+  "file_return.title": "Back to the app",
+  "file_return.ask": "Did you start this sign-in yourself just now, from Dataspatium opened as a file on this computer?",
+  "file_return.warning": "Answer no if you did not, or if a website asked you to sign in. Whoever gets the answer reaches your projects on this server.",
+  "file_return.yes": "Yes, go back to the file",
+  "file_return.no": "No",
+  "file_return.waiting": "Waiting for the app …",
+  "file_return.done": "Done. You can close this window.",
+  "file_return.refused": "Nothing was sent. You can close this window.",
+  "file_return.lost": "The app did not answer. Close this window and start the sign-in again from the app.",
+  "file_return.no_script": "This page needs JavaScript to reach the app. Turn it on and start the sign-in again from the app.",
+  "check.file_return": "Return page for files",
+  "check.detail.file_return_on": "on, and null is among DATAREGIUM_CORS_ORIGINS",
+  "check.detail.file_return_no_null": "on, but an app opened as a file cannot reach the APIs: add \"null\" to DATAREGIUM_CORS_ORIGINS"
 }

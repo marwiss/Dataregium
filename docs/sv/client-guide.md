@@ -98,6 +98,9 @@ AI-policyn för ett projekt som ingen har ställt in, och `ai_policy_url` är d�
 en medlem läser ett projekts egen (§7).
 [mcp.md](mcp.md) beskriver ändpunkten: protokollet, verktygen och gränserna.
 
+`file_return` är på bara på en lokal server som har slagit på återvändssidan för
+en app öppnad som en fil; `url` är adressen att skicka webbläsaren tillbaka till (§2).
+
 ## 2. Logga in (OAuth2 authorization code med PKCE)
 
 1. Be serverns administratör registrera din applikation: en **publik** klient
@@ -171,6 +174,25 @@ resultatet tillbaka till applikationen med `postMessage`. Bara `/admin` och
 origin för din redirect-URI (eller callback-URL), så att webbläsaren följer
 omdirigeringen som svarar på formuläret: Chromium kontrollerar `form-action`
 mot den omdirigeringen, inte bara mot formulärets egen adress.
+
+**En app öppnad som en fil (tillägg, bara på en lokal server).** En fil har ingen
+adress att skickas tillbaka till. Med `DATAREGIUM_FILE_RETURN_ENABLED=true` tar
+serverns egen sida `<public_url>/return-to-file` emot svaret; registrera den som
+redirect-URI och öppna inloggningen med `window.open`. Sidan frågar personen om
+de själva startade inloggningen från filen och skickar inget före ett ja. Sedan
+går de här meddelandena mellan fönstren med `postMessage`, alla med samma `id`:
+
+1. Sidan till appen: `{"type": "dataregium-file-hello", "id"}`.
+2. Appen svarar `event.source`: `{"type": "dataregium-file-here", "id"}`. Sidan
+   går vidare bara när svaret kommer från fönstret som öppnade den och dess
+   origin är `null`, som en fils är; en webbsida får aldrig svaret.
+3. Sidan till appen, en gång: `{"type": "dataspatium-oauth-callback", "url", "id"}`,
+   där `url` är hela adressen med `code`, `state` och `iss`, eller `error`.
+4. Appen svarar `{"type": "dataspatium-oauth-ack", "id"}`, och sidan stänger sig.
+
+Appen kontrollerar att `event.origin` är servern, och `state` som vanligt. En annan
+fil har också origin `null`, så personens svar är skyddet: slå på sidan bara om du
+behöver den.
 
 ### Metadata och tokens för MCP-ändpunkten (tillägg)
 

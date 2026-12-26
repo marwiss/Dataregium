@@ -10,6 +10,10 @@ Dataspatium first. Every release lists what a client can see.
 - **The relay to the app**, off by default. Claude on a tablet, or another AI program that cannot reach the device, uses the
   same person's open Dataspatium through the server. The person lets each program in and approves each change in the app;
   only the accounts the operator names may use it. See [The relay to the app](docs/en/app-relay.md).
+- **Dataspatium opened as a file can sign in to a server on the same computer**, off by default
+  (`DATAREGIUM_FILE_RETURN_ENABLED`, the local environment alone). A page asks the person whether they started the sign-in
+  before it hands the answer to the file.
+- **The access log leaves the query out of every address.** A sign-in's code and state stood there.
 - **ifc-model-ops 1.155.0**, catalogue 1.129.0. A stair winds through two or three corners in one flight
   (`stair.more_turns`), and changes in houses of many storeys go faster. `layers_to_parts` frames walls that lean or curve,
   and `set_type_solids` rounds or bevels edges (`edges`).

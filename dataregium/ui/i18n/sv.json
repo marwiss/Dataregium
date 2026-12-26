@@ -886,5 +886,18 @@
   "open.withdraw_hint": "Adressen slutar fungera direkt. Kopior som redan har hämtats finns kvar.",
   "open.lead": "Projektet har gjort den här filen öppet tillgänglig. Du kan hämta den utan att logga in.",
   "event.documents.open": "Gjorde en version öppet tillgänglig",
-  "event.documents.withdraw": "Avslutade en versions öppna tillgång"
+  "event.documents.withdraw": "Avslutade en versions öppna tillgång",
+  "file_return.title": "Tillbaka till appen",
+  "file_return.ask": "Startade du själv inloggningen nyss, från Dataspatium öppnat som en fil på den här datorn?",
+  "file_return.warning": "Svara nej om du inte gjorde det, eller om en webbplats bad dig logga in. Den som får svaret når dina projekt på den här servern.",
+  "file_return.yes": "Ja, gå tillbaka till filen",
+  "file_return.no": "Nej",
+  "file_return.waiting": "Väntar på appen …",
+  "file_return.done": "Klart. Du kan stänga det här fönstret.",
+  "file_return.refused": "Inget skickades. Du kan stänga det här fönstret.",
+  "file_return.lost": "Appen svarade inte. Stäng det här fönstret och börja om inloggningen från appen.",
+  "file_return.no_script": "Sidan behöver JavaScript för att nå appen. Slå på det och börja om inloggningen från appen.",
+  "check.file_return": "Återvändssidan för filer",
+  "check.detail.file_return_on": "på, och null finns i DATAREGIUM_CORS_ORIGINS",
+  "check.detail.file_return_no_null": "på, men en app öppnad som en fil når inte API:erna: lägg till \"null\" i DATAREGIUM_CORS_ORIGINS"
 }

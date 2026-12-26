@@ -453,6 +453,12 @@ class Settings(BaseSettings):
         "in; `password`; or `none`, whoever opens a page on this computer is the administrator. Every other server "
         "takes `password` alone.",
     )
+    file_return_enabled: bool = Field(
+        False,
+        description="Offer /return-to-file on the local engine (ADR 0049): the redirect address of Dataspatium opened as "
+        "a file, which has none of its own. The page asks the person before it hands the sign-in's answer to the window "
+        'that started it. The file also needs "null" in DATAREGIUM_CORS_ORIGINS.',
+    )
     local_opens: Literal["app", "server"] = Field(
         "app",
         description="Where the start file's sign-in leads on the local engine: `app`, to Dataspatium at "
@@ -904,6 +910,8 @@ class Settings(BaseSettings):
             raise ValueError(
                 "DATAREGIUM_LOCAL_SIGN_IN is only for the local environment; other servers ask for a password"
             )
+        if self.file_return_enabled and self.environment != "local":
+            raise ValueError("DATAREGIUM_FILE_RETURN_ENABLED is only for the local environment")
         if self.upload_part_bytes > self.max_upload_bytes:
             raise ValueError("DATAREGIUM_UPLOAD_PART_BYTES cannot exceed DATAREGIUM_MAX_UPLOAD_BYTES")
         return self

@@ -886,5 +886,18 @@
   "open.withdraw_hint": "Die Adresse funktioniert sofort nicht mehr. Bereits heruntergeladene Kopien bleiben bestehen.",
   "open.lead": "Das Projekt hat diese Datei offen zugänglich gemacht. Sie können sie ohne Anmeldung herunterladen.",
   "event.documents.open": "Hat eine Version offen zugänglich gemacht",
-  "event.documents.withdraw": "Hat den offenen Zugang einer Version beendet"
+  "event.documents.withdraw": "Hat den offenen Zugang einer Version beendet",
+  "file_return.title": "Zurück zur App",
+  "file_return.ask": "Haben Sie diese Anmeldung gerade selbst gestartet, aus Dataspatium, das als Datei auf diesem Rechner geöffnet ist?",
+  "file_return.warning": "Antworten Sie mit Nein, wenn nicht, oder wenn eine Website Sie zur Anmeldung aufgefordert hat. Wer die Antwort bekommt, erreicht Ihre Projekte auf diesem Server.",
+  "file_return.yes": "Ja, zurück zur Datei",
+  "file_return.no": "Nein",
+  "file_return.waiting": "Warten auf die App …",
+  "file_return.done": "Fertig. Sie können dieses Fenster schließen.",
+  "file_return.refused": "Es wurde nichts gesendet. Sie können dieses Fenster schließen.",
+  "file_return.lost": "Die App hat nicht geantwortet. Schließen Sie dieses Fenster und starten Sie die Anmeldung in der App neu.",
+  "file_return.no_script": "Diese Seite braucht JavaScript, um die App zu erreichen. Schalten Sie es ein und starten Sie die Anmeldung in der App neu.",
+  "check.file_return": "Rückkehrseite für Dateien",
+  "check.detail.file_return_on": "ein, und null steht in DATAREGIUM_CORS_ORIGINS",
+  "check.detail.file_return_no_null": "ein, aber eine als Datei geöffnete App erreicht die APIs nicht: \"null\" in DATAREGIUM_CORS_ORIGINS ergänzen"
 }

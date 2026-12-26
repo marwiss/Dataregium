@@ -63,6 +63,7 @@ from dataregium.timeutil import now_iso
 from dataregium.ui.links import dataspatium_link
 from dataregium.ui.templating import STATIC_DIR, render
 from dataregium.web import account as account_routes
+from dataregium.web import file_return
 from dataregium.web import routes as web_routes
 from dataregium.web.dependencies import NO_STORE, WebUserDep
 
@@ -383,6 +384,8 @@ def create_app(settings: Settings | None = None, *, startup_wait_seconds: float 
     app.include_router(oauth2_routes.router)
     app.include_router(oauth2_metadata.router)
     app.include_router(web_routes.router)
+    if settings.file_return_enabled:
+        app.include_router(file_return.router)
     app.include_router(account_routes.router)
     app.include_router(manage_routes.router)
     if settings.admin_ui_enabled:

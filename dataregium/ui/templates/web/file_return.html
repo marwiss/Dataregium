@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}{{ t("file_return.title") }} · {{ product }}{% endblock %}
+{% block body_class %}page--narrow{% endblock %}
+{% block content %}
+<section class="card card--auth" data-file-return>
+  <h1 class="card__title">{{ t("file_return.title") }}</h1>
+  {% if answered %}
+  <div class="stack" data-step="ask" hidden>
+    <p class="card__lead">{{ t("file_return.ask") }}</p>
+    <p>{{ t("file_return.warning") }}</p>
+    <div class="cluster">
+      <button type="button" class="btn btn--primary" data-answer="yes">{{ t("file_return.yes") }}</button>
+      <button type="button" class="btn btn--secondary" data-answer="no">{{ t("file_return.no") }}</button>
+    </div>
+  </div>
+  <div role="status">
+    <p data-step="waiting" hidden>{{ t("file_return.waiting") }}</p>
+    <p data-step="done" hidden>{{ t("file_return.done") }}</p>
+    <p data-step="refused" hidden>{{ t("file_return.refused") }}</p>
+    <p data-step="lost" hidden>{{ t("file_return.lost") }}</p>
+  </div>
+  <noscript><p>{{ t("file_return.no_script") }}</p></noscript>
+  {% else %}
+  <p>{{ t("file_return.lost") }}</p>
+  {% endif %}
+</section>
+{% endblock %}
+{% block scripts %}{% if answered %}<script type="module" src="/static/js/file-return.js"></script>{% endif %}{% endblock %}
