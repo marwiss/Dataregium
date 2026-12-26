@@ -2038,3 +2038,45 @@ def test_the_walls_that_follow_a_moved_wall_and_the_door_in_one_are_told() -> No
     assert answer["failed"] is None, answer
     told = {*answer["objects"], *answer["reached"]}
     assert {wall, joined, model.by_type("IfcDoor")[0].GlobalId} <= told, answer
+
+
+def test_a_run_gives_a_ref_for_each_stretch_each_bend_and_its_two_ends() -> None:
+    """Catalogue 1.123.0: create_run's refs are counted from its path before the model is at hand, as the core gives
+    them, so that a later step of the change set names what it meant."""
+    run_of = {"storey": "Level 1", "ifc_class": "IfcPipeSegment", "shape": {"profile": "circle", "radius": 0.05}}
+    paths = [
+        [[0, 0], [4, 0]],
+        [[0, 0], [4, 0], [4, 3, 1], [9, 3, 1]],
+        [[0, 0, 2], [4, 0, 2], [8, 0, 2], [8, 5, 2]],  # the second point lies in the line: no bend
+        [[0, 0], [10, 0], [20, 10 * math.tan(math.radians(0.49))]],
+        [[0, 0], [10, 0], [20, 10 * math.tan(math.radians(0.51))]],
+    ]
+    for path, parts in zip(paths, (3, 7, 6, 4, 5), strict=True):
+        changes: dict[str, Any] = {"ops": [dict(STOREYS)], "refs": 0}
+        said = write_tools.call(changes, "create_run", {**run_of, "path": path})
+        assert len(said.get("refs") or []) == parts, said
+        wall = write_tools.call(changes, "create_wall", {k: v for k, v in WALL.items() if k != "tool"})
+        steps = [{k: v for k, v in op.items() if k not in ("ref", "refs")} for op in changes["ops"]]
+        assert ops_problem(steps) is None
+        model = new_model()
+        answer = run(model, steps, proposer="anna")
+        assert answer["failed"] is None, answer
+        assert set(answer["created"]) == {*said["refs"], wall["ref"]}
+        kinds = [made(model, answer, ref).is_a() for ref in said["refs"]]
+        assert kinds == sorted(kinds, key=["IfcPipeSegment", "IfcPipeFitting", "IfcDistributionPort"].index), kinds
+        assert made(model, answer, wall["ref"]).is_a("IfcWall")
+
+
+def test_what_a_run_is_connected_to_is_told() -> None:
+    """The element whose open port a run begins at is changed too, and its team is asked."""
+    model = new_model()
+    first = run(model, [STOREYS, {"tool": "create_run", "storey": "Level 1", "ifc_class": "IfcPipeSegment",
+        "path": [[0, 0], [4, 0]], "shape": {"profile": "circle", "radius": 0.05}}], proposer="anna")  # fmt: skip
+    assert first["failed"] is None, first
+    end = made(model, first, "new-3").GlobalId
+    step = {"tool": "create_run", "storey": "Level 1", "ifc_class": "IfcPipeSegment", "path": [[4, 0], [4, 3]],
+            "shape": {"profile": "circle", "radius": 0.05}, "from_port": end}  # fmt: skip
+    assert ops_problem([step]) is None
+    answer = run(model, [step], proposer="anna")
+    assert answer["failed"] is None, answer
+    assert end in {*answer["objects"], *answer["reached"]}, answer

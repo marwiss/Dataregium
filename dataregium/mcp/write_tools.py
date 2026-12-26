@@ -903,7 +903,7 @@ _DOOR_PARTS = (
     "casing_thickness",
 )
 #: The fields the catalogue added to the copy's tools since the copy was made (catalogue 1.17.0, ifc-model-ops
-#: 1.21.0) up to ifc-model-ops 1.146.1, as dotted paths: a call that gives one is taken as the catalogue takes it.
+#: 1.21.0) up to ifc-model-ops 1.148.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
 SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
     "create_storeys_and_grid": ("building",),
     "define_type": (
@@ -3206,6 +3206,25 @@ def _copies(op: dict[str, Any]) -> int:
     return len(op.get("ids") or []) * each
 
 
+#: The turn in degrees from which the core draws a bend at a point of create_run's path; below it the stretches meet.
+RUN_TURN = 0.5
+
+
+def _run_parts(path: list[list[float]]) -> int:
+    """The refs create_run gives: one per stretch, one per bend, and the ports at the run's two ends. The bends are
+    counted as the core counts them (``run_legs``), so that a later step's ref names what the core gives it."""
+    points = [(float(p[0]), float(p[1]), float(p[2]) if len(p) > 2 else 0.0) for p in path]
+    ways = []
+    for a, b in itertools.pairwise(points):
+        length = math.dist(a, b) or 1.0  # two points in one place: the core refuses the step
+        ways.append([(b[k] - a[k]) / length for k in range(3)])
+    turns = [
+        math.acos(max(-1.0, min(1.0, sum(x * y for x, y in zip(a, b, strict=True)))))
+        for a, b in itertools.pairwise(ways)
+    ]
+    return len(ways) + sum(math.degrees(turn) >= RUN_TURN for turn in turns) + 2
+
+
 #: One step of many elements (catalogue 1.50.0): ``operation`` repeated, each item's fields laid over ``common``'s.
 MANY = "create_elements"
 
@@ -3427,7 +3446,7 @@ def give_refs(cs: dict[str, Any], op: dict[str, Any]) -> None:
     ``ref``: one for an operation that makes one thing, and one per item for the others, in their order:
     create_spaces and split_space one per listed room, array_elements one per copy (the first copies of all the
     elements given first),
-    create_elements one per item, split_along one per distance, array_along one per copy, copy_elements one per element in every storey named, and the rest one per element
+    create_elements one per item, split_along one per distance, array_along one per copy, create_run one per part of the run, copy_elements one per element in every storey named, and the rest one per element
     given (create_footings, create_coverings)."""
     kind = _OPERATIONS[op["tool"]]["ref"] if op["tool"] in _OPERATIONS else "none"
     if kind == "per_item":
@@ -3441,6 +3460,8 @@ def give_refs(cs: dict[str, Any], op: dict[str, Any]) -> None:
             items = len(op.get("at") or [])
         elif op["tool"] == "array_along":
             items = int(op["count"]) - 1
+        elif op["tool"] == "create_run":
+            items = _run_parts(op["path"])
         else:
             items = len(op.get("ids") or [])
         op["refs"] = []
