@@ -91,9 +91,13 @@ MAX_STEP_ID = "ifc_max_step_id"
 GIT_COMMIT = "git_commit"
 
 
-def latest_moved(base: int, latest: Any) -> ApiError:
+class LatestMoved(ApiError):
+    """Another version came while this one was being made; what they changed has not been compared."""
+
+
+def latest_moved(base: int, latest: Any) -> LatestMoved:
     """The 412 of an upload on a base version that is no longer the document's latest."""
-    return ApiError(
+    return LatestMoved(
         412,
         f"The upload builds on version {base}, but the document's latest version is {latest}",
         code=CODE_VERSION_CONFLICT,

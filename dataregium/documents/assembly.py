@@ -22,7 +22,8 @@ class AssemblyError(ValueError):
 
 
 def assemble(storage: LocalStorage, part_keys: list[str], target_key: str, expected_size: int) -> str:
-    """Concatenate the parts into ``target_key``, delete them, return the SHA-256 hex digest."""
+    """Concatenate the parts into ``target_key`` and return the SHA-256 hex digest. The parts stay until the version
+    is made, so that the completion can be asked for again."""
     digest = hashlib.sha256()
     total = 0
     target = storage.path(target_key)
@@ -41,8 +42,6 @@ def assemble(storage: LocalStorage, part_keys: list[str], target_key: str, expec
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise
-    for key in part_keys:
-        storage.delete(key)
     return digest.hexdigest()
 
 

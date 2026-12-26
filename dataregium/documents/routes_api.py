@@ -92,7 +92,13 @@ from dataregium.store.documents.sessions import (
     UploadSession,
     UploadSessionsDep,
 )
-from dataregium.store.documents.versions import DocumentsDep, VersionRecord, default_metadata, publication_metadata
+from dataregium.store.documents.versions import (
+    DocumentsDep,
+    LatestMoved,
+    VersionRecord,
+    default_metadata,
+    publication_metadata,
+)
 from dataregium.store.oauth2.tokens import Principal
 from dataregium.timeutil import later_iso, now_iso
 
@@ -111,6 +117,7 @@ SessionFileId = Annotated[str, Path(alias="session_file_id", min_length=1, max_l
 
 KEEPALIVE_AFTER_SECONDS = 15.0
 KEEPALIVE_INTERVAL_SECONDS = 1.0
+RACES = 5  # how many times a version is made while others come in between
 CONFLICT_SECONDS = 86_400  # how long an upload that did not merge stays on its conflict's branch (F96 b)
 
 
@@ -513,7 +520,48 @@ def _measured(path: pathlib.Path) -> tuple[int, str]:
     return path.stat().st_size, digest.hexdigest()
 
 
+async def _drop_parts(sessions: UploadSessionsDep, storage: LocalStorage, session_id: str, file_index: int) -> None:
+    for key in await sessions.delete_parts(session_id, file_index):
+        storage.delete(key)
+
+
 async def _complete(
+    session: UploadSession,
+    file_index: int,
+    *,
+    sessions: UploadSessionsDep,
+    documents: DocumentsDep,
+    projects: ProjectsDep,
+    storage: StorageDep,
+    base: str,
+    ifcgraph: IfcGraphService | None = None,
+    git: Git | None = None,
+) -> DocumentVersion:
+    """The version of an upload whose parts are there. When another version comes while this one is made, it is made
+    anew on that one, ``RACES`` times at most: the parts are kept until then. After that the 412 says ``retry``, since
+    nothing has collided and the same completion may be asked for again."""
+    tried = 0
+    while True:
+        try:
+            return await _completed(
+                session,
+                file_index,
+                sessions=sessions,
+                documents=documents,
+                projects=projects,
+                storage=storage,
+                base=base,
+                ifcgraph=ifcgraph,
+                git=git,
+            )
+        except LatestMoved as exc:
+            tried += 1
+            if tried == RACES:
+                exc.details = {"retry": True}
+                raise
+
+
+async def _completed(
     session: UploadSession,
     file_index: int,
     *,
@@ -581,7 +629,7 @@ async def _complete(
     if count:
         # F287 a: a file that refers to instances it lacks is refused in every project. The parts are gone; the file
         # stays a day as a precheck where the module is on, so that the client can read what to correct.
-        await sessions.delete_parts(session.id, file_index)
+        await _drop_parts(sessions, storage, session.id, file_index)
         item.update(state=FILE_CANCELLED)
         await sessions.update(session.id, files=files)
         report: dict[str, str] = {}
@@ -626,7 +674,7 @@ async def _complete(
     if ifcgraph is not None and checked is not None and checked.get("error_count"):
         # The project refuses a file with errors (ADR 0021). The parts are gone; the file stays a day as a
         # precheck, so that the report can be read at the address the error gives.
-        await sessions.delete_parts(session.id, file_index)
+        await _drop_parts(sessions, storage, session.id, file_index)
         item.update(state=FILE_CANCELLED)
         await sessions.update(session.id, files=files)
         precheck_id = await ifcgraph.keep_as_precheck(
@@ -719,7 +767,7 @@ async def _complete(
         raise
     if git is not None and conflict is not None:
         await close_conflict(git, project_id, *conflict)
-    await sessions.delete_parts(session.id, file_index)
+    await _drop_parts(sessions, storage, session.id, file_index)
     item.update(state=FILE_DONE, document_id=record.document_id, version_index=record.version_index)
     await sessions.update(session.id, files=files)
     if ifcgraph is not None:

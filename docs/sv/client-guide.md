@@ -419,6 +419,10 @@ en egen commit: 412 ger den som `conflict_commit` med `conflict_expires_at`, så
 att klienten kan jämföra den med den senaste versionen innan den laddar upp igen;
 historiken ger commitens hela `message`, med uppladdarens eget i.
 
+När flera laddar upp i samma ögonblick gör servern om versionen på den som hann före, upp till fem gånger. Hinner någon
+före varje gång har `412 version_conflict` `"retry": true` och inga `conflicts`: inget har krockat, och samma slutförande
+kan begäras igen, utan att filen skickas på nytt.
+
 När personen avgör krocken i klienten laddar klienten upp resultatet med `base_version_index` som versionen den slog
 ihop med och `resolves_conflict_commit` som `conflict_commit` ur 412 (när kapabiliteterna säger
 `"resolves_conflicts": true` i `git`). Uppladdningen som inte gick ihop finns då kvar för gott, som förälder till den

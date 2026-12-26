@@ -10,6 +10,9 @@ Dataspatium first. Every release lists what a client can see.
 - **ifc-model-ops 1.162.0**, catalogue 1.136.0. `edit_element` gives a room another `height`. The walls that were fitted to a roof or a
   slab follow it when it is changed or moved. A schedule keeps the start and the finish it was given. `create_footings`
   without `below` puts a footing under the slab its wall stands on, and not in it; `below` 0 gives the place it had before.
+- **Uploads at the same moment all become versions.** When another version comes while one is made, the server merges with
+  that one too, up to five times; before, one of them got a 412 without conflicts, and its completion could not be
+  asked for again. A 412 of that kind now has `retry`, and the parts stay until the version is made.
 - **A roof, a stair or a ramp made of slabs is tried by its slabs** in a clash check, when it has no body of its own, and
   its clash names them in `parts`. A slab under anything else is its own, as before. With `group_by`, the severity of a
   clash with such a whole, or with an assembly, comes from the parts that were hit: a duct through a roof's rafter is major.

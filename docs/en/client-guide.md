@@ -410,6 +410,10 @@ as `conflict_commit` with `conflict_expires_at`, for the client to compare it
 with the latest version before it uploads again; the history gives its commit's
 whole `message`, with the uploader's own in it.
 
+When several upload at the same moment, the server makes the version anew on the one that came first, up to five
+times. If it loses every time, the `412 version_conflict` has `"retry": true` and no `conflicts`: nothing has collided,
+and the same completion can be asked for again, without sending the file anew.
+
 When the person settles the conflict in the client, the client uploads the result with `base_version_index` as the
 version it merged with and `resolves_conflict_commit` as the 412's `conflict_commit` (when the capabilities say
 `"resolves_conflicts": true` in `git`). The upload that did not merge then stays for good, as a parent of the new
