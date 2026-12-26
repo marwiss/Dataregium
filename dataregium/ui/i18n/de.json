@@ -270,6 +270,7 @@
   "docs.diff.removed": "Entfernt",
   "docs.diff.changed": "Geändert",
   "docs.diff.same": "Unverändert",
+  "docs.diff.replaced": "Bauteile, die als entfernt und als hinzugefügt aufgeführt sind, weil sie eine neue GlobalId bekamen: {same}. Bauteile, die wahrscheinlich ebenfalls dieselben sind, aber mit geänderter Form oder Lage: {unsure}.",
   "docs.diff.unread": "Nicht alles ließ sich lesen, daher kann ein Unterschied fehlen. Nur teilweise gelesene Bauteile: {unread}. Objekte ohne lesbare GlobalId, die nicht verglichen werden: {nameless}.",
   "docs.diff.element": "Bauteil",
   "docs.diff.storey": "Geschoss",

@@ -86,7 +86,7 @@ async def kept(service: IfcGraphService, a: Any, b: Any) -> dict[str, Any] | Non
 
 def cut(report: dict[str, Any], most: int) -> dict[str, Any]:
     """The comparison with at most ``most`` entries in each list, as ``compare_versions`` cuts them."""
-    for name in (*LISTS, "unplaced", "shared", "replaced", "nameless", "unread"):
+    for name in (*LISTS, "unplaced", "shared", "replaced", "replaced_unsure", "nameless", "unread"):
         if len(report.get(name, ())) > most:
             if name not in LISTS:
                 report.setdefault(f"{name}_count", len(report[name]))

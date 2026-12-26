@@ -75,6 +75,16 @@ class IfcDiffReplaced(BaseModel):
     new: str = Field(description="The GlobalId in `b`, also in `added`.")
 
 
+class IfcDiffReplacedUnsure(IfcDiffReplaced):
+    why: Literal["shape", "moved"] = Field(
+        description="`shape`: another shape in nearly the same room; `moved`: the same shape at another place."
+    )
+    shared: float | None = Field(
+        description="How much of the room the two take up together both take up, 0 to 1; null when the same shape is "
+        "what paired them."
+    )
+
+
 class IfcDiffUnitScale(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -194,6 +204,17 @@ class IfcDiff(BaseModel):
         "in `added` and `removed` all the same.",
     )
     replaced_count: int | None = Field(None, description="How many there were, when `replaced` was cut at 10,000.")
+    replaced_unsure: list[IfcDiffReplacedUnsure] | None = Field(
+        None,
+        description="Parts removed and added again that probably are one part though its shape or its place changed "
+        "too, which a person has to say. In `added` and `removed` all the same. Only there when there are any.",
+    )
+    replaced_unsure_count: int | None = Field(None, description="How many there were, when `replaced_unsure` was cut.")
+    undrawn: int | None = Field(
+        None,
+        description="How many elements were not looked at for `replaced_unsure`, as they are too many or cannot be "
+        "drawn. Only there when there are any.",
+    )
     same: int = Field(description="How many rooted entities are in both and the same.")
     truncated: bool = Field(description="True when a list had more than the server keeps (10,000).")
     unplaced: list[IfcDiffLoose] = Field(

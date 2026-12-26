@@ -903,7 +903,7 @@ _DOOR_PARTS = (
     "casing_thickness",
 )
 #: The fields the catalogue added to the copy's tools since the copy was made (catalogue 1.17.0, ifc-model-ops
-#: 1.21.0) up to ifc-model-ops 1.148.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
+#: 1.21.0) up to ifc-model-ops 1.149.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
 SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
     "create_storeys_and_grid": ("building",),
     "define_type": (
@@ -3207,7 +3207,7 @@ def _copies(op: dict[str, Any]) -> int:
 
 
 #: The turn in degrees from which the core draws a bend at a point of create_run's path; below it the stretches meet.
-RUN_TURN = 0.5
+RUN_TURN = float(CATALOGUE["limits"]["min_bend_angle"]["value"])
 
 
 def _run_parts(path: list[list[float]]) -> int:

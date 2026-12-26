@@ -270,6 +270,7 @@
   "docs.diff.removed": "Removed",
   "docs.diff.changed": "Changed",
   "docs.diff.same": "Unchanged",
+  "docs.diff.replaced": "Elements that are listed both as removed and as added, since they were given a new GlobalId: {same}. Elements that probably are the same too, though their shape or place changed: {unsure}.",
   "docs.diff.unread": "Not everything could be read, so a difference may be missing. Elements read only in part: {unread}. Objects without a readable GlobalId, which are not compared: {nameless}.",
   "docs.diff.element": "Element",
   "docs.diff.storey": "Storey",

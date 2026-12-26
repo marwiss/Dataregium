@@ -12,6 +12,7 @@
     <dt>{{ t("docs.diff.changed") }}</dt><dd>{{ report.changed|length }}</dd>
     <dt>{{ t("docs.diff.same") }}</dt><dd>{{ report.same }}</dd>
   </dl>
+  {% if report.replaced or report.replaced_unsure %}<p class="muted">{{ t("docs.diff.replaced", same=report.replaced_count or report.replaced|default([], true)|length, unsure=report.replaced_unsure_count or report.replaced_unsure|default([], true)|length) }}</p>{% endif %}
   {% if report.unread or report.nameless %}<p class="muted">{{ t("docs.diff.unread", unread=report.unread_count or report.unread|default([], true)|length, nameless=report.nameless_count or report.nameless|default([], true)|length) }}</p>{% endif %}
   {% if report.truncated %}<p class="muted">{{ t("docs.diff.truncated") }}</p>{% endif %}
   <div class="cluster">

@@ -678,7 +678,7 @@ krets, som modellens schema har dem), `create_port` (en anslutning på ett distr
 (två anslutningar kopplas ihop, flödet från källan) och `normalize_georeference` (platsens vridning och förskjutning
 flyttas in i kartomvandlingen, som buildingSMART råder, eller en omvandling görs ur origos kartkoordinater):
 operationerna i
-katalogen i [ifc-model-ops](https://github.com/marwiss/IFC-Model-Ops) (1.123.0, ifc-model-ops 1.148.0), som kapabiliteterna listar som
+katalogen i [ifc-model-ops](https://github.com/marwiss/IFC-Model-Ops) (1.124.0, ifc-model-ops 1.149.0), som kapabiliteterna listar som
 `ifc_changes.ops_tools`. Katalogens operationer på ett typbibliotek (`append_type`, `update_type`, `lift_type` och `append_element`)
 namnger biblioteket med dess `id` ur `GET …/type-libraries`; servern öppnar bara de som den som föreslår når
 från ändringssetets container, och vägrar alla andra med 400 på `library`, sagt likadant för varje orsak (ADR
@@ -1125,7 +1125,9 @@ uppladdning (högst 1000, `dangling_count` när listan kapats).
 byggdel som har flyttats har `moved`: `vector` och `distance` i meter, och hur många grader den har vridits (`turned`).
 En öppning, en dörr eller ett fönster har `host`, GlobalId för byggdelen den sitter i. `replaced` namnger de delar som
 togs bort och lades till igen med ett annat GlobalId, `old` och `new`: samma klass, plats och form. De står i `removed`
-och `added` ändå.
+och `added` ändå. `replaced_unsure` namnger de som troligen är samma del fast formen eller platsen också ändrats, med
+`why` (`shape` eller `moved`) och `shared`, hur stor del av deras utrymme som båda tar upp; en människa får avgöra, och
+`undrawn` räknar det som inte gick att pröva.
 `unread` namnger de byggdelar där något inte gick att läsa, med `side` och `what`, och `nameless` de objekt som saknar ett
 läsbart GlobalId och därför inte jämförs; fälten finns bara när det finns något att säga.
 

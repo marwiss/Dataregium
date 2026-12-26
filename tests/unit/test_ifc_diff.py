@@ -83,6 +83,23 @@ def test_the_answer_has_a_place_for_all_the_core_can_say(tmp_path: Path) -> None
     assert answer.nameless is not None and answer.nameless[0].type.startswith("IfcWall")
 
 
+def test_a_part_that_got_a_new_globalid_and_was_moved_is_probably_the_same(tmp_path: Path) -> None:
+    import ifcopenshell
+    import ifcopenshell.guid
+
+    model = ifcopenshell.open(str(MODEL))
+    wall = model.by_guid(WALLS[0])
+    wall.GlobalId = ifcopenshell.guid.new()
+    here = wall.ObjectPlacement.RelativePlacement.Location
+    here.Coordinates = (here.Coordinates[0] + 100.0, *here.Coordinates[1:])
+    other = tmp_path / "other.ifc"
+    model.write(str(other))
+    report = compare(MODEL, other)
+    assert report["replaced"] == [] and report["replaced_unsure"][0]["old"] == WALLS[0]
+    answer = IfcDiff(a={"document_id": "d"}, b={"document_id": "d"}, **report)  # type: ignore[arg-type]
+    assert answer.replaced_unsure is not None and answer.replaced_unsure[0].why == "moved"
+
+
 def _entries(value: Any) -> Any:
     if isinstance(value, dict):
         yield value
