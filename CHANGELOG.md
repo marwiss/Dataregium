@@ -5,6 +5,13 @@ series from main, in beta from 0.1.0: a client and a server of the same tier
 work together, not the same number, and the two are released the same day,
 Dataspatium first. Every release lists what a client can see.
 
+## Unreleased
+
+- **ifc-model-ops 1.166.0**, catalogue 1.140.0. `set_library_information` writes what a library's file says of itself, its
+  license included, and `read_library_information` reads it. `fit_spaces` draws rooms anew to the walls round them.
+  `leaf_gap` is the gap under a door's leaf. `list_rooms` gives a room's outline and floor, and `read_element` where an
+  element stands.
+
 ## 0.5.2 — 2026-12-26
 
 - **ifc-model-ops 1.162.0**, catalogue 1.136.0. `edit_element` gives a room another `height`. The walls that were fitted to a roof or a

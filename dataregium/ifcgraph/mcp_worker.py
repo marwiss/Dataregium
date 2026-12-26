@@ -55,7 +55,7 @@ READING = (
     "ifc_schema",
 )
 #: ifc-model-ops's own reading functions, by the names its catalogue gives them in ``reads`` (F824 a).
-CORE_READING = ("find_elements", "read_element", "list_rooms", "suspect_classes")
+CORE_READING = ("find_elements", "read_element", "list_rooms", "suspect_classes", "read_library_information")
 DISCOVERING = ("ifc_list", "ifc_docs", "ifc_shape_list", "ifc_shape_docs")  # need no model
 CHANGING = ("ifc_edit", "ifc_quantify", "ifc_shape")  # change the model, on a working copy alone
 EDITING = (*DISCOVERING, *CHANGING)

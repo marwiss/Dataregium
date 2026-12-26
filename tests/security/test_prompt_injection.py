@@ -1200,6 +1200,7 @@ ON_A_COPY: dict[str, dict[str, Any]] = {
     "read_element": ON_VERSION | {"id": WALL_A},
     "list_rooms": ON_VERSION | {"storey": None, "contents": None, "limit": None, "offset": None},
     "suspect_classes": ON_VERSION | {"rules": ["name_says"], "limit": None},
+    "read_library_information": ON_VERSION,
     "compare_versions": {"document_id": DOCUMENT, "a": 1, "b": 2, "by_guid": None, "entries": None},
     "check_ids": CHECKED | {"ids": DOCUMENT, "limit": None},
     "check_schema": CHECKED | {"express_rules": None, "limit": None},
@@ -1282,6 +1283,7 @@ NO_DOOR_PARTS: dict[str, Any] = dict.fromkeys(
         "threshold_thickness",
         "casing_depth",
         "casing_thickness",
+        "leaf_gap",
     )
 )
 #: A call of each of the change sets' tools that the stand-ins answer (tests/mcp_drafts_support.py), on a draft that
@@ -1815,7 +1817,7 @@ OTHER_FORMS: dict[str, list[dict[str, Any]]] = {
         ON_A_DRAFT["edit_fill_type"] | {"operation": None, "partitioning": "DOUBLE_PANEL_VERTICAL"},
         ON_A_DRAFT["edit_fill_type"]
         | {"transom_offset": 2.1, "transom_thickness": 0.05, "threshold_depth": 0.1, "threshold_thickness": 0.025}
-        | {"casing_depth": 0.02, "casing_thickness": 0.07},
+        | {"casing_depth": 0.02, "casing_thickness": 0.07, "leaf_gap": 0.01},
     ],
     "set_responsible_party": [
         ON_A_DRAFT["set_responsible_party"] | {"role": "USERDEFINED", "user_role": "Acoustician"}

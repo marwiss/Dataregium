@@ -266,8 +266,8 @@ Dataspatiums kommandon har dem (scopet `mcp`):
 
 - `find_elements` (`ifc_class`, `name`, `storey`, `type_name`, `limit`,
   `offset`), `read_element` (`id`, ett STEP-id eller ett GlobalId),
-  `list_rooms` (`storey`, `contents`, `limit`, `offset`) och
-  `suspect_classes` (`rules`, `limit`), på `copy_id`, eller på `document_id`
+  `list_rooms` (`storey`, `contents`, `limit`, `offset`),
+  `suspect_classes` (`rules`, `limit`) och `read_library_information`, på `copy_id`, eller på `document_id`
   och `version_index` (`null` för den senaste). Det de inte kan svara på är
   `error`, vars text kan citera modellen.
 - `compare_versions` (`document_id`, `a`, `b`, `by_guid`, `entries`) jämför två

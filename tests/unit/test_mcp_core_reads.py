@@ -44,6 +44,8 @@ def test_the_worker_answers_as_the_core_does() -> None:
     assert (read["id"], read["ifc_class"]) == (wall["id"], wall["ifc_class"])
     assert _run("list_rooms")["count"] == 0
     assert _run("suspect_classes", limit=5)["findings"] == []
+    (library,) = _run("read_library_information")["libraries"]
+    assert library["ifc_class"] == "IfcProject" and "license" in library["missing"], "what is not said is told"
 
 
 def test_a_comparison_is_cut_to_the_entries_asked_for() -> None:

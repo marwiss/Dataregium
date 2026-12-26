@@ -63,6 +63,7 @@ _LEADS_TO = {
     "split_along": "the element keeps the first stretch, and the openings and markings go with the part they lie in",
     "split_space": "the largest room keeps the space, and each other room becomes a new one",
     "join_spaces": "only the largest of the spaces stays, and the others are deleted with their properties",
+    "fit_spaces": "the spaces are drawn anew to the walls round them, with their quantities and boundaries",
     "remove_from_assembly": "an assembly left without parts is removed",
     "swap_fill": "its opening changes with it, and it leaves out the properties its new class lacks",
     "edit_sections": "the quantities its new shape does not give are taken away, and markings on it stay where they lie",

@@ -266,8 +266,8 @@ them in `reads`, as Dataspatium's commands have them (scope `mcp`):
 
 - `find_elements` (`ifc_class`, `name`, `storey`, `type_name`, `limit`,
   `offset`), `read_element` (`id`, a STEP id or a GlobalId), `list_rooms`
-  (`storey`, `contents`, `limit`, `offset`) and `suspect_classes` (`rules`,
-  `limit`), on `copy_id`, or on `document_id` and `version_index` (`null` for
+  (`storey`, `contents`, `limit`, `offset`), `suspect_classes` (`rules`,
+  `limit`) and `read_library_information`, on `copy_id`, or on `document_id` and `version_index` (`null` for
   the latest). What they cannot answer is `error`, whose text may quote the
   model.
 - `compare_versions` (`document_id`, `a`, `b`, `by_guid`, `entries`) compares
