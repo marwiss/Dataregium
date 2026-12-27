@@ -5,7 +5,7 @@ series from main, in beta from 0.1.0: a client and a server of the same tier
 work together, not the same number, and the two are released the same day,
 Dataspatium first. Every release lists what a client can see.
 
-## Unreleased
+## 0.5.6 — 2026-12-27
 
 - **A step of a change set that is refused names the write tool's argument that is wrong**, as the MCP tools do.
 - **`428` has a code of its own**, `precondition_required`, and the client guide's table of errors has it and `no_patch`.
@@ -21,6 +21,7 @@ Dataspatium first. Every release lists what a client can see.
   counts an attempt from its start.
 - **The report of a file that could not be checked says why**: `error_code` (`too_large`, `timeout`, `unreadable`,
   `unavailable`, `other`) and `error` beside the status `unknown`, and the document's page says it in words.
+- A question to the geodata server that is too heavy, or a number that is too large, gives `400` and not `500`.
 - The guide to MCP says what each tier offers, and the example for curl reads the ETag from a `GET`.
 
 ## 0.5.5 — 2026-12-27
