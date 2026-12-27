@@ -75,16 +75,17 @@ async def authenticate(
     code: str = "",
 ) -> User | None:
     """``users.authenticate`` and the second step (F270 a) behind the wait; a wrong code counts as a failure, and the
-    answer does not say which was wrong. Raises :class:`SignInThrottled` without looking at the password."""
+    answer does not say which was wrong. Raises :class:`SignInThrottled` without looking at the password. An attempt
+    counts as a failure from its start until it has succeeded, so that attempts sent at once do not all pass before the
+    first of them is counted."""
     if not settings.sign_in_throttle_enabled:
         return await _both(users, settings, username, password, second, code)
     seconds = await wait_seconds(throttles, username)
     if seconds:
         raise SignInThrottled(seconds)
+    await record_failure(throttles, username, settings)
     user = await _both(users, settings, username, password, second, code)
-    if user is None:
-        await record_failure(throttles, username, settings)
-    else:
+    if user is not None:
         await forget(throttles, username)
     return user
 

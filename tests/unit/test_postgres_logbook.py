@@ -5,8 +5,10 @@ store. ``test_postgres_store.py`` reads the module's syntax tree for statements 
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -166,3 +168,40 @@ async def test_an_mcp_event_goes_to_the_logbook_where_the_store_is(tmp_path: Pat
     ((statement, args),) = fake.statements
     assert statement == logbook.AUDIT_INSERT and args[1] == "mcp.denied" and args[3] == "u-anna"
     assert json.loads(args[6]) == {"reason": "policy", "tool": "list_models"}
+
+
+async def test_attempts_sent_at_once_do_not_all_pass_before_the_first_is_counted() -> None:
+    """Each password takes a while to check: were a failure counted only afterwards, any number of attempts at once
+    would be tried when the wait is over."""
+    settings = make_settings(sign_in_throttle_enabled=True, sign_in_free_attempts=3, sign_in_delay_seconds=30)
+    tried: list[str] = []
+
+    class Counted:
+        def __init__(self) -> None:
+            self.failures, self.until = 0, None
+
+        async def blocked_until(self, key: str) -> str | None:
+            return self.until
+
+        async def fail(self, key: str, *, forget_at: str, until: Any) -> None:
+            self.failures += 1
+            self.until = until(self.failures)
+
+        async def forget(self, key: str) -> None:
+            self.failures, self.until = 0, None
+
+    class Users:
+        async def authenticate(self, username: str, password: str) -> Any:
+            tried.append(password)
+            await asyncio.sleep(0.01)
+            return SimpleNamespace(id="u") if password == "right" else None
+
+    async def attempt(throttles: Counted, password: str) -> Any:
+        return await throttle.authenticate(Users(), throttles, settings, "anna", password)  # ty: ignore[invalid-argument-type]
+
+    counted = Counted()
+    answers = await asyncio.gather(*(attempt(counted, f"p{n}") for n in range(20)), return_exceptions=True)
+    assert len(tried) == 3 and sum(isinstance(answer, throttle.SignInThrottled) for answer in answers) == 17
+    fresh = Counted()
+    assert await attempt(fresh, "wrong") is None and fresh.failures == 1
+    assert (await attempt(fresh, "right")).id == "u" and fresh.failures == 0, "a sign-in leaves nothing counted"
