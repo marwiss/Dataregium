@@ -28,6 +28,7 @@ from fastapi.responses import JSONResponse
 from neo4j.exceptions import ServiceUnavailable, TransientError
 from starlette import status
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.routing import Match
 
 from dataregium.graph.dialect import refused_for_memory
 from dataregium.graph.graph import DatabaseFull
@@ -207,11 +208,27 @@ def install_openapi_errors(app: FastAPI) -> None:
     app.openapi = openapi  # ty: ignore[invalid-assignment]  (FastAPI documents replacing it)
 
 
+METHODS = ("DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT")
+
+
+def _methods(app: FastAPI, scope: Any) -> list[str]:
+    """Every method the address has, when it lacks the request's. Starlette names those of the first route that fits
+    alone, and a method each is a route of its own here. Empty where a route took the request and refused it."""
+
+    def has(method: str) -> bool:
+        asked = {**scope, "method": method}
+        return any(route.matches(asked)[0] is Match.FULL for route in app.router.routes)
+
+    return [] if has(scope["method"]) else [method for method in METHODS if has(method)]
+
+
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(StarletteHTTPException)
-    async def _http_exception(_request: Request, exc: StarletteHTTPException) -> JSONResponse:
+    async def _http_exception(request: Request, exc: StarletteHTTPException) -> JSONResponse:
         detail = exc.detail if isinstance(exc.detail, str) else "Request failed"
-        headers = dict(exc.headers) if exc.headers else None  # the Allow of a 405 comes from Starlette itself
+        headers = dict(exc.headers) if exc.headers else None
+        if exc.status_code == status.HTTP_405_METHOD_NOT_ALLOWED and (allowed := _methods(app, request.scope)):
+            headers = {**(headers or {}), "Allow": ", ".join(allowed)}
         return error_response(
             exc.status_code, detail, headers, code=getattr(exc, "code", None), details=getattr(exc, "details", None)
         )

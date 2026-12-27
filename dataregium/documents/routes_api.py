@@ -78,6 +78,7 @@ from dataregium.errors import (
     CODE_VERSION_CONFLICT,
     ApiError,
     error_body,
+    wrong_field,
 )
 from dataregium.etag import etag_for, matches
 from dataregium.ids import is_uuid, new_id, normalize_guid
@@ -200,7 +201,7 @@ async def upload_documents(
         await _may_upload_headless(clients, users, principal, body)
     ids = [item.session_file_id for item in body.files]
     if len(set(ids)) != len(ids):
-        raise HTTPException(400, "session_file_id values must be unique")
+        raise wrong_field("session_file_id values must be unique", "session_file_id")
     files: list[dict[str, Any]] = []
     for item in body.files:
         entry: dict[str, Any] = {
@@ -223,13 +224,20 @@ async def upload_documents(
                 project_id=body.project_id,
             )
         if item.base_version_index is not None and not item.document_id:
-            raise HTTPException(400, f"base_version_index of '{item.session_file_id}' needs a document_id")
+            raise wrong_field(
+                f"base_version_index of '{item.session_file_id}' needs a document_id", "base_version_index"
+            )
         if item.resolves_conflict_commit is not None and item.base_version_index is None:
-            raise HTTPException(400, f"resolves_conflict_commit of '{item.session_file_id}' needs base_version_index")
+            raise wrong_field(
+                f"resolves_conflict_commit of '{item.session_file_id}' needs base_version_index",
+                "resolves_conflict_commit",
+            )
         if item.document_id:
             latest = await documents.latest(user_id=principal.user_id, document_id=_document_id(item.document_id))
             if latest is None:
-                raise HTTPException(400, f"document_id of '{item.session_file_id}' is not a document you can see")
+                raise wrong_field(
+                    f"document_id of '{item.session_file_id}' is not a document you can see", "document_id"
+                )
             if not await documents.may_change(user_id=principal.user_id, document_id=latest.document_id):
                 raise HTTPException(403, f"Only the team of '{item.session_file_id}' or a manager adds its versions")
             entry.update(
@@ -240,7 +248,7 @@ async def upload_documents(
                 project_id=latest.project_id,
             )
             if headless and latest.project_id != body.project_id:
-                raise HTTPException(400, f"document_id of '{item.session_file_id}' belongs to another project")
+                raise wrong_field(f"document_id of '{item.session_file_id}' belongs to another project", "document_id")
             if item.resolves_conflict_commit is not None:
                 await conflict_is_open(git, latest.project_id, latest.document_id, item.resolves_conflict_commit)
                 entry.update(resolves_conflict_commit=item.resolves_conflict_commit)
@@ -305,7 +313,7 @@ async def plan_upload(
     for detail in body.files:
         index = by_id.get(detail.session_file_id)
         if index is None:
-            raise HTTPException(400, f"'{detail.session_file_id}' is not a file of this upload")
+            raise wrong_field(f"'{detail.session_file_id}' is not a file of this upload", "session_file_id")
         if detail.size_in_bytes > settings.max_upload_bytes:
             raise ApiError(
                 413,
@@ -799,7 +807,7 @@ async def _may_upload_headless(clients: Any, users: Any, principal: Principal, b
     if client is None or client.is_public or not client.headless_uploads:
         raise HTTPException(403, "This client may not upload without the browser page")
     if not is_uuid(body.project_id or ""):
-        raise HTTPException(400, "project_id must be a UUID")
+        raise wrong_field("project_id must be a UUID", "project_id")
     body.project_id = normalize_guid(body.project_id or "")
     await _may_upload(users, principal.user_id, body.project_id)
 

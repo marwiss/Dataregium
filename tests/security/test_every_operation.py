@@ -104,6 +104,8 @@ def test_a_method_the_api_does_not_have_answers_405(client: TestClient) -> None:
             checked += 1
             if response.status_code != 405 or "allow" not in response.headers or "message" not in response.json():
                 others.append(f"{method} {path}: {response.status_code}")
+            elif missing := methods - set(response.headers["allow"].split(", ")):
+                others.append(f"{method} {path}: Allow lacks {missing}")
     assert not others, others
     assert checked > 100, "the loop reached the API"
 

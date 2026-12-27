@@ -30,6 +30,7 @@ from ifc_db.queries import (
 from neo4j.exceptions import Neo4jError
 
 from dataregium.admin.graph_query import ReadingGraph
+from dataregium.errors import wrong_field
 from dataregium.ids import is_uuid
 from dataregium.ifcgraph import extracts
 from dataregium.ifcgraph.facts import FROM_THE_FILE
@@ -200,7 +201,7 @@ async def changed_since(
     if await documents.version(user_id=user_id, document_id=document_id, version_index=version_index) is None:
         raise HTTPException(404, "Document version not found")
     if since >= version_index:
-        raise HTTPException(400, "since must be an earlier version than this one")
+        raise wrong_field("since must be an earlier version than this one", "since")
     rows: list[list[Any]] = []
     truncated = False
     for version in await documents.versions_since(

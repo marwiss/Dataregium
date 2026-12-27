@@ -20,6 +20,7 @@ from dataregium.bcf import events
 from dataregium.bcf.schemas import CommentFields, CommentGET, CommentPOST, CommentPUT
 from dataregium.bcf.topic_access import TopicsDep
 from dataregium.deps import GraphDep, PostgresDep
+from dataregium.errors import wrong_field
 from dataregium.graph.graph import Graph, Tx
 from dataregium.ids import is_uuid, new_id, normalize_guid
 from dataregium.odata import Compiled, Field
@@ -54,7 +55,7 @@ def _viewpoint_guid(fields: CommentFields) -> str | None:
     if fields.viewpoint_guid is None:
         return None
     if not is_uuid(fields.viewpoint_guid):
-        raise HTTPException(400, "viewpoint_guid must be a UUID")
+        raise wrong_field("viewpoint_guid must be a UUID", "viewpoint_guid")
     return normalize_guid(fields.viewpoint_guid)
 
 
@@ -62,7 +63,7 @@ def _reply_guid(value: str | None) -> str | None:
     if value is None:
         return None
     if not is_uuid(value):
-        raise HTTPException(400, "reply_to_comment_guid must be a UUID")
+        raise wrong_field("reply_to_comment_guid must be a UUID", "reply_to_comment_guid")
     return normalize_guid(value)
 
 

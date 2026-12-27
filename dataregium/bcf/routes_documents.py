@@ -12,6 +12,7 @@ from dataregium.bcf.access import ProjectCtx, parse_guid
 from dataregium.bcf.binary import file_response, filename_from_content_disposition, receive_upload
 from dataregium.bcf.schemas import dump
 from dataregium.deps import SettingsDep, StorageDep
+from dataregium.errors import wrong_field
 from dataregium.ids import is_uuid, new_id, normalize_guid
 from dataregium.ifcgraph.service import IfcGraphDep
 from dataregium.ratelimit import RATE_UPLOAD, limiter
@@ -55,7 +56,7 @@ async def document_post(
     ``Content-Disposition``. Needs ``createDocument``; ``409`` when ``?guid=`` already exists."""
     ctx.require(ctx.can("createDocument", entity="project"), "createDocument")
     if guid is not None and not is_uuid(guid):
-        raise HTTPException(400, "guid must be a UUID")
+        raise wrong_field("guid must be a UUID", "guid")
     document_guid = normalize_guid(guid) if guid else new_id()
     if await documents.exists(document_guid):
         raise HTTPException(409, "A document with this guid already exists")  # Foundation API 1.5.1

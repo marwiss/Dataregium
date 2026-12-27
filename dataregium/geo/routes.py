@@ -23,6 +23,7 @@ from fastapi.responses import JSONResponse
 
 from dataregium.auth.dependencies import DocumentsPrincipal
 from dataregium.deps import PostgresDep, SettingsDep
+from dataregium.errors import wrong_field
 from dataregium.geo import cql2
 from dataregium.ids import is_uuid, normalize_guid
 from dataregium.postgres.database import Postgres
@@ -131,7 +132,7 @@ def _checked(request: Request, allowed: frozenset[str]) -> None:
     if unknown:
         raise HTTPException(400, f"Unknown query parameter: {', '.join(unknown)}")
     if request.query_params.get("f", "json") not in FORMATS:
-        raise HTTPException(400, "Only f=json is offered")
+        raise wrong_field("Only f=json is offered", "f")
 
 
 def _project(project_id: str) -> str:
@@ -312,9 +313,9 @@ def _bbox(text: str | None) -> list[float] | None:
     try:
         values = [float(part) for part in text.split(",")]
     except ValueError:
-        raise HTTPException(400, "bbox is four numbers: west,south,east,north in CRS84") from None
+        raise wrong_field("bbox is four numbers: west,south,east,north in CRS84", "bbox") from None
     if len(values) != 4 or not (-180 <= values[0] <= values[2] <= 180 and -90 <= values[1] <= values[3] <= 90):
-        raise HTTPException(400, "bbox is four numbers: west,south,east,north in CRS84")
+        raise wrong_field("bbox is four numbers: west,south,east,north in CRS84", "bbox")
     return values
 
 
@@ -432,13 +433,13 @@ async def items(
     condition = condition_for_listing = ""
     if filter_text is not None:
         if (filter_lang or "cql2-text") != "cql2-text":
-            raise HTTPException(400, "Only filter-lang=cql2-text is offered")
+            raise wrong_field("Only filter-lang=cql2-text is offered", "filter-lang")
         try:
             tree = cql2.parse(filter_text, _queryables(layer))
             condition = " AND " + cql2.checked(cql2.to_sql(tree, counting))
             condition_for_listing = " AND " + cql2.checked(cql2.to_sql(tree, listing))
         except cql2.FilterError as exc:
-            raise HTTPException(400, f"filter: {exc}") from None
+            raise wrong_field(f"filter: {exc}", "filter") from None
     matched, rows = await bounded(
         database,
         lambda tx: tx.one(COUNT + condition, *counting),

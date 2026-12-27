@@ -219,12 +219,14 @@ async def _file_base(
 ) -> dict[str, Any]:
     """The base a whole file is proposed on: a version of an IFC document of the topic's project; 400 otherwise."""
     if not document_id or version_index is None or not is_uuid(document_id):
-        raise HTTPException(400, "A whole file is proposed on a base: give base_document_id and base_version_index")
+        raise wrong_field(
+            "A whole file is proposed on a base: give base_document_id and base_version_index", "base_document_id"
+        )
     record = await documents.version(
         user_id=topic.user_id, document_id=normalize_guid(document_id), version_index=version_index
     )
     if record is None or record.project_id != topic.project_id or not is_step(record.file_name):
-        raise HTTPException(400, "The base is not a version of an IFC document of this project")
+        raise wrong_field("The base is not a version of an IFC document of this project", "base_document_id")
     return {"document_id": record.document_id, "version_index": record.version_index}
 
 

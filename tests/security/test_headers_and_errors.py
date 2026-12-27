@@ -235,6 +235,16 @@ def test_unhandled_errors_keep_cors_and_security_headers(settings: Settings) -> 
     assert response.headers["x-content-type-options"] == "nosniff"
 
 
+def test_a_refused_field_is_named_beside_the_words(tmp_path: Path) -> None:
+    """A client need not read the message to know which field it sent wrong (F290 a)."""
+    settings = make_settings(tmp_path, dynamic_client_registration=True)
+    wrong_grant = {"redirect_url": "https://a.example", "grant_types": ["x"]}
+    with TestClient(create_app(settings, startup_wait_seconds=0)) as client:
+        for body, field in (({}, "redirect_url"), (wrong_grant, "grant_types")):
+            refused = client.post("/foundation/oauth2/reg", json={"client_name": "A", **body})
+            assert (refused.status_code, refused.json().get("field")) == (400, field), refused.text
+
+
 def test_database_outage_is_a_503_without_driver_details(settings: Settings) -> None:
     """When the driver cannot reach the database the client gets `unavailable`, never hosts or ports."""
     app = create_app(settings, startup_wait_seconds=0)

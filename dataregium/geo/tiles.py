@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse, Response
 
 from dataregium.auth.dependencies import DocumentsPrincipal
 from dataregium.deps import PostgresDep, SettingsDep
+from dataregium.errors import wrong_field
 from dataregium.etag import etag_for, matches
 from dataregium.geo.routes import (
     CRS84,
@@ -114,7 +115,7 @@ def _checked(request: Request, *, metadata: bool) -> None:
         raise HTTPException(400, f"Unknown query parameter: {', '.join(unknown)}")
     wanted = request.query_params.get("f")
     if wanted is not None and wanted not in ({"json"} if metadata else {"mvt"}):
-        raise HTTPException(400, "Only f=json is offered for the metadata, and f=mvt for a tile")
+        raise wrong_field("Only f=json is offered for the metadata, and f=mvt for a tile", "f")
 
 
 def _tileset(base: str, layer: dict[str, Any], version: int | None) -> dict[str, Any]:

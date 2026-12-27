@@ -28,6 +28,7 @@ from dataregium import audit
 from dataregium.accounts.roles import Role, may_upload
 from dataregium.auth.dependencies import DocumentsPrincipal
 from dataregium.deps import AuditLogDep, PostgresDep, SettingsDep, StorageDep, client_ip
+from dataregium.errors import wrong_field
 from dataregium.etag import etag_for
 from dataregium.geo.routes import _base, _database, _project
 from dataregium.ids import is_uuid, new_id, normalize_guid
@@ -242,7 +243,7 @@ async def _versions(database: Any, user_id: str, project_id: str, file_id: str) 
 def _checked_name(name: str) -> str:
     name = name.strip()
     if not _NAME.fullmatch(name):
-        raise HTTPException(400, "name: a file name of at most 200 characters that ends in .gpkg or .geojson")
+        raise wrong_field("name: a file name of at most 200 characters that ends in .gpkg or .geojson", "name")
     return name
 
 
@@ -252,11 +253,11 @@ def _digest(request: Request, sha256: str | None) -> str | None:
     if header is not None:
         found = _DIGEST.search(header)
         if found is None:
-            raise HTTPException(400, "Content-Digest: sha-256=:<base64>: is the digest taken here")
+            raise wrong_field("Content-Digest: sha-256=:<base64>: is the digest taken here", "Content-Digest")
         return base64.b64decode(found.group(1)).hex()
     if sha256 is not None:
         if not _SHA256.fullmatch(sha256):
-            raise HTTPException(400, "sha256: 64 hexadecimal digits")
+            raise wrong_field("sha256: 64 hexadecimal digits", "sha256")
         return sha256.lower()
     return None
 
@@ -317,7 +318,7 @@ async def _stored(
 ) -> JSONResponse:
     """A new file (``file_id`` None) or a new version of one, from the request's body."""
     if idempotency_key is not None and not _KEY.fullmatch(idempotency_key):
-        raise HTTPException(400, "Idempotency-Key: 1 to 255 visible ASCII characters")
+        raise wrong_field("Idempotency-Key: 1 to 255 visible ASCII characters", "Idempotency-Key")
     expected = _digest(request, sha256)
     if file_id is None:
         named = _checked_name(name or "")

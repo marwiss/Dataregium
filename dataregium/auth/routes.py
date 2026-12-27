@@ -41,7 +41,7 @@ from dataregium.auth.dependencies import BEARER_CHALLENGE, TokensDep, bearer_tok
 from dataregium.auth.forms import FormTokenError, FormTokens
 from dataregium.auth.scopes import APP_CONTROL, SCOPES, ScopeError, parse_scope, scope_string
 from dataregium.deps import AuditLogDep, ClientsDep, SettingsDep, SignInThrottleDep, UsersDep, client_ip
-from dataregium.errors import CODE_LOCALHOST_REDIRECT, CODE_UNAUTHENTICATED, CODE_VALIDATION, ApiError
+from dataregium.errors import CODE_LOCALHOST_REDIRECT, CODE_UNAUTHENTICATED, CODE_VALIDATION, ApiError, wrong_field
 from dataregium.ids import secrets_equal
 from dataregium.logging import get_logger
 from dataregium.ratelimit import RATE_EXCHANGE, limiter, registration_limit, sign_in_limit
@@ -569,10 +569,10 @@ async def registered(
     if body.redirect_url:
         uris.insert(0, body.redirect_url)
     if not uris:
-        raise HTTPException(400, "redirect_url is required")
+        raise wrong_field("redirect_url is required", "redirect_url")
     grant_types = body.grant_types or list(SUPPORTED_GRANT_TYPES)
     if any(grant not in SUPPORTED_GRANT_TYPES for grant in grant_types):
-        raise HTTPException(400, "grant_types may only contain authorization_code and refresh_token")
+        raise wrong_field("grant_types may only contain authorization_code and refresh_token", "grant_types")
     public = body.token_endpoint_auth_method == AUTH_METHOD_NONE
     try:
         for uri in uris:

@@ -46,6 +46,7 @@ from dataregium.deps import (
     UsersDep,
     client_ip,
 )
+from dataregium.errors import wrong_field
 from dataregium.postgres.database import Postgres
 from dataregium.settings import Settings, env_name
 from dataregium.store.accounts.postgres import ifc_runs_off, set_ifc_runs_off
@@ -724,7 +725,7 @@ async def set_member(
     try:
         role = Role(body.role)
     except ValueError:
-        raise HTTPException(400, "role must be viewer, contributor, editor or manager") from None
+        raise wrong_field("role must be viewer, contributor, editor or manager", "role") from None
     try:
         await projects.set_member(project_id, user_id, role)
     except AccountError as exc:
