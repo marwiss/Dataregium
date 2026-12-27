@@ -173,7 +173,8 @@ def test_a_password_is_kept_as_it_was_typed(client: TestClient, world: World, on
     way = _submit_authorization(client, world, one_time).headers["location"]
     refused = _change(client, way, current=one_time, new=one_time + " ")
     assert refused.status_code == 400, "the same password with a space is not a new one"
-    assert 'value="two_step_begin"' in refused.text, "the page is whole"
+    actions = re.compile(r'name="action" value="(\w+)"').findall
+    assert actions(refused.text) == actions(client.get(way).text), "the page is whole, whichever store the server has"
     assert _change(client, way, current=one_time, new="x" * 257).status_code == 400, "too long is said, not cut off"
 
     spaced = CHOSEN + " "
