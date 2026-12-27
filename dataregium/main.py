@@ -57,7 +57,7 @@ from dataregium.postgres.database import wait_for_postgres
 from dataregium.postgres.schema import migrate, require_current
 from dataregium.ratelimit import PathRateLimitMiddleware, install_rate_limiting
 from dataregium.requestlog import RequestLogMiddleware, RequestLogWriter
-from dataregium.settings import LOOPBACK_HOSTS, Settings
+from dataregium.settings import LOOPBACK_HOSTS, Settings, names_unread
 from dataregium.store.logbook.postgres import request_log_store
 from dataregium.timeutil import now_iso
 from dataregium.ui.links import dataspatium_link
@@ -207,6 +207,8 @@ def create_app(settings: Settings | None = None, *, startup_wait_seconds: float 
             if settings.request_log_enabled
             else None
         )
+        if unread := names_unread():
+            log.warning("settings_unread", names=sorted(unread))  # the names alone: a value may be a secret
         log.info(
             "server_starting",
             version=__version__,

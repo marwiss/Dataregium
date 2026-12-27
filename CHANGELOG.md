@@ -12,6 +12,11 @@ Dataspatium first. Every release lists what a client can see.
 - `dataregium doctor` and `upgrade-check` answer on a new database with the repositories on, too.
 - **An approval reads the model in a process of its own**, as every other step does, so that the server neither keeps its
   memory nor stops with it.
+- **A setting whose name nothing reads is named** in the server's log at start and by `dataregium doctor`, with the setting
+  it looks like. A misspelt name left the default in force in silence.
+- A `400` names the wrong field in `field` in more places, and the `Allow` of a `405` lists every method the address has.
+- A database that goes away under a request always gives `503`, and a check or a trial under way when the server stops
+  starts over as soon as the server is up again, not after twice the time limit.
 - The guide to MCP says what each tier offers, and the example for curl reads the ETag from a `GET`.
 
 ## 0.5.5 — 2026-12-27

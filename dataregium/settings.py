@@ -14,6 +14,7 @@ form tokens and session cookies.
 
 from __future__ import annotations
 
+import difflib
 import os
 import re
 import secrets
@@ -68,6 +69,29 @@ def _names_given(env_file: object, secrets_dir: object) -> set[str]:
         if folder.is_dir():
             names.update(entry.name.upper() for entry in folder.iterdir())
     return names
+
+
+#: Names with the settings' prefix that something else than the server reads: the Compose files, Caddy, the image's build
+#: and the start files. A stack's `.env` holds them beside the server's own.
+STACK_NAMES = frozenset(
+    "DATAREGIUM_" + name
+    for name in (
+        "ACME_EMAIL API_CONTAINER_MIB BOLT_PORT BUNDLE CADDY_EMAIL CDE_UPSTREAM DEV_NEO4J_BOLT_PORT DEV_NEO4J_HTTP_PORT "
+        "DEV_PORT DEV_POSTGRES_PORT DOMAIN ENV_FILE EXTRAS GEO_UPSTREAM GHERKIN GRAPH_CONTAINER_MIB HOME IMAGE_TAG "
+        "LOCAL_BOLT_PORT LOCAL_PORT LOCAL_POSTGRES_PORT MEMGRAPH_MEMORY_MIB NO_BROWSER PROXIED_ADDRESS PROXIED_PORT "
+        "STACK_GRAPH_URI STACK_STORE_URL VERSION"
+    ).split()
+)
+
+
+def names_unread() -> dict[str, str]:
+    """The names given with the settings' prefix that nothing reads, each with the setting it looks like, or "". The
+    server leaves such a name out in silence, so that a misspelt setting keeps its default (``doctor`` names it)."""
+    settings = {env_name(field) for field in Settings.model_fields}
+    config = Settings.model_config
+    given = _names_given(config.get("env_file"), config.get("secrets_dir"))
+    unread = sorted(name for name in given if name.startswith("DATAREGIUM_") and name not in settings | STACK_NAMES)
+    return {name: next(iter(difflib.get_close_matches(name, settings, 1, 0.8)), "") for name in unread}
 
 
 RATE_LIMIT_STORES = ("memory://", "redis://", "rediss://")

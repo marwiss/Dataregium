@@ -21,7 +21,7 @@ from dataregium.graph.schema import KEYED
 from dataregium.modules import installed
 from dataregium.postgres.database import Postgres
 from dataregium.postgres.schema import applied, migrations
-from dataregium.settings import Settings, in_a_container
+from dataregium.settings import Settings, in_a_container, names_unread
 from dataregium.storage import LocalStorage
 from dataregium.timeutil import now_iso
 from dataregium.ui.i18n import translate
@@ -220,6 +220,9 @@ async def run_checks(
     cde = settings.serves("cde") or not served_only
     checks = [Check("version", True, value=__version__), Check("environment", True, value=settings.environment)]
     checks.append(Check("tier", True, value=settings.tier.value))
+    if unread := names_unread():  # a note, not a fault: the server runs with the setting's default
+        named = ", ".join(f"{name} ({like}?)" if like else name for name, like in unread.items())
+        checks.append(Check("settings", True, "settings_unread", {"names": named}))
     if settings.is_local:
         checks.append(listen_check(settings))
         checks.append(local_sign_in_check(settings))
