@@ -504,7 +504,7 @@
   "check.store_schema": "Schema för serverns egna data",
   "check.storage": "Lagring",
   "check.backup": "Senaste hela säkerhetskopian",
-  "check.detail.backup_ok": "{at} UTC, {count} sparade",
+  "check.detail.backup_ok": "{at} UTC, {size} MB, {count} sparade",
   "check.detail.backup_late": "{at} UTC, för mer än två dygn sedan: läs loggen för tjänsten backup",
   "check.detail.backup_none": "ingen i {path} ännu",
   "check.detail.backup_unread": "{path} gick inte att läsa: {error}",

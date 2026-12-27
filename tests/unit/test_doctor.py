@@ -174,7 +174,9 @@ def test_the_last_whole_backup_is_named_and_a_late_one_warned_of(tmp_path: Path)
 
     def make(days: float, before: str = "", after: str = "") -> None:
         name = f"dataregium-backup-{now() - timedelta(days=days):%Y%m%dT%H%M%SZ}"
-        (tmp_path / "backups" / f"{before}{name}{after}").mkdir()
+        folder = tmp_path / "backups" / f"{before}{name}{after}"
+        folder.mkdir()
+        (folder / "manifest.json").write_bytes(b"x" * 1_500_000)
 
     make(0, before=".")
     none = backup_check(settings)
@@ -184,4 +186,4 @@ def test_the_last_whole_backup_is_named_and_a_late_one_warned_of(tmp_path: Path)
     assert late.detail_key == "backup_late" and late.warning and "more than two days" in late.detail
     make(1, after=".tar.age")
     fine = backup_check(settings)
-    assert fine.word == "OK" and fine.params["count"] == 2
+    assert fine.word == "OK" and fine.params["count"] == 2 and "1.5 MB, 2 kept" in fine.detail

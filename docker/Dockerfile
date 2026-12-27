@@ -29,13 +29,18 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev ${DATAREGIUM_EXTRAS}
 
 # buildingSMART's ifc-gherkin-rules, in an environment of their own with IfcOpenShell 0.8.6 (ADR 0012), made from
-# pinned downloads checked against their SHA-256. They add about 425 MB, so they are left out unless the image is built
-# with `--build-arg DATAREGIUM_GHERKIN=1`, as the published image tagged `-gherkin` is. Only with the IFC-DB module.
+# pinned downloads checked against their SHA-256, tried three times, since a host may be busy. They add about
+# 425 MB, so they are left out unless the image is built with `--build-arg DATAREGIUM_GHERKIN=1`, as the published
+# image tagged `-gherkin` is. Only with the IFC-DB module.
 ARG DATAREGIUM_GHERKIN=0
 RUN --mount=type=cache,target=/root/.cache/uv \
     mkdir -p /opt/gherkin \
     && if [ "$DATAREGIUM_GHERKIN" = "1" ] && /app/.venv/bin/python -c "import ifcopenshell" 2>/dev/null; then \
-         /app/.venv/bin/python -m ifc_db.gherkin_install /opt/gherkin \
+         for wait in 20 60 0; do \
+             /app/.venv/bin/python -m ifc_db.gherkin_install /opt/gherkin && break; \
+             [ "$wait" = 0 ] && exit 1; \
+             find /opt/gherkin -mindepth 1 -delete; sleep "$wait"; \
+         done \
          && /opt/gherkin/venv/bin/python -m compileall -q /opt/gherkin/run; \
        fi
 

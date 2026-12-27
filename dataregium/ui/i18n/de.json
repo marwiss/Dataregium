@@ -504,7 +504,7 @@
   "check.store_schema": "Schema der eigenen Daten des Servers",
   "check.storage": "Speicher",
   "check.backup": "Letzte vollständige Sicherung",
-  "check.detail.backup_ok": "{at} UTC, {count} aufbewahrt",
+  "check.detail.backup_ok": "{at} UTC, {size} MB, {count} aufbewahrt",
   "check.detail.backup_late": "{at} UTC, vor mehr als zwei Tagen: siehe das Protokoll des Dienstes backup",
   "check.detail.backup_none": "noch keine in {path}",
   "check.detail.backup_unread": "{path} konnte nicht gelesen werden: {error}",

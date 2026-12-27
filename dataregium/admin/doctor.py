@@ -11,6 +11,7 @@ import struct
 import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -214,6 +215,11 @@ def storage_read_check(storage: LocalStorage) -> Check:
     return Check("storage", True, "storage_readable", {"path": str(storage.root)})
 
 
+def _files(path: Path) -> list[Path]:
+    """The files of a backup: a folder's, or the one encrypted with age."""
+    return [found for found in path.rglob("*") if found.is_file()] if path.is_dir() else [path]
+
+
 def backup_check(settings: Settings) -> Check:
     """The last whole backup in the folder of the backups (F341 a), by the time in its name: ``dataregium backup``
     gives it that name when it is whole. A late one is a warning, not a fault, since the server works without."""
@@ -223,12 +229,14 @@ def backup_check(settings: Settings) -> Check:
     try:
         names = [found for path in settings.backup_dir.iterdir() if (found := BACKUP_NAME.fullmatch(path.name))]
         times = [datetime.strptime(name[1], "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC) for name in names]
+        newest = settings.backup_dir / max(name[0] for name in names) if names else None
+        size = sum(path.stat().st_size for path in _files(newest)) if newest is not None else 0
     except (OSError, ValueError) as exc:
         return Check("backup", True, "backup_unread", {**where, "error": type(exc).__name__}, warning=True)
     if not times:
         return Check("backup", True, "backup_none", where, warning=True)
     late = now() - max(times) > BACKUP_LATE
-    said = {"at": f"{max(times):%Y-%m-%d %H:%M}", "count": len(times)}
+    said = {"at": f"{max(times):%Y-%m-%d %H:%M}", "count": len(times), "size": f"{size / 1e6:,.1f}".replace(",", " ")}
     return Check("backup", True, "backup_late" if late else "backup_ok", said, warning=late)
 
 
