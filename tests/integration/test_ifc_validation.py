@@ -148,6 +148,9 @@ def test_an_upload_is_checked_and_the_report_names_its_elements(ifc_client: tupl
     assert client.get(missing, headers=editor.headers).status_code == 404
 
     page = client.get(twice["links"]["document_details"]["url"], headers={"Accept-Language": "en"})
+    assert f'<time datetime="{body["checked_at"]}">' in page.text, (
+        "in UTC and said so, for the reader's own time in the browser"
+    )
     assert page.status_code == 200
     assert "Findings: " in page.text and WALLS[0] in page.text and "IfcRoot.UR1" in page.text
     assert "No findings" in client.get(good["links"]["document_details"]["url"]).text

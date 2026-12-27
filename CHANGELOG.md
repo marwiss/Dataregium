@@ -11,6 +11,8 @@ Dataspatium first. Every release lists what a client can see.
   or an opening in it, and an opening's measured quantities follow each step that draws it anew.
 - **The capabilities document and the administration's pages answer sooner.** The installed packages were read from disk for
   every answer, one file each; now once, when the server starts.
+- **A document's page gives every time in the reader's own zone.** The time of the check stood in UTC without saying so, and the
+  list of versions could name the day before.
 
 ## 0.5.4 — 2026-12-27
 
