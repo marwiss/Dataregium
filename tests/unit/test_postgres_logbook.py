@@ -86,7 +86,7 @@ async def test_an_entry_keeps_what_the_middleware_measured_and_its_filters_are_a
     await request_log.add(dict(ENTRY))
     assert fake.statements[0] == (logbook.REQUEST_INSERT, tuple(ENTRY.values())), "the columns in the entry's order"
     await requestlog.query(request_log, client_id=WEAK, username="", path_prefix=WEAK, status=404, limit=5000)
-    assert fake.statements[1] == (logbook.REQUESTS, (WEAK, None, WEAK, 404, None, None, requestlog.MAX_LIMIT))
+    assert fake.statements[1] == (logbook.REQUESTS, (WEAK, None, WEAK, 404, None, None, requestlog.MAX_LIMIT, 0))
     assert await request_log.count() == 7
     for column in ("body", "header", "token", "query"):
         assert column not in _migration().split("CREATE TABLE request_log_entries")[1].split(");")[0]
