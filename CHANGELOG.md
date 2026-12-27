@@ -5,7 +5,7 @@ series from main, in beta from 0.1.0: a client and a server of the same tier
 work together, not the same number, and the two are released the same day,
 Dataspatium first. Every release lists what a client can see.
 
-## Unreleased
+## 0.5.4 — 2026-12-27
 
 - **ifc-model-ops 1.168.0**, catalogue 1.140.0. `stale_values` tells what a merge left that does not follow the forms.
   The quantities an element has are counted anew when a dormer, an opening, a type or what fills an opening changes its form;
