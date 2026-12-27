@@ -19,12 +19,13 @@ from fastapi import Depends, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 
 from dataregium import audit
-from dataregium.auth import two_step
+from dataregium.auth import throttle, two_step
 from dataregium.auth.forms import FormTokenError
-from dataregium.deps import client_ip
+from dataregium.deps import client_ip, get_graph, get_postgres, get_sign_in_throttle
 from dataregium.modules import installed
 from dataregium.store.accounts.sessions import WebUser
-from dataregium.store.accounts.two_step import TwoStepDep
+from dataregium.store.accounts.two_step import PostgresTwoStep, TwoStepDep
+from dataregium.store.accounts.users import User
 from dataregium.store.protocols import AuditLogStore, UserStore
 from dataregium.ui.i18n import tr
 from dataregium.ui.templating import render
@@ -244,11 +245,27 @@ class AdminForm:
         )
 
 
-async def password_confirmed(users: UserStore, admin: WebUser, password: Any) -> bool:
-    """Re-authentication for dangerous actions: the admin's own password, right now."""
+async def password_confirmed(
+    request: Request,
+    users: UserStore,
+    user: User,
+    password: Any,
+    second: PostgresTwoStep | None = None,
+    code: str = "",
+) -> bool:
+    """Re-authentication for dangerous actions: the user's own password, right now, and with ``second`` a code of the
+    second step. Behind the same wait as the sign-in, so that whoever has got hold of a session cannot try passwords
+    without end; 429 while it lasts."""
     if not isinstance(password, str) or not password:
         return False
-    return await users.authenticate(admin.user.username, password) is not None
+    throttles = get_sign_in_throttle(get_graph(request), get_postgres(request))
+    settings = request.app.state.settings
+    try:
+        found = await throttle.authenticate(users, throttles, settings, user.username, password, second, code)
+    except throttle.SignInThrottled as exc:
+        said = tr(request, "signin.error.throttled", seconds=exc.seconds)
+        raise HTTPException(429, said, {"Retry-After": str(exc.seconds)}) from None
+    return found is not None
 
 
 def redirect_with_notice(path: str, notice: str) -> RedirectResponse:

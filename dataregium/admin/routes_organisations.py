@@ -174,7 +174,7 @@ async def organisation_action(
             await form.record(audit_log, "asset.delete", asset_id=asset_id)
             return redirect_with_notice(page, "deleted")
         if action == "delete":
-            if not await password_confirmed(users, admin, data.get("confirm_password")):
+            if not await password_confirmed(request, users, admin.user, data.get("confirm_password")):
                 return redirect_with_notice(page, "wrong_password")
             await organisations.delete(database, oid)
             await form.record(audit_log, "organisation.delete", organisation_id=oid)

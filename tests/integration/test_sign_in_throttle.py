@@ -155,3 +155,31 @@ def test_every_attempt_that_waits_leaves_an_audit_event(
         "SELECT count(*) AS n FROM audit_events WHERE type = 'web.sign_in.throttled'",
     )
     assert events == 1
+
+
+@pytest.mark.parametrize("action", ["change_password", "two_step_disable", "admin"])
+def test_a_session_someone_got_hold_of_cannot_try_passwords_without_end(
+    throttled: TestClient, world: World, settings: Settings, action: str
+) -> None:
+    """The forms that ask a signed-in user for the password again wait as the sign-in does, and share its count."""
+    assert _sign_in(throttled, "admin", world.password).status_code == 302
+    if action == "two_step_disable":
+        if not settings.store_url:
+            pytest.skip("the second step is kept in PostgreSQL")
+        in_database(
+            settings,
+            "RETURN 1",
+            "INSERT INTO user_two_step (user_id, secret, created_at, enabled_at) "
+            "SELECT id, 'x', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z' FROM users",
+        )
+    where = "/account" if action != "admin" else "/admin/users/" + world.users["editor"]
+    page = throttled.get(where)
+    token = FORM_TOKEN.search(page.text)
+    assert token, page.text
+    data = {"form_token": token.group(1), "action": "reset_password" if action == "admin" else action}
+    wrong = {"current_password": "wrong-one", "off_password": "wrong-one", "confirm_password": "wrong-one"}
+    answers = [throttled.post(where, data=data | wrong, follow_redirects=False).status_code for _ in range(5)]
+    assert answers == [303, 303, 303, 429, 429], answers
+    refused = throttled.post(where, data=data | wrong, follow_redirects=False)
+    assert int(refused.headers["retry-after"]) > 0
+    assert _sign_in(throttled, "admin", world.password).status_code == 429

@@ -17,6 +17,8 @@ Dataspatium first. Every release lists what a client can see.
 - A `400` names the wrong field in `field` in more places, and the `Allow` of a `405` lists every method the address has.
 - A database that goes away under a request always gives `503`, and a check or a trial under way when the server stops
   starts over as soon as the server is up again, not after twice the time limit.
+- The forms that ask a signed-in user for the password again wait after wrong attempts, as the sign-in does, and the wait
+  counts an attempt from its start.
 - The guide to MCP says what each tier offers, and the example for curl reads the ETag from a `GET`.
 
 ## 0.5.5 — 2026-12-27

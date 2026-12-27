@@ -165,7 +165,7 @@ async def client_action(
             return redirect_with_notice(page, "approved")
 
         if action == "rotate":
-            if not await password_confirmed(users, admin, data.get("confirm_password")):
+            if not await password_confirmed(request, users, admin.user, data.get("confirm_password")):
                 return redirect_with_notice(page, "wrong_password")
             secret = await clients.rotate_secret(client.client_id)
             await form.record(audit_log, "client.rotate_secret", client_id=client.client_id)
@@ -177,7 +177,7 @@ async def client_action(
             return redirect_with_notice(page, "revoked")
 
         if action == "delete":
-            if not await password_confirmed(users, admin, data.get("confirm_password")):
+            if not await password_confirmed(request, users, admin.user, data.get("confirm_password")):
                 return redirect_with_notice(page, "wrong_password")
             await clients.delete(client.client_id)
             await form.record(audit_log, "client.delete", client_id=client.client_id, name=client.name)

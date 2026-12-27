@@ -147,7 +147,7 @@ async def library_action(
             return redirect_with_notice(PAGE, "form_expired")
         action = text(data, "action", max_length=16)
         if action == "remove":
-            if not await password_confirmed(users, admin, data.get("confirm_password")):
+            if not await password_confirmed(request, users, admin.user, data.get("confirm_password")):
                 return redirect_with_notice(PAGE, "wrong_password")
             try:
                 await remove_library(

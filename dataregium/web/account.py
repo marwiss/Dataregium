@@ -14,7 +14,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse, Response
 
 from dataregium import audit
-from dataregium.admin.access import NOTICES, SignedInDep, redirect_with_notice, text
+from dataregium.admin.access import NOTICES, SignedInDep, password_confirmed, redirect_with_notice, text
 from dataregium.auth import totp, two_step
 from dataregium.auth.dependencies import TokensDep
 from dataregium.auth.forms import FormTokenError
@@ -134,7 +134,7 @@ async def account_action(
     if action == "change_password":
         current = text(data, "current_password", max_length=256)
         new, repeat = text(data, "new_password", max_length=256), text(data, "repeat_password", max_length=256)
-        if await users.authenticate(web_user.user.username, current) is None:
+        if not await password_confirmed(request, users, web_user.user, current):
             await audit.record(audit_log, "account.password.failed", actor=web_user.user.id, ip=ip)
             return _back_to_account(request, "wrong_password")
         if new != repeat:
@@ -210,13 +210,8 @@ async def account_action(
         if action == "two_step_disable":
             password, code = text(data, "off_password", max_length=256), text(data, "off_code", max_length=32)
             held = await second.get(user_id)
-            proved = await users.authenticate(web_user.user.username, password) is not None
-            if (
-                held is None
-                or not held.enabled
-                or not proved
-                or not await two_step.passes(second, settings, user_id, code)
-            ):
+            on = held is not None and held.enabled
+            if not on or not await password_confirmed(request, users, web_user.user, password, second, code):
                 await audit.record(audit_log, "account.two_step.failed", actor=user_id, ip=ip)
                 return _back_to_account(request, "wrong_password")
             await second.disable(user_id)

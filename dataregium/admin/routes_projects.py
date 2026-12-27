@@ -278,7 +278,7 @@ async def project_action(
             document_id = text(data, "document_id", max_length=64)
             if get_postgres(request) is None or not is_uuid(document_id):
                 return redirect_with_notice(page, "invalid")
-            if not await password_confirmed(users, admin, data.get("confirm_password")):
+            if not await password_confirmed(request, users, admin.user, data.get("confirm_password")):
                 return redirect_with_notice(page, "wrong_password")
             try:
                 held = await modules.purge(request.app.state, project.project_id, document_id)
@@ -290,7 +290,7 @@ async def project_action(
             return redirect_with_notice(page, "purged")
 
         if action == "delete":
-            if not await password_confirmed(users, admin, data.get("confirm_password")):
+            if not await password_confirmed(request, users, admin.user, data.get("confirm_password")):
                 return redirect_with_notice(page, "wrong_password")
             await modules.delete_project(request.app.state, projects, project.project_id)
             await form.record(audit_log, "project.delete", project_id=project.project_id, name=project.name)

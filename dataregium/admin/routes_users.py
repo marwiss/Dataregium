@@ -205,7 +205,9 @@ async def user_action(
         disabled = flag(data, "disabled")
         if is_self and (not wants_admin or disabled):
             return redirect_with_notice(page, "not_yourself")
-        if wants_admin != user.is_admin and not await password_confirmed(users, admin, data.get("confirm_password")):
+        if wants_admin != user.is_admin and not await password_confirmed(
+            request, users, admin.user, data.get("confirm_password")
+        ):
             key = "notice.wrong_password" if data.get("confirm_password") else "admin.user.confirm_missing"
             typed = {
                 "full_name": text(data, "full_name", max_length=200),
@@ -256,7 +258,7 @@ async def user_action(
         return redirect_with_notice(page, "member_removed")
 
     if action == "reset_password":
-        if not await password_confirmed(users, admin, data.get("confirm_password")):
+        if not await password_confirmed(request, users, admin.user, data.get("confirm_password")):
             return redirect_with_notice(page, "wrong_password")
         password = generated_password()
         await users.set_password(user.id, password, must_change=True)
@@ -278,7 +280,7 @@ async def user_action(
         )
 
     if action == "reset_two_step":
-        if not await password_confirmed(users, admin, data.get("confirm_password")):
+        if not await password_confirmed(request, users, admin.user, data.get("confirm_password")):
             return redirect_with_notice(page, "wrong_password")
         if second is not None and await second.disable(user.id):
             await form.record(audit_log, "user.reset_two_step", user_id=user.id)
@@ -292,7 +294,7 @@ async def user_action(
     if action == "delete":
         if is_self:
             return redirect_with_notice(page, "not_yourself")
-        if not await password_confirmed(users, admin, data.get("confirm_password")):
+        if not await password_confirmed(request, users, admin.user, data.get("confirm_password")):
             return redirect_with_notice(page, "wrong_password")
         await tokens.revoke_all_for_user(user.id)
         await users.delete(user.id)
