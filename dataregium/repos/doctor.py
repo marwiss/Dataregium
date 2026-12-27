@@ -8,6 +8,7 @@ import importlib.util
 
 from dataregium.admin.doctor import Check
 from dataregium.postgres.database import Postgres, PostgresUnavailable
+from dataregium.postgres.schema import applied
 from dataregium.settings import Settings
 from dataregium.timeutil import now_iso
 
@@ -111,6 +112,8 @@ WHERE v.commit IS NULL AND lower(v.file_name) ~ '\.(ifc|ids|xml|json|geojson|csv
 async def git_history_check(postgres: Postgres) -> Check:
     """How many projects have versions from before their repositories, for ``dataregium git migrate``."""
     try:
+        if not await applied(postgres):  # a new database, before its first migration
+            return Check("git_history", True, "git_history_ok", {"projects": 0})
         row = await postgres.one(WITHOUT_HISTORY)
     except PostgresUnavailable:  # the store's own check says what is wrong with the database
         return Check("git_history", True, "git_history_unknown")

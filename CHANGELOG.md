@@ -9,6 +9,7 @@ Dataspatium first. Every release lists what a client can see.
 
 - **A step of a change set that is refused names the write tool's argument that is wrong**, as the MCP tools do.
 - **`428` has a code of its own**, `precondition_required`, and the client guide's table of errors has it and `no_patch`.
+- `dataregium doctor` and `upgrade-check` answer on a new database with the repositories on, too.
 - The guide to MCP says what each tier offers, and the example for curl reads the ETag from a `GET`.
 
 ## 0.5.5 — 2026-12-27

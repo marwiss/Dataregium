@@ -274,6 +274,11 @@ def test_on_postgresql_the_command_line_runs_with_no_graph(
         assert done.exit_code == code, done.output
         return done.output
 
+    asyncio.run(_as_new(postgres_target))
+    given_git = settings.model_copy(update={"git_enabled": True})
+    monkeypatch.setattr("dataregium.cli._settings", lambda: given_git)
+    assert "0 of " in run("doctor", code=1), "a new database is told as one, with git on too"
+    monkeypatch.setattr("dataregium.cli._settings", lambda: settings)
     told = run("seed", "--password", PASSWORD)
     assert "officer" in told and "  graph " not in told, "no model without IFC-DB"
     assert "not empty" in run("seed", code=1)
@@ -431,6 +436,19 @@ def test_on_postgresql_a_backup_that_fails_leaves_none(
     monkeypatch.setattr("dataregium.backup._sha256", lambda path: 1 / 0)
     assert CliRunner().invoke(app, ["backup", str(tmp_path / "backups")]).exit_code == 1
     assert not list((tmp_path / "backups").iterdir()), "the nightly rotation counts what is there"
+
+
+async def _as_new(target: PostgresTarget) -> None:
+    postgres = await emptied_postgres(target)
+    try:
+        await postgres.write(_nothing)
+    finally:
+        await postgres.close()
+
+
+async def _nothing(tx: Any) -> None:
+    await tx.execute(tables.BESIDE)
+    await tx.execute(tables.DROP)
 
 
 async def _emptied(target: PostgresTarget) -> None:
