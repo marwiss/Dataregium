@@ -89,14 +89,15 @@ PROPOSER = Tool(
 def test_a_tool_that_proposes_needs_mcp_propose_and_names_both_scopes_for_the_step_up(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    names = [tool.name for tool in routes.TOOLS if not tool.needs_ifcgraph]
+    names = [tool.name for tool in routes.TOOLS if not tool.needs_ifcgraph and tool.scope == "mcp"]
     monkeypatch.setattr(routes, "TOOLS", (*routes.TOOLS, PROPOSER))
     monkeypatch.setitem(routes._BY_NAME, PROPOSER.name, PROPOSER)
     graph = FakeGraph()
     with endpoint(tmp_path, graph) as reader:
-        listed = [tool["name"] for tool in rpc(reader, "tools/list").json()["result"]["tools"]]
+        answer = rpc(reader, "tools/list").json()["result"]
         refused = call(reader, "probe_propose", {})
-    assert listed == [*names, "probe_propose"], "every tool is listed, whatever the token holds"
+    assert [tool["name"] for tool in answer["tools"]] == names, "what the token does not open is not listed (F350 a)"
+    assert answer["ttlMs"] == 0, "the list grows when the sign-in does"
     assert refused.status_code == 403 and refused.json()["code"] == "insufficient_scope"
     expected = f'Bearer error="insufficient_scope", resource_metadata="{METADATA}", scope="mcp mcp:propose"'
     assert refused.headers["www-authenticate"] == expected
@@ -109,8 +110,18 @@ def test_a_tool_that_proposes_needs_mcp_propose_and_names_both_scopes_for_the_st
         "client_info": {"name": "test-client", "version": "1.0"},
     }
     with endpoint(tmp_path, found=principal(scopes=("mcp", "mcp:propose"))) as proposer:
+        listed = rpc(proposer, "tools/list").json()["result"]
         answer = call(proposer, "probe_propose", {})
+    assert "probe_propose" in [tool["name"] for tool in listed["tools"]] and listed["ttlMs"] > 0
     assert answer.json()["result"]["structuredContent"] == {"proposed": True}
+
+
+def test_a_reading_sign_in_is_told_where_a_change_begins(tmp_path: Path) -> None:
+    """The tools that begin a change stay listed, since calling one is how a program asks the person for more."""
+    with endpoint(tmp_path, ifcgraph_enabled=True) as reader:
+        listed = [tool["name"] for tool in rpc(reader, "tools/list").json()["result"]["tools"]]
+    proposing = {tool.name for tool in routes.TOOLS if tool.scope == MCP_PROPOSE}
+    assert proposing & set(listed) == {"open_changeset", "ifc_open"} and len(proposing) > 150
 
 
 # -- the origin, CORS and sessions ------------------------------------------------------------------------------------

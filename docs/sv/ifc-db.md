@@ -1434,7 +1434,10 @@ grafen, i sitt kort IFC-DB, genom den frågan eller över Bolt.
 
 ## Gränser och status
 
-- En konvertering i taget; stora modeller köas. Exempelmodellen (248
+- En konvertering i taget; stora modeller köas. Konverteringar, kontroller och
+  sammanslagningar delar kön: det en person eller en app har bett om går före
+  de kontroller och konverteringar som följer av sig själva på en uppladdning.
+  Exempelmodellen (248
   entiteter) importeras på ungefär en sekund; en arkitektmodell på 200 MB tar
   minuter.
 - `Conversion` bär `state`, `entities`, `relationships`,

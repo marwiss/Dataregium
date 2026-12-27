@@ -11,6 +11,14 @@ Dataspatium first. Every release lists what a client can see.
 - **Turning two-step sign-in on asks for the password**, so that nobody at a browser left open can tie the account to a phone of
   their own.
 - `dataregium user reset-two-step <name>` turns it off for one who has lost both the app and the recovery codes.
+- **`/mcp` lists the tools the sign-in may use**, and the two that begin a change. A sign-in that only reads gets 50 kB
+  instead of 600.
+- A tool of `/mcp` that only reads a model runs for at most five minutes, since the others wait for it.
+- **What somebody waits for goes first in the queue of the heavy work**: a proposal's trial, a merge, a comparison and a check that
+  was asked for no longer stand behind the checks that follow an upload by themselves.
+- **The administration and `dataregium doctor` say when the last whole backup was made**, and warn when it is more than two days
+  old. `compose.prod.yaml` lets the server read the backups' volume for it (`DATAREGIUM_BACKUP_DIR`), and
+  `GET /admin/api/health` has `warning` on each check.
 - **A password is kept as it was typed.** The account page and the administration took away a space at its end and cut one that
   was too long, and the sign-in page did not, so that such a password did not open the account.
 - **An answer of the app through the relay with half a character in it comes through**, with the half replaced. A text cut in the

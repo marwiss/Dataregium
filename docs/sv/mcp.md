@@ -33,6 +33,9 @@ sådan token:
    det: `403 insufficient_scope` nämner båda scopen. Samtyckessidan säger vad de
    ger och att inget godkänns eller publiceras genom dem.
 
+En inloggning som bara får läsa får de läsande verktygen, en tolftedel av hela listan, och de två som börjar en ändring,
+`open_changeset` och `ifc_open`. När den får föreslå har listan alla verktyg.
+
 [Klientguiden](client-guide.md) (§2) har reglerna för bindningen.
 
 ## Ansluta ett AI-program
@@ -343,7 +346,8 @@ efter 15 minuter utan användning; en process som tar slut svarar att en ändrin
 som inte hunnit skrivas kan vara förlorad. `DATAREGIUM_IFCMCP_RESIDENTS` (2) anger
 hur många servern håller, var och en upp till några GB, och
 `DATAREGIUM_IFCMCP_RESIDENT_MB` (50) storleken; en kopia utöver dem, och en
-versions fil, får en arbetsprocess per anrop.
+versions fil, får en arbetsprocess per anrop. Servern kör ett sådant anrop åt gången, och ett som bara läser i
+högst fem minuter.
 
 Det finns inga ritverktyg: Dataspatiums AI-panel ritar ur sin egen 3D-vy (F205
 d). `ifc_load`, `ifc_save`, `ifc_new`, `ifc_reset`, `ifc_plot`, `ifc_render`

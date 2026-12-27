@@ -32,6 +32,9 @@ token:
    it: `403 insufficient_scope` names both scopes. The consent page says what
    they give and that nothing is approved or published through them.
 
+A sign-in that may only read is given the reading tools, a twelfth of the whole list, and the two that begin a change,
+`open_changeset` and `ifc_open`. Once it may propose, the list has every tool.
+
 The [client guide](client-guide.md) (§2) has the rules of the binding.
 
 ## Connecting an AI program
@@ -342,7 +345,8 @@ seconds, before `ifc_propose` and when the worker is let go, after 15 minutes
 unused; a worker that ends answers that an edit not yet written may be lost.
 `DATAREGIUM_IFCMCP_RESIDENTS` (2) sets how many the server holds, each up to a few
 GB, and `DATAREGIUM_IFCMCP_RESIDENT_MB` (50) the size; a copy beyond them, and a
-version's file, get a worker per call.
+version's file, get a worker per call. Such a call runs one at a time on the server, and one that only reads for at
+most five minutes.
 
 There are no drawing tools: Dataspatium's AI panel draws from its own 3D view
 (F205 d). `ifc_load`, `ifc_save`, `ifc_new`, `ifc_reset`, `ifc_plot`,

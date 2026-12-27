@@ -67,6 +67,9 @@ TOOLS: tuple[registry.Tool, ...] = (
     *CORE_READ_TOOLS,
     *SHARED_TOOLS,  # what Dataspatium and the server both have by one name
 )
+#: The tools a change begins with. A sign-in that only reads is told of these alone among those that propose: the call is
+#: refused with the scope it takes, the program asks the person for it, and the list then has them all (F350 a).
+_BEGINNINGS = frozenset({"open_changeset", "ifc_open"})
 _BY_NAME = {tool.name: tool for tool in TOOLS}
 
 log = get_logger(__name__)
@@ -129,8 +132,11 @@ async def _answer(
     if method == "tools/list":
         if params.get("cursor") is not None:
             raise McpError(INVALID_PARAMS, "There is one page of tools and no cursor")
-        tools = [tool.definition() for tool in TOOLS if tool.offered(settings)]
-        return protocol.complete({"tools": tools}, modern=modern, cacheable=True)
+        offered = [tool for tool in TOOLS if tool.offered(settings)]
+        allowed = [tool for tool in offered if caller.has_scope(tool.scope) or tool.name in _BEGINNINGS]
+        ttl_ms = protocol.LIST_TTL_MS if len(allowed) == len(offered) else 0  # it grows with the sign-in
+        tools = {"tools": [tool.definition() for tool in allowed]}
+        return protocol.complete(tools, modern=modern, cacheable=True, ttl_ms=ttl_ms)
     if method == "tools/call":
         return protocol.complete(await _call(request, caller, settings, graph, params), modern=modern)
     raise McpError(METHOD_NOT_FOUND, "Method not found")

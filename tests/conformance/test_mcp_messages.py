@@ -19,7 +19,7 @@ from jsonschema import Draft202012Validator
 
 from dataregium.mcp import routes
 from tests.conftest import SPEC_DIR
-from tests.mcp_support import META, MODERN, FakeGraph, call, endpoint, headers, rpc
+from tests.mcp_support import META, MODERN, FakeGraph, call, endpoint, headers, principal, rpc
 
 pytestmark = pytest.mark.conformance
 
@@ -56,8 +56,11 @@ def test_the_discovery_conforms(client: TestClient) -> None:
     conforms(rpc(client, "server/discover").json(), "DiscoverResultResponse")
 
 
-def test_the_list_of_tools_and_each_tool_conform(client: TestClient) -> None:
-    body = rpc(client, "tools/list").json()
+def test_the_list_of_tools_and_each_tool_conform(client: TestClient, tmp_path: Path) -> None:
+    conforms(rpc(client, "tools/list").json(), "ListToolsResultResponse")  # a sign-in that only reads
+    proposer = principal(scopes=("mcp", "mcp:propose"))
+    with endpoint(tmp_path / "all", FakeGraph(), found=proposer, ifcgraph_enabled=True) as whole:
+        body = rpc(whole, "tools/list").json()
     conforms(body, "ListToolsResultResponse")
     assert [tool["name"] for tool in body["result"]["tools"]] == [tool.name for tool in routes.TOOLS]
     for tool in body["result"]["tools"]:

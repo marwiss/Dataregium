@@ -124,6 +124,7 @@ IDS_SUFFIX = ".ids"
 # The IDS documents of one project an upload is checked against, and the specifications its report keeps (ADR 0015).
 MAX_IDS_DOCUMENTS = 50
 MAX_SPECIFICATIONS = 1_000
+MCP_READING_SECONDS = 300  # a reading tool of an AI, since one runs at a time and the others wait for it (F343 a)
 ROOMS_SECONDS = 120  # the rooms only inform, so they never hold an upload or the jobs behind it longer
 MAX_IDS_READ = 1_000  # IDS versions whose bSDD URIs a server process keeps, each read once (OB-42)
 
@@ -562,7 +563,7 @@ class IfcGraphService:
         return await self.conversions.claim(model_id)
 
     async def _run(self, model_id: str, storage_key: str, file_name: str) -> None:
-        async with self._lock:
+        async with self._lock.later():
             if not await self._claim(model_id):
                 return
             with tempfile.TemporaryDirectory(prefix="ifcgraph-") as tmp:
@@ -885,8 +886,9 @@ class IfcGraphService:
         await self.validations.set_state(validation_id, state, **fields)
 
     async def _validate(self, validation_id: str, storage_key: str, file_name: str, *, with_ids: bool = False) -> None:
-        """Check one upload; the issues may quote the file, so only their number is logged."""
-        async with self._lock:
+        """Check one upload; the issues may quote the file, so only their number is logged. A check that a person or an
+        app asked for has ``with_ids``, and goes before those of the uploads (F349 a)."""
+        async with self._lock if with_ids else self._lock.later():
             if not await self.validations.claim(validation_id):
                 return
             try:
@@ -1956,10 +1958,16 @@ class IfcGraphService:
                     *(["--write", "--written", File(written)] if write else []),
                     *(["--no-model"] if path is None else []),
                 ]
-                answer = await self._in_a_process(command, f"the tool {tool}")
+                answer = await self._in_a_process(
+                    command, f"the tool {tool}", seconds=None if write else self._reading_seconds
+                )
                 if write and path is not None and written.is_file():
                     await asyncio.to_thread(replace_with, written, path)
         return dict(json.loads(answer.strip().splitlines()[-1]))
+
+    @property
+    def _reading_seconds(self) -> int:
+        return min(MCP_READING_SECONDS, self.settings.ifcgraph_timeout_seconds)
 
     async def shared_check(self, path: Path, *, limit: int, ids: Path | None, express_rules: bool) -> dict[str, Any]:
         """A file against an IDS, or without one against its IFC schema (``shared_checks.py``): both paths are the
@@ -1970,7 +1978,8 @@ class IfcGraphService:
         command += ["--ids", File(ids)] if ids is not None else []
         command += ["--express-rules"] if express_rules else []
         async with self._ifcmcp.turn():
-            return dict(json.loads(await self._in_a_process(command, "the check")))
+            answer = await self._in_a_process(command, "the check", seconds=self._reading_seconds)
+        return dict(json.loads(answer))
 
     async def diff(
         self,
@@ -1985,9 +1994,10 @@ class IfcGraphService:
 
         Each side is a storage key and a file name, or a file read out of a repository; ``by_guid`` compares by
         GlobalId alone, as for two documents, whose STEP ids do not belong together. The worker runs behind the
-        conversion queue's lock, as the checks do. ``histories.py`` keeps each version's with the one before it.
+        conversion queue's lock, as the checks do. ``histories.py`` keeps each version's with the one before it, whole,
+        which nobody waits for.
         """
-        async with self._lock:
+        async with self._lock.later() if whole else self._lock:
             with tempfile.TemporaryDirectory(prefix="ifcdiff-") as tmp:
                 workdir = Path(tmp)
                 (workdir / "a").mkdir()
@@ -2022,7 +2032,7 @@ class IfcGraphService:
         """The quantities and room boundaries of a merged file that do not follow its forms (``stale.py``), each side a
         storage key and a file name. It waits behind the checks, with less memory and time than they have: 100 MB took
         half a minute and 1.6 GB."""
-        async with self._lock:
+        async with self._lock.later():
             with tempfile.TemporaryDirectory(prefix="ifcstale-") as folder:
                 paths = []
                 for name, (key, called) in (("before", before), ("merged", merged)):

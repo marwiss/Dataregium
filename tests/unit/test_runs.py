@@ -16,7 +16,7 @@ pytest.importorskip("ifc_db", reason="the ifc-db extra is not installed")
 
 from dataregium.ifcgraph import runs as work
 from dataregium.ifcgraph.service import IfcGraphService
-from dataregium.ifcgraph.turns import Turns
+from dataregium.ifcgraph.turns import MOST_PASSING, Turns
 from dataregium.ifcgraph.worker_errors import TimedOut, said
 from dataregium.store.jobs import runs
 
@@ -40,6 +40,51 @@ def test_the_queue_says_how_many_are_ahead_also_when_one_leaves() -> None:
         go.set()
         await asyncio.gather(tasks["a"], tasks["c"], tasks["d"])
         assert order == ["a", "c", "d"] and turns.ahead("d") is None
+
+    asyncio.run(scene())
+
+
+def test_what_a_person_waits_for_goes_before_the_servers_own_work_but_not_for_ever() -> None:
+    async def scene() -> None:
+        turns, go = Turns(), asyncio.Event()
+        order: list[str] = []
+
+        async def job(name: str, later: bool) -> None:
+            async with turns.later() if later else turns:
+                order.append(name)
+                await go.wait()
+
+        def start(name: str, *, later: bool = False) -> asyncio.Task[None]:
+            return asyncio.create_task(job(name, later), name=name)
+
+        tasks = [start("runs", later=True), start("check", later=True), start("trial"), start("merge")]
+        await asyncio.sleep(0)
+        assert [turns.ahead(name) for name in ("runs", "trial", "merge", "check")] == [0, 1, 2, 3]
+        tasks += [start(str(number)) for number in range(MOST_PASSING)]
+        await asyncio.sleep(0)
+        assert turns.ahead("check") == MOST_PASSING + 1, "it is passed so many times and no more"
+        go.set()
+        await asyncio.gather(*tasks)
+        assert order[:3] == ["runs", "trial", "merge"] and order[-3:] == ["check", "8", "9"]
+
+    asyncio.run(scene())
+
+
+def test_a_turn_given_to_one_that_is_cancelled_goes_to_the_next() -> None:
+    async def scene() -> None:
+        turns, order = Turns(), []
+
+        async def job(name: str) -> None:
+            async with turns:
+                order.append(name)
+
+        await turns.__aenter__()
+        given, following = (asyncio.create_task(job(name), name=name) for name in ("given", "following"))
+        await asyncio.sleep(0)
+        await turns.__aexit__(None, None, None)  # its turn, before it has run
+        given.cancel()
+        await asyncio.gather(given, following, return_exceptions=True)
+        assert order == ["following"] and turns.ahead("following") is None
 
     asyncio.run(scene())
 

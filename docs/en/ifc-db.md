@@ -1423,7 +1423,9 @@ its card IFC-DB, through that query or over Bolt.
 
 ## Limits and status
 
-- One conversion at a time; large models queue. The example model (248
+- One conversion at a time; large models queue. The conversions, checks and
+  merges share the queue: what a person or an app has asked for goes before the
+  checks and conversions that follow an upload by themselves. The example model (248
   entities) imports in about a second; a 200 MB architectural model takes
   minutes.
 - The `Conversion` carries `state`, `entities`, `relationships`,
