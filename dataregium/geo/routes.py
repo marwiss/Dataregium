@@ -123,8 +123,8 @@ ITEM = "SELECT fid, properties, ST_AsGeoJSON(geom, 9) AS geometry FROM geo.featu
 
 Limit = Annotated[int, Query(ge=1, le=MAX_LIMIT)]
 #: A version of the document that the module has read; the latest when none is given (F219 a).
-Version = Annotated[int | None, Query(ge=1)]
-Offset = Annotated[int, Query(ge=0)]
+Version = Annotated[int | None, Query(ge=1, le=1_000_000_000)]
+Offset = Annotated[int, Query(ge=0, le=1_000_000_000)]
 
 
 def _checked(request: Request, allowed: frozenset[str]) -> None:
@@ -157,7 +157,12 @@ async def bounded(database: Postgres, *asked: Any) -> list[Any]:
         await tx.execute(STATEMENT_TIMEOUT)
         return [await ask(tx) for ask in asked]
 
-    return await database.write(work)
+    from asyncpg.exceptions import QueryCanceledError
+
+    try:
+        return await database.write(work)
+    except QueryCanceledError:
+        raise HTTPException(400, "The question took more than 15 seconds; ask for a smaller part") from None
 
 
 def _database(postgres: Postgres | None) -> Postgres:
