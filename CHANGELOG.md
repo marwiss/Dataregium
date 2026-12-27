@@ -13,6 +13,8 @@ Dataspatium first. Every release lists what a client can see.
   every answer, one file each; now once, when the server starts.
 - **A document's page gives every time in the reader's own zone.** The time of the check stood in UTC without saying so, and the
   list of versions could name the day before.
+- **A save that is merged no longer waits for the checks in the background.** A second's merge of a 14 MB model took 41 s when
+  the version before it was being checked.
 
 ## 0.5.4 — 2026-12-27
 

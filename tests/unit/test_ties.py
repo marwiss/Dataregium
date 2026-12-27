@@ -9,11 +9,15 @@ from pathlib import Path
 
 import pytest
 
+from dataregium.ids import new_id
 from dataregium.repos import threeway
+from dataregium.storage import LocalStorage, make_key
 from tests.conftest import FIXTURES_DIR
+from tests.conftest import test_settings as make_settings
 
 pytest.importorskip("ifcopenshell", reason="the ifc-db extra is not installed")
 
+from dataregium.ifcgraph.service import IfcGraphService
 from dataregium.ifcgraph.ties import broken
 
 MODEL = FIXTURES_DIR / "three_walls_gtin.ifc"
@@ -60,3 +64,17 @@ def test_two_sides_giving_one_wall_a_set_of_one_name_tie_it_twice(tmp_path: Path
     assert status["theirs"]["values"] == ["Status = NEW"] and status["ours"]["values"] == ["Status = EXISTING"]
     assert broken(latest, latest, ours) == [], "a side's own file breaks nothing"
     assert broken(merged, merged, ours) == [], "a rule one side already broke is not reported"
+
+
+async def test_a_save_does_not_wait_for_the_checks_in_the_background(tmp_path: Path) -> None:
+    """The check of the version before took 21 s on 14 MB, and a merge of one second waited for it."""
+    storage = LocalStorage(tmp_path / "stored")
+    service = IfcGraphService(object(), storage, make_settings(tmp_path))  # type: ignore[arg-type]
+    key = make_key("documents", new_id())
+    storage.path(key).parent.mkdir(parents=True, exist_ok=True)
+    storage.path(key).write_bytes(MODEL.read_bytes())
+    asked = [{"guid": WALL, "path": None, "attribute": "Name", "op": "set", "old": None, "new": None}]
+    async with service._lock:  # a check at work
+        async with asyncio.timeout(60):
+            assert await service.ties(MODEL, MODEL, MODEL) == []
+            assert len(await service.values_of(key, "model.ifc", asked)) == 1

@@ -334,6 +334,7 @@ class IfcGraphService:
         self._ids_bsdd: dict[str, dict[str, Any]] = {}  # the bSDD URIs of an IDS version, by its storage key
         self._tasks: set[asyncio.Task[None]] = set()
         self._lock = Turns()
+        self._saving = asyncio.Semaphore(1)  # a merge's last steps, which a save waits for: never behind the checks
         self.soon = Soon()  # what a page asked for and asks for again until it is there
         # IfcMCP's tools for an AI (ADR 0031): one at a time beside the queue above, so that they never hold it up.
         self._ifcmcp = asyncio.Semaphore(1)
@@ -1826,7 +1827,7 @@ class IfcGraphService:
     async def values_of(self, storage_key: str, file_name: str, changes: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """What each change's attribute holds in a stored file, read by the apply worker, as ``values_in`` reads a
         version's; for a file that is not a version yet, such as an upload being merged (ADR 0030)."""
-        async with self._lock:
+        async with self._saving:
             with tempfile.TemporaryDirectory(prefix="ifcvalues-") as tmp:
                 workdir = Path(tmp)
                 source = await asyncio.to_thread(self._prepare_input, storage_key, file_name, workdir)
@@ -1847,7 +1848,8 @@ class IfcGraphService:
 
     async def ties(self, merged: Path, latest: Path, ours: Path) -> list[dict[str, Any]]:
         """The rules over several instances that a merged file breaks and neither side did (F288 a, SA-284), by the
-        ties worker, as the 412's conflicts."""
+        ties worker, as the 412's conflicts. It does not stand in the queue of the heavy work: it takes a second where
+        the check of the version before may take minutes, and the one who saves waits for it."""
         command = [
             sys.executable,
             "-m",
@@ -1858,7 +1860,7 @@ class IfcGraphService:
             "--memory-mb",
             str(self.settings.ifcgraph_memory_mb),
         ]
-        async with self._lock:
+        async with self._saving:
             answer = await self._in_a_process(command, "checking the merge's ties")
         return list(json.loads(answer.strip().splitlines()[-1])["ties"])
 
