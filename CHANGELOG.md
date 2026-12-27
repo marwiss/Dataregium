@@ -7,6 +7,10 @@ Dataspatium first. Every release lists what a client can see.
 
 ## Unreleased
 
+- **ifc-model-ops 1.171.0**, catalogue 1.140.0. **A step that does not change an element's shape writes only what it says**: a new
+  name, property, material or class no longer brings quantities, `IsExternal` or space boundaries nobody asked for, and a wall that
+  shares its type's shape leaves the type as it is when the wall is changed. The joints of walls get the same GlobalIds in the
+  trial and in the approval, and a new material of an `IfcWallStandardCase` is a layer, as the schema asks.
 - **A project can ask that another person approves a change than the one who proposed it**, also when an AI made the proposal in
   the person's name. New projects have it on and the projects there are keep their way of working; whoever manages the project
   chooses, on the project's page. The answers are `403 own_proposal`, and `may_approve_reason` in the trial.
