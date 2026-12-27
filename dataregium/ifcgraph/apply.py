@@ -267,7 +267,7 @@ def key_locator(key: str) -> dict[str, Any]:
     if not ATTRIBUTE.match(attribute) or not named:
         raise CannotApply("the key does not end in an attribute")
     if named.startswith("#"):
-        if not named[1:].isdigit():
+        if not named[1:].isdecimal():
             raise CannotApply("the key names no STEP id")
         return {"step_id": int(named[1:]), "attribute": attribute}
     guid, _, path = named.partition("/")

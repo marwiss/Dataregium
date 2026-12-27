@@ -14,7 +14,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse, Response
 
 from dataregium import audit
-from dataregium.admin.access import NOTICES, SignedInDep, password_confirmed, redirect_with_notice, text
+from dataregium.admin.access import NOTICES, SignedInDep, as_typed, password_confirmed, redirect_with_notice, text
 from dataregium.auth import totp, two_step
 from dataregium.auth.dependencies import TokensDep
 from dataregium.auth.forms import FormTokenError
@@ -132,23 +132,22 @@ async def account_action(
     ip = client_ip(request)
 
     if action == "change_password":
-        current = text(data, "current_password", max_length=256)
-        new, repeat = text(data, "new_password", max_length=256), text(data, "repeat_password", max_length=256)
+        current, new, repeat = (as_typed(data, f"{name}_password") for name in ("current", "new", "repeat"))
         if not await password_confirmed(request, users, web_user.user, current):
             await audit.record(audit_log, "account.password.failed", actor=web_user.user.id, ip=ip)
             return _back_to_account(request, "wrong_password")
+        error = None
         if new != repeat:
-            return await _page(
-                request, web_user, tokens, sessions, error=tr(request, "account.error.mismatch"), status_code=400
-            )
-        if new == current:  # a password someone else has seen is not made one's own by typing it again
-            return await _page(
-                request, web_user, tokens, sessions, error=tr(request, "account.error.same_password"), status_code=400
-            )
+            error = tr(request, "account.error.mismatch")
+        elif new.strip() == current.strip():  # one someone else has seen is not made one's own
+            error = tr(request, "account.error.same_password")
+        if error is not None:
+            return await _page(request, web_user, tokens, sessions, error=error, status_code=400, second=second)
         try:
             await users.set_password(web_user.user.id, new, must_change=False)
         except AccountError as exc:
-            return await _page(request, web_user, tokens, sessions, error=tr_error(request, exc), status_code=400)
+            error = tr_error(request, exc)
+            return await _page(request, web_user, tokens, sessions, error=error, status_code=400, second=second)
         await audit.record(audit_log, "account.password.changed", actor=web_user.user.id, ip=ip)
         going_on = _going_on(request)
         if going_on != "/":
@@ -208,7 +207,7 @@ async def account_action(
             return await page(codes=codes)
 
         if action == "two_step_disable":
-            password, code = text(data, "off_password", max_length=256), text(data, "off_code", max_length=32)
+            password, code = as_typed(data, "off_password"), text(data, "off_code", max_length=32)
             held = await second.get(user_id)
             on = held is not None and held.enabled
             if not on or not await password_confirmed(request, users, web_user.user, password, second, code):

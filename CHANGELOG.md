@@ -5,6 +5,13 @@ series from main, in beta from 0.1.0: a client and a server of the same tier
 work together, not the same number, and the two are released the same day,
 Dataspatium first. Every release lists what a client can see.
 
+## Unreleased
+
+- **A password is kept as it was typed.** The account page and the administration took away a space at its end and cut one that
+  was too long, and the sign-in page did not, so that such a password did not open the account.
+- A code of the second step typed in other digits than 0–9 is a wrong code, not an error of the server.
+- Attempts to sign in that are sent at the same moment wait as those that come one after another do.
+
 ## 0.5.6 — 2026-12-27
 
 - **A step of a change set that is refused names the write tool's argument that is wrong**, as the MCP tools do.

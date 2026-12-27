@@ -33,6 +33,7 @@ from dataregium.store.logbook.postgres import (
 )
 from dataregium.store.logbook.requests import RequestLogRepository
 from dataregium.store.logbook.throttle import SignInThrottleRepository
+from dataregium.timeutil import later_iso
 from tests.conftest import test_settings as make_settings
 from tests.unit.test_postgres_store import URL, WEAK, FakePostgres
 
@@ -92,10 +93,11 @@ async def test_an_entry_keeps_what_the_middleware_measured_and_its_filters_are_a
 
 
 async def test_a_failure_and_its_wait_are_one_transaction_keyed_by_the_names_hash() -> None:
-    fake = FakePostgres(lambda query, args: {"failures": 3} if query == logbook.THROTTLE_FAIL else None)
+    waiting = {"failures": 3, "blocked_until": later_iso(20)}
+    fake = FakePostgres(lambda query, args: waiting if query == logbook.THROTTLE_FAIL else None)
     throttles = PostgresSignInThrottleRepository(fake)  # ty: ignore[invalid-argument-type]
     settings = make_settings(sign_in_free_attempts=3, sign_in_delay_seconds=30)
-    await throttle.record_failure(throttles, " Anna ", settings)
+    assert 0 < await throttle.record_failure(throttles, " Anna ", settings) <= 21, "what it had to wait before this one"
     assert fake.transactions == 1
     (fail, fail_args), (block, block_args) = fake.statements
     assert (fail, block) == (logbook.THROTTLE_FAIL, logbook.THROTTLE_BLOCK)
@@ -103,8 +105,9 @@ async def test_a_failure_and_its_wait_are_one_transaction_keyed_by_the_names_has
     assert "anna" not in key.lower() and key == throttle._key("anna") and block_args[0] == key
     assert block_args[1] < fail_args[1], "the wait ends long before the failures are forgotten"
 
-    early = FakePostgres(lambda query, args: {"failures": 1} if query == logbook.THROTTLE_FAIL else None)
-    await throttle.record_failure(PostgresSignInThrottleRepository(early), "anna", settings)  # ty: ignore[invalid-argument-type]
+    first = {"failures": 1, "blocked_until": None}
+    early = FakePostgres(lambda query, args: first if query == logbook.THROTTLE_FAIL else None)
+    assert await throttle.record_failure(PostgresSignInThrottleRepository(early), "anna", settings) == 0  # ty: ignore[invalid-argument-type]
     assert [query for query, _ in early.statements] == [logbook.THROTTLE_FAIL], "the first attempts cost nothing"
     await throttle.forget(PostgresSignInThrottleRepository(early), "anna")  # ty: ignore[invalid-argument-type]
     assert early.statements[-1] == (logbook.THROTTLE_FORGET, (key,))

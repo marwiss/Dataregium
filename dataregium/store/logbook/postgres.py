@@ -159,7 +159,7 @@ THROTTLE_UNTIL = "SELECT blocked_until FROM sign_in_throttles WHERE key = $1"
 THROTTLE_FAIL = """
 INSERT INTO sign_in_throttles AS t (key, failures, expires_at) VALUES ($1, 1, $2)
 ON CONFLICT (key) DO UPDATE SET failures = t.failures + 1, expires_at = EXCLUDED.expires_at
-RETURNING t.failures
+RETURNING t.failures, t.blocked_until
 """
 THROTTLE_BLOCK = "UPDATE sign_in_throttles SET blocked_until = $2 WHERE key = $1"
 THROTTLE_FORGET = "DELETE FROM sign_in_throttles WHERE key = $1"
@@ -174,17 +174,19 @@ class PostgresSignInThrottleRepository:
         row = await self.postgres.one(THROTTLE_UNTIL, key)
         return row["blocked_until"] if row else None
 
-    async def fail(self, key: str, *, forget_at: str, until: Callable[[int], str | None]) -> None:
+    async def fail(self, key: str, *, forget_at: str, until: Callable[[int], str | None]) -> str | None:
         """One more failure in a row, forgotten at ``forget_at``; the name then waits until what ``until`` makes of
-        the failures, when it makes a moment. One transaction, as the graph's."""
+        the failures, when it makes a moment. Answers until when it waited before this one. One transaction, as
+        the graph's."""
 
-        async def work(tx: Tx) -> None:
+        async def work(tx: Tx) -> str | None:
             row = await tx.one(THROTTLE_FAIL, key, forget_at)
             moment = until(int(row["failures"]) if row else 1)
             if moment:
                 await tx.execute(THROTTLE_BLOCK, key, moment)
+            return row["blocked_until"] if row else None
 
-        await self.postgres.write(work)
+        return await self.postgres.write(work)
 
     async def forget(self, key: str) -> None:
         await self.postgres.execute(THROTTLE_FORGET, key)

@@ -259,7 +259,8 @@ async def test_on_postgresql_the_logs_migration_is_applied_once(pg: Postgres) ->
 async def test_on_postgresql_failures_at_once_each_count(pg: Postgres) -> None:
     """The row of a name stays locked from its failure to the end of the transaction that sets the wait."""
     throttles = PostgresSignInThrottleRepository(pg)
-    await asyncio.gather(*(throttle.record_failure(throttles, "cecilia", THROTTLED) for _ in range(4)))
+    waited = await asyncio.gather(*(throttle.record_failure(throttles, "cecilia", THROTTLED) for _ in range(4)))
+    assert sorted(waited)[:3] == [0, 0, 0] and max(waited) > 0, "the one after the last free attempt is told to wait"
     assert await pg.one("SELECT failures FROM sign_in_throttles") == {"failures": 4}
     assert 59 <= await throttle.wait_seconds(throttles, "cecilia") <= 61
 

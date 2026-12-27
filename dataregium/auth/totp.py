@@ -57,7 +57,7 @@ def step_now(now: float | None = None) -> int:
 def matching_step(secret: str, code: str, now: float | None = None) -> int | None:
     """The step whose code ``code`` is, within the window around now; None when none is."""
     given = "".join(code.split())
-    if len(given) != DIGITS or not given.isdigit():
+    if len(given) != DIGITS or not (given.isascii() and given.isdigit()):
         return None
     current = step_now(now)
     found = None

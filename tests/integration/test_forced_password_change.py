@@ -166,3 +166,18 @@ def test_changing_a_password_leads_only_to_this_server(
     url = client.build_request("GET", "/account", params={"notice": "change_password", "next": target}).url
     changed = _change(client, f"{url.path}?{url.query.decode()}", current=one_time)
     assert changed.status_code == 303 and changed.headers["location"] == "/account?notice=password_changed"
+
+
+def test_a_password_is_kept_as_it_was_typed(client: TestClient, world: World, one_time: str) -> None:
+    """A space at an end, as pasting may leave, is a part of the password on the sign-in page, so it is here too."""
+    way = _submit_authorization(client, world, one_time).headers["location"]
+    refused = _change(client, way, current=one_time, new=one_time + " ")
+    assert refused.status_code == 400, "the same password with a space is not a new one"
+    assert 'value="two_step_begin"' in refused.text, "the page is whole"
+    assert _change(client, way, current=one_time, new="x" * 257).status_code == 400, "too long is said, not cut off"
+
+    spaced = CHOSEN + " "
+    assert _change(client, way, current=one_time, new=spaced).status_code == 303
+    client.cookies.clear()
+    assert _submit_authorization(client, world, CHOSEN).status_code == 200
+    assert "code=" in _submit_authorization(client, world, spaced).headers["location"]

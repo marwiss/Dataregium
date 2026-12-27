@@ -23,6 +23,7 @@ from dataregium.auth import throttle, two_step
 from dataregium.auth.forms import FormTokenError
 from dataregium.deps import client_ip, get_graph, get_postgres, get_sign_in_throttle
 from dataregium.modules import installed
+from dataregium.settings import MAX_PASSWORD_LENGTH
 from dataregium.store.accounts.sessions import WebUser
 from dataregium.store.accounts.two_step import PostgresTwoStep, TwoStepDep
 from dataregium.store.accounts.users import User
@@ -256,7 +257,7 @@ async def password_confirmed(
     """Re-authentication for dangerous actions: the user's own password, right now, and with ``second`` a code of the
     second step. Behind the same wait as the sign-in, so that whoever has got hold of a session cannot try passwords
     without end; 429 while it lasts."""
-    if not isinstance(password, str) or not password:
+    if not isinstance(password, str) or not password or len(password) > MAX_PASSWORD_LENGTH:
         return False
     throttles = get_sign_in_throttle(get_graph(request), get_postgres(request))
     settings = request.app.state.settings
@@ -295,6 +296,13 @@ def text(form: Any, name: str, *, max_length: int = 200, default: str = "") -> s
     if not isinstance(value, str):
         return default
     return value.strip()[:max_length]
+
+
+def as_typed(form: Any, name: str) -> str:
+    """A password as it was typed, spaces and all: the sign-in page takes it so, and the policy says when it is too
+    long."""
+    value = form.get(name)
+    return value if isinstance(value, str) else ""
 
 
 def lines(form: Any, name: str, *, max_items: int = 200, max_length: int = 2000) -> list[str]:

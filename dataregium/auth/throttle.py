@@ -46,19 +46,25 @@ def delay_after(failures: int, settings: Settings) -> int:
 
 async def wait_seconds(throttles: SignInThrottleStore, username: str) -> int:
     """How long this user name still has to wait; 0 when it may try."""
-    until = await throttles.blocked_until(_key(username))
+    return _left(await throttles.blocked_until(_key(username)))
+
+
+def _left(until: str | None) -> int:
     if not until:
         return 0
     remaining = (parse_iso(until) - parse_iso(now_iso())).total_seconds()
     return max(0, int(remaining) + 1) if remaining > 0 else 0
 
 
-async def record_failure(throttles: SignInThrottleStore, username: str, settings: Settings) -> None:
+async def record_failure(throttles: SignInThrottleStore, username: str, settings: Settings) -> int:
+    """One more failure in a row. Answers how long the name had to wait already when it was counted, which an attempt
+    sent at the same moment as others finds only here."""
+
     def until(failures: int) -> str | None:
         delay = delay_after(failures, settings)
         return later_iso(delay) if delay else None
 
-    await throttles.fail(_key(username), forget_at=later_iso(FORGET_AFTER_SECONDS), until=until)
+    return _left(await throttles.fail(_key(username), forget_at=later_iso(FORGET_AFTER_SECONDS), until=until))
 
 
 async def forget(throttles: SignInThrottleStore, username: str) -> None:
@@ -80,10 +86,9 @@ async def authenticate(
     first of them is counted."""
     if not settings.sign_in_throttle_enabled:
         return await _both(users, settings, username, password, second, code)
-    seconds = await wait_seconds(throttles, username)
+    seconds = await wait_seconds(throttles, username) or await record_failure(throttles, username, settings)
     if seconds:
         raise SignInThrottled(seconds)
-    await record_failure(throttles, username, settings)
     user = await _both(users, settings, username, password, second, code)
     if user is not None:
         await forget(throttles, username)

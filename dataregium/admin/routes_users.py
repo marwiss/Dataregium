@@ -14,6 +14,7 @@ from dataregium.admin.access import (
     AdminDep,
     AdminForm,
     admin_context,
+    as_typed,
     flag,
     not_found,
     password_confirmed,
@@ -127,7 +128,7 @@ async def user_create(request: Request, admin: AdminDep, users: UsersDep, audit_
     data = await request.form()
     if not form.check(data.get("form_token")):
         return _new_page(request, admin, data, tr(request, "notice.form_expired"))
-    password = text(data, "password", max_length=256)
+    password = as_typed(data, "password")
     generated = not password
     if generated:
         password = generated_password()

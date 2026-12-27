@@ -14,7 +14,7 @@ from typing import Any
 from pwdlib import PasswordHash
 from zxcvbn import zxcvbn
 
-from dataregium.settings import MIN_PASSWORD_LENGTH
+from dataregium.settings import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH
 
 _hasher = PasswordHash.recommended()
 
@@ -61,8 +61,9 @@ def password_problems(
                 {"min": MIN_PASSWORD_LENGTH},
             )
         )
-    if len(password) > 256:
-        problems.append(PasswordProblem("use at most 256 characters", "error.password.too_long", {"max": 256}))
+    if len(password) > MAX_PASSWORD_LENGTH:
+        said = f"use at most {MAX_PASSWORD_LENGTH} characters"
+        problems.append(PasswordProblem(said, "error.password.too_long", {"max": MAX_PASSWORD_LENGTH}))
     if username and username.lower() in password.lower():
         problems.append(PasswordProblem("do not include the user name", "error.password.contains_username"))
     if not problems:

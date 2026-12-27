@@ -18,7 +18,7 @@ UNTIL = "MATCH (t:SignInThrottle {key: $key}) RETURN t.blocked_until AS until"
 FAIL = """
 MERGE (t:SignInThrottle {key: $key})
 SET t.failures = coalesce(t.failures, 0) + 1, t.expires_at = $expires
-RETURN t.failures AS failures
+RETURN t.failures AS failures, t.blocked_until AS before
 """
 BLOCK = "MATCH (t:SignInThrottle {key: $key}) SET t.blocked_until = $until"
 FORGET = "MATCH (t:SignInThrottle {key: $key}) DETACH DELETE t"
@@ -33,17 +33,19 @@ class SignInThrottleRepository:
         row = await self.graph.one(UNTIL, key=key)
         return row["until"] if row else None
 
-    async def fail(self, key: str, *, forget_at: str, until: Callable[[int], str | None]) -> None:
+    async def fail(self, key: str, *, forget_at: str, until: Callable[[int], str | None]) -> str | None:
         """One more failure in a row, forgotten at ``forget_at``; the name then waits until what ``until`` makes of
-        the failures, when it makes a moment. One transaction, so that failures at once each count."""
+        the failures, when it makes a moment. Answers until when it waited before this one. One transaction, so that
+        failures at once each count."""
 
-        async def work(tx: Tx) -> None:
+        async def work(tx: Tx) -> str | None:
             row = await tx.one(FAIL, key=key, expires=forget_at)
             moment = until(row["failures"] if row else 1)
             if moment:
                 await tx.run(BLOCK, key=key, until=moment)
+            return row["before"] if row else None
 
-        await self.graph.write(work)
+        return await self.graph.write(work)
 
     async def forget(self, key: str) -> None:
         await self.graph.run(FORGET, key=key)

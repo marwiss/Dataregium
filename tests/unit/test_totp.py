@@ -52,3 +52,10 @@ def test_the_address_and_the_recovery_codes() -> None:
     assert len(set(codes)) == totp.RECOVERY_CODES and all(totp.looks_like_recovery(code) for code in codes)
     assert totp.recovery_hash(codes[0].upper()) == totp.recovery_hash(f" {codes[0]} ")
     assert not totp.looks_like_recovery("123456")
+
+
+def test_a_code_in_other_digits_is_a_wrong_code_and_no_error() -> None:
+    """The comparison takes ASCII alone, and an error here told that the password before it was right."""
+    secret = totp.new_secret()
+    for given in ("\u0661\u0662\u0663\u0664\u0665\u0666", "\u00b2" * 6):
+        assert totp.matching_step(secret, given) is None
