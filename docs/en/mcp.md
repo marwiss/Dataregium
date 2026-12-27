@@ -366,6 +366,8 @@ the answers to a model in the cloud.
 - A user makes at most 120 tool calls a minute, whatever the token, beside the limit per address
   that all programs share (`DATAREGIUM_RATE_LIMIT_API`); past it the tool answers
   `isError` with the seconds to wait.
+- The tools that read or edit a model in a worker, and `check_ids` and `check_schema`, run one at a time. One user's calls
+  stand behind each other, so another's waits for one of them at the most, and a user may have eight waiting.
 - The request log keeps the method and the tool's name, never the body. The
   audit log keeps `mcp.denied` with the reason (`policy`, `role`, `scope` or `limit`) and
   `mcp.clash.started` with the project, the check and its two versions, each

@@ -368,6 +368,8 @@ molnet.
 - En användare gör högst 120 verktygsanrop i minuten, vilken token det än är, utöver gränsen per adress som
   alla program delar (`DATAREGIUM_RATE_LIMIT_API`); därutöver svarar verktyget
   `isError` med hur många sekunder som återstår att vänta.
+- Verktygen som läser eller ändrar en modell i en egen process, och `check_ids` och `check_schema`, körs ett i taget. En
+  användares anrop står efter varandra, så en annans väntar på högst ett av dem, och en användare får ha åtta som väntar.
 - Begärandeloggen behåller metoden och verktygets namn, aldrig kroppen.
   Granskningsloggen behåller `mcp.denied` med skälet (`policy`, `role`, `scope` eller `limit`)
   och `mcp.clash.started` med projektet, testet och dess två versioner, var och

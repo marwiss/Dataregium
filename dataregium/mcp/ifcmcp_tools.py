@@ -28,6 +28,7 @@ from dataregium.documents.changes import FILE_SNIPPET_TYPE
 from dataregium.documents.step import is_step
 from dataregium.ids import is_uuid, new_id, normalize_guid
 from dataregium.ifcgraph.residents import CopyLost
+from dataregium.ifcgraph.turns import TooManyWaiting
 from dataregium.mcp import approval_words
 from dataregium.mcp.registry import MAX_ANSWER_BYTES, Arguments, Tool, ToolContext, ToolRefusal, member_project
 from dataregium.mcp.registry import member_version as version_of
@@ -196,7 +197,7 @@ async def _model(context: ToolContext, arguments: ModelArguments) -> dict[str, A
 async def _answer(context: ToolContext, tool: str, arguments: dict[str, Any], **where: Any) -> dict[str, Any]:
     try:
         return await _here(context).ifcgraph.ifcmcp(tool, arguments, budget=_BUDGET, **where)
-    except CopyLost as exc:
+    except (CopyLost, TooManyWaiting) as exc:
         raise ToolRefusal(str(exc)) from None
     except RuntimeError:
         raise ToolRefusal("The tool could not finish on this model, in the time or the memory a call has") from None

@@ -26,6 +26,7 @@ from dataregium.deps import GraphDep, SettingsDep, client_ip, get_postgres, get_
 from dataregium.errors import CODE_FORBIDDEN, ApiError
 from dataregium.graph.graph import Graph
 from dataregium.ifcgraph.service import ifcgraph_service
+from dataregium.ifcgraph.turns import ASKER
 from dataregium.logging import get_logger
 from dataregium.mcp import protocol, registry, transport
 from dataregium.mcp.auth import McpPrincipal, require_mcp_scope
@@ -169,4 +170,5 @@ async def _call(
             f"Too many tool calls: at most {RATE_MCP_TOOL_CALLS.replace('/', ' a ')} for each user. "
             f"Try again in {wait} seconds."
         )
+    ASKER.set(caller.user_id)
     return await registry.call(tool, context, arguments)

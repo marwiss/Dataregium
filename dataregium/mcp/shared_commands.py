@@ -19,6 +19,7 @@ from dataregium.documents.routes_clash import IfcClashWhere, nothing_tried
 from dataregium.documents.step import is_step
 from dataregium.ifcgraph.clash_triage import grouped
 from dataregium.ifcgraph.service import IDS_SUFFIX
+from dataregium.ifcgraph.turns import TooManyWaiting
 from dataregium.mcp import clash
 from dataregium.mcp.change_sets import arguments_of
 from dataregium.mcp.ifcmcp_tools import _BUDGET, _here
@@ -82,6 +83,8 @@ async def _checked(context: ToolContext, arguments: Any, *, rows: str, ids: str 
             ids=paths[1] if ids is not None else None,
             express_rules=bool(getattr(arguments, "express_rules", None)),
         )
+    except TooManyWaiting as exc:
+        raise ToolRefusal(str(exc)) from None
     except RuntimeError:
         raise ToolRefusal("The check could not be made on this model, in the time or the memory it has") from None
     if "refused" in answer:

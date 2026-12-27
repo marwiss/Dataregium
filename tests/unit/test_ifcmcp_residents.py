@@ -18,6 +18,7 @@ pytest.importorskip("ifcmcp", reason="IfcMCP is not installed")
 
 from dataregium.ifcgraph import mcp_worker, residents  # noqa: E402
 from dataregium.ifcgraph.residents import CopyLost, Residents  # noqa: E402
+from dataregium.ifcgraph.turns import FairTurns  # noqa: E402
 from tests.conftest import FIXTURES_DIR  # noqa: E402
 
 MODEL = FIXTURES_DIR / "three_walls_gtin.ifc"
@@ -69,7 +70,7 @@ def test_only_a_large_copy_is_held_and_none_when_off(tmp_path: Path) -> None:
 
 async def test_a_copy_keeps_its_worker_and_one_that_ends_starts_again(tmp_path: Path) -> None:
     copy, other = _copy(tmp_path), _copy(tmp_path, "other.ifc")
-    held, starting = Residents(most=1, least_bytes=0, memory_mb=4096, timeout=120), asyncio.Semaphore(1)
+    held, starting = Residents(most=1, least_bytes=0, memory_mb=4096, timeout=120), FairTurns()
     try:
         walls = await held.call(copy, _asked("ifc_select", {"query": "IfcWall"}), starting)
         assert walls is not None and len(walls["result"]) == 3 and held.holds(copy)
@@ -108,7 +109,7 @@ async def test_the_edits_are_written_when_the_calls_pause_and_when_a_copy_is_let
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     copy, other, third = _copy(tmp_path), _copy(tmp_path, "other.ifc"), _copy(tmp_path, "third.ifc")
-    held, starting = Residents(most=3, least_bytes=0, memory_mb=4096, timeout=120), asyncio.Semaphore(1)
+    held, starting = Residents(most=3, least_bytes=0, memory_mb=4096, timeout=120), FairTurns()
     monkeypatch.setattr(residents, "QUIET_SECONDS", 0.5)
     try:
         await held.call(third, _asked("ifc_edit", _rename("Quiet"), write=True), starting)
@@ -150,7 +151,7 @@ async def test_the_edits_are_written_when_the_calls_pause_and_when_a_copy_is_let
 async def test_the_worker_writes_in_its_own_folder_and_the_server_moves_the_file_in(tmp_path: Path) -> None:
     """Shut in with Landlock where the system has it, the worker writes beside nothing but its own folder."""
     copy = _copy(tmp_path)
-    held, starting = Residents(most=1, least_bytes=0, memory_mb=4096, timeout=120), asyncio.Semaphore(1)
+    held, starting = Residents(most=1, least_bytes=0, memory_mb=4096, timeout=120), FairTurns()
     try:
         await held.call(copy, _asked("ifc_edit", _rename("Moved"), write=True), starting)
         worker = held._held[str(copy)]

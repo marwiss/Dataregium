@@ -63,7 +63,7 @@ from dataregium.ifcgraph.maintenance import drop_partial
 from dataregium.ifcgraph.residents import Residents, replace_with
 from dataregium.ifcgraph.room import rules_at_once
 from dataregium.ifcgraph.soon import Soon
-from dataregium.ifcgraph.turns import Turns
+from dataregium.ifcgraph.turns import FairTurns, Turns
 from dataregium.ifcgraph.worker_errors import Refused, TimedOut, WorkerFailed, error_class, from_stderr, logged, said
 from dataregium.logging import get_logger
 from dataregium.postgres.database import Postgres
@@ -337,7 +337,7 @@ class IfcGraphService:
         self._saving = asyncio.Semaphore(1)  # a merge's last steps, which a save waits for: never behind the checks
         self.soon = Soon()  # what a page asked for and asks for again until it is there
         # IfcMCP's tools for an AI (ADR 0031): one at a time beside the queue above, so that they never hold it up.
-        self._ifcmcp = asyncio.Semaphore(1)
+        self._ifcmcp = FairTurns()
         self.residents = Residents(  # the large working copies' models, held between the calls (F210 c)
             most=settings.ifcmcp_residents,
             least_bytes=settings.ifcmcp_resident_mb * 1024 * 1024,
@@ -1893,7 +1893,7 @@ class IfcGraphService:
             held = await self.residents.call(path, request, self._ifcmcp)
             if held is not None:
                 return held
-        async with self._ifcmcp:
+        async with self._ifcmcp.turn():
             with tempfile.TemporaryDirectory(prefix="ifcmcp-") as tmp:
                 listed = Path(tmp) / "arguments.json"
                 listed.write_text(json.dumps(arguments), encoding="utf-8")
@@ -1927,7 +1927,7 @@ class IfcGraphService:
         command += [f"--limit={int(limit)}", "--memory-mb", memory]
         command += ["--ids", File(ids)] if ids is not None else []
         command += ["--express-rules"] if express_rules else []
-        async with self._ifcmcp:
+        async with self._ifcmcp.turn():
             return dict(json.loads(await self._in_a_process(command, "the check")))
 
     async def diff(

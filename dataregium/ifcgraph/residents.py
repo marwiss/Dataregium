@@ -34,6 +34,7 @@ from ifc_db.files import worker_environment
 
 from dataregium.ifcgraph.confined import File, wrap
 from dataregium.ifcgraph.mcp_worker import CHANGING
+from dataregium.ifcgraph.turns import FairTurns
 
 IDLE_SECONDS = 15 * 60  # a held model unused this long is let go
 QUIET_SECONDS = 30  # a pause in a copy's calls this long has its worker write the edits
@@ -96,7 +97,7 @@ class Residents:
     def __len__(self) -> int:
         return len(self._held)
 
-    async def call(self, path: Path, request: dict[str, Any], starting: asyncio.Semaphore) -> dict[str, Any] | None:
+    async def call(self, path: Path, request: dict[str, Any], starting: FairTurns) -> dict[str, Any] | None:
         """The answer of the copy's worker, started under ``starting`` when it is not held yet; None when there is no
         room, and the caller runs a worker of its own."""
         key = str(path)
@@ -108,7 +109,7 @@ class Residents:
                 if self._held.get(key) is worker:  # not let go while this call waited
                     return await self._ask(key, worker, request)
         await self.reap()
-        async with starting:  # the first call reads the model: one such at a time, as a worker per call
+        async with starting.turn():  # the first call reads the model: one such at a time, as a worker per call
             worker = self._held.get(key)
             if worker is None:
                 if len(self._held) >= self.most:
