@@ -5,35 +5,51 @@ pages of each document's versions, and for a project's managers its members, by 
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import Response
+from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.responses import RedirectResponse, Response
 
 from dataregium import audit
-from dataregium.accounts.roles import Role
+from dataregium.accounts.roles import Role, may_upload
 from dataregium.accounts.routes_manage import ROLES, leaves_no_manager
 from dataregium.admin.access import NOTICES, AdminForm, notice_kind, redirect_with_notice, text
-from dataregium.deps import AuditLogDep, PostgresDep, ProjectsDep, SettingsDep, UsersDep, client_ip
+from dataregium.deps import AuditLogDep, PostgresDep, ProjectsDep, SettingsDep, StorageDep, UsersDep, client_ip
 from dataregium.documents import trash
+from dataregium.documents.listing import MAX_QUERY, listed
+from dataregium.documents.routes_ui import add_from_form
 from dataregium.ids import is_uuid
+from dataregium.ifcgraph.service import IfcGraphDep
+from dataregium.repos.deps import GitDep
 from dataregium.settings import Settings
 from dataregium.store.accounts.projects import Project
+from dataregium.store.accounts.sessions import WebUser
 from dataregium.store.documents.versions import DocumentsDep, VersionRecord
+from dataregium.ui.i18n import tr
 from dataregium.ui.links import dataspatium_link
 from dataregium.ui.templating import render
-from dataregium.web.dependencies import NO_STORE, WebUserDep, first_on_account, page_context, signin_redirect
+from dataregium.web.dependencies import (
+    NO_STORE,
+    WebUserDep,
+    first_on_account,
+    page_context,
+    require_same_origin,
+    signin_redirect,
+)
 
 router = APIRouter(tags=["Web UI"], include_in_schema=False)
 
 PAGE = "/projects"
 MEMBERS_PURPOSE = "project-members"
 TRASH_PURPOSE = "project-trash"
+UPLOAD_PURPOSE = "project-upload"
 LATEST = 5  # the documents of each project on the page of them all
 
 
-def _row(project: Project, role: Role, documents: list[VersionRecord], settings: Settings) -> dict[str, Any]:
-    newest = sorted(documents, key=lambda version: version.creation_date, reverse=True)
+def _row(
+    project: Project, role: Role, documents: list[VersionRecord], settings: Settings, query: str = "", page: int = 1
+) -> dict[str, Any]:
+    found = listed(documents, query, page)
     return {
         "project": project,
         "role": role.value,
@@ -43,8 +59,10 @@ def _row(project: Project, role: Role, documents: list[VersionRecord], settings:
                 "version": version,
                 "url": f"/documents/1.0/documents/{version.document_id}/versions/{version.version_index}/details",
             }
-            for version in newest
+            for version in found.records
         ],
+        "listed": found,
+        "upload_url": f"{PAGE}/{project.project_id}/upload" if may_upload(role) else None,
         "dataspatium_link": dataspatium_link(settings, project_id=project.project_id),
     }
 
@@ -77,6 +95,8 @@ async def my_project(
     documents: DocumentsDep,
     settings: SettingsDep,
     postgres: PostgresDep,
+    q: Annotated[str, Query(max_length=MAX_QUERY)] = "",
+    page: Annotated[int, Query(ge=1, le=1_000_000)] = 1,
 ) -> Response:
     if web_user is None:
         return signin_redirect(request)
@@ -87,15 +107,16 @@ async def my_project(
     if found is None:
         raise HTTPException(404, "Project not found")
     latest = await documents.latest_in_projects(user_id=web_user.user.id)
-    row = _row(*found, [version for version in latest if version.project_id == project_id], settings)
+    row = _row(*found, [version for version in latest if version.project_id == project_id], settings, q, page)
+    notice = request.query_params.get("notice")
     context = page_context(request, web_user, rows=[row], shown=None, one=True, dataspatium=dataspatium_link(settings))
+    context |= {"q": q.strip(), "added": NOTICES["document_added"] if notice == "document_added" else None}
     if found[1] is Role.MANAGER:
-        notice = request.query_params.get("notice")
         context |= {
             "members": await projects.members(project_id),
             "roles": ROLES,
             "form_token": AdminForm(request, web_user, MEMBERS_PURPOSE, project_id).token(),
-            "notice": NOTICES.get(notice or ""),
+            "notice": NOTICES.get(notice or "") if notice != "document_added" else None,
             "notice_kind": notice_kind(notice),
         }
         if postgres is not None:
@@ -110,6 +131,81 @@ async def my_project(
                 "trash_token": AdminForm(request, web_user, TRASH_PURPOSE, project_id).token(),
             }
     return render(request, "documents/projects.html", context, headers=NO_STORE)
+
+
+async def _may_add(request: Request, web_user: WebUser, projects: ProjectsDep, project_id: str) -> Project:
+    mine = await projects.list_for_user(web_user.user.id) if is_uuid(project_id) else []
+    found = next(((project, role) for project, role in mine if project.project_id == project_id), None)
+    if found is None:
+        raise HTTPException(404, "Project not found")
+    if not may_upload(found[1]):
+        raise HTTPException(403, "You may not add documents to this project")
+    return found[0]
+
+
+@router.get("/projects/{project_id}/upload", summary="The page that adds a document to a project")
+async def my_project_upload_page(
+    request: Request,
+    project_id: str,
+    web_user: WebUserDep,
+    projects: ProjectsDep,
+    settings: SettingsDep,
+    error: str | None = None,
+) -> Response:
+    if web_user is None:
+        return signin_redirect(request)
+    if (first := await first_on_account(request, web_user)) is not None:
+        return first
+    project = await _may_add(request, web_user, projects, project_id)
+    context = page_context(
+        request,
+        web_user,
+        project=project,
+        largest=settings.max_upload_bytes,
+        form_token=AdminForm(request, web_user, UPLOAD_PURPOSE, project_id).token(),
+        error=tr(request, "notice.form_expired") if error == "form_expired" else None,
+    )
+    return render(request, "documents/new.html", context, headers=NO_STORE)
+
+
+@router.post("/projects/{project_id}/upload", summary="Add a document to a project from its page")
+async def my_project_upload(
+    request: Request,
+    project_id: str,
+    web_user: WebUserDep,
+    projects: ProjectsDep,
+    documents: DocumentsDep,
+    storage: StorageDep,
+    settings: SettingsDep,
+    ifcgraph: IfcGraphDep,
+    git: GitDep,
+) -> Response:
+    """F339 a. The file is checked and kept as one from the selection page is."""
+    require_same_origin(request)
+    if web_user is None:
+        return signin_redirect(request)
+    if (first := await first_on_account(request, web_user)) is not None:
+        return first
+    await _may_add(request, web_user, projects, project_id)  # before the body is read
+    async with request.form(max_files=1, max_fields=5) as form:
+        if not AdminForm(request, web_user, UPLOAD_PURPOSE, project_id).check(form.get("form_token")):
+            return RedirectResponse(f"{request.url.path}?error=form_expired", status_code=303, headers=NO_STORE)
+        added = await add_from_form(
+            request,
+            web_user,
+            form,
+            project_id=project_id,
+            again_url=request.url.path,
+            documents=documents,
+            projects=projects,
+            storage=storage,
+            settings=settings,
+            ifcgraph=ifcgraph,
+            git=git,
+        )
+    if isinstance(added, Response):
+        return added
+    return redirect_with_notice(f"{PAGE}/{project_id}", "document_added")
 
 
 @router.post("/projects/{project_id}/members", summary="A manager's change of the project's members")

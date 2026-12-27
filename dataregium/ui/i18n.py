@@ -74,6 +74,17 @@ def t(key: str, **params: Any) -> str:
     return translate(current_language.get(), key, **params)
 
 
+def size(count: int) -> str:
+    """A file's size as people read it, in the page's language: 2.5 MB, or 2,5 MB."""
+    value, unit = float(count), "B"
+    for bigger in ("kB", "MB", "GB"):
+        if round(value) < 1000:
+            break
+        value, unit = value / 1000, bigger
+    said = f"{value:.1f}" if unit != "B" and round(value, 1) < 10 else f"{value:.0f}"
+    return f"{said if current_language.get() == 'en' else said.replace('.', ',')}\N{NO-BREAK SPACE}{unit}"
+
+
 def tr(request: Request, key: str, **params: Any) -> str:
     """For Python code that builds page texts before ``render()`` runs."""
     return translate(negotiate(request), key, **params)

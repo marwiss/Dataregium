@@ -23,6 +23,14 @@
 <section class="card">
   {% if one %}<h1 class="card__title">{{ heading }}</h1>{% else %}<h2><a href="/projects/{{ row.project.project_id }}">{{ row.project.name }}</a></h2>{% endif %}
   <p class="card__lead">{{ t("projects.role", role=t("role." ~ row.role)) }}. {{ t("role." ~ row.role ~ ".may") }}</p>
+  {% if one and added %}{{ notice_box(added, "success") }}{% endif %}
+  {% if one and (q or row.listed.count > 10) %}
+  <form method="get" class="toolbar" role="search">
+    <label class="sr-only" for="q">{{ t("projects.search") }}</label>
+    <input class="input toolbar__search" id="q" name="q" type="search" value="{{ q }}" placeholder="{{ t('projects.search') }}" maxlength="100">
+    <button class="btn btn--secondary" type="submit">{{ t("common.search") }}</button>
+  </form>
+  {% endif %}
   {% if row.documents %}
   <div class="table-wrap">
     <table class="table">
@@ -51,10 +59,20 @@
     </table>
   </div>
   {% if shown is not none and row.count > shown %}<p><a href="/projects/{{ row.project.project_id }}">{{ t("projects.all", count=row.count) }}</a></p>{% endif %}
+  {% if one and row.listed.pages > 1 %}
+  <nav class="cluster" aria-label="{{ t('common.pages') }}">
+    {% if row.listed.page > 1 %}<a class="btn btn--secondary" rel="prev" href="?q={{ q|urlencode }}&amp;page={{ row.listed.page - 1 }}">{{ t("common.previous") }}</a>{% endif %}
+    <span class="muted">{{ t("common.page_of", page=row.listed.page, pages=row.listed.pages) }}</span>
+    {% if row.listed.page < row.listed.pages %}<a class="btn btn--secondary" rel="next" href="?q={{ q|urlencode }}&amp;page={{ row.listed.page + 1 }}">{{ t("common.next") }}</a>{% endif %}
+  </nav>
+  {% endif %}
+  {% elif q %}
+  <p class="muted">{{ t("projects.not_found", q=q) }}</p>
   {% else %}
   <p class="muted">{{ t("projects.empty") }}</p>
   {% endif %}
   <div class="cluster">
+    {% if one and row.upload_url %}<a class="btn btn--primary" href="{{ row.upload_url }}">{{ t("projects.upload") }}</a>{% endif %}
     {% if row.dataspatium_link %}<a class="btn btn--secondary" href="{{ row.dataspatium_link }}" rel="noopener">{{ t("common.open_in_dataspatium") }}</a>{% endif %}
     {% if one %}<a class="btn btn--secondary" href="/projects">{{ t("projects.back") }}</a>{% endif %}
   </div>

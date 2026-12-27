@@ -174,7 +174,6 @@
   "docs.select.error.expired": "Eyðublaðið er útrunnið. Reyndu aftur.",
   "docs.select.error.none": "Veldu að minnsta kosti eitt skjal.",
   "docs.details.version_in": "Útgáfa {version} í",
-  "docs.details.bytes": "bæti",
   "docs.details.uploaded": "Hlaðið upp",
   "docs.details.by": "af",
   "docs.details.version_index": "Útgáfuvísir",

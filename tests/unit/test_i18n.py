@@ -156,3 +156,15 @@ def test_the_request_log_and_settings_pages_render_in_swedish(client: TestClient
     """Pages that need an administrator redirect to sign-in, which is itself translated."""
     response = client.get("/admin/requests?lang=sv", follow_redirects=False)
     assert response.status_code == 302 and response.headers["location"].startswith("/signin")
+
+
+def test_a_size_is_said_as_people_read_it() -> None:
+    space = "\N{NO-BREAK SPACE}"
+    said = {0: "0 B", 999: "999 B", 1000: "1.0 kB", 2_508_341: "2.5 MB", 25_767_555: "26 MB", 999_999: "1.0 MB"}
+    said[1_073_741_824] = "1.1 GB"
+    assert {count: i18n.size(count).replace(space, " ") for count in said} == said
+    token = i18n.current_language.set("sv")
+    try:
+        assert i18n.size(2_508_341) == f"2,5{space}MB"
+    finally:
+        i18n.current_language.reset(token)

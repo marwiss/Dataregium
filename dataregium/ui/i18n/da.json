@@ -174,7 +174,6 @@
   "docs.select.error.expired": "Formularen er udløbet. Prøv igen.",
   "docs.select.error.none": "Vælg mindst ét dokument.",
   "docs.details.version_in": "Version {version} i",
-  "docs.details.bytes": "byte",
   "docs.details.uploaded": "Uploadet",
   "docs.details.by": "af",
   "docs.details.version_index": "Versionsindeks",

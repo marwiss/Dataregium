@@ -17,8 +17,10 @@ from typing import Annotated, Any
 import anyio
 from fastapi import APIRouter, Form, HTTPException, Path, Query, Request
 from fastapi.responses import RedirectResponse, Response
+from starlette.datastructures import FormData
 
 from dataregium.accounts.roles import Role, may_upload
+from dataregium.admin.access import text
 from dataregium.auth.forms import FormTokenError
 from dataregium.bcf.binary import file_response, sanitize_filename
 from dataregium.deps import ProjectsDep, SettingsDep, StorageDep, UsersDep
@@ -26,6 +28,7 @@ from dataregium.documents import dangling
 from dataregium.documents.assembly import store_stream
 from dataregium.documents.findings import grouped
 from dataregium.documents.links import api_base, with_query
+from dataregium.documents.listing import MAX_QUERY, listed
 from dataregium.documents.routes_diff import GUID
 from dataregium.documents.routes_revert import reverted
 from dataregium.documents.schemas import MAX_TITLE, MAX_VERSION_NUMBER
@@ -78,8 +81,8 @@ UPLOAD_PURPOSE = "documents-upload"
 SELECT_PURPOSE = "documents-select"
 BROWSER_UPLOAD_PURPOSE = "documents-browser-upload"
 
-# Browser uploads from the selection page are multipart bodies, streamed by the form parser.
-BROWSER_UPLOAD_PATHS = (r"^/documents/1\.0/select-ui/[^/]+/upload$",)
+# Browser uploads from the selection page and a project's own page are multipart bodies, streamed by the form parser.
+BROWSER_UPLOAD_PATHS = (r"^/documents/1\.0/select-ui/[^/]+/upload$", r"^/projects/[^/]+/upload$")
 # The HTML pages of this module, which share the API's prefix but are never shared cross-origin (no CORS).
 PAGE_PATHS = (
     r"^/documents/1\.0/upload-ui/",
@@ -313,17 +316,27 @@ async def _select_page(
     status_code: int = 200,
     uploaded: str | None = None,
     ifcgraph: IfcGraphDep = None,
+    query: str = "",
+    page: int = 1,
+    ticked: list[str] | None = None,
 ) -> Response:
+    """``ticked`` are the documents ticked before a search or a turned page: they stay ticked, also out of sight."""
     records = await documents.latest_in_projects(user_id=web_user.user.id)
-    shown, hidden = _filter(records, session.extensions, show_all)
-    grouped: dict[str, dict[str, Any]] = {}
-    for project, _role in await projects.list_for_user(web_user.user.id):
-        grouped[project.project_id] = {"project_id": project.project_id, "name": project.name, "documents": []}
-    for record in shown:
+    kept, hidden = _filter(records, session.extensions, show_all)
+    shown = listed(kept, query, page)
+    mine = [project for project, _role in await projects.list_for_user(web_user.user.id)]
+    grouped: dict[str, dict[str, Any]] = {
+        project.project_id: {"project_id": project.project_id, "name": project.name, "documents": []}
+        for project in mine
+    }
+    for record in shown.records:
         grouped.setdefault(
             record.project_id, {"project_id": record.project_id, "name": record.project_name, "documents": []}
         )
         grouped[record.project_id]["documents"].append(record)
+    ticks = {uploaded or ""} if ticked is None else set(ticked)
+    ticks &= {record.document_id for record in records}
+    seen = {record.document_id for record in shown.records}
     upload_projects = await _upload_projects(users, projects, web_user.user.id)
     new = next((record for record in records if record.document_id == uploaded), None)
     token = form_tokens(request).sign(SELECT_PURPOSE, {"session": session.id})
@@ -333,7 +346,14 @@ async def _select_page(
         page_context(
             request,
             web_user,
-            projects=list(grouped.values()),
+            # A project without a document here is named only when the list is whole.
+            projects=[row for row in grouped.values() if row["documents"] or not (query or shown.pages > 1)],
+            member=bool(mine),
+            listed=shown,
+            q=query,
+            show_all=show_all,
+            ticks=ticks,
+            unseen=sorted(ticks - seen),
             extensions=session.extensions,
             hidden_count=hidden,
             show_all_url=with_query(request.url.path, {"all": "1"}),
@@ -425,6 +445,21 @@ async def select_ui_submit(
             request, web_user, session.callback_url, session.callback_expires_at, {"user_cancelled_selection": "true"}
         )
     chosen = [value for value in form.getlist("selected") if isinstance(value, str) and is_uuid(value)]
+    query = text(form, "q", max_length=MAX_QUERY)
+    turned = text(form, "page", max_length=9)  # the button of another page; the search begins at the first
+    if form.get("action") == "search" or turned:
+        return await _select_page(
+            request,
+            web_user,
+            session,
+            documents=documents,
+            users=users,
+            projects=projects,
+            show_all=form.get("all") == "1",
+            query=query,
+            page=int(turned) if turned.isdecimal() else 1,
+            ticked=[normalize_guid(value) for value in chosen],
+        )
     if not chosen:
         return await _select_page(
             request,
@@ -444,6 +479,126 @@ async def select_ui_submit(
     return _callback(
         request, web_user, session.callback_url, session.callback_expires_at, {"selected_documents_url": url}
     )
+
+
+async def add_from_form(
+    request: Request,
+    web_user: WebUser,
+    form: FormData,
+    *,
+    project_id: str,
+    again_url: str,
+    documents: DocumentsDep,
+    projects: ProjectsDep,
+    storage: StorageDep,
+    settings: SettingsDep,
+    ifcgraph: IfcGraphDep,
+    git: GitDep,
+) -> VersionRecord | Response:
+    """The new document of a form's ``file`` and ``title``, in a project the caller has made sure the user may add
+    to; or the page that says why the file is refused, with the way back to ``again_url``."""
+    upload = form.get("file")
+    if upload is None or isinstance(upload, str) or not upload.filename:
+        raise HTTPException(400, "Choose a file to upload")
+    file_name = sanitize_filename(upload.filename) or "document"
+    title = form.get("title")
+    title = title.strip()[:MAX_TITLE] if isinstance(title, str) and title.strip() else file_name
+    version_id = new_id()
+    key = make_key("documents", version_id)
+    try:
+        size, sha256 = await anyio.to_thread.run_sync(
+            store_stream, storage, upload.file, key, settings.max_upload_bytes
+        )
+    except TooLargeError:
+        raise ApiError(413, f"The file exceeds {settings.max_upload_bytes} bytes", code=CODE_UPLOAD_TOO_LARGE) from None
+    if size == 0:
+        storage.delete(key)
+        return _message(
+            request,
+            web_user,
+            tr(request, "docs.message.refused"),
+            tr(request, "docs.message.empty_text"),
+            status_code=400,
+            link_url=again_url,
+        )
+    count = 0
+    if is_step(file_name):  # F287 a: refused in every project, as the API's upload is
+        try:
+            _, count = await anyio.to_thread.run_sync(dangling.checked, storage.path(key))
+        except BaseException:
+            storage.delete(key)
+            raise
+    if count:
+        storage.delete(key)
+        return _message(
+            request,
+            web_user,
+            tr(request, "docs.message.refused"),
+            tr(request, "docs.message.dangling_text", count=count),
+            status_code=422,
+            link_url=again_url,
+            hint=tr(request, "docs.message.refused_hint"),
+        )
+    project = next((p for p, _ in await projects.list_for_user(web_user.user.id) if p.project_id == project_id), None)
+    checked = None
+    if ifcgraph is not None and project is not None and project.block_on_validation_errors:
+        checked = await ifcgraph.check_now(project_id=project_id, storage_key=key, file_name=file_name)
+        if checked is not None and checked.get("error_count"):
+            storage.delete(key)  # the project refuses a file with errors (ADR 0021)
+            return _message(
+                request,
+                web_user,
+                tr(request, "docs.message.refused"),
+                tr(request, "docs.message.refused_text", errors=int(checked["error_count"])),
+                status_code=422,
+                link_url=again_url,
+                findings=[i for i in checked.get("issues") or [] if i.get("severity") != "warning"],
+                hint=tr(request, "docs.message.refused_hint"),
+            )
+    try:
+        commit = await prepare(
+            git,
+            project_id=project_id,
+            path=storage.path(key),
+            file_name=file_name,
+            title=title,
+            author=web_user.user.username,
+            author_id=web_user.user.id,
+        )
+        record = await documents.create_version(
+            project_id=project_id,
+            document_id=None,
+            title=title,
+            version_number="1",
+            file_name=file_name,
+            size_in_bytes=size,
+            sha256=sha256,
+            storage_key=key,
+            author=web_user.user.username,
+            metadata=default_metadata(
+                file_name=file_name,
+                size_in_bytes=size,
+                sha256=sha256,
+                author=web_user.user.username,
+                project_name=project.name if project else "",
+            ),
+            max_step_id=await anyio.to_thread.run_sync(stored_history, storage, key, file_name),
+            commit=commit,
+        )
+    except BaseException:
+        storage.delete(key)
+        raise
+    if ifcgraph is not None:
+        await ifcgraph.schedule(
+            project_id=project_id,
+            storage_key=key,
+            file_name=file_name,
+            document_id=record.document_id,
+            version_index=record.version_index,
+            version_id=record.version_id,
+            checked=checked,
+        )
+    return record
 
 
 @router.post("/select-ui/{token}/upload")
@@ -483,111 +638,21 @@ async def select_ui_upload(
         role = await users.project_role(web_user.user.id, project_id) if isinstance(project_id, str) else None
         if not may_upload(role) or not isinstance(project_id, str):
             raise HTTPException(403, "You may not add documents to this project")
-        upload = form.get("file")
-        if upload is None or isinstance(upload, str) or not upload.filename:
-            raise HTTPException(400, "Choose a file to upload")
-        file_name = sanitize_filename(upload.filename) or "document"
-        title = form.get("title")
-        title = title.strip()[:MAX_TITLE] if isinstance(title, str) and title.strip() else file_name
-        version_id = new_id()
-        key = make_key("documents", version_id)
-        try:
-            size, sha256 = await anyio.to_thread.run_sync(
-                store_stream, storage, upload.file, key, settings.max_upload_bytes
-            )
-        except TooLargeError:
-            raise ApiError(
-                413, f"The file exceeds {settings.max_upload_bytes} bytes", code=CODE_UPLOAD_TOO_LARGE
-            ) from None
-        if size == 0:
-            storage.delete(key)
-            return _message(
-                request,
-                web_user,
-                tr(request, "docs.message.refused"),
-                tr(request, "docs.message.empty_text"),
-                status_code=400,
-                link_url=request.url.path.removesuffix("/upload"),
-            )
-        count = 0
-        if is_step(file_name):  # F287 a: refused in every project, as the API's upload is
-            try:
-                _, count = await anyio.to_thread.run_sync(dangling.checked, storage.path(key))
-            except BaseException:
-                storage.delete(key)
-                raise
-        if count:
-            storage.delete(key)
-            return _message(
-                request,
-                web_user,
-                tr(request, "docs.message.refused"),
-                tr(request, "docs.message.dangling_text", count=count),
-                status_code=422,
-                link_url=request.url.path.removesuffix("/upload"),
-                hint=tr(request, "docs.message.refused_hint"),
-            )
-        project = next(
-            (p for p, _ in await projects.list_for_user(web_user.user.id) if p.project_id == project_id), None
+        record = await add_from_form(
+            request,
+            web_user,
+            form,
+            project_id=project_id,
+            again_url=request.url.path.removesuffix("/upload"),
+            documents=documents,
+            projects=projects,
+            storage=storage,
+            settings=settings,
+            ifcgraph=ifcgraph,
+            git=git,
         )
-        checked = None
-        if ifcgraph is not None and project is not None and project.block_on_validation_errors:
-            checked = await ifcgraph.check_now(project_id=project_id, storage_key=key, file_name=file_name)
-            if checked is not None and checked.get("error_count"):
-                storage.delete(key)  # the project refuses a file with errors (ADR 0021)
-                return _message(
-                    request,
-                    web_user,
-                    tr(request, "docs.message.refused"),
-                    tr(request, "docs.message.refused_text", errors=int(checked["error_count"])),
-                    status_code=422,
-                    link_url=request.url.path.removesuffix("/upload"),
-                    findings=[i for i in checked.get("issues") or [] if i.get("severity") != "warning"],
-                    hint=tr(request, "docs.message.refused_hint"),
-                )
-        try:
-            commit = await prepare(
-                git,
-                project_id=project_id,
-                path=storage.path(key),
-                file_name=file_name,
-                title=title,
-                author=web_user.user.username,
-                author_id=web_user.user.id,
-            )
-            record = await documents.create_version(
-                project_id=project_id,
-                document_id=None,
-                title=title,
-                version_number="1",
-                file_name=file_name,
-                size_in_bytes=size,
-                sha256=sha256,
-                storage_key=key,
-                author=web_user.user.username,
-                metadata=default_metadata(
-                    file_name=file_name,
-                    size_in_bytes=size,
-                    sha256=sha256,
-                    author=web_user.user.username,
-                    project_name=project.name if project else "",
-                ),
-                max_step_id=await anyio.to_thread.run_sync(stored_history, storage, key, file_name),
-                commit=commit,
-            )
-        except BaseException:
-            storage.delete(key)
-            raise
-        if ifcgraph is not None:
-            await ifcgraph.schedule(
-                project_id=project_id,
-                storage_key=key,
-                file_name=file_name,
-                document_id=record.document_id,
-                version_index=record.version_index,
-                version_id=record.version_id,
-                checked=checked,
-            )
+        if isinstance(record, Response):
+            return record
         page = with_query(request.url.path.removesuffix("/upload"), {"uploaded": record.document_id})
         return RedirectResponse(page, status_code=303, headers=NO_STORE)
 
@@ -641,7 +706,7 @@ async def document_details(
             request,
             web_user,
             record=record,
-            versions=versions,
+            versions=sorted(versions, key=lambda version: version.version_index, reverse=True),
             validation=validation,
             validation_findings=grouped(validation.issues) if validation else [],
             validation_url=f"{request.url.path}/ifc-validation",
@@ -663,6 +728,15 @@ async def document_details(
                 document_id=record.document_id,
                 version_index=record.version_index,
             ),
+            version_links={
+                version.version_index: dataspatium_link(
+                    settings,
+                    project_id=record.project_id,
+                    document_id=record.document_id,
+                    version_index=version.version_index,
+                )
+                for version in versions
+            },
             open_url=f"{request.url.path}/open"
             if settings.open_files_on and await users.project_role(web_user.user.id, record.project_id) is Role.MANAGER
             else None,

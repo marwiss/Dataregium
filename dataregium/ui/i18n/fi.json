@@ -174,7 +174,6 @@
   "docs.select.error.expired": "Lomake on vanhentunut. Yritä uudelleen.",
   "docs.select.error.none": "Valitse vähintään yksi asiakirja.",
   "docs.details.version_in": "Versio {version} projektissa",
-  "docs.details.bytes": "tavua",
   "docs.details.uploaded": "Lähetetty",
   "docs.details.by": "lähettäjä",
   "docs.details.version_index": "Versioindeksi",

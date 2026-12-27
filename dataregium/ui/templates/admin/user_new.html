@@ -11,6 +11,13 @@
     {{ field("full_name", t("common.full_name"), value=typed.full_name, maxlength=200) }}
     {{ field("email", t("common.email"), type="email", value=typed.email, maxlength=200) }}
     {{ field("password", t("common.password"), type="password", autocomplete="new-password", maxlength=256, hint=t("admin.user_new.password_hint")) }}
+    {% if projects %}
+    {{ select_field("project_id", t("dataregium.project"), projects, typed.project_id, choose=t("admin.user_new.no_project"), hint=t("admin.user_new.project_hint")) }}
+    <div class="field">
+      <label class="field__label" for="role">{{ t("common.role") }}</label>
+      <select class="select" id="role" name="role">{{ role_options(roles, typed.role or "viewer") }}</select>
+    </div>
+    {% endif %}
     {{ checkbox("must_change_password", t("admin.user_new.must_change"), checked=boxes.must_change_password) }}
     {{ checkbox("is_admin", t("admin.user.administrator"), checked=boxes.is_admin, hint=t("admin.user_new.admin_hint")) }}
     <div class="cluster">

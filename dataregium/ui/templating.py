@@ -46,6 +46,7 @@ _env = Environment(
     lstrip_blocks=True,
 )
 _env.filters["zip"] = lambda left, right: list(zip(left, right, strict=False))
+_env.filters["size"] = i18n.size
 _env.globals["t"] = cast(Any, i18n.t)  # the page's language comes from a context variable set in render()
 
 

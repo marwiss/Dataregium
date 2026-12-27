@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "components.html" import alert, button, field, user_nav with context %}
+{% block title %}{{ t("projects.upload") }} · {{ product }}{% endblock %}
+{% block nav %}{{ user_nav(web_user, signout_token) }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h1 class="card__title">{{ t("projects.upload") }}</h1>
+  <p class="card__lead">{{ t("projects.upload_lead", project=project.name) }}</p>
+  {% if error %}{{ alert("error", error) }}{% endif %}
+  <form method="post" enctype="multipart/form-data" class="stack">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <div class="field">
+      <label class="field__label" for="file">{{ t("common.file") }}</label>
+      <input class="input" id="file" name="file" type="file" required aria-describedby="file-hint">
+      <p class="field__hint" id="file-hint">{{ t("projects.upload_hint", size=largest|size) }}</p>
+    </div>
+    {{ field("title", t("common.title"), maxlength=200, hint=t("docs.select.upload_title_hint")) }}
+    <div class="cluster">
+      {{ button(t("docs.select.upload")) }}
+      <a class="btn btn--secondary" href="/projects/{{ project.project_id }}">{{ t("common.cancel") }}</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

@@ -12,6 +12,7 @@
     <dt>{{ t("docs.diff.changed") }}</dt><dd>{{ report.changed|length }}</dd>
     <dt>{{ t("docs.diff.same") }}</dt><dd>{{ report.same }}</dd>
   </dl>
+  {% if history_url and (report.changed or report.added or report.removed) %}<p class="muted">{{ t("docs.diff.history_lead") }}</p>{% endif %}
   {% if report.replaced or report.replaced_unsure %}<p class="muted">{{ t("docs.diff.replaced", same=report.replaced_count or report.replaced|default([], true)|length, unsure=report.replaced_unsure_count or report.replaced_unsure|default([], true)|length) }}</p>{% endif %}
   {% if report.unread or report.nameless %}<p class="muted">{{ t("docs.diff.unread", unread=report.unread_count or report.unread|default([], true)|length, nameless=report.nameless_count or report.nameless|default([], true)|length) }}</p>{% endif %}
   {% if report.truncated %}<p class="muted">{{ t("docs.diff.truncated") }}</p>{% endif %}
@@ -29,8 +30,8 @@
       <tbody>
         {% for element in report.changed %}{% for attribute in element.attributes or [none] %}
         <tr>
-          <td>{% if loop.first %}{{ element.type }}{% if element.name %} {{ element.name }}{% endif %}{% if element.storey %}<br><span class="muted">{{ element.storey }}</span>{% endif %}{% endif %}</td>
-          <td>{% if loop.first %}{% if history_url %}<a href="{{ history_url }}?guid={{ element.guid|urlencode }}"><code>{{ element.guid }}</code></a>{% else %}<code>{{ element.guid }}</code>{% endif %}{% endif %}</td>
+          <td>{% if loop.first %}{% if history_url %}<a href="{{ history_url }}?guid={{ element.guid|urlencode }}" title="{{ t("docs.diff.history") }}">{{ element.type }}{% if element.name %} {{ element.name }}{% endif %}</a>{% else %}{{ element.type }}{% if element.name %} {{ element.name }}{% endif %}{% endif %}{% if element.storey %}<br><span class="muted">{{ element.storey }}</span>{% endif %}{% endif %}</td>
+          <td>{% if loop.first %}<code>{{ element.guid }}</code>{% endif %}</td>
           {% if attribute is none %}
           {% set count = (element.step_ids_count or (element.step_ids or [])|length) + (element.step_ids_removed_count or (element.step_ids_removed or [])|length) %}
           <td colspan="3" class="muted">{{ t("docs.diff.instances", count=count) }}</td>
@@ -56,7 +57,7 @@
       <thead><tr><th scope="col">{{ t("docs.diff.element") }}</th><th scope="col">GlobalId</th><th scope="col">{{ t("docs.diff.storey") }}</th></tr></thead>
       <tbody>
         {% for element in elements %}
-        <tr><td>{{ element.type }}{% if element.name %} {{ element.name }}{% endif %}</td><td>{% if history_url %}<a href="{{ history_url }}?guid={{ element.guid|urlencode }}"><code>{{ element.guid }}</code></a>{% else %}<code>{{ element.guid }}</code>{% endif %}</td><td>{{ element.storey or "" }}</td></tr>
+        <tr><td>{% if history_url %}<a href="{{ history_url }}?guid={{ element.guid|urlencode }}" title="{{ t("docs.diff.history") }}">{{ element.type }}{% if element.name %} {{ element.name }}{% endif %}</a>{% else %}{{ element.type }}{% if element.name %} {{ element.name }}{% endif %}{% endif %}</td><td><code>{{ element.guid }}</code></td><td>{{ element.storey or "" }}</td></tr>
         {% endfor %}
       </tbody>
     </table>

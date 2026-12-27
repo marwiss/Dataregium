@@ -174,7 +174,6 @@
   "docs.select.error.expired": "Skjemaet har gått ut. Prøv igjen.",
   "docs.select.error.none": "Vel minst eitt dokument.",
   "docs.details.version_in": "Versjon {version} i",
-  "docs.details.bytes": "byte",
   "docs.details.uploaded": "Lasta opp",
   "docs.details.by": "av",
   "docs.details.version_index": "Versjonsindeks",

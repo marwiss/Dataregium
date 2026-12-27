@@ -48,6 +48,7 @@ NOTICES = {
     for name in (
         "saved",
         "created",
+        "document_added",
         "deleted",
         "revoked",
         "approved",

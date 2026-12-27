@@ -5,6 +5,17 @@ series from main, in beta from 0.1.0: a client and a server of the same tier
 work together, not the same number, and the two are released the same day,
 Dataspatium first. Every release lists what a client can see.
 
+## Unreleased
+
+- **A project's page has a button that uploads a file**, for those who may add documents. The file becomes a new document;
+  a new version of one that is already there still comes from the app.
+- **Long lists of documents come 50 at a time, the latest changed first, with a search** in titles and file names, on the
+  project's page and where an app lets you select documents. What is ticked stays ticked when you search or turn the page.
+- **A document's page says sizes in kB and MB and lists the newest version first**, and each version can be downloaded or
+  opened in Dataspatium from its row.
+- In a comparison of two versions, an element's name leads to its history.
+- **A new user can be given a project and a role at once**, on the form that creates the user.
+
 ## 0.5.7 — 2026-12-27
 
 - **Changing your password signs your other browsers out.** The applications stay, and the page offers to sign them out too.

@@ -10,7 +10,7 @@
   <h1 class="card__title">{{ file.title }}</h1>
   <p class="card__lead">{{ t("open.lead") }}</p>
   <dl class="facts">
-    <dt>{{ t("common.file") }}</dt><dd><code>{{ file.file_name }}</code> ({{ file.size_in_bytes }} {{ t("docs.details.bytes") }})</dd>
+    <dt>{{ t("common.file") }}</dt><dd><code>{{ file.file_name }}</code> ({{ file.size_in_bytes|size }})</dd>
     <dt>{{ t("open.licence") }}</dt><dd><a href="{{ file.licence_url }}" rel="license noopener">{{ file.licence }}</a></dd>
     <dt>{{ t("open.since") }}</dt><dd>{{ when(file.opened_at) }}</dd>
     <dt>SHA-256</dt><dd><code>{{ file.sha256 }}</code></dd>

@@ -92,10 +92,12 @@ async def users_list(
     )
 
 
-def _new_page(request: Request, admin: AdminDep, typed: Any = None, error: str | None = None) -> Response:
+async def _new_page(
+    request: Request, admin: AdminDep, projects: ProjectStore, typed: Any = None, error: str | None = None
+) -> Response:
     """The form of a new user, with what was typed when it is refused; never the password."""
     form = AdminForm(request, admin, "admin-user-new")
-    names = ("username", "full_name", "email")
+    names = ("username", "full_name", "email", "project_id", "role")
     values = {name: text(typed, name) for name in names} if typed is not None else {}
     boxes = {
         name: name != "is_admin" if typed is None else flag(typed, name)  # a new user changes the password
@@ -112,22 +114,30 @@ def _new_page(request: Request, admin: AdminDep, typed: Any = None, error: str |
             error=error,
             typed=values,
             boxes=boxes,
+            projects=[(project.project_id, project.name) for project in await projects.all()],
+            roles=ROLES,
         ),
         status_code=400 if error else 200,
     )
 
 
 @router.get("/new")
-async def user_new(request: Request, admin: AdminDep) -> Response:
-    return _new_page(request, admin)
+async def user_new(request: Request, admin: AdminDep, projects: ProjectsDep) -> Response:
+    return await _new_page(request, admin, projects)
 
 
 @router.post("")
-async def user_create(request: Request, admin: AdminDep, users: UsersDep, audit_log: AuditLogDep) -> Response:
+async def user_create(
+    request: Request, admin: AdminDep, users: UsersDep, projects: ProjectsDep, audit_log: AuditLogDep
+) -> Response:
+    """A new user, and when a project is chosen its member from the start (F340 a)."""
     form = AdminForm(request, admin, "admin-user-new")
     data = await request.form()
     if not form.check(data.get("form_token")):
-        return _new_page(request, admin, data, tr(request, "notice.form_expired"))
+        return await _new_page(request, admin, projects, data, tr(request, "notice.form_expired"))
+    project_id, role = text(data, "project_id", max_length=64), text(data, "role", max_length=32)
+    if project_id and (role not in ROLES or project_id not in {project.project_id for project in await projects.all()}):
+        return await _new_page(request, admin, projects, data, tr(request, "notice.invalid"))
     password = as_typed(data, "password")
     generated = not password
     if generated:
@@ -142,8 +152,11 @@ async def user_create(request: Request, admin: AdminDep, users: UsersDep, audit_
             must_change_password=flag(data, "must_change_password") or generated,
         )
     except AccountError as exc:
-        return _new_page(request, admin, data, tr_error(request, exc))
+        return await _new_page(request, admin, projects, data, tr_error(request, exc))
     await form.record(audit_log, "user.create", user_id=user.id, is_admin=user.is_admin)
+    if project_id:
+        await projects.set_member(project_id, user.id, Role(role))
+        await form.record(audit_log, "membership.set", user_id=user.id, project_id=project_id, role=role)
     if generated:
         return render(
             request,

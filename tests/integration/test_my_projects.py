@@ -3,9 +3,12 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 
+from dataregium.documents import listing
 from dataregium.settings import Settings
 from tests.integration.conftest_accounts import World, build_world, login_as
 from tests.integration.test_documents_api import WALLS, save_metadata, start_upload, upload_file
@@ -98,3 +101,89 @@ def test_a_manager_keeps_the_members_on_the_projects_page(client: TestClient, wo
     client.cookies.clear()
     signed_out = client.post(members, data={"action": "remove"}, follow_redirects=False)
     assert signed_out.headers["location"].startswith("/signin")
+
+
+def test_a_file_is_uploaded_from_the_projects_page(client: TestClient, world: World) -> None:
+    """F339 a: whoever may add documents has a button to the server's own page for it, and nobody else."""
+    page = f"/projects/{world.project_id}"
+    file = {"file": ("walls.ifc", WALLS, "application/octet-stream")}
+
+    web_sign_in(client, world, "viewer")
+    assert f"{page}/upload" not in client.get(page).text
+    assert client.get(f"{page}/upload").status_code == 403
+    assert client.post(f"{page}/upload", files=file).status_code == 403
+
+    client.cookies.clear()
+    web_sign_in(client, world, "outsider")
+    assert client.get(f"{page}/upload").status_code == 404
+    assert client.post(f"{page}/upload", files=file).status_code == 404
+
+    client.cookies.clear()
+    web_sign_in(client, world, "editor")
+    assert f'href="{page}/upload"' in client.get(page).text
+    form = client.get(f"{page}/upload", headers={"Accept-Language": "en"})
+    assert "Building permit" in form.text and "At most " in form.text
+    token = form_token(form.text)
+    foreign = client.post(
+        f"{page}/upload", data={"form_token": token}, files=file, headers={"Origin": "https://evil.example"}
+    )
+    assert foreign.status_code == 403
+    stale = client.post(f"{page}/upload", data={"form_token": "no"}, files=file, follow_redirects=False)
+    assert stale.headers["location"] == f"{page}/upload?error=form_expired"
+    assert "walls.ifc" not in client.get(page).text, "nothing was added by any of them"
+
+    done = client.post(
+        f"{page}/upload", data={"form_token": token, "title": "The walls"}, files=file, follow_redirects=False
+    )
+    assert done.status_code == 303 and done.headers["location"] == f"{page}?notice=document_added"
+    shown = client.get(done.headers["location"], headers={"Accept-Language": "en"}).text
+    assert "The document is added" in shown and "The walls" in shown and "walls.ifc" in shown
+
+    broken = client.post(f"{page}/upload", data={"form_token": token}, files={"file": ("empty.ifc", b"", "text/plain")})
+    assert broken.status_code == 400 and f'href="{page}/upload"' in broken.text, "refused, with the way back"
+
+
+def test_the_documents_are_shown_a_page_at_a_time(
+    client: TestClient, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """F352 a: the latest changed first, with a search in titles and file names, on both lists."""
+    monkeypatch.setattr(listing, "PER_PAGE", 2)
+    page = f"/projects/{world.project_id}"
+    editor = login_as(client, world, "editor")
+    client.cookies.clear()
+    web_sign_in(client, world, "editor")
+    token = form_token(client.get(f"{page}/upload").text)
+    for name in ("first", "second", "third"):
+        sent = client.post(
+            f"{page}/upload",
+            data={"form_token": token, "title": f"Title {name}"},
+            files={"file": (f"{name}.txt", b"text", "text/plain")},
+            follow_redirects=False,
+        )
+        assert sent.status_code == 303
+    first = client.get(page, headers={"Accept-Language": "en"}).text
+    assert first.index("Title third") < first.index("Title second") and "Title first" not in first
+    assert "Page 1 of 2" in first and "page=2" in first
+    second = client.get(page, params={"page": 2}).text
+    assert "Title first" in second and "Title second" not in second
+    assert "Title first" in client.get(page, params={"page": 99}).text, "past the end is the last page"
+    found = client.get(page, params={"q": "FIRST.txt"}).text
+    assert "Title first" in found and "Title third" not in found
+    none = client.get(page, params={"q": "<b>none"}).text
+    assert "&lt;b&gt;none" in none and "<b>none" not in none
+
+    selection = client.post(
+        "/documents/1.0/select-documents",
+        json={"callback": {"url": "http://localhost:9999/callback", "expires_in": 600}},
+        headers=editor.headers,
+    ).json()
+    url = selection["select_documents_url"]
+    shown = client.get(url, headers={"Accept-Language": "en"}).text
+    assert "Title third" in shown and "Title first" not in shown and "Page 1 of 2" in shown
+    third = re.findall(r'name="selected" value="([^"]+)"', shown)[0]
+    fields = {"form_token": form_token(shown), "selected": third}
+    turned = client.post(url, data={**fields, "page": "2"}, headers={"Accept-Language": "en"}).text
+    assert "Title first" in turned and f'type="hidden" name="selected" value="{third}"' in turned, "still ticked"
+    assert "1 ticked documents are not shown" in turned
+    chosen = client.post(url, data={**fields, "action": "select"}, follow_redirects=False)
+    assert chosen.status_code == 302 and "selected_documents_url" in chosen.headers["location"]

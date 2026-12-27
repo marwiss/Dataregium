@@ -15,6 +15,17 @@
 
   <form method="post" action="{{ action }}" class="stack">
     <input type="hidden" name="form_token" value="{{ form_token }}">
+    {% if show_all %}<input type="hidden" name="all" value="1">{% endif %}
+    {% for document_id in unseen %}<input type="hidden" name="selected" value="{{ document_id }}">{% endfor %}
+    {% if q or listed.count > 10 %}
+    <div class="toolbar" role="search">
+      <label class="sr-only" for="q">{{ t("projects.search") }}</label>
+      <input class="input toolbar__search" id="q" name="q" type="search" value="{{ q }}" placeholder="{{ t('projects.search') }}" maxlength="100">
+      {{ button(t("common.search"), "secondary", name="action", value="search", formnovalidate=true) }}
+    </div>
+    {% endif %}
+    {% if unseen %}<p class="muted">{{ t("docs.select.unseen", count=unseen|length) }}</p>{% endif %}
+    {% if q and not listed.count %}<p class="muted">{{ t("projects.not_found", q=q) }}</p>{% endif %}
 
     {% for project in projects %}
     <section>
@@ -31,7 +42,7 @@
           <tbody>
             {% for doc in project.documents %}
             <tr>
-              <td><input class="checkbox" type="checkbox" id="doc_{{ doc.document_id }}" name="selected" value="{{ doc.document_id }}"{% if uploaded and doc.document_id == uploaded.document_id %} checked{% endif %}></td>
+              <td><input class="checkbox" type="checkbox" id="doc_{{ doc.document_id }}" name="selected" value="{{ doc.document_id }}"{% if doc.document_id in ticks %} checked{% endif %}></td>
               <td><label for="doc_{{ doc.document_id }}">{{ doc.title }}</label></td>
               <td><code>{{ doc.file_name }}</code></td>
               <td>{{ doc.version_number }}</td>
@@ -46,7 +57,14 @@
       {% endif %}
     </section>
     {% endfor %}
-    {% if not projects %}<p class="muted">{{ t("docs.select.no_projects") }}</p>{% endif %}
+    {% if listed.pages > 1 %}
+    <div class="cluster">
+      {% if listed.page > 1 %}{{ button(t("common.previous"), "secondary", name="page", value=listed.page - 1, formnovalidate=true) }}{% endif %}
+      <span class="muted">{{ t("common.page_of", page=listed.page, pages=listed.pages) }}</span>
+      {% if listed.page < listed.pages %}{{ button(t("common.next"), "secondary", name="page", value=listed.page + 1, formnovalidate=true) }}{% endif %}
+    </div>
+    {% endif %}
+    {% if not member %}<p class="muted">{{ t("docs.select.no_projects") }}</p>{% endif %}
     {% if hidden_count %}
     <p class="muted">{% if hidden_count == 1 %}{{ t("docs.select.hidden.one") }}{% else %}{{ t("docs.select.hidden", count=hidden_count) }}{% endif %}
       <a href="{{ show_all_url }}">{{ t("docs.select.show_all") }}</a></p>

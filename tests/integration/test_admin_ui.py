@@ -506,3 +506,20 @@ def test_a_refused_form_keeps_what_was_typed_and_an_error_is_a_page(client: Test
     missing = client.get(f"/admin/users/{world.project_id}", headers=browser)
     assert missing.status_code == 404 and "There is no such page" in missing.text and 'href="/"' in missing.text
     assert client.get(f"/admin/users/{world.project_id}").json()["code"] == "not_found", "the API's form for others"
+
+
+def test_a_new_user_gets_a_project_from_the_start(client: TestClient, world: World) -> None:
+    """F340 a: the project and the role are chosen when the user is created; without a choice there is no project."""
+    web_sign_in(client, world, "admin")
+    page = client.get("/admin/users/new").text
+    assert world.project_id in page
+    fields = {"username": "newcomer", "full_name": "", "email": "", "project_id": world.project_id}
+    refused = post(client, "/admin/users", page, **fields, role="owner")
+    assert refused.status_code == 400 and 'value="newcomer"' in refused.text, "no such role, and what was typed is kept"
+    unknown = {**fields, "project_id": "00000000-0000-4000-8000-000000000000"}
+    assert post(client, "/admin/users", page, **unknown, role="viewer").status_code == 400
+    assert USER_LINK.search(client.get("/admin/users", params={"q": "newcomer"}).text) is None, "nobody was created"
+    made = post(client, "/admin/users", page, **fields, role="editor")
+    user_id = USER_LINK.search(made.text).group(1)  # type: ignore[union-attr]
+    shown = client.get(f"/admin/users/{user_id}").text
+    assert f'id="role-{world.project_id}"' in shown and '<option value="editor" selected>' in shown
