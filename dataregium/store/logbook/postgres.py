@@ -101,8 +101,8 @@ WHERE ($1::text IS NULL OR r.client_id = $1)
   AND ($4::integer IS NULL OR r.status = $4)
   AND ($5::text IS NULL OR r.at >= $5)
   AND ($6::text IS NULL OR r.request_id = $6)
-ORDER BY r.at COLLATE "C" DESC
-LIMIT $7
+ORDER BY r.at COLLATE "C" DESC, r.id
+LIMIT $7 OFFSET $8
 """
 REQUESTS_COUNT = "SELECT count(*) AS n FROM request_log_entries"
 
@@ -140,10 +140,13 @@ class PostgresRequestLogRepository:
         since: str | None,
         request_id: str | None,
         limit: int,
+        skip: int = 0,
     ) -> list[dict[str, Any]]:
         """The newest matching entries, newest first, as the graph gives them; a filter that is None matches every
         entry."""
-        rows = await self.postgres.run(REQUESTS, client_id, username, path_prefix, status, since, request_id, limit)
+        rows = await self.postgres.run(
+            REQUESTS, client_id, username, path_prefix, status, since, request_id, limit, skip
+        )
         return [_row(row) for row in rows]
 
     async def count(self) -> int:

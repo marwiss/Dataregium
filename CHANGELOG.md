@@ -15,6 +15,11 @@ Dataspatium first. Every release lists what a client can see.
   opened in Dataspatium from its row.
 - In a comparison of two versions, an element's name leads to its history.
 - **A new user can be given a project and a role at once**, on the form that creates the user.
+- **The audit log is written in words**: what happened, which project and person it is about, who did it and in which
+  application, with one search over all of it. The event's type, the ids, the address and the details are behind "Show more" on
+  each row, and the CSV follows the search.
+- The request log shows 50 requests a page, the latest first.
+- **On the administration's page of a project, the parts that are seldom used are folded together**, each with what is chosen now.
 
 ## 0.5.7 — 2026-12-27
 

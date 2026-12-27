@@ -387,8 +387,6 @@
   "admin.sessions.browser": "Nettlesersesjoner",
   "admin.sessions.no_browser": "Ingen nettlesersesjoner.",
   "admin.audit.csv": "Last ned CSV",
-  "admin.audit.type_label": "Hendelsestypen begynner med",
-  "admin.audit.type_placeholder": "Filtrer på hendelsestype, f.eks. auth. eller admin.user",
   "admin.audit.lead": "De siste {limit} hendelsene",
   "admin.audit.starting_with": "som begynner med",
   "admin.audit.no_secrets": "Hemmeligheter vises aldri her.",

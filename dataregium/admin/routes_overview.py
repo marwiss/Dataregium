@@ -13,21 +13,35 @@ from fastapi import APIRouter, Query, Request
 from fastapi.responses import Response
 
 from dataregium import audit, processes
+from dataregium.accounts.roles import Role
 from dataregium.admin import queries
 from dataregium.admin.access import AdminDep, AdminForm, admin_context, redirect_with_notice, text
 from dataregium.admin.doctor import backup_check, run_checks
 from dataregium.admin.queries import FiguresDep
 from dataregium.auth.dependencies import TokensDep
-from dataregium.deps import AuditLogDep, GraphDep, ModelGraphDep, PostgresDep, SettingsDep, StorageDep, UsersDep
+from dataregium.deps import (
+    AuditLogDep,
+    ClientsDep,
+    GraphDep,
+    ModelGraphDep,
+    PostgresDep,
+    ProjectsDep,
+    SettingsDep,
+    StorageDep,
+    UsersDep,
+)
 from dataregium.settings import env_name
 from dataregium.store.accounts.sessions import WebSessionsDep
-from dataregium.store.protocols import UserStore
+from dataregium.store.protocols import ClientStore, ProjectStore, UserStore
+from dataregium.ui.i18n import tr
 from dataregium.ui.links import dataspatium_link
 from dataregium.ui.templating import render
 
 router = APIRouter(prefix="/admin", include_in_schema=False)
 
+ROLES = {role.value for role in Role}
 AUDIT_LIMIT = 200
+AUDIT_SEARCHED = 5_000  # how far back a search looks
 SAFE_SETTINGS = (
     "environment",
     "public_url",
@@ -189,21 +203,70 @@ def _audit_rows(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
 
 
+async def _in_words(
+    request: Request, events: list[dict[str, Any]], users: UserStore, clients: ClientStore, projects: ProjectStore
+) -> list[dict[str, Any]]:
+    """The events with what a person reads (F347 a): who, with which application, and the project, person and role
+    each is about. An administrator is no member of the projects, so a document is only its id."""
+    names = await _names(users)
+    apps = {client.client_id: client.name for client in await clients.all()}
+    of = {"project_id": {project.project_id: project.name for project in await projects.all()}, "user_id": names}
+    of["client_id"] = apps
+    rows = _audit_rows(events)
+    for event, row in zip(events, rows, strict=True):
+        found = event.get("details")
+        details = found if isinstance(found, dict) else {}
+        about = [
+            of[key].get(str(details[key])) or "" for key in ("project_id", "user_id", "client_id") if key in details
+        ]
+        about += [str(details[key]) for key in ("username", "name", "tool") if details.get(key)]
+        if details.get("role") in ROLES:
+            about.append(tr(request, f"role.{details['role']}"))
+        row["who"] = names.get(row["actor"], row["actor"])
+        row["app"] = apps.get(row["client_id"], row["client_id"])
+        row["about"] = [text for text in dict.fromkeys(about) if text]
+    return rows
+
+
+def _matching(request: Request, rows: list[dict[str, Any]], query: str) -> list[dict[str, Any]]:
+    """The rows every word of the search is in, in what the page says or in the raw text behind it."""
+    words = query.casefold().split()
+
+    def holds(row: dict[str, Any]) -> bool:
+        said = [tr(request, f"event.{row['type']}"), row["who"], row["app"], *row["about"]]
+        whole = " ".join([*said, *(str(row[key]) for key in ("at", "type", "ip", "details"))]).casefold()
+        return all(word in whole for word in words)
+
+    return [row for row in rows if holds(row)] if words else rows
+
+
 @router.get("/audit")
 async def audit_page(
     request: Request,
     admin: AdminDep,
     audit_log: AuditLogDep,
     users: UsersDep,
+    clients: ClientsDep,
+    projects: ProjectsDep,
     type: str | None = Query(None, max_length=64),
+    q: str = Query("", max_length=100),
 ) -> Response:
     prefix = (type or "").strip()[:64] or None
-    names = await _names(users)
-    rows = _audit_rows(await audit.recent(audit_log, limit=AUDIT_LIMIT, type_prefix=prefix))
+    events = await audit.recent(audit_log, limit=AUDIT_SEARCHED if q.strip() else AUDIT_LIMIT, type_prefix=prefix)
+    rows = _matching(request, await _in_words(request, events, users, clients, projects), q)[:AUDIT_LIMIT]
     return render(
         request,
         "admin/audit.html",
-        admin_context(request, admin, "audit", rows=rows, names=names, type_prefix=prefix or "", limit=AUDIT_LIMIT),
+        admin_context(
+            request,
+            admin,
+            "audit",
+            rows=rows,
+            type_prefix=prefix or "",
+            q=q.strip(),
+            limit=AUDIT_LIMIT,
+            searched=AUDIT_SEARCHED,
+        ),
     )
 
 
@@ -212,10 +275,15 @@ async def audit_csv(
     request: Request,
     admin: AdminDep,
     audit_log: AuditLogDep,
+    users: UsersDep,
+    clients: ClientsDep,
+    projects: ProjectsDep,
     type: str | None = Query(None, max_length=64),
+    q: str = Query("", max_length=100),
 ) -> Response:
     prefix = (type or "").strip()[:64] or None
-    rows = _audit_rows(await audit.recent(audit_log, limit=10_000, type_prefix=prefix))
+    events = await audit.recent(audit_log, limit=10_000, type_prefix=prefix)
+    rows = _matching(request, await _in_words(request, events, users, clients, projects), q)
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\n")
     writer.writerow(["at", "type", "actor", "client_id", "ip", "details"])

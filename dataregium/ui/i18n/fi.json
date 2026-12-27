@@ -387,8 +387,6 @@
   "admin.sessions.browser": "Selainistunnot",
   "admin.sessions.no_browser": "Ei selainistuntoja.",
   "admin.audit.csv": "Lataa CSV",
-  "admin.audit.type_label": "Tapahtumatyyppi alkaa",
-  "admin.audit.type_placeholder": "Suodata tapahtumatyypillä, esim. auth. tai admin.user",
   "admin.audit.lead": "Viimeisimmät {limit} tapahtumaa",
   "admin.audit.starting_with": "jotka alkavat",
   "admin.audit.no_secrets": "Salaisuuksia ei koskaan näytetä täällä.",

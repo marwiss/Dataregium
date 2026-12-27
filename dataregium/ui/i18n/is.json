@@ -387,8 +387,6 @@
   "admin.sessions.browser": "Vafrasetur",
   "admin.sessions.no_browser": "Engar vafrasetur.",
   "admin.audit.csv": "Sækja CSV",
-  "admin.audit.type_label": "Atburðategund byrjar á",
-  "admin.audit.type_placeholder": "Sía eftir atburðategund, t.d. auth. eða admin.user",
   "admin.audit.lead": "Nýjustu {limit} atburðir",
   "admin.audit.starting_with": "sem byrja á",
   "admin.audit.no_secrets": "Leyndarmál birtast aldrei hér.",

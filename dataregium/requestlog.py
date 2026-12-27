@@ -170,6 +170,7 @@ async def query(
     since: str | None = None,
     request_id: str | None = None,
     limit: int = DEFAULT_LIMIT,
+    skip: int = 0,
 ) -> list[dict[str, Any]]:
     """The newest matching entries, newest first; every filter is optional."""
     return await store.query(
@@ -180,4 +181,5 @@ async def query(
         since=since or None,
         request_id=request_id or None,
         limit=max(1, min(int(limit), MAX_LIMIT)),
+        skip=skip,
     )

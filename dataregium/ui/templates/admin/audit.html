@@ -3,26 +3,38 @@
 {% block admin %}
 <div class="toolbar">
   <h1>{{ t("nav.audit") }}</h1>
-  <a class="btn btn--secondary" href="/admin/audit.csv{% if type_prefix %}?type={{ type_prefix|urlencode }}{% endif %}">{{ t("admin.audit.csv") }}</a>
+  <a class="btn btn--secondary" href="/admin/audit.csv?q={{ q|urlencode }}{% if type_prefix %}&amp;type={{ type_prefix|urlencode }}{% endif %}">{{ t("admin.audit.csv") }}</a>
 </div>
 <form method="get" action="/admin/audit" class="toolbar" role="search">
-  <label class="sr-only" for="type">{{ t("admin.audit.type_label") }}</label>
-  <input class="input toolbar__search" id="type" name="type" type="search" value="{{ type_prefix }}" placeholder="{{ t('admin.audit.type_placeholder') }}" maxlength="64">
-  <button class="btn btn--secondary" type="submit">{{ t("common.filter") }}</button>
+  {% if type_prefix %}<input type="hidden" name="type" value="{{ type_prefix }}">{% endif %}
+  <label class="sr-only" for="q">{{ t("admin.audit.search") }}</label>
+  <input class="input toolbar__search" id="q" name="q" type="search" value="{{ q }}" placeholder="{{ t('admin.audit.search') }}" maxlength="100">
+  <button class="btn btn--secondary" type="submit">{{ t("common.search") }}</button>
 </form>
-<p class="muted">{{ t("admin.audit.lead", limit=limit) }}{% if type_prefix %} {{ t("admin.audit.starting_with") }} <code>{{ type_prefix }}</code>{% endif %}. {{ t("admin.audit.no_secrets") }}</p>
+<p class="muted">{% if q %}{{ t("admin.audit.found", limit=limit, searched=searched) }}{% else %}{{ t("admin.audit.lead", limit=limit) }}{% endif %}{% if type_prefix %} {{ t("admin.audit.starting_with") }} <code>{{ type_prefix }}</code>{% endif %}. {{ t("admin.audit.no_secrets") }}</p>
 <div class="table-wrap">
-  <table class="table" data-filterable>
-    <thead><tr><th scope="col">{{ t("common.when") }}</th><th scope="col">{{ t("admin.overview.event") }}</th><th scope="col">{{ t("admin.overview.actor") }}</th><th scope="col">{{ t("common.client") }}</th><th scope="col">{{ t("common.address") }}</th><th scope="col">{{ t("admin.audit.details") }}</th></tr></thead>
+  <table class="table">
+    <thead><tr><th scope="col">{{ t("common.when") }}</th><th scope="col">{{ t("admin.overview.event") }}</th><th scope="col">{{ t("admin.audit.about") }}</th><th scope="col">{{ t("admin.overview.actor") }}</th><th scope="col">{{ t("common.application") }}</th><th scope="col">{{ t("admin.audit.details") }}</th></tr></thead>
     <tbody>
       {% for row in rows %}
       <tr>
         <td>{{ when(row.at) }}</td>
         <td>{{ event_name(row.type) }}</td>
-        <td>{{ actor_name(row.actor, names) }}</td>
-        <td>{{ row.client_id }}</td>
-        <td>{{ row.ip }}</td>
-        <td><code class="wrap">{{ row.details }}</code></td>
+        <td>{{ row.about|join(" · ") }}</td>
+        <td>{{ row.who }}</td>
+        <td>{{ row.app }}</td>
+        <td>
+          <details class="details">
+            <summary>{{ t("common.more") }}</summary>
+            <dl class="facts">
+              <dt>{{ t("common.type") }}</dt><dd><code>{{ row.type }}</code></dd>
+              {% if row.actor and row.actor != row.who %}<dt>{{ t("admin.audit.actor_id") }}</dt><dd><code class="wrap">{{ row.actor }}</code></dd>{% endif %}
+              {% if row.client_id %}<dt>{{ t("admin.requests.client_id") }}</dt><dd><code class="wrap">{{ row.client_id }}</code></dd>{% endif %}
+              {% if row.ip %}<dt>{{ t("common.address") }}</dt><dd>{{ row.ip }}</dd>{% endif %}
+              {% if row.details %}<dt>{{ t("admin.audit.details") }}</dt><dd><code class="wrap">{{ row.details }}</code></dd>{% endif %}
+            </dl>
+          </details>
+        </td>
       </tr>
       {% else %}
       <tr><td colspan="6" class="muted">{{ t("admin.audit.none") }}</td></tr>

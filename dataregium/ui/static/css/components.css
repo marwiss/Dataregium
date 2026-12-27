@@ -8,6 +8,10 @@
 /* Card = dm-panel[card] */
 .card { background: var(--dm-surface); border: 1px solid var(--dm-border); border-radius: var(--dm-radius-md); padding: var(--dm-s-3) var(--dm-s-4) var(--dm-s-4); }
 .card + .card { margin-top: var(--dm-s-4); }
+.card--fold > summary { cursor: pointer; }
+.card--fold > summary h2 { display: inline; }
+.card--fold > summary .muted { margin-left: var(--dm-s-2); }
+.card--fold[open] > summary { margin-bottom: var(--dm-s-3); }
 .card--auth { margin-top: var(--dm-s-5); }
 .card__title { margin-bottom: var(--dm-s-1); }
 .card__lead { color: var(--dm-text-muted); font-size: var(--dm-text-sm); margin-bottom: var(--dm-s-4); }

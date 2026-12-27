@@ -213,6 +213,7 @@ class RequestLogStore(Protocol):
         since: str | None,
         request_id: str | None,
         limit: int,
+        skip: int = 0,
     ) -> list[dict[str, Any]]: ...
     async def count(self) -> int: ...
 

@@ -387,8 +387,6 @@
   "admin.sessions.browser": "Nettlesarsesjonar",
   "admin.sessions.no_browser": "Ingen nettlesarsesjonar.",
   "admin.audit.csv": "Last ned CSV",
-  "admin.audit.type_label": "Hendingstypen byrjar med",
-  "admin.audit.type_placeholder": "Filtrer på hendingstype, t.d. auth. eller admin.user",
   "admin.audit.lead": "Dei siste {limit} hendingane",
   "admin.audit.starting_with": "som byrjar med",
   "admin.audit.no_secrets": "Løyndomar blir aldri viste her.",

@@ -463,7 +463,7 @@ def test_sessions_audit_and_settings_pages(client: TestClient, world: World) -> 
     assert "Grafdatabas" in swedish and "check." not in swedish, "the checks speak the language of the page"
 
     overview = client.get("/admin").text
-    assert "Recent audit events" in overview and "admin.session.revoke_family" in overview
+    assert "Recent audit events" in overview and "Ended an application session" in overview
     assert "Last whole backup" in overview and "DATAREGIUM_BACKUP_DIR" in overview, "nobody named the folder here"
     client.app.state.settings.backup_dir = Path(__file__).parent  # type: ignore[attr-defined]  # holds no backup
     try:
@@ -523,3 +523,30 @@ def test_a_new_user_gets_a_project_from_the_start(client: TestClient, world: Wor
     user_id = USER_LINK.search(made.text).group(1)  # type: ignore[union-attr]
     shown = client.get(f"/admin/users/{user_id}").text
     assert f'id="role-{world.project_id}"' in shown and '<option value="editor" selected>' in shown
+
+
+def test_the_audit_log_is_read_and_searched_in_words(client: TestClient, world: World) -> None:
+    """F347 a: the event, the project, the person and the application by name; the raw text behind each row."""
+    login_as(client, world, "editor")
+    client.cookies.clear()
+    web_sign_in(client, world, "admin")
+    page = client.get(f"/admin/projects/{world.project_id}").text
+    post(
+        client,
+        f"/admin/projects/{world.project_id}",
+        page,
+        action="member",
+        user_id=world.users["outsider"],
+        role="viewer",
+    )
+    english = {"Accept-Language": "en"}
+    shown = client.get("/admin/audit", headers=english).text
+    given = re.search(r"<tr>(?:(?!</tr>).)*admin\.membership\.set.*?</tr>", shown, re.DOTALL)
+    assert given and "Building permit · outsider · viewer" in given.group(0) and ">admin<" in given.group(0)
+    assert world.users["outsider"] in given.group(0), "the ids are in the raw text"
+
+    found = client.get("/admin/audit", params={"q": "ROLE outsider"}, headers=english).text
+    assert "admin.membership.set" in found and "web.sign_in" not in found
+    assert "No events" in client.get("/admin/audit", params={"q": "outsider nowhere"}, headers=english).text
+    exported = client.get("/admin/audit.csv", params={"q": "building outsider"}, headers=english).text
+    assert exported.count("\n") == 2 and "admin.membership.set" in exported, "the heading and the one event"

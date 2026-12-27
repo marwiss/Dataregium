@@ -8,6 +8,7 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
+from dataregium.admin import routes_requests
 from dataregium.main import create_app
 from dataregium.settings import Settings
 from tests.integration.conftest_accounts import World, build_world, login_as
@@ -102,3 +103,18 @@ def test_requests_are_logged_without_bodies_and_served_to_administrators(logged:
         },
     )
     assert preflight.status_code == 200 and preflight.headers.get("access-control-allow-origin") == "*"
+
+
+def test_the_page_shows_fifty_at_a_time(logged: tuple[TestClient, World], monkeypatch: pytest.MonkeyPatch) -> None:
+    """F344 a: the newest first, and the older ones a page further."""
+    client, world = logged
+    monkeypatch.setattr(routes_requests, "PER_PAGE", 2)
+    for name in ("one", "two", "three"):
+        client.get("/bcf/versions", headers={"X-Request-ID": f"page-{name}"})
+        client.portal.call(client.app.state.requestlog.wait_idle)  # type: ignore[attr-defined]
+    web_sign_in(client, world, "admin")
+    first = client.get("/admin/requests", params={"path": "/bcf/versions"}).text
+    assert first.index("page-three") < first.index("page-two") and "page-one" not in first
+    assert "?path=%2Fbcf%2Fversions&amp;page=2" in first, "the filter follows to the next page"
+    second = client.get("/admin/requests", params={"path": "/bcf/versions", "page": 2}).text
+    assert "page-one" in second and "page-two" not in second and "page=3" not in second and "page=1" in second

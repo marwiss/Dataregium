@@ -72,8 +72,8 @@
   {% endif %}
 </section>
 
-<section class="card">
-  <h2>{{ t("admin.project.extensions") }}</h2>
+<details class="card card--fold">
+  <summary><h2>{{ t("admin.project.extensions") }}</h2></summary>
   <p class="muted">{{ t("admin.project.extensions_lead") }}</p>
   <form method="post" data-inline action="/admin/projects/{{ project.project_id }}" class="stack">
     <input type="hidden" name="form_token" value="{{ form_token }}">
@@ -91,10 +91,10 @@
     <p class="muted">{{ t("admin.project.praxi_lead") }}</p>
     <div class="cluster">{{ button(t("admin.project.use_praxi_statuses"), "secondary") }}</div>
   </form>
-</section>
+</details>
 
-<section class="card">
-  <h2>{{ t("admin.project.checks") }}</h2>
+<details class="card card--fold">
+  <summary><h2>{{ t("admin.project.checks") }}</h2>{% if project.block_on_validation_errors %} <span class="muted">{{ t("admin.project.block_on_validation_errors") }}</span>{% endif %}</summary>
   <p class="muted">{{ t("admin.project.checks_lead") }}</p>
   <form method="post" data-inline action="/admin/projects/{{ project.project_id }}" class="stack">
     <input type="hidden" name="form_token" value="{{ form_token }}">
@@ -105,11 +105,11 @@
     {% endif %}
     <div class="cluster">{{ button(t("admin.project.save_checks")) }}</div>
   </form>
-</section>
+</details>
 
 {% if organisations_available %}
-<section class="card">
-  <h2>{{ t("admin.project.organisation") }}</h2>
+<details class="card card--fold">
+  <summary><h2>{{ t("admin.project.organisation") }}</h2> <span class="muted">{% for id, name in organisation_links if id == organisation_linked %}{{ name }}{% else %}{{ t("admin.project.no_organisation") }}{% endfor %}</span></summary>
   <p class="muted">{{ t("admin.project.organisation_lead") }}</p>
   <form method="post" data-inline action="/admin/projects/{{ project.project_id }}" class="stack">
     <input type="hidden" name="form_token" value="{{ form_token }}">
@@ -117,11 +117,11 @@
     {{ select_field("organisation", t("admin.project.organisation"), [("", t("admin.project.no_organisation"))] + organisation_links, selected=organisation_linked) }}
     <div class="cluster">{{ button(t("common.save")) }}</div>
   </form>
-</section>
+</details>
 {% endif %}
 
-<section class="card">
-  <h2>{{ t("admin.project.ai") }}</h2>
+<details class="card card--fold">
+  <summary><h2>{{ t("admin.project.ai") }}</h2> <span class="muted">{{ t("admin.project.ai_policy." ~ project.ai_policy) }}</span></summary>
   <p class="muted">{{ t("admin.project.ai_lead") }}</p>
   <form method="post" data-inline action="/admin/projects/{{ project.project_id }}" class="stack">
     <input type="hidden" name="form_token" value="{{ form_token }}">
@@ -129,7 +129,7 @@
     {{ select_field("ai_policy", t("admin.project.ai_policy"), [("local", t("admin.project.ai_policy.local")), ("cloud", t("admin.project.ai_policy.cloud"))], selected=project.ai_policy, hint=t("admin.project.ai_policy_hint")) }}
     <div class="cluster">{{ button(t("admin.project.save_ai_policy")) }}</div>
   </form>
-</section>
+</details>
 
 {% if handover %}
 <section class="card">

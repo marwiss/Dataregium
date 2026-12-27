@@ -87,6 +87,6 @@
 {% endmacro %}
 
 {# An event of the log: what happened in words, and the name the log and its filter use. #}
-{% macro event_name(type) %}{% set name = t("event." ~ type) %}{% if name != "event." ~ type %}{{ name }}<br><code class="muted">{{ type }}</code>{% else %}<code>{{ type }}</code>{% endif %}{% endmacro %}
+{% macro event_name(type) %}{% set name = t("event." ~ type) %}{% if name != "event." ~ type %}{{ name }}{% else %}<code>{{ type }}</code>{% endif %}{% endmacro %}
 
 {% macro actor_name(id, names) %}{% if names and names[id] %}<span title="{{ id }}">{{ names[id] }}</span>{% else %}{{ id or "" }}{% endif %}{% endmacro %}

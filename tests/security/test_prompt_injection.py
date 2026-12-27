@@ -23,7 +23,7 @@ from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
-from urllib.parse import quote, unquote
+from urllib.parse import quote, unquote, urlencode
 from xml.sax.saxutils import escape as xml_escape
 from xml.sax.saxutils import quoteattr
 
@@ -43,6 +43,7 @@ from dataregium.bcf.binary import attachment_header, filename_from_content_dispo
 from dataregium.documents import draft_proposal, type_libraries
 from dataregium.documents.changes import problems
 from dataregium.documents.findings import grouped
+from dataregium.documents.listing import Listed
 from dataregium.documents.schemas import FileToUpload
 from dataregium.documents.validation import Validation
 from dataregium.ifcgraph.queries import QUERIES, InvalidParameters
@@ -688,6 +689,7 @@ def _contexts(text: str) -> dict[str, dict[str, Any]]:
             "diff_url": "/diff",
             "other_versions": [other],
             "dataspatium_link": None,
+            "version_links": {1: None, 2: "/app"},
         },
         "documents/diff.html": {
             **signed_in,
@@ -705,10 +707,23 @@ def _contexts(text: str) -> dict[str, dict[str, Any]]:
                 "truncated": False,
             },
             "back_url": "/back",
+            "history_url": "/history",
+        },
+        "documents/new.html": {
+            **signed_in,
+            "project": project,
+            "largest": 1_000_000,
+            "form_token": "form",
+            "error": text,
         },
         "documents/select.html": {
             **signed_in,
             "projects": [{"project_id": PROJECT_ID, "name": text, "documents": [record]}],
+            "member": True,
+            "listed": Listed([record], 2, 3, 120),
+            "q": text,
+            "ticks": {record.document_id},
+            "unseen": ["d9"],
             "extensions": [".ifc"],
             "hidden_count": 1,
             "show_all_url": "/s?all=1",
@@ -739,13 +754,23 @@ def _contexts(text: str) -> dict[str, dict[str, Any]]:
             "dialect": "neo4j",
             "backup": Check("backup", True, "backup_none", {"path": text}, warning=True),
         },
-        "admin/audit.html": {**admin, "rows": [event], "names": {text: text}, "type_prefix": text, "limit": 200},
+        "admin/audit.html": {
+            **admin,
+            "rows": [{**event, "who": text, "app": text, "about": [text]}],
+            "q": text,
+            "type_prefix": text,
+            "limit": 200,
+            "searched": 5000,
+        },
         "admin/requests.html": {
             **admin,
             "rows": [request_row],
             "enabled": True,
             "retention_hours": 72,
-            "limit": 200,
+            "limit": 50,
+            "page": 2,
+            "more": True,
+            "query": urlencode({"path": text}),
             "filters": {"client_id": text, "user": text, "path": text, "status": "", "since": text, "request_id": text},
         },
         "admin/projects.html": {**admin, "projects": [project], "stats": {}},
@@ -774,8 +799,10 @@ def _contexts(text: str) -> dict[str, dict[str, Any]]:
         "admin/user_new.html": {
             **admin,
             "error": text,
-            "typed": {"username": text, "full_name": text, "email": text},
+            "typed": {"username": text, "full_name": text, "email": text, "project_id": text, "role": text},
             "boxes": {"is_admin": False, "must_change_password": True},
+            "projects": [(PROJECT_ID, text)],
+            "roles": roles,
         },
         "admin/clients.html": {**admin, "clients": [client]},
         "admin/client.html": {**admin, "client": client, "error": text},
@@ -841,11 +868,14 @@ def _contexts(text: str) -> dict[str, dict[str, Any]]:
                     "role": "editor",
                     "count": 2,
                     "documents": [{"version": record, "url": "/d"}],
+                    "listed": Listed([record], 2, 3, 120),
+                    "upload_url": "/upload",
                     "dataspatium_link": None,
                 }
             ],
             "shown": 1,
             "one": True,
+            "q": text,
             "dataspatium": None,
             "members": [(user, Role.MANAGER)],
             "roles": roles,

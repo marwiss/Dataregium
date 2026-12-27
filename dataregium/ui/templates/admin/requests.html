@@ -51,4 +51,11 @@
     </tbody>
   </table>
 </div>
+{% if page > 1 or more %}
+<nav class="cluster" aria-label="{{ t('common.pages') }}">
+  {% if page > 1 %}<a class="btn btn--secondary" rel="prev" href="?{{ query }}{% if query %}&amp;{% endif %}page={{ page - 1 }}">{{ t("common.newer") }}</a>{% endif %}
+  <span class="muted">{{ t("common.page", page=page) }}</span>
+  {% if more %}<a class="btn btn--secondary" rel="next" href="?{{ query }}{% if query %}&amp;{% endif %}page={{ page + 1 }}">{{ t("common.older") }}</a>{% endif %}
+</nav>
+{% endif %}
 {% endblock %}
