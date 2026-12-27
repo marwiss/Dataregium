@@ -219,7 +219,7 @@ def test_a_repository_that_lost_the_stores_head_goes_on_from_its_main(tmp_path: 
 
 
 @needs_git
-def test_a_repository_goes_into_a_bundle_and_comes_back_whole(tmp_path: Path) -> None:
+def test_a_repository_goes_into_a_bundle_and_comes_back_whole(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     async def run() -> None:
         git = Git(tmp_path / "git")
         project = str(uuid.uuid4())
@@ -240,6 +240,7 @@ def test_a_repository_goes_into_a_bundle_and_comes_back_whole(tmp_path: Path) ->
         assert not await git.bundle(empty, tmp_path / "empty.bundle"), "a repository without a commit has nothing"
         assert await git.bundle(project, bundle)
         again = Git(tmp_path / "again")
+        monkeypatch.chdir(tmp_path)  # as in the image: no repository around the process
         restored = await again.unbundle(project, bundle)
         assert await again.head(restored) == first
         assert await again.read(restored, first, f"documents/{DOCUMENT}/notes.txt") == b"one\n"

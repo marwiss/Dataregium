@@ -1,5 +1,10 @@
 # Säkerhetskopiering och återställning
 
+**Spara `.env` också, skild från kopiorna.** `DATAREGIUM_SECRET_KEY` finns inte i
+någon kopia, och det är den som öppnar varje användares tvåstegsinloggning och
+forgarnas token: med en annan nyckel behöver alla en återställningskod för att
+logga in.
+
 `dataregium backup KATALOG` skriver en mapp `KATALOG/dataregium-backup-<UTC-tid>/` med
 
 | Fil | Innehåll |
@@ -57,15 +62,20 @@ dataregium restore KATALOG/dataregium-backup-20261105T031700Z --force   # ersät
 ```
 
 `restore` kontrollerar kontrollsummorna, vägrar en icke-tom databas utan
-`--force`, återskapar noder och relationer i omgångar och packar upp filerna i
-lagringskatalogen. Sessioner och tokens återställs också; kör
+`--force`, gör filerna och repositorierna klara bredvid lagringen, lägger
+tillbaka alla data och flyttar sedan in filerna. Med PostgreSQL lämnar en
+återställning som vägras eller misslyckas servern som den var, även med
+`--force`. Filerna och repositorierna som fanns där ligger kvar i
+`replaced-<UTC-tid>` i `DATAREGIUM_DATA_DIR`, som du tar bort när du inte längre
+behöver dem; disken måste rymma båda under tiden. Sessioner och tokens återställs också; kör
 `dataregium revoke --all` efteråt om kopian är gammal eller kommer från en annan
 server.
 
-Till PostgreSQL går en kopia av PostgreSQL in i de tomma tabellerna i en
-databas utan någon migrering efter kopians: `restore` migrerar den upp till
-kopians migrering, lägger tillbaka raderna i en transaktion och kör sedan de
-senare migreringarna över dem. En grafs kopia återställs också i PostgreSQL:
+Till PostgreSQL tömmer `restore` serverns tabeller, eller gör dem på nytt för en
+kopia från en annan migrering, lägger tillbaka raderna och kör de senare migreringarna över dem, allt i en
+transaktion. En kopia från en äldre utgåva går alltså in också i en nyares
+databas; en från en nyare utgåva vägras. Geodatamodulens tabeller, som ingen
+kopia innehåller, töms. En grafs kopia återställs också i PostgreSQL:
 serverns egna noder och relationer blir rader, och IFC-DB:s noder går till
 grafen. Det som saknar plats i tabellerna vägras, allt i ett meddelande, och
 ingen rad går in. En kopia som håller IFC-DB:s modeller kräver en server med
@@ -113,9 +123,15 @@ docker run --rm -v dataregium_backups:/backups -v "$PWD":/out alpine \
 
 En installation som behållit det gamla projektnamnet har volymen som `kontroll_backups`.
 
-För att återställa på en ny värd: starta stacken, kopiera en
-säkerhetskopiemapp in i containern `api` (eller montera den) och kör
-`docker compose exec api dataregium restore /sökväg --force`.
+För att återställa på en ny värd: lägg den gamla `.env` på plats, starta
+stacken, kopiera en säkerhetskopiemapp till datavolymen, det enda stället i
+containern som går att skriva i, och återställ den:
+
+```sh
+docker compose cp dataregium-backup-<UTC-tid> api:/data/
+docker compose exec api dataregium restore /data/dataregium-backup-<UTC-tid> --force
+docker compose restart api
+```
 
 ## Från grafen till PostgreSQL
 

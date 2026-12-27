@@ -1,5 +1,9 @@
 # Backup and restore
 
+**Keep `.env` too, apart from the backups.** `DATAREGIUM_SECRET_KEY` is in no
+backup, and it is what opens each user's two-step sign-in and the forges'
+tokens: restored with another key, everyone needs a recovery code to sign in.
+
 `dataregium backup DIR` writes a folder `DIR/dataregium-backup-<UTC time>/` with
 
 | File | Content |
@@ -57,15 +61,19 @@ dataregium restore DIR/dataregium-backup-20261105T031700Z --force   # replace th
 ```
 
 `restore` verifies the checksums, refuses a non-empty database unless `--force`,
-recreates nodes and relationships in batches and unpacks the files into the
-storage directory. Sessions and tokens are restored too; run
+makes the files and repositories ready beside the storage, puts the data back
+and then moves the files in. With PostgreSQL a restore that is refused or fails
+leaves the server as it was, `--force` too. The files and repositories
+that were there are kept in `replaced-<UTC time>` in `DATAREGIUM_DATA_DIR`, which
+you remove when you no longer need them; the disk must hold both meanwhile. Sessions and tokens are restored too; run
 `dataregium revoke --all` afterwards if the backup is old or came from another
 server.
 
-Into PostgreSQL, a backup of PostgreSQL goes into the empty tables of a
-database with no migration after the backup's: `restore` migrates it up to the
-backup's migration, puts the rows back in one transaction and then runs the
-later migrations over them. A graph's backup restores into PostgreSQL too: the
+Into PostgreSQL, `restore` empties the server's tables, or makes them
+anew for a backup from another migration, puts the rows back and runs the later migrations over them, all in
+one transaction. So a backup from an older release goes into a newer one's
+database too; one from a newer release is refused. The tables of the geodata module,
+which no backup holds, are emptied. A graph's backup restores into PostgreSQL too: the
 server's own nodes and relationships become rows, and IFC-DB's nodes go to the
 graph. What has no place in the tables is refused, all of it in one message,
 and no row goes in. A backup that holds IFC-DB's models needs a server with a
@@ -111,9 +119,15 @@ docker run --rm -v dataregium_backups:/backups -v "$PWD":/out alpine \
 
 An installation that kept the old project name has the volume as `kontroll_backups`.
 
-To restore on a fresh host, start the stack, copy a backup folder into the
-`api` container (or mount it) and run
-`docker compose exec api dataregium restore /path --force`.
+To restore on a fresh host, put the old `.env` in place, start the stack, copy a
+backup folder to the data volume, the one place in the container that can be
+written, and restore it:
+
+```sh
+docker compose cp dataregium-backup-<UTC time> api:/data/
+docker compose exec api dataregium restore /data/dataregium-backup-<UTC time> --force
+docker compose restart api
+```
 
 ## From the graph to PostgreSQL
 

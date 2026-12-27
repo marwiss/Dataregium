@@ -21,6 +21,16 @@ Dataspatium first. Every release lists what a client can see.
   open file's `Last-Modified` is when it was opened, and the server keeps the file of an open version.
 - **One user's calls to the MCP model tools stand behind each other**, so that another's waits for one of them at the most; a
   user may have eight waiting.
+- **`dataregium restore` leaves the server as it was when it is refused or fails**, `--force` too: the backup is made ready
+  first, PostgreSQL's data is replaced in one transaction, and the files that were there are kept in a folder beside. An older
+  release's backup goes into a newer one's database, so that going back works. Until now `--force` emptied the database before
+  it had looked at the backup.
+- **A backup's git repositories come back in the image too.** They could only be restored from inside another repository.
+- **A backup that fails leaves nothing behind**, so that the nightly rotation counts whole ones alone, and a version whose file
+  is missing is told. `dataregium init --force` keeps the `.env` it replaces as `.env.before`.
+- **A setting that is not right is named**, also a list that is not JSON, and a PostgreSQL that refuses the password or lacks the
+  database is told from one that does not answer.
+- The guides to upgrading, going back, backup and the quick start are corrected.
 
 ## 0.5.4 — 2026-12-27
 

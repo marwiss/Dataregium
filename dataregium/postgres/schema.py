@@ -65,31 +65,35 @@ def migrations(folder: Path = MIGRATIONS_DIR) -> list[Migration]:
 async def migrate(postgres: Postgres, folder: Path = MIGRATIONS_DIR, *, until: int | None = None) -> int:
     """Apply the migrations the database lacks, those up to ``until`` alone when it is given (a restore puts a
     backup's rows back at the version they were taken at, and then migrates the rest); returns how many ran."""
-    shipped = migrations(folder)
-    wanted = [migration for migration in shipped if until is None or migration.version <= until]
 
     async def work(tx: Tx) -> int:
-        await tx.execute(LOCK, LOCK_KEY)
-        await tx.execute(LEDGER)
-        recorded = {int(row["version"]): row["name"] for row in await tx.run(APPLIED)}
-        known = {migration.version: migration.name for migration in shipped}
-        unknown = sorted(set(recorded) - set(known))
-        if unknown:
-            raise MigrationError(f"the database has migrations this server does not know: {unknown}; a newer release")
-        renamed = [version for version, name in recorded.items() if known[version] != name]
-        if renamed:
-            raise MigrationError(f"the database's migrations {renamed} are not the ones this server ships")
-        ran = 0
-        for migration in wanted:
-            if migration.version in recorded:
-                continue
-            await tx.script(migration.path.read_text(encoding="utf-8"))
-            await tx.execute(RECORD, migration.version, migration.name, now_iso())
-            ran += 1
-        return ran
+        return await migrate_in(tx, folder, until=until)
 
     ran = await postgres.write(work)
-    (log.info if ran else log.debug)("postgres_migrated", ran=ran, version=len(shipped))
+    (log.info if ran else log.debug)("postgres_migrated", ran=ran, version=len(migrations(folder)))
+    return ran
+
+
+async def migrate_in(tx: Tx, folder: Path = MIGRATIONS_DIR, *, until: int | None = None) -> int:
+    """:func:`migrate` in a transaction the caller has, which a restore puts the rows back in too."""
+    shipped = migrations(folder)
+    await tx.execute(LOCK, LOCK_KEY)
+    await tx.execute(LEDGER)
+    recorded = {int(row["version"]): row["name"] for row in await tx.run(APPLIED)}
+    known = {migration.version: migration.name for migration in shipped}
+    unknown = sorted(set(recorded) - set(known))
+    if unknown:
+        raise MigrationError(f"the database has migrations this server does not know: {unknown}; a newer release")
+    renamed = [version for version, name in recorded.items() if known[version] != name]
+    if renamed:
+        raise MigrationError(f"the database's migrations {renamed} are not the ones this server ships")
+    ran = 0
+    for migration in shipped:
+        if migration.version in recorded or (until is not None and migration.version > until):
+            continue
+        await tx.script(migration.path.read_text(encoding="utf-8"))
+        await tx.execute(RECORD, migration.version, migration.name, now_iso())
+        ran += 1
     return ran
 
 

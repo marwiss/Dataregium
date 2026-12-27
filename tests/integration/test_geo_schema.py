@@ -17,6 +17,7 @@ from dataregium.geo import checks, imports, pending_migrations, schema
 from dataregium.postgres import tables
 from dataregium.postgres.database import Postgres
 from dataregium.postgres.schema import MigrationError, migrate
+from dataregium.postgres.schema import migrations as server_migrations
 from dataregium.store.accounts.postgres import PostgresProjectRepository, PostgresUserRepository
 from dataregium.store.documents.postgres import PostgresDocumentRepository
 from dataregium.store.documents.versions import default_metadata
@@ -107,6 +108,23 @@ async def test_a_deleted_project_takes_its_layers_and_the_wipe_takes_them_all(po
     await _a_layer(postgis)
     await tables.wipe(postgis)
     assert (await postgis.one("SELECT count(*) AS n FROM geo.layers"))["n"] == 0  # type: ignore[index]
+
+
+async def test_a_restore_makes_the_servers_tables_anew_and_the_modules_still_refer_to_them(
+    postgis: Postgres, postgis_target: PostgresTarget
+) -> None:
+    await schema.migrate(postgis)
+    await _a_layer(postgis)
+    assert await tables.load(postgis, lambda: [], replace=True, until=len(server_migrations()) - 1) == 0
+    after = Postgres(postgis_target.url, postgis_target.password, connect_timeout_seconds=10.0)
+    try:  # a connection of its own, as the server's after its restart
+        assert (await after.one("SELECT count(*) AS n FROM geo.layers"))["n"] == 0  # type: ignore[index]
+        await PostgresUserRepository(after).create("planner", PASSWORD, full_name="Planner")
+        project_id, _layer = await _a_layer(after)
+        assert await PostgresProjectRepository(after).delete(project_id)
+        assert (await after.one("SELECT count(*) AS n FROM geo.layers"))["n"] == 0  # type: ignore[index]
+    finally:
+        await after.close()
 
 
 async def test_drop_takes_the_schema_away_and_the_next_start_makes_it_anew(postgis: Postgres, tmp_path: Path) -> None:

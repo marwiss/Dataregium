@@ -62,8 +62,7 @@ async def test_backup_round_trip(graph: Graph, tmp_path: Path) -> None:
     storage.delete(key)
     assert await is_empty(graph) and not storage.exists(key)
 
-    restored = await backup.restore(graph, LocalStorage(tmp_path / "data"), folder)
-    assert restored.nodes == manifest.nodes
+    await backup.restore(graph, LocalStorage(tmp_path / "data"), folder)
     again = await topics.get(user_id=user.id, project_id=project.project_id, guid=topic.guid)
     assert again is not None and again.title == "Keep me" and again.labels == ["Architecture"]
     assert await users.project_role(user.id, project.project_id) is Role.MANAGER

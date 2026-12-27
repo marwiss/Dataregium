@@ -65,7 +65,7 @@ PostgreSQL does not answer.
 
 | Task | Command |
 |---|---|
-| Update to the latest image | `docker compose pull`, `docker compose run --rm --no-deps api upgrade-check`, `docker compose up -d` (below) |
+| Update to a new release | the five commands [below](#updating) |
 | Pin a version | `DATAREGIUM_IMAGE_TAG=0.5.4` in `.env` (tags follow the GitHub releases) |
 | Offer only some APIs | `DATAREGIUM_APIS=["bcf-2.1"]` in `.env` for a server for BCF API 2.1 alone, `["documents"]` for a document server; all three by default, and the Documents API alone in tier 1 |
 | Logs | `docker compose logs -f api` (JSON lines) |
@@ -75,14 +75,23 @@ PostgreSQL does not answer.
 
 ### Updating
 
+```sh
+docker compose exec backup dataregium backup /backups          # the way back
+git fetch --depth 1 origin tag v<version> && git checkout v<version>
+docker compose pull
+docker compose run --rm --no-deps api upgrade-check
+docker compose up -d
+```
+
+The checkout names the version of the image. If `.env` has `DATAREGIUM_IMAGE_TAG`, change it there too, before `pull`.
+
 Each release's GitHub page carries `release.json`: the tag, the commit, the
 images' digests as read back from GHCR after they were published, the migrations
 before and after, the settings added, removed or given another default, the
 routes added and removed, and whether the release before can read the database
 afterwards. Its notes end with a paragraph on going back.
 
-After `docker compose pull`, `docker compose run --rm --no-deps api upgrade-check`
-runs in the new image and changes nothing: the doctor's checks for what the
+`upgrade-check` runs in the new image and changes nothing: the doctor's checks for what the
 service serves, the migrations the release will apply, whether going back then
 needs the backup, and whether the service writes the stored files or only reads
 them. It exits 1 when the upgrade is not safe, as when the database was used by
@@ -91,8 +100,15 @@ in the service `migrate` while the server before still answers, and only then
 replaces `api`, which starts without migrating
 (`DATAREGIUM_MIGRATE_AT_START=false`, and it refuses a database that lacks a
 migration). Without migrations no release before refuses the database; with
-them, going back is the backup taken before the upgrade, restored with
-`dataregium restore`.
+them, going back is the version before, checked out and pulled again, and the
+backup taken before the upgrade, restored in it before the server starts:
+
+```sh
+docker compose stop api proxy backup
+git checkout v<version before> && docker compose pull
+docker compose run --rm --no-deps -v dataregium_backups:/backups api restore /backups/dataregium-backup-<UTC time> --force
+docker compose up -d
+```
 
 An installation from before PostgreSQL keeps the server's own data in the
 graph. It moves to PostgreSQL with a backup and a restore, see

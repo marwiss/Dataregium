@@ -575,16 +575,18 @@ class Git:
         await self.run(repository, "bundle", "create", "--quiet", str(target), "--all")
         return True
 
-    async def unbundle(self, project_id: str, source: Path) -> Path:
+    async def unbundle(self, project_id: str, source: Path, into: Path | None = None) -> Path:
         """Make the project's repository from a bundle: verified first, then cloned bare beside it and renamed, as
-        ``ensure`` makes one; it must not exist yet."""
-        target = self.repository(project_id)
+        ``ensure`` makes one; it must not exist yet. A restore has it made in the folder ``into``, and moves it in."""
+        folder = into or self.root
+        target = folder / self.repository(project_id).name
         if target.exists():
             raise GitError("the project already has a repository")
-        await self.run(None, "bundle", "verify", "--quiet", str(source))
-        self.root.mkdir(parents=True, exist_ok=True)
-        making = Path(tempfile.mkdtemp(prefix=".new-", dir=self.root))
+        folder.mkdir(parents=True, exist_ok=True)
+        making = Path(tempfile.mkdtemp(prefix=".new-", dir=folder))
         try:
+            await self.run(None, "init", "--bare", "--quiet", str(making))  # git verifies a bundle only in a repository
+            await self.run(making, "bundle", "verify", "--quiet", str(source))
             remove_tree(making)
             await self.run(  # a bundle is read through the file transport, which every other call refuses
                 None, "clone", "--bare", "--quiet", "--no-hardlinks", "--", str(source), str(making), allow=("file",)

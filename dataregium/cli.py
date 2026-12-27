@@ -19,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import secrets
 import shutil
 import sys
@@ -46,15 +47,25 @@ T = TypeVar("T")
 
 def _settings():
     from pydantic import ValidationError
+    from pydantic_settings import SettingsError
 
-    from dataregium.settings import Settings
+    from dataregium.settings import Settings, env_name
 
     try:
         return Settings()
     except ValidationError as exc:
+        told = []
         for error in exc.errors():
-            typer.secho(f"CONFIG  {error['msg']}", fg=typer.colors.RED, err=True)
-        raise typer.Exit(code=2) from None
+            field = str(error["loc"][0]) if error["loc"] else ""
+            name = env_name(field) if field in Settings.model_fields else field
+            told.append(f"{name}: {error['msg']}" if name else error["msg"])
+    except SettingsError as exc:  # a list that is not JSON: the field's name is in the message, and never its value
+        found = re.search(r'field "(\w+)"', str(exc))
+        name = env_name(found.group(1)) if found else "a setting"
+        told = [f'{name}: write a list as JSON, such as ["https://app.example.org"]']
+    for line in told:
+        typer.secho(f"CONFIG  {line}", fg=typer.colors.RED, err=True)
+    raise typer.Exit(code=2)
 
 
 def _run(work: Callable[..., Awaitable[T]]) -> T:
@@ -386,7 +397,14 @@ def init(
 
 def _write_private(path: Path, text: str) -> None:
     """Write a .env, which holds the passwords and the secret key, readable by its owner alone, also when --force
-    overwrites one that others could read."""
+    overwrites one that others could read. The one before is kept beside it, since its keys may be the only ones."""
+    if path.is_file():
+        before = path.with_name(f"{path.name}.before")
+        os.replace(path, before)
+        before.chmod(0o600)
+        typer.echo(
+            f"        the one before is kept as {before}: its passwords and secret key open what they were made for"
+        )
     descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(descriptor, "w", encoding="utf-8") as file:
         file.write(text)
@@ -586,14 +604,15 @@ def backup(
 
     name = "dataregium-backup-" + now().strftime("%Y%m%dT%H%M%SZ")
     to = _settings().backup_recipients
-    # An encrypted backup is first written under a hidden name, which the nightly rotation leaves alone.
-    folder = plain = target / (f".{name}" if to else name)
+    # Written under a hidden name and renamed when it is whole, so that one that failed never counts as a backup.
+    folder = target / name
+    plain = target / f".{name}"
 
     async def work(graphs, settings):
         return await backups.export(
             graphs.graph if graphs.models else None,
             make_storage(settings),
-            folder,
+            plain,
             store=graphs.store,
             postgres=graphs.postgres,
             git=_repositories(settings),
@@ -601,15 +620,17 @@ def backup(
 
     try:
         manifest = _run_both(work)
-        if to:
+        missing = backups.missing_files(plain)
+        if not to:
+            plain.rename(folder)
+        else:
             sealed = target / (name + backup_age.SUFFIX)
-            backup_age.seal(folder, sealed, to)
+            backup_age.seal(plain, sealed, to)
             folder = sealed
     except backups.BackupError as exc:
         raise _fail(str(exc)) from None
     finally:
-        if to:
-            shutil.rmtree(plain, ignore_errors=True)
+        shutil.rmtree(plain, ignore_errors=True)
     print(f"OK      {folder}" + (f" (age, {len(to)} recipient{'s' if len(to) > 1 else ''})" if to else ""))
     print(f"        {manifest.nodes} nodes, {manifest.relationships} relationships, {manifest.files} files")
     if manifest.rows is not None:
@@ -618,6 +639,9 @@ def backup(
         print(f"        {manifest.repos} repositories of projects")
     if manifest.skipped_nodes:
         print(f"WARN    {manifest.skipped_nodes} nodes without a key were not exported")
+    if missing:
+        print(f"WARN    {missing} versions of documents have no file in the storage, and so none in the backup")
+    print("        Keep .env apart from it: without DATAREGIUM_SECRET_KEY nobody's two-step sign-in works again")
 
 
 @app.command()
@@ -625,7 +649,7 @@ def restore(
     source: Annotated[
         Path, typer.Argument(help="A backup folder written by `dataregium backup`, or its file encrypted with age.")
     ],
-    force: Annotated[bool, typer.Option("--force", help="Wipe the database and storage first.")] = False,
+    force: Annotated[bool, typer.Option("--force", help="Replace what the database and the storage hold.")] = False,
     identity: Annotated[
         Path | None,
         typer.Option("--identity", "-i", help="The age private key that opens an encrypted backup (ADR 0040)."),
@@ -662,27 +686,23 @@ def restore(
 def _restore(source: Path, force: bool) -> None:
     from dataregium import backup as backups
     from dataregium.bootstrap import make_storage
-    from dataregium.graph.cleanup import is_empty, wipe
+    from dataregium.graph.cleanup import is_empty
     from dataregium.postgres import tables
-    from dataregium.postgres.schema import migrate
 
     try:
         manifest = backups.read_manifest(source)
+        missing = backups.missing_files(source)
     except backups.BackupError as exc:
         raise _fail(str(exc)) from None
     occupied = backups.BackupError("the database is not empty; use --force to replace its contents")
 
     async def work(graphs, settings):
-        for graph in graphs.distinct():
-            if not await is_empty(graph):
-                if not force:
+        if not force:
+            for graph in graphs.distinct():
+                if not await is_empty(graph):
                     raise occupied
-                await wipe(graph)
-        if graphs.postgres is not None and not await tables.is_empty(graphs.postgres):
-            if not force:
+            if graphs.postgres is not None and not await tables.is_empty(graphs.postgres):
                 raise occupied
-            await migrate(graphs.postgres)  # so that it has every table to empty
-            await tables.wipe(graphs.postgres)
         return await backups.restore(
             graphs.graph if graphs.models else None,
             make_storage(settings),
@@ -690,16 +710,22 @@ def _restore(source: Path, force: bool) -> None:
             store=graphs.store,
             postgres=graphs.postgres,
             git=_repositories(settings),
+            replace=True,
         )
 
     try:
-        _run_both(work, migrations=False)  # the restore migrates PostgreSQL as it puts the rows back
+        aside = _run_both(work, migrations=False)  # the restore migrates PostgreSQL as it puts the rows back
     except backups.BackupError as exc:
         raise _fail(str(exc)) from None
     print(f"OK      restored backup from {manifest.created_at} ({manifest.dialect}, server {manifest.server_version})")
     print(f"        {manifest.nodes} nodes, {manifest.relationships} relationships, {manifest.files} files")
     if manifest.rows is not None:
         print(f"        {manifest.rows} rows of PostgreSQL")
+    if aside is not None:
+        print(f"        the files that were there are in {aside}: remove it when you no longer need them")
+    if missing:
+        print(f"WARN    {missing} versions of documents have no file in the backup")
+    print("        If the server ran meanwhile, start it again")
 
 
 @app.command()

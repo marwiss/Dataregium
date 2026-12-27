@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from dataregium.postgres.database import Postgres, Tx
-from dataregium.postgres.schema import applied, migrate, migrations
+from dataregium.postgres.schema import applied, migrate, migrate_in, migrations
 
 PAGE = 1000
 MAX_BATCH_BYTES = 16 * 1024 * 1024
@@ -505,17 +505,44 @@ async def dump(postgres: Postgres, emit: Callable[[str, dict[str, Any]], None]) 
 
 
 async def load(
-    postgres: Postgres, rows: Callable[[], Iterable[tuple[str, dict[str, Any]]]], *, until: int | None = None
+    postgres: Postgres,
+    rows: Callable[[], Iterable[tuple[str, dict[str, Any]]]],
+    *,
+    until: int | None = None,
+    replace: bool = False,
 ) -> int:
     """Put ``rows`` (``(table, document)``, parents first) into the empty tables of a database that has no migration
     after ``until``, the backup's (every one this server ships when None): the database is migrated up to ``until``,
-    the rows go in, in one transaction, and the later migrations then run over them as over any database. ``rows``
-    is called again when PostgreSQL runs the transaction anew. Returns how many went in."""
+    the rows go in, in one transaction, and the later migrations then run over them as over any database. With
+    ``replace`` the server's tables are first emptied, or made anew where the database or this server has had later
+    migrations than the backup, and all of it is one transaction: a restore that fails leaves the database as it was. A
+    server that ran over tables made anew must be started again, as its connections know the old ones. ``rows`` is called again when
+    PostgreSQL runs the transaction anew. Returns how many went in."""
     shipped = len(migrations())
     version = shipped if until is None else until
     if version > shipped:
         raise ValueError(f"the backup was taken at migration {version:04d}, after this server's {shipped:04d}")
-    later = sorted(number for number in await applied(postgres) if number > version)
+    had = await applied(postgres)
+    if replace:
+        newer = any(number > shipped for number in had)  # going back to this release: its tables are the server's too
+        if not newer and (strange := await unknown(postgres)):
+            raise ValueError(f"the database has tables this server does not know: {', '.join(strange)}")
+
+        async def anew(tx: Tx) -> int:
+            if version == shipped and not newer:  # the tables are the backup's own, and a running server keeps its hold
+                await migrate_in(tx)
+                await tx.execute(WIPE)
+                return await _put(tx, rows(), version)
+            await tx.execute(BESIDE)
+            await tx.execute(DROP)
+            await migrate_in(tx, until=version)
+            count = await _put(tx, rows(), version)
+            await migrate_in(tx)
+            await tx.execute(AGAIN)
+            return count
+
+        return await postgres.write(anew)
+    later = sorted(number for number in had if number > version)
     if later:
         named = ", ".join(f"{number:04d}" for number in later)
         raise ValueError(
@@ -524,21 +551,101 @@ async def load(
     await migrate(postgres, until=version)
 
     async def work(tx: Tx) -> int:
-        count = 0
-        for table, batch in _batches(rows(), version):
-            statement = table.put
-            try:
-                await tx.execute(statement, batch)
-            except Exception as exc:
-                if not any(kind.__name__ in REFUSED for kind in type(exc).__mro__):
-                    raise
-                raise ValueError(f"PostgreSQL refused the rows of {table.name}: {type(exc).__name__}") from None
-            count += len(batch)
-        return count
+        return await _put(tx, rows(), version)
 
     count = await postgres.write(work)
     await migrate(postgres)
     return count
+
+
+async def _put(tx: Tx, rows: Iterable[tuple[str, dict[str, Any]]], version: int) -> int:
+    count = 0
+    for table, batch in _batches(rows, version):
+        statement = table.put
+        try:
+            await tx.execute(statement, batch)
+        except Exception as exc:
+            if not any(kind.__name__ in REFUSED for kind in type(exc).__mro__):
+                raise
+            raise ValueError(f"PostgreSQL refused the rows of {table.name}: {type(exc).__name__}") from None
+        count += len(batch)
+    return count
+
+
+#: What a module's tables in a schema of its own point at the server's with (ADR 0033): how to empty each table, and how
+#: to make its foreign key again once the server's are there anew. A column of one of the server's domains is its plain
+#: type meanwhile. The names are the catalogue's, quoted by PostgreSQL.
+BESIDE = """
+CREATE TEMPORARY TABLE restore_beside ON COMMIT DROP AS
+SELECT 'TRUNCATE ' || k.conrelid::regclass::text || ' CASCADE' AS empty,
+       'ALTER TABLE ' || k.conrelid::regclass::text || ' ADD CONSTRAINT ' || quote_ident(k.conname) || ' '
+           || pg_get_constraintdef(k.oid) AS again
+FROM pg_constraint k
+JOIN pg_class own ON own.oid = k.conrelid
+JOIN pg_class other ON other.oid = k.confrelid
+WHERE k.contype = 'f' AND k.conparentid = 0
+  AND other.relnamespace = current_schema()::regnamespace AND own.relnamespace <> other.relnamespace
+UNION ALL
+SELECT 'ALTER TABLE ' || a.attrelid::regclass::text || ' ALTER COLUMN ' || quote_ident(a.attname) || ' TYPE '
+           || t.typbasetype::regtype::text,
+       'ALTER TABLE ' || a.attrelid::regclass::text || ' ALTER COLUMN ' || quote_ident(a.attname) || ' TYPE '
+           || t.oid::regtype::text
+FROM pg_attribute a
+JOIN pg_class own ON own.oid = a.attrelid
+JOIN pg_type t ON t.oid = a.atttypid
+WHERE t.typtype = 'd' AND NOT a.attisdropped AND own.relkind IN ('r', 'p')
+  AND t.typnamespace = current_schema()::regnamespace AND own.relnamespace <> t.typnamespace
+"""
+#: Empties those, and takes away the server's own tables, views, functions and domains, with the ledger; an extension's stay.
+DROP = """
+DO $$
+DECLARE
+    here constant oid := current_schema()::regnamespace;
+    statement text;
+BEGIN
+    FOR statement IN SELECT empty FROM restore_beside LOOP
+        EXECUTE statement;
+    END LOOP;
+    FOR statement IN
+        SELECT 'DROP TABLE IF EXISTS ' || c.oid::regclass::text || ' CASCADE' FROM pg_class c
+        WHERE c.relnamespace = here AND c.relkind IN ('r', 'p') AND NOT EXISTS (
+            SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype = 'e')
+    LOOP
+        EXECUTE statement;
+    END LOOP;
+    FOR statement IN
+        SELECT 'DROP VIEW IF EXISTS ' || c.oid::regclass::text || ' CASCADE' FROM pg_class c
+        WHERE c.relnamespace = here AND c.relkind = 'v' AND NOT EXISTS (
+            SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype = 'e')
+    LOOP
+        EXECUTE statement;
+    END LOOP;
+    FOR statement IN
+        SELECT 'DROP ROUTINE IF EXISTS ' || p.oid::regprocedure::text || ' CASCADE' FROM pg_proc p
+        WHERE p.pronamespace = here AND NOT EXISTS (
+            SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e')
+    LOOP
+        EXECUTE statement;
+    END LOOP;
+    FOR statement IN
+        SELECT 'DROP DOMAIN IF EXISTS ' || t.oid::regtype::text || ' CASCADE' FROM pg_type t
+        WHERE t.typnamespace = here AND t.typtype = 'd' AND NOT EXISTS (
+            SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_type'::regclass AND d.objid = t.oid AND d.deptype = 'e')
+    LOOP
+        EXECUTE statement;
+    END LOOP;
+END $$
+"""
+AGAIN = """
+DO $$
+DECLARE
+    statement text;
+BEGIN
+    FOR statement IN SELECT again FROM restore_beside LOOP
+        EXECUTE statement;
+    END LOOP;
+END $$
+"""
 
 
 def _batches(rows: Iterable[tuple[str, dict[str, Any]]], version: int) -> Iterator[tuple[Table, list[dict[str, Any]]]]:

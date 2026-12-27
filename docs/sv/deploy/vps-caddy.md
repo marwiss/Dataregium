@@ -66,7 +66,7 @@ PostgreSQL inte svarar.
 
 | Uppgift | Kommando |
 |---|---|
-| Uppdatera till senaste image | `docker compose pull`, `docker compose run --rm --no-deps api upgrade-check`, `docker compose up -d` (nedan) |
+| Uppdatera till en ny utgåva | de fem kommandona [nedan](#uppdatera) |
 | Lås en version | `DATAREGIUM_IMAGE_TAG=0.5.4` i `.env` (taggarna följer GitHub-releaserna) |
 | Erbjud bara några API:er | `DATAREGIUM_APIS=["bcf-2.1"]` i `.env` för en server för bara BCF API 2.1, `["documents"]` för en dokumentserver; alla tre som standard, och bara Documents API i nivå 1 |
 | Loggar | `docker compose logs -f api` (JSON-rader) |
@@ -76,14 +76,23 @@ PostgreSQL inte svarar.
 
 ### Uppdatera
 
+```sh
+docker compose exec backup dataregium backup /backups          # vägen tillbaka
+git fetch --depth 1 origin tag v<version> && git checkout v<version>
+docker compose pull
+docker compose run --rm --no-deps api upgrade-check
+docker compose up -d
+```
+
+Utcheckningen anger avbildens version. Om `.env` har `DATAREGIUM_IMAGE_TAG` ändrar du den också, före `pull`.
+
 Varje utgåvas sida på GitHub har `release.json`: taggen, commiten, avbildernas
 digest som de lästes tillbaka från GHCR efter publiceringen, migreringarna före
 och efter, inställningarna som lagts till, tagits bort eller fått ett annat
 standardvärde, vägarna som lagts till och tagits bort, och om utgåvan före kan
 läsa databasen efteråt. Noterna slutar med ett stycke om att gå tillbaka.
 
-Efter `docker compose pull` kör `docker compose run --rm --no-deps api upgrade-check`
-i den nya avbilden och ändrar ingenting: doctors kontroller för det tjänsten
+`upgrade-check` kör i den nya avbilden och ändrar ingenting: doctors kontroller för det tjänsten
 betjänar, migreringarna utgåvan kommer att köra, om en återgång då kräver
 säkerhetskopian, och om tjänsten skriver de lagrade filerna eller bara läser
 dem. Den avslutar med 1 när uppgraderingen inte är säker, som när databasen har
@@ -92,8 +101,15 @@ migreringar i tjänsten `migrate` medan servern före fortfarande svarar, och by
 först därefter ut `api`, som startar utan att migrera
 (`DATAREGIUM_MIGRATE_AT_START=false`, och den vägrar en databas som saknar en
 migrering). Utan migreringar vägrar ingen tidigare utgåva databasen; med dem är
-återgången säkerhetskopian från före uppgraderingen, återställd med
-`dataregium restore`.
+återgången versionen före, utcheckad och hämtad på nytt, och säkerhetskopian
+från före uppgraderingen, återställd i den innan servern startar:
+
+```sh
+docker compose stop api proxy backup
+git checkout v<versionen före> && docker compose pull
+docker compose run --rm --no-deps -v dataregium_backups:/backups api restore /backups/dataregium-backup-<UTC-tid> --force
+docker compose up -d
+```
 
 En installation från före PostgreSQL har serverns egna data i grafen. Den
 flyttar till PostgreSQL med en säkerhetskopia och en återställning, se

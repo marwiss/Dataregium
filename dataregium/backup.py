@@ -29,8 +29,12 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
+import os
 import re
+import shutil
+import stat
 import tarfile
+import tempfile
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -39,6 +43,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 from ifc_db.graph import UNIQUE as LIBRARY_UNIQUE
 
 from dataregium import __version__
+from dataregium.graph.cleanup import wipe
 from dataregium.graph.graph import Graph
 from dataregium.graph.schema import BACKUP_ONLY, KEYED
 from dataregium.storage import CATEGORIES, LocalStorage
@@ -55,10 +60,11 @@ class Repositories(Protocol):
 
     #: What the repositories raise when one cannot be made from its bundle.
     error: type[Exception]
+    root: Path
 
     def projects(self) -> list[str]: ...
     async def bundle(self, project_id: str, target: Path) -> bool: ...
-    async def unbundle(self, project_id: str, source: Path) -> Path: ...
+    async def unbundle(self, project_id: str, source: Path, into: Path | None = None) -> Path: ...
 
 
 FORMAT = 1
@@ -317,10 +323,15 @@ def read_manifest(source_dir: Path) -> Manifest:
     path = source_dir / "manifest.json"
     if not path.is_file():
         raise BackupError(f"{source_dir} holds no manifest.json")
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if data.get("format") != FORMAT:
-        raise BackupError(f"unsupported backup format {data.get('format')!r}")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:
+        raise BackupError(f"{path} is damaged: it is not JSON") from None
+    if not isinstance(data, dict) or data.get("format") != FORMAT:
+        raise BackupError(f"unsupported backup format {data.get('format') if isinstance(data, dict) else None!r}")
     for name, expected in data["checksums"].items():
+        if not (source_dir / name).is_file():
+            raise BackupError(f"{name} is missing from the backup")
         actual = _sha256(source_dir / name)
         if actual != expected:
             raise BackupError(f"{name} is corrupt (checksum mismatch)")
@@ -336,13 +347,19 @@ async def restore(
     store: Graph | None = None,
     postgres: Postgres | None = None,
     git: Repositories | None = None,
-) -> Manifest:
-    """Load a backup into an empty database and storage; the caller wipes first when needed. With a ``store`` apart
-    from the IFC graph ``graph``, IFC-DB's nodes go to the IFC graph and every other node to the store, whichever
-    graphs the backup was taken from; a relationship between the two, which no database can hold, is left out. With
-    ``postgres`` the server's own data goes there, from a backup of PostgreSQL or of a graph, and IFC-DB's nodes to
-    ``graph``, which is None when the server uses no graph. Each repository in it comes back from its bundle with
-    ``git``, for a project among the rows; a backup with repositories needs ``git``."""
+    replace: bool = False,
+) -> Path | None:
+    """Load a backup into an empty database and storage, or with ``replace`` in the place of what they hold. With a
+    ``store`` apart from the IFC graph ``graph``, IFC-DB's nodes go to the IFC graph and every other node to the store,
+    whichever graphs the backup was taken from; a relationship between the two, which no database can hold, is left
+    out. With ``postgres`` the server's own data goes there, from a backup of PostgreSQL or of a graph, and IFC-DB's
+    nodes to ``graph``, which is None when the server uses no graph. Each repository in it comes back from its bundle
+    with ``git``, for a project among the rows; a backup with repositories needs ``git``.
+
+    Everything that can refuse the backup comes before anything is changed: its files and repositories are made ready
+    in a folder of their own, PostgreSQL's rows are replaced in one transaction, and then the files are moved in. The
+    files and repositories that were there are moved to a folder beside them, which is returned, for the operator to
+    remove."""
     manifest = read_manifest(source_dir)
     bundles = sorted(name for name in manifest.checksums if name.startswith(f"{REPOS}/"))
     if bundles and (git is None or postgres is None):
@@ -350,36 +367,99 @@ async def restore(
             f"the backup holds {len(bundles)} repositories of projects: restore it with DATAREGIUM_GIT_ENABLED and "
             "DATAREGIUM_STORE_URL (ADR 0030)"
         )
-    if postgres is not None:
-        await _restore_into_postgres(graph, postgres, source_dir, manifest)
-    elif manifest.store_dialect == POSTGRES:
+    if postgres is None and manifest.store_dialect == POSTGRES:
         raise BackupError("a backup of PostgreSQL restores into PostgreSQL alone (DATAREGIUM_STORE_URL)")
-    elif graph is None:
+    if postgres is None and graph is None:
         raise BackupError("a backup of a graph needs the graph")
-    else:
-        await _restore_nodes(source_dir, {True: graph, False: store or graph})
 
+    ready = Path(tempfile.mkdtemp(prefix=".restore-", dir=storage.root))
+    try:
+        _unpack(source_dir, ready)
+        if bundles and git is not None:
+            await _make_repos(git, source_dir, bundles, ready / REPOS)
+        if postgres is not None:
+            await _restore_into_postgres(postgres, source_dir, manifest, graph is not None, replace)
+        if replace and graph is not None:
+            await wipe(graph)
+        if replace and postgres is None and store is not None and store is not graph:
+            await wipe(store)  # with PostgreSQL the store is no graph
+        if postgres is None:
+            await _restore_nodes(source_dir, {True: graph, False: store or graph})
+        elif graph is not None:
+            await _restore_nodes(source_dir, {True: graph, False: None})
+        return _move_in(storage, git, ready, replace)
+    finally:
+        _remove(ready)
+
+
+def _unpack(source_dir: Path, ready: Path) -> None:
     with tarfile.open(source_dir / "storage.tar.gz", "r:gz") as archive:
         for member in archive.getmembers():
             if not member.isfile() or not _is_storage_key(member.name):
                 raise BackupError(f"unexpected entry in storage archive: {member.name!r}")
-        archive.extractall(storage.root, filter="data")
-    if bundles and git is not None and postgres is not None:
-        await _restore_repos(git, postgres, source_dir, bundles)
-    return manifest
+        archive.extractall(ready, filter="data")
 
 
-async def _restore_repos(git: Repositories, postgres: Postgres, source_dir: Path, bundles: list[str]) -> None:
-    """Each bundle back as its project's repository: a name that is a UUID, of a project among the restored rows."""
-    known = {row["project_id"] for row in await postgres.run("SELECT project_id FROM projects")}
+async def _make_repos(git: Repositories, source_dir: Path, bundles: list[str], into: Path) -> None:
+    """Each bundle made its project's repository in ``into``: a name that is a UUID, of a project among the rows."""
+    known = {row.get("project_id") for table, row in _store_rows(source_dir) if table == "projects"}
     for name in bundles:
         project_id = name.removeprefix(f"{REPOS}/").removesuffix(".bundle")
         if not _BUNDLE.match(name) or project_id not in known:
             raise BackupError(f"unexpected repository in the backup: {name!r}")
         try:
-            await git.unbundle(project_id, source_dir / name)
+            await git.unbundle(project_id, source_dir / name, into)
         except git.error as exc:
             raise BackupError(f"{name} could not be restored: {exc}") from None
+
+
+def _move_in(storage: LocalStorage, git: Repositories | None, ready: Path, replace: bool) -> Path | None:
+    """The files made ready to their places, and with ``replace`` those that were there to a folder of their own."""
+    aside = storage.root / f"replaced-{now_iso().replace(':', '').replace('.', '')}"
+    moved = False
+
+    def move(there: Path, name: str) -> None:
+        nonlocal moved
+        (aside / name).parent.mkdir(parents=True, exist_ok=True)
+        os.replace(there, aside / name)
+        moved = True
+
+    for category in sorted(CATEGORIES):
+        folder = storage.root / category
+        if replace and category != "backups" and folder.is_dir() and any(folder.iterdir()):
+            move(folder, category)
+        folder.mkdir(parents=True, exist_ok=True)
+        if (ready / category).is_dir():
+            for file in (ready / category).iterdir():
+                os.replace(file, folder / file.name)
+    if git is not None:
+        for project_id in git.projects() if replace else []:
+            move(git.root / f"{project_id}.git", f"{REPOS}/{project_id}.git")
+        if (ready / REPOS).is_dir():
+            git.root.mkdir(parents=True, exist_ok=True)
+            for repository in (ready / REPOS).glob("*.git"):
+                os.replace(repository, git.root / repository.name)
+    return aside if moved else None
+
+
+def _remove(folder: Path) -> None:
+    """A working folder with whatever is left in it; git's objects are read-only, which Windows does not remove."""
+    for path in folder.rglob("*"):
+        if path.is_file():
+            path.chmod(stat.S_IWRITE | stat.S_IREAD)
+    shutil.rmtree(folder, ignore_errors=True)
+
+
+def missing_files(source_dir: Path) -> int:
+    """How many of the versions among a backup's rows have their file neither in it nor in a repository's commit."""
+    if not (source_dir / STORE_ROWS).is_file():
+        return 0
+    with tarfile.open(source_dir / "storage.tar.gz", "r:gz") as archive:
+        there = set(archive.getnames())
+    return sum(
+        table == "document_versions" and not row.get("commit") and row.get("storage_key") not in there
+        for table, row in _store_rows(source_dir)
+    )
 
 
 async def _restore_nodes(source_dir: Path, targets: dict[bool, Graph | None]) -> None:
@@ -429,28 +509,30 @@ async def _restore_nodes(source_dir: Path, targets: dict[bool, Graph | None]) ->
         await _create_relationships(targets[each], grouped)
 
 
-async def _restore_into_postgres(graph: Graph | None, postgres: Postgres, source_dir: Path, manifest: Manifest) -> None:
-    """The store's rows into PostgreSQL, from its own backup or made of a graph's, and then IFC-DB's nodes into
-    ``graph``. No row goes in unless all of them can."""
+async def _restore_into_postgres(
+    postgres: Postgres, source_dir: Path, manifest: Manifest, models_kept: bool, replace: bool
+) -> None:
+    """The store's rows into PostgreSQL, from its own backup or made of a graph's. No row goes in unless all of them
+    can, and none that was there goes either."""
     from dataregium.postgres import tables
     from dataregium.postgres.schema import migrate
 
     try:
         if manifest.store_dialect == POSTGRES:
-            if graph is None and manifest.nodes:
+            if manifest.nodes and not models_kept:
                 raise BackupError(NO_GRAPH.format(nodes=manifest.nodes))
-            await tables.load(postgres, lambda: _store_rows(source_dir), until=manifest.store_migration)
+            await tables.load(
+                postgres, lambda: _store_rows(source_dir), until=manifest.store_migration, replace=replace
+            )
         else:
             gathered, models = _gather(source_dir)
-            if graph is None and models:
+            if models and not models_kept:
                 raise BackupError(NO_GRAPH.format(nodes=models))
             await migrate(postgres)
             rows = gathered.rows(await tables.columns(postgres))
-            await tables.load(postgres, lambda: rows)
+            await tables.load(postgres, lambda: rows, replace=replace)
     except ValueError as exc:  # what has no place, a table this server does not know, a row PostgreSQL refused
         raise BackupError(str(exc)) from None
-    if graph is not None:
-        await _restore_nodes(source_dir, {True: graph, False: None})
 
 
 NO_GRAPH = "the backup holds {nodes} nodes of IFC-DB's models and the server uses no graph: turn IFC-DB on first"

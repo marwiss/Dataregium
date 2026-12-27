@@ -10,9 +10,13 @@ refused with nothing written; and the commands run against PostgreSQL alone, wit
 from __future__ import annotations
 
 import asyncio
+import gzip
 import json
 import re
+import shutil
+import uuid
 from collections import defaultdict
+from hashlib import sha256
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
@@ -30,6 +34,7 @@ from dataregium.graph.graph import Graph
 from dataregium.postgres import tables
 from dataregium.postgres.database import Postgres
 from dataregium.postgres.schema import migrations
+from dataregium.repos.git import Git
 from dataregium.storage import LocalStorage
 from dataregium.store.accounts.postgres import (
     PostgresProjectRepository,
@@ -306,6 +311,126 @@ def test_on_postgresql_the_command_line_runs_with_no_graph(
     assert "not empty" in run("restore", str(folder), code=1)
     run("restore", str(folder), "--force")
     assert re.search(r"anna .* Bridge \(editor\)", run("user", "list")), "back as it was"
+
+
+def test_on_postgresql_a_restore_that_is_refused_or_fails_leaves_everything_as_it_was(
+    postgres_target: PostgresTarget, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``restore --force`` over a server with data: an older release's backup comes back, and what cannot be restored
+    changes neither the rows, the files nor the repositories."""
+    asyncio.run(_emptied(postgres_target))
+    settings = make_settings(
+        tmp_path,
+        store_url=postgres_target.url,
+        store_password=SecretStr(postgres_target.password),
+        ifcgraph_enabled=False,
+        git_enabled=True,
+    )
+    given = [settings]
+    monkeypatch.setattr("dataregium.cli._settings", lambda: given[0])
+    monkeypatch.chdir(tmp_path)
+
+    def run(*command: str, code: int = 0) -> str:
+        done = CliRunner().invoke(app, list(command))
+        assert done.exit_code == code, done.output
+        return done.output
+
+    def rows() -> dict[str, list[dict[str, Any]]]:
+        async def read() -> dict[str, list[dict[str, Any]]]:
+            postgres = Postgres(postgres_target.url, postgres_target.password, connect_timeout_seconds=10)
+            try:
+                return await rows_of(postgres)
+            finally:
+                await postgres.close()
+
+        return asyncio.run(read())
+
+    def files() -> set[str]:
+        kept = settings.data_dir.rglob("*")
+        return {path.relative_to(settings.data_dir).as_posix() for path in kept if path.is_file()}
+
+    run("seed", "--password", PASSWORD)
+    git = Git(settings.data_dir / "git")
+    project_id = rows()["projects"][0]["project_id"]
+    repository = asyncio.run(git.ensure(project_id))
+    head = asyncio.run(_a_commit(git, repository))
+    run("backup", str(tmp_path / "backups"))
+    (folder,) = (tmp_path / "backups").iterdir()
+    manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["repos"] == 1
+
+    def as_if(name: str, **changed: Any) -> str:
+        copied = shutil.copytree(folder, tmp_path / name)
+        (copied / "manifest.json").write_text(json.dumps({**manifest, **changed}), encoding="utf-8")
+        return str(copied)
+
+    run("user", "create", "later", "--password", PASSWORD)
+    left = LocalStorage(settings.data_dir)
+    left.write_bytes(f"documents/{uuid.uuid4()}", b"later")
+    before = rows(), files()
+
+    last = migrations()[-1].version
+    newer = as_if("newer", store_migration=last + 1)
+    assert "after this server's" in run("restore", newer, "--force", code=1)
+    given[0] = settings.model_copy(update={"git_enabled": False})
+    assert "DATAREGIUM_GIT_ENABLED" in run("restore", str(folder), "--force", code=1)
+    given[0] = settings
+    broken = tmp_path / "broken"
+    shutil.copytree(folder, broken)
+    with gzip.open(broken / "store.jsonl.gz", "at", encoding="utf-8") as out:
+        out.write(json.dumps({"table": "memberships", "row": {"user_id": "nobody"}}) + "\n")
+    sums = {**manifest["checksums"], "store.jsonl.gz": sha256((broken / "store.jsonl.gz").read_bytes()).hexdigest()}
+    (broken / "manifest.json").write_text(json.dumps({**manifest, "checksums": sums}), encoding="utf-8")
+    assert "refused the rows of memberships" in run("restore", str(broken), "--force", code=1)
+    assert (rows(), files()) == before, "nothing is changed by a restore that does not come through"
+
+    async def upgraded() -> None:  # by a release after this one, which the operator goes back from
+        postgres = Postgres(postgres_target.url, postgres_target.password, connect_timeout_seconds=10)
+        try:
+            await postgres.execute("CREATE TABLE of_later (user_id text REFERENCES users (id))")
+            await postgres.execute("INSERT INTO schema_migrations VALUES ($1, $2, 'x')", last + 1, "later")
+        finally:
+            await postgres.close()
+
+    asyncio.run(upgraded())
+    older = as_if("older", store_migration=last - 1)
+    told = run("restore", older, "--force")
+    assert "replaced-" in told
+    after = rows()
+    assert (
+        "later" not in [user["username"] for user in after["users"]]
+        and len(after["users"]) == len(before[0]["users"]) - 1
+    )
+    assert asyncio.run(git.head(git.repository(project_id))) == head, "the history came with it"
+    stored = {path.name for path in (settings.data_dir / "documents").iterdir()}
+    (aside,) = settings.data_dir.glob("replaced-*")
+    assert stored < {path.name for path in (aside / "documents").iterdir()} and (aside / "git").is_dir()
+    assert not list(settings.data_dir.glob(".restore-*"))
+    assert "schema" in run("doctor").lower()
+
+
+async def _a_commit(git: Git, repository: Path) -> str:
+    who = {f"GIT_{role}_{what}": "a@example.test" for role in ("AUTHOR", "COMMITTER") for what in ("NAME", "EMAIL")}
+    tree = (await git.run(repository, "mktree", stdin=b"")).decode().strip()
+    made = (await git.run(repository, "commit-tree", tree, "-m", "one", extra=who)).decode().strip()
+    await git.run(repository, "update-ref", "refs/heads/main", made)
+    return made
+
+
+def test_on_postgresql_a_backup_that_fails_leaves_none(
+    postgres_target: PostgresTarget, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asyncio.run(_emptied(postgres_target))
+    settings = make_settings(
+        tmp_path,
+        store_url=postgres_target.url,
+        store_password=SecretStr(postgres_target.password),
+        ifcgraph_enabled=False,
+    )
+    monkeypatch.setattr("dataregium.cli._settings", lambda: settings)
+    monkeypatch.setattr("dataregium.backup._sha256", lambda path: 1 / 0)
+    assert CliRunner().invoke(app, ["backup", str(tmp_path / "backups")]).exit_code == 1
+    assert not list((tmp_path / "backups").iterdir()), "the nightly rotation counts what is there"
 
 
 async def _emptied(target: PostgresTarget) -> None:

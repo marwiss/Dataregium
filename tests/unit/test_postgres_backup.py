@@ -548,7 +548,7 @@ async def test_a_backup_of_postgresql_restores_into_postgresql_alone(
 ) -> None:
     loaded: list[tuple[list[tuple[str, dict[str, Any]]], int | None]] = []
 
-    async def load(postgres: Any, rows: Any, *, until: int | None = None) -> int:
+    async def load(postgres: Any, rows: Any, *, until: int | None = None, replace: bool = False) -> int:
         loaded.append((list(rows()), until))
         return len(loaded[-1][0])
 
@@ -571,7 +571,7 @@ async def test_a_graphs_backup_restores_into_postgresql_as_rows(
 ) -> None:
     loaded: list[list[tuple[str, dict[str, Any]]]] = []
 
-    async def load(postgres: Any, rows: Any, *, until: int | None = None) -> int:
+    async def load(postgres: Any, rows: Any, *, until: int | None = None, replace: bool = False) -> int:
         loaded.append(list(rows()))
         return 0
 
