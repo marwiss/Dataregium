@@ -108,6 +108,11 @@ class IfcProposalApprovers(BaseModel):
         "approves what the responsible proposed, and never the one who proposed it."
     )
     team: str | None = Field(None, description="The team's name, for `team_responsible`.")
+    available: bool = Field(
+        True,
+        description="False when nobody in the project may approve it now: the one who proposed it is its only manager and "
+        "`approval_by_another` is on. Another manager has to be added, or the setting turned off.",
+    )
     username: str | None = Field(
         None, description="The responsible, for a manager, who sees the teams' members, and for the responsible."
     )
@@ -366,6 +371,11 @@ async def _tell(topic: TopicCtx, teams: TeamStore, projects: ProjectStore, node:
         "may_reject": mine or _is_decider(topic, await _decides(topic, teams, node, False)),
         "approvers": IfcProposalApprovers(role="manager"),
     }
+    if team is None and another:
+        told["approvers"].available = any(
+            role is Role.MANAGER and not user.disabled and user.username != node["author"]
+            for user, role in await projects.members(topic.project_id)
+        )
     if own:
         told["may_approve_reason"] = CODE_OWN_PROPOSAL
     if team is not None:

@@ -814,7 +814,8 @@ prövningen är klar säger `may_approve` om den som frågar får godkänna, och
 `approvers` vem som får det: `role` är `manager`, eller `team_responsible` med
 gruppens namn i `team`, och `username` för en manager och den ansvarige.
 `may_approve_reason` är `own_proposal` när den som frågar själv har föreslagit
-ändringen och en annan person godkänner den (nedan). En ny
+ändringen och en annan person godkänner den (nedan), och `available` i
+`approvers` är falskt när ingen annan i projektet får göra det. En ny
 snippet ersätter prövningen, och prövningen följer med ärendet när det tas
 bort. `ifc_changes` i kapabilitetsdokumentet säger om ändringsset prövas
 (`tried`) och var prövningen finns (`proposal_url`).

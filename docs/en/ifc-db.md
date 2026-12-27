@@ -791,7 +791,8 @@ that says why, without quoting the file. Once the trial is over, `may_approve`
 says whether the caller approves, and `approvers` who does: `role` is
 `manager`, or `team_responsible` with the team's name in `team`, and `username`
 for a manager and the responsible. `may_approve_reason` is `own_proposal` when
-the caller proposed it and another person approves it (below). A new snippet replaces the trial, and
+the caller proposed it and another person approves it (below), and `available` in
+`approvers` is false when the project has nobody else who may. A new snippet replaces the trial, and
 the trial goes with the topic. `ifc_changes` in the capabilities document says
 whether change sets are tried (`tried`) and where the trial is (`proposal_url`).
 
