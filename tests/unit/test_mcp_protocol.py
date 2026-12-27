@@ -314,6 +314,7 @@ def test_a_notification_is_accepted_without_a_body(client: TestClient) -> None:
     ("content", "code"),
     [
         (b"{not json", -32700),
+        (b'{"jsonrpc": "2.0", "id": "\\ud83d", "method": "tools/list"}', -32700),
         (b'{"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {"x": NaN}}', -32700),
         (b'[{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}]', -32600),
         (b'"tools/list"', -32600),
@@ -323,7 +324,18 @@ def test_a_notification_is_accepted_without_a_body(client: TestClient) -> None:
         (b'{"jsonrpc": "2.0", "id": 1.5, "method": "tools/list"}', -32600),
         (b'{"jsonrpc": "2.0", "id": true, "method": "tools/list"}', -32600),
     ],
-    ids=["not json", "nan", "batch", "not an object", "jsonrpc 1.0", "a response", "id null", "id 1.5", "id true"],
+    ids=[
+        "not json",
+        "half a character",
+        "nan",
+        "batch",
+        "not an object",
+        "jsonrpc 1.0",
+        "a response",
+        "id null",
+        "id 1.5",
+        "id true",
+    ],
 )
 def test_a_body_that_is_no_request_is_400_without_an_id(client: TestClient, content: bytes, code: int) -> None:
     sent = headers("tools/list") | {"Content-Type": "application/json"}

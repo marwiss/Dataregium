@@ -35,6 +35,7 @@ def answer_content(ok: bool, result: Any, error: str | None) -> dict[str, Any]:
         text = json.dumps(result, ensure_ascii=False, allow_nan=False)
     except (ValueError, RecursionError):
         return error_result("The app's answer holds something JSON cannot carry.")
+    text = text.encode("utf-16", "surrogatepass").decode("utf-16", "replace")  # half an emoji, cut by the app
     if len(text) > MAX_TEXT:
         return error_result(f"The answer is longer than {MAX_TEXT} characters: ask for less.")
     return {"content": [*content, {"type": "text", "text": text}], "isError": False}

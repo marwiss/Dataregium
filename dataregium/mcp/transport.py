@@ -10,6 +10,7 @@ method and the tool's name, never the body.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Awaitable, Callable, Container
 from typing import Any
 
@@ -37,6 +38,8 @@ from dataregium.mcp.protocol import (
 from dataregium.postgres.database import PostgresUnavailable
 
 MAX_BODY_BYTES = 1_048_576
+#: An escape that is half a character; the two halves together are a whole one.
+_HALVES = re.compile(rb"\\u[dD][89a-fA-F]")
 _MODERN_METHODS = ("server/discover", "tools/list", "tools/call")
 _HANDSHAKE_METHODS = ("initialize", "ping", "tools/list", "tools/call")
 
@@ -56,6 +59,8 @@ async def handle(request: Request, *, tools: Container[str], answer: Answer) -> 
         return error_response(413, f"Request body exceeds {MAX_BODY_BYTES} bytes", code=CODE_PAYLOAD_TOO_LARGE)
     try:
         message = json.loads(raw, parse_constant=_refuse_constant)
+        if _HALVES.search(raw):  # the answer repeats the id, and no answer can carry half a character
+            json.dumps(message, ensure_ascii=False).encode()
     except (ValueError, RecursionError):
         return _error(None, McpError(PARSE_ERROR, "Parse error: the body is not JSON"), modern=True)
     if isinstance(message, list):

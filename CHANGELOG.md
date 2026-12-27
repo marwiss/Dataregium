@@ -9,6 +9,8 @@ Dataspatium first. Every release lists what a client can see.
 
 - **A password is kept as it was typed.** The account page and the administration took away a space at its end and cut one that
   was too long, and the sign-in page did not, so that such a password did not open the account.
+- **An answer of the app through the relay with half a character in it comes through**, with the half replaced. A text cut in the
+  middle of an emoji gave the app a `500` and left the AI program waiting.
 - A code of the second step typed in other digits than 0–9 is a wrong code, not an error of the server.
 - Attempts to sign in that are sent at the same moment wait as those that come one after another do.
 

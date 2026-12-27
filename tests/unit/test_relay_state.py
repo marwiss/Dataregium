@@ -230,3 +230,14 @@ def test_the_answers_sizes_and_pictures() -> None:
         {"image": picture | {"base64": "iVBORw0KGgo" + "A" * MAX_PICTURE}},
     ):
         assert answer_content(True, wrong, None)["isError"]
+
+
+async def test_half_a_character_in_an_answer_is_mended(relay: Relay) -> None:
+    """JavaScript cuts a text in the middle of an emoji, and JSON carries the half that is left. UTF-8 does not."""
+    tab = relay.register("u", ALL, None, False)
+    run = ask(relay)
+    await relay.next("u", tab, 0)
+    relay.answer("u", tab, run.id, answer_content(True, {"name": "Hus \ud83d", "whole": "\U0001f3e0"}, None))
+    got = await relay.settled("u", "f", run.id, 0)
+    assert got.over and got.ok and got.content is not None
+    assert got.content["content"][0]["text"] == '{"name": "Hus \ufffd", "whole": "\U0001f3e0"}'
