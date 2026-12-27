@@ -5,7 +5,7 @@ series from main, in beta from 0.1.0: a client and a server of the same tier
 work together, not the same number, and the two are released the same day,
 Dataspatium first. Every release lists what a client can see.
 
-## Unreleased
+## 0.5.7 — 2026-12-27
 
 - **Changing your password signs your other browsers out.** The applications stay, and the page offers to sign them out too.
 - **Turning two-step sign-in on asks for the password**, so that nobody at a browser left open can tie the account to a phone of
