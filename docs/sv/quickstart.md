@@ -32,7 +32,7 @@ cp .env.example .env
 
 I Windows kommandotolk används `copy` i stället för `cp`.
 
-Öppna `.env` i en textredigerare. De sju raderna nedan finns redan i filen, två av
+Öppna `.env` i en textredigerare. De åtta raderna nedan finns redan i filen, tre av
 dem med ett `#` framför: ändra dem så att de ser ut så här, utan `#`, och spara.
 Välj två egna lösenord, minst 16 tecken, bara bokstäver och siffror.
 
@@ -44,6 +44,7 @@ DATAREGIUM_GRAPH_PASSWORD=YourOwnPassword1234
 DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION=true
 DATAREGIUM_REQUEST_LOG_ENABLED=true
 DATAREGIUM_IFC_DB_ENABLED=true
+DATAREGIUM_TWO_STEP_FOR_ALL=false
 ```
 
 | Rad | Vad den gör | Utan den |
@@ -55,6 +56,7 @@ DATAREGIUM_IFC_DB_ENABLED=true
 | `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION` | Låter Dataspatium registrera sig själv hos servern | Steg 3 stannar, och appen frågar efter ett klient-id |
 | `DATAREGIUM_REQUEST_LOG_ENABLED` | Sparar appens anrop | Begärandeloggen i steg 5 förblir tom |
 | `DATAREGIUM_IFC_DB_ENABLED` | Gör uppladdade modeller till en graf | Ingen graf i steg 5 |
+| `DATAREGIUM_TWO_STEP_FOR_ALL` | Låter demoanvändarna logga in med bara lösenord | Var och en måste först ordna tvåstegsinloggning med en app |
 
 Inställningarna är till för att prova Dataregium på din egen dator, inte för en
 server som andra använder.

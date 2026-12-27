@@ -558,7 +558,7 @@ class Settings(BaseSettings):
     ifcmerge_memory_mb: int = Field(
         4096, ge=256, description="Address-space limit of a merge (POSIX); the merge holds the three files in memory."
     )
-    # The IFC-DB module: read as DATAREGIUM_IFC_DB_*, and still as DATAREGIUM_IFC_LPG_* and DATAREGIUM_IFCGRAPH_* (see `_ifc`).
+    # The IFC-DB module: read as DATAREGIUM_IFC_DB_* (see `_ifc`).
     ifcgraph_enabled: bool = Field(
         False,
         validation_alias=_ifc("enabled"),

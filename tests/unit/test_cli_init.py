@@ -224,3 +224,30 @@ def test_the_settings_accept_what_the_guide_wrote(
     settings = Settings(_env_file=path)  # type: ignore[call-arg]
     assert settings.is_production and settings.public_url == "https://cde.example.org"
     assert settings.store_url is not None and not settings.uses_graph, "no graph without IFC-DB"
+
+
+def test_force_keeps_the_file_it_replaces(tmp_path: Path) -> None:
+    path = tmp_path / ".env"
+    command = ["init", "--dev", "--path", str(path)]
+    assert CliRunner().invoke(app, command).exit_code == 0
+    first = _env(path)["DATAREGIUM_SECRET_KEY"]
+    assert CliRunner().invoke(app, [*command, "--force"]).exit_code == 0
+    assert _env(path)["DATAREGIUM_SECRET_KEY"] != first
+    assert _env(tmp_path / ".env.before")["DATAREGIUM_SECRET_KEY"] == first, "no backup has the key"
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("DATAREGIUM_BIM_ENABLED", "ja"),
+        ("DATAREGIUM_MAX_UPLOAD_BYTES", "1GB"),
+        ("DATAREGIUM_CORS_ORIGINS", "https://app.example.test"),
+    ],
+)
+def test_a_setting_that_is_not_right_is_named_without_its_value(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, name: str, value: str
+) -> None:
+    monkeypatch.setenv("DATAREGIUM_ENV_FILE", str(tmp_path / "none"))
+    monkeypatch.setenv(name, value)
+    done = CliRunner().invoke(app, ["cleanup"])
+    assert done.exit_code == 2 and f"CONFIG  {name}: " in done.output and value not in done.output, done.output

@@ -65,6 +65,18 @@ def _outage(exc: BaseException) -> bool:
     return isinstance(exc, (OSError, TimeoutError, *gone, *refused))
 
 
+def _why(exc: BaseException) -> str:
+    """What a PostgreSQL that answers refuses a connection for, in the operator's words; empty for anything else."""
+    from asyncpg.exceptions import InvalidAuthorizationSpecificationError, InvalidCatalogNameError
+
+    cause = exc.__cause__ or exc
+    if isinstance(cause, InvalidAuthorizationSpecificationError):
+        return "it does not take the user in DATAREGIUM_STORE_URL with the password in DATAREGIUM_STORE_PASSWORD"
+    if isinstance(cause, InvalidCatalogNameError):
+        return "it has no database with the name in DATAREGIUM_STORE_URL"
+    return ""
+
+
 def _not_text(exc: BaseException) -> bool:
     """Whether PostgreSQL refused a value for a character it cannot hold: a NUL, in a text or in ``jsonb``."""
     from asyncpg.exceptions import CharacterNotInRepertoireError, UntranslatableCharacterError
@@ -120,6 +132,7 @@ class Postgres:
         self._password = password
         self._timeout = connect_timeout_seconds
         self._pool: Any = None
+        self.refusal = ""  # why it refused the last ping's connection, when it answered and did
         self._lock = asyncio.Lock()
 
     async def _connections(self) -> Any:
@@ -191,6 +204,7 @@ class Postgres:
             async with asyncio.timeout(seconds):
                 return await self.one("SELECT 1 AS ok") == {"ok": 1}
         except Exception as exc:  # refused, unknown host, wrong password, a timeout: all of them mean "unreachable"
+            self.refusal = _why(exc)
             log.warning("postgres_ping_failed", error_type=type(exc).__name__)
             return False
 
@@ -205,7 +219,8 @@ async def wait_for_postgres(postgres: Postgres, timeout_seconds: float, step_sec
     waited = 0.0
     while not await postgres.ping(min(step_seconds, 2.0) + 2.0):
         if waited >= timeout_seconds:
-            raise PostgresUnavailable(f"PostgreSQL at {postgres.url} did not answer within {timeout_seconds}s")
+            why = postgres.refusal or f"it did not answer within {timeout_seconds}s"
+            raise PostgresUnavailable(f"PostgreSQL at {postgres.url}: {why}")
         await asyncio.sleep(step_seconds)
         waited += step_seconds
         step_seconds = min(step_seconds * 1.5, 5.0)

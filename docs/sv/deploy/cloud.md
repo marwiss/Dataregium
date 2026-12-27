@@ -98,7 +98,7 @@ för det nya namnet; klienterna loggar in igen med den nya adressen.
   den). sslip.io svarar på DNS-frågor om namnet, och ingen trafik går genom
   den; i produktion, använd ett eget namn.
 - Den som driver servern åt andra är personuppgiftsansvarig för det den
-  lagrar; README:s avsnitt om personuppgifter räknar upp vad det är.
+  lagrar.
 
 ## Uppdatera
 

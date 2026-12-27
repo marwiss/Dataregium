@@ -33,7 +33,7 @@ cp .env.example .env
 
 In the Windows Command Prompt, `copy` takes the place of `cp`.
 
-Open `.env` in a text editor. The seven lines below are already in the file, two
+Open `.env` in a text editor. The eight lines below are already in the file, three
 of them with a `#` in front: change them to read like this, without the `#`, and
 save. Choose two passwords of your own, at least 16 characters, letters and
 digits only.
@@ -46,6 +46,7 @@ DATAREGIUM_GRAPH_PASSWORD=YourOwnPassword1234
 DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION=true
 DATAREGIUM_REQUEST_LOG_ENABLED=true
 DATAREGIUM_IFC_DB_ENABLED=true
+DATAREGIUM_TWO_STEP_FOR_ALL=false
 ```
 
 | Line | What it does | Without it |
@@ -57,6 +58,7 @@ DATAREGIUM_IFC_DB_ENABLED=true
 | `DATAREGIUM_DYNAMIC_CLIENT_REGISTRATION` | Lets Dataspatium register itself with the server | Step 3 stops, and the app asks for a client id |
 | `DATAREGIUM_REQUEST_LOG_ENABLED` | Records the app's calls | The request log in step 5 stays empty |
 | `DATAREGIUM_IFC_DB_ENABLED` | Turns uploaded models into a graph | No graph in step 5 |
+| `DATAREGIUM_TWO_STEP_FOR_ALL` | Lets the demo users sign in with a password alone | Each must set up two-step sign-in with an app first |
 
 These settings are for trying Dataregium on your own machine, not for a server that
 others use.

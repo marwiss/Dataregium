@@ -97,8 +97,7 @@ the new name; clients sign in again with the new address.
   the name only, and NTP for the clock check (`DATAREGIUM_NTP_SERVER`; empty turns
   it off). sslip.io answers DNS questions about the name, and no traffic passes
   through it; for production, use a name of your own.
-- Whoever runs the server for others is the controller of what it stores; the
-  README's section on personal data lists what that is.
+- Whoever runs the server for others is the controller of what it stores.
 
 ## Updating
 
