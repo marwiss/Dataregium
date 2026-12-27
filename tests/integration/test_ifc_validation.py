@@ -296,6 +296,21 @@ def test_a_text_file_is_not_checked(ifc_client: tuple[TestClient, World]) -> Non
     assert client.get(report_url, headers=editor.headers).status_code == 404
 
 
+def test_a_file_that_is_no_ifc_is_unknown_and_says_why(ifc_client: tuple[TestClient, World]) -> None:
+    """The file goes in, as a broken file may, and the report has the kind of reason and the server's own words."""
+    client, world = ifc_client
+    session = login_as(client, world, "editor")
+    web_sign_in(client, world, "editor")
+    version = upload(client, world, session, "model.ifc", b"these are not the bytes of a model")
+    entries = checked(client, session, version)
+    assert entries["ifc_validation_status"] == ["unknown"]
+    found = client.get(entries["ifc_validation_report"][0], headers=session.headers).json()
+    assert (found["status"], found["error_code"]) == ("unknown", "unreadable"), found
+    assert "ISO-10303-21" in found["error"] and "Refused" not in found["error"]
+    page = client.get(version["links"]["document_version"]["url"] + "/details", headers={"Accept-Language": "en"})
+    assert page.status_code == 200 and "The file is not an IFC file, or it is broken." in page.text
+
+
 def test_a_check_a_stopped_server_left_behind_starts_over(
     graph_target: GraphTarget, settings: Settings, clean_database: None, tmp_path: Any
 ) -> None:

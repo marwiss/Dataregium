@@ -90,7 +90,10 @@ Resultatet finns i versionens metadata, som varje klient för Documents API kan 
 | `ifc_validation_report` | `url` | Var rapporten finns |
 
 Rapporten är ett tillägg till Documents API. Varje medlem i projektet får den med
-samma Bearer-token:
+samma Bearer-token. När `status` är `unknown` säger rapporten varför filen inte
+kunde kontrolleras: `error_code` är `too_large`, `timeout`, `unreadable` (inte
+IFC, eller skadad), `unavailable` eller `other`, och `error` har serverns ord på
+engelska.
 
 ```http
 GET /documents/1.0/documents/{document_id}/versions/{version_index}/ifc-validation

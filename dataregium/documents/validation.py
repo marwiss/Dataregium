@@ -18,6 +18,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from dataregium.documents.schemas import DocumentMetadataEntry
+from dataregium.ifcgraph.worker_errors import Reason, reason
 
 Status = Literal["pending", "passed", "warnings", "issues", "unknown"]
 Facing = Literal["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
@@ -38,6 +39,7 @@ class Validation:
     issues: list[dict[str, Any]] = field(default_factory=list)
     checks: list[dict[str, Any]] = field(default_factory=list)
     rooms: dict[str, Any] | None = None  # the section of the rooms (``IfcRooms``), when they were found
+    error: str | None = None  # why the file could not be checked, in the words ``worker_errors`` keeps
 
     @property
     def rulesets(self) -> list[str]:
@@ -92,6 +94,15 @@ class Validation:
     def room_storeys(self) -> list[dict[str, Any]]:
         """The storeys of the section of the rooms that hold walls, as the version's page lists them."""
         return [storey for storey in (self.rooms or {}).get("storeys", []) if storey.get("walls")]
+
+    @property
+    def unchecked(self) -> str | None:
+        """Why the file could not be checked, when it could not."""
+        return self.error if self.state == "failed" else None
+
+    @property
+    def unchecked_code(self) -> Reason | None:
+        return reason(self.unchecked) if self.unchecked else None
 
     @property
     def status(self) -> Status:
@@ -378,6 +389,15 @@ class IfcValidationReport(_Report):
         description="`pending`, `passed`, `warnings` when every issue is a warning, `issues` when one or more is an "
         "error, or `unknown` when the file could not be checked."
     )
+    error: str | None = Field(
+        None, description="For `unknown`: why the file could not be checked, in the server's English."
+    )
+    error_code: Reason | None = Field(
+        None,
+        description="For `unknown`: the kind of reason, for a client to say in its user's language. `too_large` for "
+        "the server's limits or its memory, `timeout`, `unreadable` when the file is not IFC or is broken, "
+        "`unavailable` when something the check needs was out of reach, or `other`.",
+    )
     checked_at: str | None = Field(None, description="When the file was checked, ISO 8601 in UTC.")
     ruleset: str | None = Field(None, description="What the file was checked with, and which version of it.")
     issue_count: int | None = Field(None, description="How many issues the file has, all of them.")
@@ -401,6 +421,8 @@ def rooms_of(section: dict[str, Any] | None) -> IfcRooms | None:
 def report(validation: Validation) -> IfcValidationReport:
     return IfcValidationReport(
         status=validation.status,
+        error=validation.unchecked.removeprefix("Refused: ") if validation.unchecked else None,
+        error_code=validation.unchecked_code,
         checked_at=validation.checked_at,
         ruleset=validation.ruleset,
         issue_count=validation.issue_count,

@@ -90,7 +90,10 @@ The result is in the version's metadata, which any Documents API client can read
 | `ifc_validation_report` | `url` | Where the report is |
 
 The report is an extension of the Documents API. Every member of the project
-gets it with the same Bearer token:
+gets it with the same Bearer token. When `status` is `unknown` the report says
+why the file could not be checked: `error_code` is `too_large`, `timeout`,
+`unreadable` (not IFC, or broken), `unavailable` or `other`, and `error` has the
+server's words in English.
 
 ```http
 GET /documents/1.0/documents/{document_id}/versions/{version_index}/ifc-validation

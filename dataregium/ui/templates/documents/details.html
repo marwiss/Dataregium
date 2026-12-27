@@ -17,7 +17,7 @@
       {% if validation.status == "passed" %}{{ t("docs.details.validation_passed") }}
       {% elif validation.status == "warnings" %}{{ t("docs.details.validation_warnings", count=validation.issue_count) }}
       {% elif validation.status == "issues" %}{{ t("docs.details.validation_issues", count=validation.issue_count, errors=validation.error_count if validation.error_count is not none else validation.issue_count) }}
-      {% elif validation.status == "unknown" %}{{ t("docs.details.validation_unknown") }}
+      {% elif validation.status == "unknown" %}{{ t("docs.details.validation_unknown") }}{% if validation.unchecked_code %}<br><span class="muted">{{ t("docs.details.unchecked." ~ validation.unchecked_code) }}</span>{% endif %}
       {% else %}{{ t("docs.details.validation_pending") }}{% endif %}
       {% if validation.checked_at and validation.rulesets %}{% set said = t("docs.details.validation_checked", date="@@", ruleset=validation.rulesets|join("; ")).partition("@@") %}<br><span class="muted">{{ said[0] }}{{ when(validation.checked_at) }}{{ said[2] }}</span>{% endif %}
       {% for ruleset in validation.failed_checks %}<br><span class="muted">{{ t("docs.details.validation_check_failed", ruleset=ruleset) }}</span>{% endfor %}

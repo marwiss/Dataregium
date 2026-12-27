@@ -55,6 +55,7 @@ def _report(settings: Any, node: dict[str, Any]) -> IfcPrecheckReport:
         issues=node["issues"],
         checks=node["checks"],
         rooms=node.get("rooms"),
+        error=node.get("error"),
     )
     return IfcPrecheckReport(
         **report(validation).model_dump(),

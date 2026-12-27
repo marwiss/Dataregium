@@ -12,6 +12,7 @@ from __future__ import annotations
 import contextlib
 import json
 import re
+from typing import Literal
 
 from dataregium.visible import line
 
@@ -82,6 +83,30 @@ def said(exc: BaseException) -> str:
     if isinstance(exc, WorkerFailed):
         return str(exc)
     return kept(f"{type(exc).__name__}: {exc}")
+
+
+Reason = Literal["too_large", "timeout", "unreadable", "unavailable", "other"]
+_REASONS: dict[str, Reason] = {
+    **dict.fromkeys(("TimedOut",), "timeout"),
+    **dict.fromkeys(("TooLarge", "MemoryLimitExceeded", "MemoryError"), "too_large"),
+    **dict.fromkeys(("BsddUnavailable", "DatabaseFull", "FileNotFoundError"), "unavailable"),
+    **dict.fromkeys(
+        ("Refused", "CannotCheck", "CannotValidate", "StepError", "SchemaError", "Error", "OSError", "BadZipFile"),
+        "unreadable",
+    ),
+    **dict.fromkeys(("NotImplementedError", "UnicodeDecodeError"), "unreadable"),  # ifcXML; a text of no encoding
+}
+
+
+def reason(error: str) -> Reason:
+    """The kind of a failure from the words that were kept of it, for a client that says it in its user's language. A
+    worker that ends with a traceback, whose exit code is 1, did so while it read the file."""
+    if "exceeds" in error and error.startswith("Refused"):
+        return "too_large"
+    if error.endswith("failed (exit code 1)"):
+        return "unreadable"
+    found = _CLASS.match(error)
+    return _REASONS.get(found.group(1).rsplit(".", 1)[-1], "other") if found else "other"
 
 
 def logged(exc: BaseException) -> str:

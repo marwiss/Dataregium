@@ -133,6 +133,16 @@ def _failure(exc: Exception) -> dict[str, Any]:
     return {"checked_at": now_iso(), "error": said(exc)}
 
 
+def _begins_as_step(path: Path) -> bool:
+    """Whether a file begins as one in STEP: past a byte order mark and comments before it (ISO 10303-21). What a file
+    that cannot be opened is, the worker says."""
+    try:
+        with path.open("rb") as handle:
+            return b"ISO-10303-21" in handle.read(4096)
+    except OSError:
+        return True
+
+
 def _issue_key(issue: dict[str, Any]) -> tuple[Any, ...]:
     """What makes a finding the same one in the base and in the proposal: the GlobalId where there is one, and the
     attribute, which tells apart the properties of one set that bSDD does not list (OB-42)."""
@@ -917,6 +927,8 @@ class IfcGraphService:
         """
         with tempfile.TemporaryDirectory(prefix="ifcvalidation-") as tmp:
             source = await asyncio.to_thread(self._prepare_input, storage_key, file_name, Path(tmp))
+            if not file_name.lower().endswith(".ifcxml") and not await asyncio.to_thread(_begins_as_step, source):
+                raise Refused("the file does not begin as an IFC file in STEP, with ISO-10303-21")
             documents = await self._ids_documents(project_id) if project_id else []
             fields = await self._ifc_checks(source, storage_key, project_id, rooms=rooms)
             if not documents:

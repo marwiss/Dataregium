@@ -137,6 +137,8 @@ ORDER BY h.project_name COLLATE "C", h.project_id COLLATE "C", h.title COLLATE "
 """
 VALIDATION = """
 SELECT r.state, r.issue_count, r.error_count, r.truncated, r.checked_at, r.ruleset, r.checks,
+       (SELECT f.fields ->> 'error' FROM validations f
+        WHERE f.version_id = v.id AND f.created_at = r.created_at AND f.state = 'failed' LIMIT 1) AS error,
        CASE WHEN $4::boolean THEN r.report END AS report, CASE WHEN $4::boolean THEN r.rooms END AS rooms,
        g.graph_issue_count, g.graph_error_count, g.graph_ruleset,
        CASE WHEN $4::boolean THEN g.graph_report END AS graph_report
@@ -144,7 +146,8 @@ FROM documents d
 JOIN memberships m ON m.project_id = d.project_id AND m.user_id = $1
 JOIN document_versions v ON v.document_id = d.document_id AND v.version_index = $3 AND version_visible(v.revision_id, d.team_id, m.role, m.user_id)
 JOIN LATERAL (
-    SELECT c.state, c.issue_count, c.error_count, c.truncated, c.checked_at, c.ruleset, c.checks, c.report, c.rooms
+    SELECT c.state, c.issue_count, c.error_count, c.truncated, c.checked_at, c.ruleset, c.checks, c.report, c.rooms,
+           c.created_at
     FROM version_validations c WHERE c.version_id = v.id
     ORDER BY c.created_at DESC LIMIT 1
 ) r ON true

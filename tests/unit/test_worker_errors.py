@@ -19,6 +19,7 @@ from dataregium.ifcgraph.worker_errors import (
     from_stderr,
     kept,
     logged,
+    reason,
     said,
 )
 
@@ -49,6 +50,26 @@ def test_a_worker_s_json_error_is_kept_and_a_traceback_is_not() -> None:
         == "ifc-diff failed (exit code 1)"
     )
     assert from_stderr([], "ifc-diff", -9) == "ifc-diff failed (exit code -9)"
+
+
+@pytest.mark.parametrize(
+    ("kept_words", "code"),
+    [
+        ("TimedOut: checking the file exceeded 900 s", "timeout"),
+        ("MemoryLimitExceeded: the worker used more than 4096 MB", "too_large"),
+        ("Refused: the archived model exceeds 1073741824 bytes", "too_large"),
+        ("Refused: the .ifczip is encrypted", "unreadable"),
+        ("BadZipFile", "unreadable"),
+        ("NotImplementedError", "unreadable"),
+        ("checking the file failed (exit code 1)", "unreadable"),
+        ("checking the file failed (exit code -9)", "other"),
+        ("FileNotFoundError", "unavailable"),
+        ("KeyError", "other"),
+        ("", "other"),
+    ],
+)
+def test_a_failure_has_a_kind_a_client_can_say_in_its_users_language(kept_words: str, code: str) -> None:
+    assert reason(kept_words) == code
 
 
 def test_the_log_gets_the_class_alone() -> None:

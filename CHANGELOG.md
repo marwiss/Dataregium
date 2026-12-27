@@ -19,6 +19,8 @@ Dataspatium first. Every release lists what a client can see.
   starts over as soon as the server is up again, not after twice the time limit.
 - The forms that ask a signed-in user for the password again wait after wrong attempts, as the sign-in does, and the wait
   counts an attempt from its start.
+- **The report of a file that could not be checked says why**: `error_code` (`too_large`, `timeout`, `unreadable`,
+  `unavailable`, `other`) and `error` beside the status `unknown`, and the document's page says it in words.
 - The guide to MCP says what each tier offers, and the example for curl reads the ETag from a `GET`.
 
 ## 0.5.5 — 2026-12-27
