@@ -19,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import importlib.util
 import json
+import time
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Any, TypeVar
@@ -228,12 +229,12 @@ class Postgres:
 
 
 async def wait_for_postgres(postgres: Postgres, timeout_seconds: float, step_seconds: float = 1.0) -> None:
-    """Wait until the database answers, or raise. Containers start in any order."""
-    waited = 0.0
+    """Wait until the database answers, or raise. Containers start in any order. The tries count as waiting too: one
+    against an address that is silent takes seconds of its own."""
+    until = time.monotonic() + timeout_seconds
     while not await postgres.ping(min(step_seconds, 2.0) + 2.0):
-        if waited >= timeout_seconds:
+        if time.monotonic() >= until:
             why = postgres.refusal or f"it did not answer within {timeout_seconds}s"
             raise PostgresUnavailable(f"PostgreSQL at {postgres.url}: {why}")
-        await asyncio.sleep(step_seconds)
-        waited += step_seconds
+        await asyncio.sleep(min(step_seconds, max(until - time.monotonic(), 0.0)))
         step_seconds = min(step_seconds * 1.5, 5.0)

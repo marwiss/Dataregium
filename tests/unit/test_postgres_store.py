@@ -855,6 +855,25 @@ async def test_a_connection_cut_under_a_statement_is_unavailable_and_a_mistake_i
     assert await raised(True, own) is own
 
 
+async def test_the_wait_for_postgresql_is_as_long_as_it_says(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A database whose address is silent takes seconds for each try; they are part of the wait."""
+    clock = [0.0]
+
+    async def sleep(seconds: float) -> None:
+        clock[0] += seconds
+
+    class Silent(Postgres):
+        async def ping(self, seconds: float) -> bool:
+            clock[0] += seconds
+            return False
+
+    monkeypatch.setattr(database.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(database.asyncio, "sleep", sleep)
+    with pytest.raises(database.PostgresUnavailable, match="within 30"):
+        await database.wait_for_postgres(Silent(URL, "", connect_timeout_seconds=1.0), 30.0)
+    assert 30 <= clock[0] <= 34, "at most one try past it"
+
+
 async def test_the_cleaner_sends_nothing_to_a_graph_without_one_and_a_failing_part_stops_no_other() -> None:
     """PostgreSQL holds everything that expires when it holds the server's own data (ADR 0029): the cleaner then has
     no graph, and a part of a round that fails never keeps the other from its turn."""
