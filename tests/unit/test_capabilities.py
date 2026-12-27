@@ -1,10 +1,13 @@
 # This file was generated with the assistance of an AI coding tool.
 """The capabilities document: shape, no secrets, settings reflected, and the administration API switch."""
 
+import importlib.metadata
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
+from dataregium.capabilities import capabilities
 from dataregium.main import create_app
 from tests.conftest import test_settings as make_settings
 
@@ -501,3 +504,14 @@ def test_the_rooms_are_announced_when_the_operator_turns_them_on(tmp_path: Path)
     module_off = make_settings(tmp_path, rooms_enabled=True)
     with TestClient(create_app(module_off, startup_wait_seconds=0)) as client:
         assert client.get("/.well-known/dataregium").json()["extensions"]["ifc_validation"] == {"enabled": False}
+
+
+def test_the_installed_packages_are_not_read_for_every_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The document needs no sign-in, and finding the modules opens a file of every installed package."""
+    settings = make_settings()
+    capabilities(settings)
+    read: list[str] = []
+    real = importlib.metadata.entry_points
+    monkeypatch.setattr("dataregium.modules.entry_points", lambda **kept: read.append(kept["group"]) or real(**kept))
+    capabilities(settings)
+    assert read == []

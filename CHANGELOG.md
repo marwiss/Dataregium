@@ -9,6 +9,8 @@ Dataspatium first. Every release lists what a client can see.
 
 - **ifc-model-ops 1.169.0**, catalogue 1.140.0. A roof's net area is counted anew by every step that changes one of its slabs
   or an opening in it, and an opening's measured quantities follow each step that draws it anew.
+- **The capabilities document and the administration's pages answer sooner.** The installed packages were read from disk for
+  every answer, one file each; now once, when the server starts.
 
 ## 0.5.4 — 2026-12-27
 

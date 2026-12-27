@@ -8,10 +8,11 @@ too, so that a checkout whose installed metadata predates a module still finds i
 
 from __future__ import annotations
 
+import functools
 import importlib
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
-from importlib.metadata import entry_points
+from importlib.metadata import EntryPoint, entry_points
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -118,9 +119,16 @@ class Module:
     home: Callable[[Settings], str | None] | None = None
 
 
+@functools.cache
+def _entry_points(group: str) -> tuple[EntryPoint, ...]:
+    """The installed packages' entry points in the group, read once a process: finding them opens a file of every
+    package, and the capabilities document and each page of the administration ask for them."""
+    return tuple(entry_points(group=group))
+
+
 def load(name: str) -> Module:
     """The installed module of that name: its entry point, or the one shipped here."""
-    found = [point for point in entry_points(group=GROUP) if point.name == name]
+    found = [point for point in _entry_points(GROUP) if point.name == name]
     target = found[0].value if found else SHIPPED.get(name)
     if target is None:
         raise LookupError(f"no module named {name!r} is installed (entry points in {GROUP})")
@@ -134,14 +142,14 @@ def load(name: str) -> Module:
 def available() -> list[Module]:
     """Every module that can be loaded here, installed in DATAREGIUM_MODULES or not: the entry points and the ones
     shipped here."""
-    names = dict.fromkeys([*SHIPPED, *(point.name for point in entry_points(group=GROUP))])
+    names = dict.fromkeys([*SHIPPED, *(point.name for point in _entry_points(GROUP))])
     return [load(name) for name in names]
 
 
 def commands() -> list[Callable[[typer.Typer], None]]:
     """What adds each module's commands to ``dataregium``'s, installed or not: the entry points in
     ``dataregium.commands`` and the ones shipped here, which load the commands alone, not the module's routes."""
-    targets = {**SHIPPED_COMMANDS, **{point.name: point.value for point in entry_points(group=COMMANDS)}}
+    targets = {**SHIPPED_COMMANDS, **{point.name: point.value for point in _entry_points(COMMANDS)}}
     found = []
     for target in targets.values():
         path, _, attribute = target.partition(":")
