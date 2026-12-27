@@ -83,6 +83,7 @@ async def _page(
             notice_kind="error"
             if notice in ("wrong_password", "form_expired", "invalid", "two_step_required")
             else "success",
+            password_changed=notice == "password_changed",
             must_change=web_user.user.must_change_password,
             going_on=going_on,
             error=error,
@@ -148,7 +149,11 @@ async def account_action(
         except AccountError as exc:
             error = tr_error(request, exc)
             return await _page(request, web_user, tokens, sessions, error=error, status_code=400, second=second)
-        await audit.record(audit_log, "account.password.changed", actor=web_user.user.id, ip=ip)
+        # Whoever got hold of the old password is not left signed in; the applications stay (F351 a).
+        ended = await sessions.delete_for_user(web_user.user.id, keep=web_user.session_hash)
+        await audit.record(
+            audit_log, "account.password.changed", actor=web_user.user.id, ip=ip, details={"sessions_ended": ended}
+        )
         going_on = _going_on(request)
         if going_on != "/":
             return RedirectResponse(going_on, status_code=303, headers=NO_STORE)
@@ -179,6 +184,10 @@ async def account_action(
             )
 
         if action == "two_step_begin":
+            # Whoever sits at a browser left open cannot tie the account to a phone of their own (F353 a).
+            if not await password_confirmed(request, users, web_user.user, as_typed(data, "on_password")):
+                await audit.record(audit_log, "account.two_step.failed", actor=user_id, ip=ip)
+                return _back_to_account(request, "wrong_password")
             secret = totp.new_secret()
             if not await second.begin(user_id, totp.seal(current, secret)):
                 return _back_to_account(request, "invalid")  # on already
@@ -223,6 +232,12 @@ async def account_action(
         await tokens.revoke_family(text(data, "family_id", max_length=64), user_id=web_user.user.id)
         await audit.record(audit_log, "account.app.revoked", actor=web_user.user.id, ip=ip)
         return redirect_with_notice("/account", "revoked")
+
+    if action == "revoke_apps":
+        for app in await tokens.sessions_for_user(web_user.user.id):
+            await tokens.revoke_family(app["family_id"], user_id=web_user.user.id)
+        await audit.record(audit_log, "account.apps.revoked", actor=web_user.user.id, ip=ip)
+        return redirect_with_notice("/account", "apps_signed_out")
 
     if action == "revoke_web":
         session_id = text(data, "session_id", max_length=128)

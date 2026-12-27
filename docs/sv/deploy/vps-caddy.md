@@ -171,7 +171,9 @@ modellerna först.
   med den nya nyckeln vid sin nästa push. Ta bort `DATAREGIUM_SECRET_KEY_PREVIOUS` när speglarna har pushat.
 - Alla slår på tvåstegsinloggning under `/account` innan sidorna och OAuth2-sidan släpper in dem
   (`DATAREGIUM_TWO_STEP_FOR_ALL`, på som standard), och administratörerna innan administrationen gör det
-  (`DATAREGIUM_TWO_STEP_FOR_ADMINS`, på som standard); förvara reservkoderna säkert. Ett testkonto som ett program loggar
+  (`DATAREGIUM_TWO_STEP_FOR_ADMINS`, på som standard); förvara reservkoderna säkert. För den som
+  har tappat både appen och koderna nollställer en administratör den på användarens sida, eller `dataregium user
+  reset-two-step <namn>` på själva servern. Ett testkonto som ett program loggar
   in med enbart lösenord kräver `DATAREGIUM_TWO_STEP_FOR_ALL=false` så länge det används.
 - Kör `testssl.sh https://cde.example.org` och kontrollera
   <https://observatory.mozilla.org> efter första starten.

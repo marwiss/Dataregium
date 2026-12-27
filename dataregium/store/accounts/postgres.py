@@ -542,6 +542,7 @@ WHERE s.expires_at > $1 AND s.idle_expires_at > $1 AND ($2::text IS NULL OR u.id
 ORDER BY s.created_at COLLATE "C" DESC, s.id COLLATE "C"
 LIMIT $3
 """
+SESSIONS_END = "DELETE FROM web_sessions WHERE user_id = $1 AND id IS DISTINCT FROM $2::text"
 
 
 class PostgresWebSessionRepository:
@@ -575,8 +576,9 @@ class PostgresWebSessionRepository:
     async def delete(self, token: str) -> None:
         await self.postgres.execute("DELETE FROM web_sessions WHERE id = $1", hash_secret(token))
 
-    async def delete_for_user(self, user_id: str) -> int:
-        return await self.postgres.execute("DELETE FROM web_sessions WHERE user_id = $1", user_id)
+    async def delete_for_user(self, user_id: str, *, keep: str | None = None) -> int:
+        """End the user's sessions, all but the one whose id is ``keep``."""
+        return await self.postgres.execute(SESSIONS_END, user_id, keep)
 
     async def live(self, *, user_id: str | None = None, limit: int = 500) -> list[dict[str, Any]]:
         """Live sessions, newest first, of one user or, for the administrators, of all."""

@@ -80,10 +80,14 @@ class WebSessionRepository:
     async def delete(self, token: str) -> None:
         await self.graph.run("MATCH (s:WebSession {id: $id}) DETACH DELETE s", id=hash_secret(token))
 
-    async def delete_for_user(self, user_id: str) -> int:
+    async def delete_for_user(self, user_id: str, *, keep: str | None = None) -> int:
+        """End the user's sessions, all but the one whose id is ``keep``."""
         counters = await self.graph.write(
             lambda tx: tx.counters(
-                "MATCH (s:WebSession)-[:FOR]->(:User {id: $user_id}) DETACH DELETE s", user_id=user_id
+                "MATCH (s:WebSession)-[:FOR]->(:User {id: $user_id}) WHERE $keep IS NULL OR s.id <> $keep "
+                "DETACH DELETE s",
+                user_id=user_id,
+                keep=keep,
             )
         )
         return counters.nodes_deleted

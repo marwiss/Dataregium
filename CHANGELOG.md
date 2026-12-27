@@ -7,6 +7,10 @@ Dataspatium first. Every release lists what a client can see.
 
 ## Unreleased
 
+- **Changing your password signs your other browsers out.** The applications stay, and the page offers to sign them out too.
+- **Turning two-step sign-in on asks for the password**, so that nobody at a browser left open can tie the account to a phone of
+  their own.
+- `dataregium user reset-two-step <name>` turns it off for one who has lost both the app and the recovery codes.
 - **A password is kept as it was typed.** The account page and the administration took away a space at its end and cut one that
   was too long, and the sign-in page did not, so that such a password did not open the account.
 - **An answer of the app through the relay with half a character in it comes through**, with the half replaced. A text cut in the

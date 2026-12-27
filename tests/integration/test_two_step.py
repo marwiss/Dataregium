@@ -42,7 +42,11 @@ def _turn_on(client: TestClient, world: World, username: str) -> tuple[str, list
     web_sign_in(client, world, username)
     page = client.get("/account")
     assert "two_step_begin" in page.text
-    begun = client.post("/account", data={"form_token": form_token(page.text), "action": "two_step_begin"})
+    begin = {"form_token": form_token(page.text), "action": "two_step_begin"}
+    for given in ({}, {"on_password": "not-the-password"}):
+        refused = client.post("/account", data=begin | given, follow_redirects=False)
+        assert "wrong_password" in refused.headers["location"], "an open browser alone does not turn it on (F353 a)"
+    begun = client.post("/account", data=begin | {"on_password": world.password})
     assert begun.status_code == 200 and begun.headers["cache-control"] == "no-store", begun.text[:300]
     secret = KEY.search(begun.text).group(1).replace(" ", "")  # type: ignore[union-attr]
     assert html.escape("otpauth://totp/") in begun.text or "otpauth://totp/" in begun.text

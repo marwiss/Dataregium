@@ -830,6 +830,37 @@ def user_set_password(
     print(f"OK      password set for {username}" + (f"  password {pw}  (shown once)" if password is None else ""))
 
 
+@user_app.command("reset-two-step")
+def user_reset_two_step(username: str) -> None:
+    """Turn a user's two-step sign-in off, for one who has lost the app and the recovery codes. Whoever may run this
+    has the server itself; the audit log says that it was done."""
+    from dataregium import audit
+    from dataregium.store.accounts.two_step import PostgresTwoStep
+    from dataregium.store.logbook.postgres import audit_log_store
+
+    async def work(store, _settings):
+        if store.postgres is None:
+            raise _fail("two-step sign-in needs the server's own data in PostgreSQL")
+        user = await store.users.get_by_username(username)
+        if user is None:
+            raise _fail("no such user")
+        if not await PostgresTwoStep(store.postgres).disable(user.id):
+            return False
+        await audit.record(
+            audit_log_store(store.graph, store.postgres),
+            "admin.user.reset_two_step",
+            details={"user_id": user.id, "way": "command line"},
+        )
+        return True
+
+    if _run(work):
+        print(
+            f"OK      two-step sign-in is off for {username}; the password alone signs in until it is turned on again"
+        )
+    else:
+        print(f"OK      {username} has no two-step sign-in")
+
+
 @user_app.command("sign-in-link")
 def user_sign_in_link() -> None:
     """On the local engine: a secret that signs its first administrator in once, within two minutes (F310 b). The

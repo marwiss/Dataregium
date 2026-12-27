@@ -169,7 +169,9 @@ download the models first.
   at its next push. Remove `DATAREGIUM_SECRET_KEY_PREVIOUS` once the mirrors have pushed.
 - Everyone turns on two-step sign-in under `/account` before the pages and the OAuth2 page let them in
   (`DATAREGIUM_TWO_STEP_FOR_ALL`, on by default), and administrators before the administration does
-  (`DATAREGIUM_TWO_STEP_FOR_ADMINS`, on by default); keep the recovery codes somewhere safe. A test account that a
+  (`DATAREGIUM_TWO_STEP_FOR_ADMINS`, on by default); keep the recovery codes somewhere safe. For one who
+  has lost both the app and the codes, an administrator resets it on the user's page, or `dataregium user reset-two-step
+  <name>` on the server itself. A test account that a
   program signs in with a password alone needs `DATAREGIUM_TWO_STEP_FOR_ALL=false` for as long as it is used.
 - Run `testssl.sh https://cde.example.org` and check
   <https://observatory.mozilla.org> after the first start.

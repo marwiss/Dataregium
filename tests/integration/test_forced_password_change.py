@@ -11,9 +11,9 @@ from fastapi.testclient import TestClient
 
 from dataregium.auth import pkce
 from dataregium.settings import Settings
-from tests.integration.conftest_accounts import World, build_world
+from tests.integration.conftest_accounts import World, build_world, login_with_scope
 from tests.integration.helpers import must_change_password
-from tests.integration.test_web_signin import form_token
+from tests.integration.test_web_signin import form_token, web_sign_in
 
 pytestmark = [pytest.mark.integration, pytest.mark.security, pytest.mark.both_stores]
 
@@ -181,3 +181,26 @@ def test_a_password_is_kept_as_it_was_typed(client: TestClient, world: World, on
     client.cookies.clear()
     assert _submit_authorization(client, world, CHOSEN).status_code == 200
     assert "code=" in _submit_authorization(client, world, spaced).headers["location"]
+
+
+def test_a_new_password_signs_the_other_browsers_out(client: TestClient, world: World, settings: Settings) -> None:
+    """F351 a: this browser and the applications stay, and the page offers to sign the applications out too."""
+    session = login_with_scope(client, world, "viewer", "bcf")
+    web_sign_in(client, world, "viewer")
+    other = dict(client.cookies)
+    client.cookies.clear()
+    web_sign_in(client, world, "viewer")
+    changed = _change(client, "/account", current=world.password)
+    assert changed.headers["location"] == "/account?notice=password_changed"
+    page = client.get(changed.headers["location"])
+    assert page.status_code == 200 and 'value="revoke_apps"' in page.text, "this browser stays"
+    assert 'value="revoke_apps"' not in client.get("/account").text, "only after the change"
+    bearer = {"Authorization": f"Bearer {session.access_token}"}
+    assert client.get("/bcf/3.0/projects", headers=bearer).status_code == 200, "the applications stay"
+
+    data = {"form_token": form_token(page.text), "action": "revoke_apps"}
+    assert "apps_signed_out" in client.post("/account", data=data, follow_redirects=False).headers["location"]
+    assert client.get("/bcf/3.0/projects", headers=bearer).status_code == 401
+    client.cookies.clear()
+    client.cookies.update(other)
+    assert client.get("/account", follow_redirects=False).status_code == 302, "the other browser is signed out"

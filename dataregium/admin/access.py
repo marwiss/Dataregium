@@ -55,6 +55,7 @@ NOTICES = {
         "member_removed",
         "extensions_saved",
         "password_changed",
+        "apps_signed_out",
         "change_password",
         "wrong_password",
         "form_expired",

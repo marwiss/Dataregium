@@ -8,6 +8,14 @@
 <h1>{{ t("account.title") }}</h1>
 <p class="muted">{{ t("help.web.account") }}</p>
 {{ notice_box(notice, notice_kind) }}
+{% if password_changed and apps %}
+<form method="post" action="/account" class="cluster">
+  <input type="hidden" name="form_token" value="{{ form_token }}">
+  <input type="hidden" name="action" value="revoke_apps">
+  <span>{{ t("account.apps_stay") }}</span>
+  {{ button(t("account.sign_out_apps"), "secondary") }}
+</form>
+{% endif %}
 {% if must_change %}{{ alert("warning", t("account.must_change")) }}{% endif %}
 {% if error %}{{ alert("error", error) }}{% endif %}
 
@@ -67,10 +75,11 @@
   </form>
   {% else %}
   <p>{{ t("account.two_step.off") }}</p>
-  <form method="post" action="{{ change_password_action }}" class="cluster">
+  <form method="post" action="{{ change_password_action }}" class="stack">
     <input type="hidden" name="form_token" value="{{ form_token }}">
     <input type="hidden" name="action" value="two_step_begin">
-    {{ button(t("account.two_step.begin"), "secondary") }}
+    {{ field("on_password", t("account.current_password"), type="password", autocomplete="current-password", required=true, maxlength=256) }}
+    <div class="cluster">{{ button(t("account.two_step.begin"), "secondary") }}</div>
   </form>
   {% endif %}
 </section>

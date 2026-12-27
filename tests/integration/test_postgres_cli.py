@@ -291,6 +291,11 @@ def test_on_postgresql_the_command_line_runs_with_no_graph(
     run("user", "create", "bertil", "--password", PASSWORD, "--project", "Mitt projekt")
     assert re.search(r"bertil .* Mitt projekt \(manager\)", run("user", "list")), "a first project to start in"
     run("user", "set-password", "anna", "--password", PASSWORD + "!")
+    assert "no such user" in run("user", "reset-two-step", "nobody", code=1)
+    assert "has no two-step" in run("user", "reset-two-step", "anna")
+    asyncio.run(_with_two_step(postgres_target))
+    assert "is off for anna" in run("user", "reset-two-step", "anna")
+    assert "has no two-step" in run("user", "reset-two-step", "anna")
     run("user", "disable", "anna")
     created = run("client", "create", "Inspection app", "--redirect-uri", "https://app.example.test/cb")
     (client_id,) = re.findall(r"client_id (\S+)", created)
@@ -449,6 +454,18 @@ async def _as_new(target: PostgresTarget) -> None:
 async def _nothing(tx: Any) -> None:
     await tx.execute(tables.BESIDE)
     await tx.execute(tables.DROP)
+
+
+async def _with_two_step(target: PostgresTarget) -> None:
+    """Anna's second step on, as the account page turns it on."""
+    postgres = Postgres(target.url, target.password, connect_timeout_seconds=10)
+    now = "2026-12-01T00:00:00.000Z"
+    await postgres.execute(
+        "INSERT INTO user_two_step (user_id, secret, created_at, enabled_at) "
+        "SELECT id, 'sealed', $1, $1 FROM users WHERE username = 'anna'",
+        now,
+    )
+    await postgres.close()
 
 
 async def _emptied(target: PostgresTarget) -> None:
