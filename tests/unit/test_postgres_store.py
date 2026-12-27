@@ -9,7 +9,8 @@ import ast
 import asyncio
 import json
 import re
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
@@ -814,6 +815,44 @@ async def test_a_postgresql_that_does_not_answer_is_unavailable_and_says_no_more
             assert isinstance(refused.value.__cause__, OSError)
     finally:
         await postgres.close()
+
+
+async def test_a_connection_cut_under_a_statement_is_unavailable_and_a_mistake_is_not() -> None:
+    """asyncpg says "the underlying connection is closed" with an ``InterfaceError`` of its own when PostgreSQL goes
+    away between two statements: 503 as for any outage. The same error on a connection that lives is a fault in the
+    server, and an error of the server's own keeps its class whatever became of the connection."""
+    from asyncpg.exceptions import InterfaceError, InternalClientError
+
+    class Connection:
+        def __init__(self, closed: bool, error: Exception) -> None:
+            self.closed, self.error = closed, error
+
+        async def fetch(self, query: str, *args: Any) -> list[Any]:
+            raise self.error
+
+        def is_closed(self) -> bool:
+            return self.closed
+
+    class Pool:
+        def __init__(self, connection: Connection) -> None:
+            self.connection = connection
+
+        @asynccontextmanager
+        async def acquire(self) -> AsyncIterator[Connection]:
+            yield self.connection
+
+    async def raised(closed: bool, error: Exception) -> BaseException:
+        postgres = Postgres(URL, "", connect_timeout_seconds=1.0)
+        postgres._pool = Pool(Connection(closed, error))
+        with pytest.raises(Exception) as found:
+            await postgres.run("SELECT 1")
+        return found.value
+
+    for error in (InterfaceError("connection is closed"), InternalClientError("unexpected protocol state")):
+        assert isinstance(await raised(True, error), database.PostgresUnavailable)
+        assert await raised(False, error) is error
+    own = HTTPException(409)
+    assert await raised(True, own) is own
 
 
 async def test_the_cleaner_sends_nothing_to_a_graph_without_one_and_a_failing_part_stops_no_other() -> None:

@@ -65,6 +65,14 @@ def _outage(exc: BaseException) -> bool:
     return isinstance(exc, (OSError, TimeoutError, *gone, *refused))
 
 
+def _of_the_driver(exc: BaseException) -> bool:
+    """Whether asyncpg itself raised the error, as it does for a statement or a rollback on a connection that was cut
+    under it: only on a connection that is closed does that mean an outage."""
+    from asyncpg.exceptions import InterfaceError, InternalClientError
+
+    return isinstance(exc, (InterfaceError, InternalClientError))
+
+
 def _why(exc: BaseException) -> str:
     """What a PostgreSQL that answers refuses a connection for, in the operator's words; empty for anything else."""
     from asyncpg.exceptions import InvalidAuthorizationSpecificationError, InvalidCatalogNameError
@@ -157,15 +165,20 @@ class Postgres:
         """A connection of the pool, in a transaction when asked. A PostgreSQL that cannot be reached or went away
         is :class:`PostgresUnavailable`, never the driver's error, whose text names hosts and ports; a value with a
         character no text holds is :class:`NotText`; every other error is raised as it is."""
+        lost = False
         try:
             async with (await self._connections()).acquire() as connection:
-                if not transaction:
-                    yield connection
-                    return
-                async with connection.transaction():
-                    yield connection
+                try:
+                    if not transaction:
+                        yield connection
+                        return
+                    async with connection.transaction():
+                        yield connection
+                except Exception:
+                    lost = connection.is_closed()
+                    raise
         except Exception as exc:
-            if _outage(exc):
+            if _outage(exc) or (lost and _of_the_driver(exc)):
                 raise PostgresUnavailable(f"PostgreSQL at {self.url} does not answer") from exc
             if _not_text(exc):
                 raise NotText(getattr(exc, "sqlstate", None)) from exc

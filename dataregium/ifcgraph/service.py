@@ -333,6 +333,7 @@ class IfcGraphService:
         self.bsdd: BsddClient | None = None  # made on the first check against bSDD; its cache lives on (OB-42)
         self._ids_bsdd: dict[str, dict[str, Any]] = {}  # the bSDD URIs of an IDS version, by its storage key
         self._tasks: set[asyncio.Task[None]] = set()
+        self._stopping = False  # what runs goes back to the queue rather than waits to be given up
         self._lock = Turns()
         self._saving = asyncio.Semaphore(1)  # a merge's last steps, which a save waits for: never behind the checks
         self.soon = Soon()  # what a page asked for and asks for again until it is there
@@ -507,6 +508,7 @@ class IfcGraphService:
             )
 
     async def shutdown(self) -> None:
+        self._stopping = True
         await self.residents.close()
         await self.soon.stop()
         for task in list(self._tasks):
@@ -880,6 +882,10 @@ class IfcGraphService:
             try:
                 project_id = await self._project_of(validation_id)
                 fields = await self._run_checks(storage_key, file_name, project_id, with_ids=with_ids)
+            except asyncio.CancelledError:
+                if self._stopping:  # the next start takes it up at once
+                    await self._set_validation(validation_id, STATE_QUEUED)
+                raise
             except Exception as exc:
                 log.warning("ifc_validation_failed", validation_id=validation_id, error=type(exc).__name__)
                 await self._set_validation(validation_id, STATE_FAILED, **_failure(exc))
@@ -1234,6 +1240,10 @@ class IfcGraphService:
                         topic=row.get("topic_guid"),
                         words=(row.get("topic_title"), row.get("topic_description")),
                     )
+            except asyncio.CancelledError:
+                if self._stopping:
+                    await self._set_proposal(proposal_id, STATE_QUEUED)
+                raise
             except Exception as exc:
                 log.warning("ifc_proposal_failed", proposal_id=proposal_id, error=type(exc).__name__)
                 await self._set_proposal(proposal_id, STATE_FAILED, **_failure(exc))

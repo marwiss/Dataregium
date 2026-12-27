@@ -440,6 +440,47 @@ async def test_the_resumption_after_a_stop_reads_the_store_and_tidies_the_ifc_gr
     assert_apart(ifc, store)
 
 
+@pytest.mark.parametrize("stops", [True, False])
+async def test_a_check_and_a_trial_under_way_go_back_to_the_queue_when_the_server_stops(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stops: bool
+) -> None:
+    """The next start takes them up at once, where a job left as running is given up only after twice the time
+    limit. A job someone cancels is not put back."""
+    service, _, _ = service_with(tmp_path, monkeypatch, [])
+    begun, trial = asyncio.Semaphore(0), new_id()
+    states: list[tuple[str, str]] = []
+
+    async def forever(*args: Any, **kwargs: Any) -> Any:
+        begun.release()
+        await asyncio.Event().wait()
+
+    async def set_state(job: str, state: str, **fields: Any) -> None:
+        states.append((job, state))
+
+    async def claim(job: str) -> Any:
+        return {"snippet_key": "k", "snippet_sha256": "0" * 64, "project_id": "p", "author": "a"}
+
+    monkeypatch.setattr(service.validations, "claim", claim)
+    monkeypatch.setattr(service.proposals, "claim", claim)
+    monkeypatch.setattr(service, "_project_of", forever)
+    monkeypatch.setattr(service, "_try_proposal", forever)
+    monkeypatch.setattr(service, "_is_file", lambda key: False)
+    monkeypatch.setattr(service, "_set_validation", set_state)
+    monkeypatch.setattr(service, "_set_proposal", set_state)
+    for start, name in (
+        (lambda: service._start_validation("check-1", "k", "m.ifc"), "ifcvalidation-check-1"),
+        (lambda: service._start_proposal(trial), f"ifcproposal-{trial}"),
+    ):
+        service._stopping = False
+        start()
+        await asyncio.wait_for(begun.acquire(), 5)
+        if stops:
+            await service.shutdown()
+        else:
+            assert await service.stop(name)
+    assert states == ([("check-1", "queued"), (trial, "queued")] if stops else [])
+
+
 async def test_a_project_goes_with_its_models_from_the_ifc_graph_and_the_rest_from_the_store(tmp_path: Path) -> None:
     ifc = Recording("ifc")
     store = Recording("store", [("RETURN c.model_id AS id", [{"id": "model-1"}, {"id": "model-2"}])])
