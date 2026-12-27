@@ -80,7 +80,14 @@ jobs:
       # port where nothing listens. The jobs of tier 3 below run the rest.
       # With buildingSMART's ifc-gherkin-rules in an environment of their own, as the image has them (ADR 0012).
       # Its download is tried five times: GitHub's own answer is a 503 now and then.
+      # So the environment is kept between runs, by the lock file that pins it, and used when it starts.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/gherkin
+          key: gherkin-${{ runner.os }}-${{ hashFiles('uv.lock', '.python-version') }}
       - run: |
+          "$RUNNER_TEMP/gherkin/venv/bin/python" -c "import behave, ifcopenshell" && exit 0
+          rm -rf "$RUNNER_TEMP/gherkin"
           for wait in 20 60 120 240 0; do
             uv run python -m ifc_db.gherkin_install "$RUNNER_TEMP/gherkin" && exit 0
             rm -rf "$RUNNER_TEMP/gherkin"; sleep "$wait"
@@ -146,7 +153,14 @@ jobs:
       - run: uv sync --extra ifc-db
       # buildingSMART's ifc-gherkin-rules in an environment of their own, as the image has them (ADR 0012).
       # Its download is tried five times: GitHub's own answer is a 503 now and then.
+      # So the environment is kept between runs, by the lock file that pins it, and used when it starts.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/gherkin
+          key: gherkin-${{ runner.os }}-${{ hashFiles('uv.lock', '.python-version') }}
       - run: |
+          "$RUNNER_TEMP/gherkin/venv/bin/python" -c "import behave, ifcopenshell" && exit 0
+          rm -rf "$RUNNER_TEMP/gherkin"
           for wait in 20 60 120 240 0; do
             uv run python -m ifc_db.gherkin_install "$RUNNER_TEMP/gherkin" && exit 0
             rm -rf "$RUNNER_TEMP/gherkin"; sleep "$wait"
@@ -171,7 +185,14 @@ jobs:
       - run: uv sync --extra ifc-db
       # buildingSMART's ifc-gherkin-rules in an environment of their own, as the image has them (ADR 0012).
       # Its download is tried five times: GitHub's own answer is a 503 now and then.
+      # So the environment is kept between runs, by the lock file that pins it, and used when it starts.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/gherkin
+          key: gherkin-${{ runner.os }}-${{ hashFiles('uv.lock', '.python-version') }}
       - run: |
+          "$RUNNER_TEMP/gherkin/venv/bin/python" -c "import behave, ifcopenshell" && exit 0
+          rm -rf "$RUNNER_TEMP/gherkin"
           for wait in 20 60 120 240 0; do
             uv run python -m ifc_db.gherkin_install "$RUNNER_TEMP/gherkin" && exit 0
             rm -rf "$RUNNER_TEMP/gherkin"; sleep "$wait"
