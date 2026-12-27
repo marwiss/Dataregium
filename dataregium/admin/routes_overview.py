@@ -270,6 +270,13 @@ async def audit_page(
     )
 
 
+def _cell(value: object) -> str:
+    """A value as a spreadsheet shows it: one that begins as a formula does gets an apostrophe before it, since a
+    client's id in a refused call is whatever was sent."""
+    text = "" if value is None else str(value)
+    return "'" + text if text.startswith(("=", "+", "-", "@", "\t", "\r")) else text
+
+
 @router.get("/audit.csv")
 async def audit_csv(
     request: Request,
@@ -288,7 +295,9 @@ async def audit_csv(
     writer = csv.writer(buffer, lineterminator="\n")
     writer.writerow(["at", "type", "actor", "client_id", "ip", "details"])
     for row in rows:
-        writer.writerow([row["at"], row["type"], row["actor"], row["client_id"], row["ip"], row["details"]])
+        cells = (row[name] for name in ("at", "type", "actor", "client_id", "ip", "details"))
+        # nosemgrep: python.django.security.injection.csv-writer-injection.csv-writer-injection
+        writer.writerow([_cell(value) for value in cells])
     return Response(
         buffer.getvalue(),
         media_type="text/csv; charset=utf-8",

@@ -33,3 +33,11 @@ def test_every_event_has_words(language: str) -> None:
     events = recorded()
     assert len(events) > 90, "the scan still finds them"
     assert [name for name in sorted(events) if not any(f"event.{first}{name}" in texts for first in WRAPPED)] == []
+
+
+def test_a_value_in_the_audit_logs_csv_is_never_a_formula() -> None:
+    from dataregium.admin.routes_overview import _cell
+
+    for sent in ("=1+1", "+1", "-1", "@SUM(A1)", "\t=1", "\r=1"):
+        assert _cell(sent) == "'" + sent
+    assert (_cell(None), _cell("anna"), _cell('{"a": 1}')) == ("", "anna", '{"a": 1}')

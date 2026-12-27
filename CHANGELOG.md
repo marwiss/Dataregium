@@ -22,7 +22,7 @@ Dataspatium first. Every release lists what a client can see.
 - **A new user can be given a project and a role at once**, on the form that creates the user.
 - **The audit log is written in words**: what happened, which project and person it is about, who did it and in which
   application, with one search over all of it. The event's type, the ids, the address and the details are behind "Show more" on
-  each row, and the CSV follows the search.
+  each row, and the CSV follows the search. A value in it that a spreadsheet would run as a formula is text.
 - The request log shows 50 requests a page, the latest first.
 - **On the administration's page of a project, the parts that are seldom used are folded together**, each with what is chosen now.
 - **A backup from an earlier release can be put back over a running server's database** also when a later release has changed

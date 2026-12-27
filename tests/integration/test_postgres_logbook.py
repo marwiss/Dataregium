@@ -367,7 +367,7 @@ def test_the_app_keeps_its_logbook_and_reads_its_figures_in_postgresql(
 
         web_sign_in(client, world, "admin")
         for page, words in (
-            ("/admin", "web.sign_in"),
+            ("/admin", "Signed in on the web pages"),
             ("/admin/sessions", "Native app"),
             ("/admin/users", "outsider"),
             ("/admin/projects", "Building permit"),
