@@ -1042,7 +1042,7 @@ fel använder kroppen i §6.
 | `GET /admin/api/audit?type=&since=&limit=` | revisionshändelser med `at`, `type`, `actor` (användar-id), `client_id`, `ip`, `request_id` och tolkade `details` |
 | `GET /admin/api/requests?...` | begärandeloggen (§5) |
 | `GET /admin/api/settings` | `public_url`, `environment`, `dynamic_client_registration`, `request_log`, `ifcgraph`, `cors_origins`, `dataspatium_url`, `graph_public_bolt_url`, de påslagna `modules`, och varje `DATAREGIUM_*`-värde från inställningssidan under `raw`; hemligheter utelämnade |
-| `GET /admin/api/health` | `ok` och inställningssidans `checks` (`name`, `ok`, `detail`) |
+| `GET /admin/api/health` | `ok` och inställningssidans `checks` (`name`, `ok`, `warning`, `detail`) |
 
 Skrivningar, med samma kroppar som sidorna använder (`PUT` och `PATCH`
 accepteras lika; `name` är det fullständiga namnet, `full_name` fungerar

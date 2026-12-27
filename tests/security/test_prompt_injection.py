@@ -35,6 +35,7 @@ from starlette.requests import Request
 
 from dataregium import audit
 from dataregium.accounts.roles import Role
+from dataregium.admin.doctor import Check
 from dataregium.admin.graph_query import check_statement
 from dataregium.auth.scopes import MCP_PROPOSE, MCP_READ
 from dataregium.bcf import schemas as bcf
@@ -736,6 +737,7 @@ def _contexts(text: str) -> dict[str, dict[str, Any]]:
             "recent": [event],
             "graph_ok": True,
             "dialect": "neo4j",
+            "backup": Check("backup", True, "backup_none", {"path": text}, warning=True),
         },
         "admin/audit.html": {**admin, "rows": [event], "names": {text: text}, "type_prefix": text, "limit": 200},
         "admin/requests.html": {

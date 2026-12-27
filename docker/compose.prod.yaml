@@ -55,6 +55,9 @@ services:
       DATAREGIUM_MIGRATE_AT_START: "false"
       # Caddy's address on the compose network is the only trusted proxy.
       DATAREGIUM_TRUSTED_PROXIES: '["172.16.0.0/12", "10.0.0.0/8", "192.168.0.0/16"]'
+      DATAREGIUM_BACKUP_DIR: /backups
+    volumes:
+      - backups:/backups:ro  # to say in the administration when the last whole backup was made
 
   proxy:
     image: docker.io/library/caddy:2.11.9-alpine

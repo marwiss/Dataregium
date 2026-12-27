@@ -5,10 +5,12 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import socket
 import struct
 import time
 from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -23,11 +25,13 @@ from dataregium.postgres.database import Postgres
 from dataregium.postgres.schema import applied, migrations
 from dataregium.settings import Settings, in_a_container, names_unread
 from dataregium.storage import LocalStorage
-from dataregium.timeutil import now_iso
+from dataregium.timeutil import now, now_iso
 from dataregium.ui.i18n import translate
 
 NTP_EPOCH_OFFSET = 2_208_988_800  # seconds from 1900-01-01 (NTP epoch) to 1970-01-01 (Unix epoch)
 NTP_PORT = 123
+BACKUP_LATE = timedelta(days=2)  # compose.prod.yaml makes one a day
+BACKUP_NAME = re.compile(r"dataregium-backup-(\d{8}T\d{6}Z)(\.tar\.age)?")
 MAX_CLOCK_OFFSET_SECONDS = 5.0  # codes live 60 s and tokens carry expiry times: the clock must be roughly right
 
 
@@ -41,12 +45,18 @@ class Check:
     detail_key: str = ""
     params: dict[str, Any] = field(default_factory=dict)
     value: str = ""
+    warning: bool = False  # the server works, and somebody should look at it all the same
 
     def name_in(self, lang: str) -> str:
         return translate(lang, f"check.{self.key}")
 
     def detail_in(self, lang: str) -> str:
         return translate(lang, f"check.detail.{self.detail_key}", **self.params) if self.detail_key else self.value
+
+    @property
+    def word(self) -> str:
+        """How it went, for the command line: only ``FAIL`` ends it with an error."""
+        return "FAIL" if not self.ok else "WARN" if self.warning else "OK"
 
     @property
     def name(self) -> str:
@@ -204,6 +214,24 @@ def storage_read_check(storage: LocalStorage) -> Check:
     return Check("storage", True, "storage_readable", {"path": str(storage.root)})
 
 
+def backup_check(settings: Settings) -> Check:
+    """The last whole backup in the folder of the backups (F341 a), by the time in its name: ``dataregium backup``
+    gives it that name when it is whole. A late one is a warning, not a fault, since the server works without."""
+    if settings.backup_dir is None:
+        return Check("backup", True, "backup_unwatched")
+    where = {"path": str(settings.backup_dir)}
+    try:
+        names = [found for path in settings.backup_dir.iterdir() if (found := BACKUP_NAME.fullmatch(path.name))]
+        times = [datetime.strptime(name[1], "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC) for name in names]
+    except (OSError, ValueError) as exc:
+        return Check("backup", True, "backup_unread", {**where, "error": type(exc).__name__}, warning=True)
+    if not times:
+        return Check("backup", True, "backup_none", where, warning=True)
+    late = now() - max(times) > BACKUP_LATE
+    said = {"at": f"{max(times):%Y-%m-%d %H:%M}", "count": len(times)}
+    return Check("backup", True, "backup_late" if late else "backup_ok", said, warning=late)
+
+
 async def run_checks(
     settings: Settings,
     graph: Graph,
@@ -250,6 +278,8 @@ async def run_checks(
         checks.append(storage_read_check(storage))
     else:
         checks.append(storage_write_check(storage))
+    if cde:
+        checks.append(await asyncio.to_thread(backup_check, settings))
     checks.append(Check("secret_key", len(settings.secret_key.get_secret_value()) >= 32, "secret_key"))
     checks.append(
         Check(

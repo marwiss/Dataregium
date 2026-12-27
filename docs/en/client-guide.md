@@ -1031,7 +1031,7 @@ The capabilities document says whether the API is on
 | `GET /admin/api/audit?type=&since=&limit=` | audit events with `at`, `type`, `actor` (user id), `client_id`, `ip`, `request_id` and parsed `details` |
 | `GET /admin/api/requests?...` | the request log (§5) |
 | `GET /admin/api/settings` | `public_url`, `environment`, `dynamic_client_registration`, `request_log`, `ifcgraph`, `cors_origins`, `dataspatium_url`, `graph_public_bolt_url`, the enabled `modules`, and every `DATAREGIUM_*` value of the Settings page under `raw`; secrets left out |
-| `GET /admin/api/health` | `ok` and the `checks` (`name`, `ok`, `detail`) of the Settings page |
+| `GET /admin/api/health` | `ok` and the `checks` (`name`, `ok`, `warning`, `detail`) of the Settings page |
 
 Writes, with the same bodies the pages use (`PUT` and `PATCH` are accepted
 alike; `name` is the full name, `full_name` works as well):

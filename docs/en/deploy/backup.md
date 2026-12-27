@@ -110,7 +110,9 @@ before; encrypt the volume then.
 once a day and keeps the newest 14 folders, or encrypted files, in the `backups` volume. It waits for
 PostgreSQL and backs it up with the stored files and, in tier 3, the graph's
 models. Copy that volume somewhere else (another host, object storage); a backup
-on the same disk as the data is only half a backup:
+on the same disk as the data is only half a backup. The administration's first page and
+`dataregium doctor` say when the last whole backup was made, and warn when it is more than two days old
+(`DATAREGIUM_BACKUP_DIR`, which that file sets):
 
 ```sh
 docker run --rm -v dataregium_backups:/backups -v "$PWD":/out alpine \

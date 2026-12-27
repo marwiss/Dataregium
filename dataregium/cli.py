@@ -508,7 +508,7 @@ def doctor(role: RoleOption = None) -> None:
 
     checks = asyncio.run(work())
     for check in checks:
-        print(f"{'OK' if check.ok else 'FAIL':7} {check.name}: {check.detail}")
+        print(f"{check.word:7} {check.name}: {check.detail}")
     if not all(check.ok for check in checks):
         raise typer.Exit(code=1)
 
@@ -559,7 +559,7 @@ def upgrade_check(role: RoleOption = None) -> None:
 
     checks = asyncio.run(work())
     for check in checks:
-        print(f"{'OK' if check.ok else 'FAIL':7} {check.name}: {check.detail}")
+        print(f"{check.word:7} {check.name}: {check.detail}")
     if not all(check.ok for check in checks):
         raise typer.Exit(code=1)
 

@@ -114,7 +114,9 @@ en gång om dagen och behåller de 14 nyaste mapparna, eller krypterade filerna,
 väntar på PostgreSQL och säkerhetskopierar den med de lagrade filerna och, i
 nivå 3, grafens modeller. Kopiera den volymen någon annanstans (en annan värd,
 objektlagring); en säkerhetskopia på samma disk som datat är bara en halv
-säkerhetskopia:
+säkerhetskopia. Administrationens första sida och `dataregium doctor` säger när
+den senaste hela säkerhetskopian gjordes och varnar när den är mer än två dygn
+gammal (`DATAREGIUM_BACKUP_DIR`, som den filen anger):
 
 ```sh
 docker run --rm -v dataregium_backups:/backups -v "$PWD":/out alpine \

@@ -397,7 +397,7 @@ async def get_health(
     postgres: PostgresDep,
 ) -> dict[str, Any]:
     found = await run_checks(settings, models, storage, store=graph, postgres=postgres)
-    checks = [{"name": c.name, "ok": c.ok, "detail": c.detail} for c in found]
+    checks = [{"name": c.name, "ok": c.ok, "warning": c.warning, "detail": c.detail} for c in found]
     return {"ok": all(check["ok"] for check in checks), "checks": checks, "total": len(checks)}
 
 

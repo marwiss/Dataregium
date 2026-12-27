@@ -7,6 +7,9 @@
 {% if not graph_ok %}
 {{ alert("error", t("admin.overview.db_down")) }}
 {% endif %}
+{% if backup.warning %}
+{{ alert("warning", backup.name_in(lang) ~ ": " ~ backup.detail_in(lang)) }}
+{% endif %}
 {% if counts and (counts.get("projects", 0) < 1 or counts.get("users", 0) < 2 or counts.get("sessions", 0) < 1) %}
 <section class="card">
   <h2>{{ t("admin.start.title") }}</h2>
@@ -40,6 +43,7 @@
     <dt>{{ t("tier.title") }}</dt><dd>{{ t("tier." ~ tier) }}</dd>
     <dt>{{ t("admin.overview.dialect") }}</dt><dd>{{ dialect }}</dd>
     <dt>{{ t("common.status") }}</dt><dd>{% if graph_ok %}<span class="badge badge--success">{{ t("admin.overview.answers") }}</span>{% else %}<span class="badge badge--danger">{{ t("admin.overview.unavailable") }}</span>{% endif %}</dd>
+    <dt>{{ backup.name_in(lang) }}</dt><dd>{{ backup.detail_in(lang) }}</dd>
   </dl>
   <p><a href="/admin/settings">{{ t("admin.overview.config_link") }}</a> · <a href="{{ docs }}deploy/backup.md">{{ t("admin.overview.backup_link") }}</a></p>
 </section>

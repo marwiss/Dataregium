@@ -11,7 +11,7 @@
         {% for check in checks %}
         <tr>
           <td>{{ check.name_in(lang) }}</td>
-          <td>{% if check.ok %}<span class="badge badge--success">{{ t("admin.settings.ok") }}</span>{% else %}<span class="badge badge--danger">{{ t("admin.settings.problem") }}</span>{% endif %}</td>
+          <td>{% if check.ok and check.warning %}<span class="badge badge--warning">{{ t("admin.settings.warning") }}</span>{% elif check.ok %}<span class="badge badge--success">{{ t("admin.settings.ok") }}</span>{% else %}<span class="badge badge--danger">{{ t("admin.settings.problem") }}</span>{% endif %}</td>
           <td>{{ check.detail_in(lang) }}</td>
         </tr>
         {% endfor %}

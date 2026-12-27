@@ -51,6 +51,8 @@ def test_the_stack_has_postgresql_and_the_graph_comes_with_its_profile(tmp_path:
     for name in ("api", "backup"):
         assert services[name]["environment"]["DATAREGIUM_STORE_URL"] == STORE
         assert services[name]["depends_on"]["store"]["condition"] == "service_healthy"
+    (backups,) = [volume for volume in services["api"]["volumes"] if volume["target"] == "/backups"]
+    assert backups["read_only"] and services["api"]["environment"]["DATAREGIUM_BACKUP_DIR"] == "/backups"
     services = _config(tmp_path / "graph", "compose.prod.yaml", extra_env=GRAPH)
     assert services["api"]["environment"]["DATAREGIUM_GRAPH_URI"] == "bolt://graph:7687"
     assert services["backup"]["environment"]["DATAREGIUM_GRAPH_URI"] == "bolt://graph:7687"

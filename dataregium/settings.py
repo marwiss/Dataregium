@@ -255,6 +255,12 @@ class Settings(BaseSettings):
         description="Public age keys (age1…), separated by commas or spaces, that `dataregium backup` encrypts every "
         "backup to (ADR 0040): the server can write a backup but not read it. Empty: backups are plain folders.",
     )
+    backup_dir: Path | None = Field(
+        None,
+        description="The folder `dataregium backup` writes to, when the server may read it: the administration and "
+        "`dataregium doctor` then say when the last whole backup was made and warn after two days. "
+        "compose.prod.yaml sets it. Empty: not watched.",
+    )
     trusted_proxies: list[str] = Field(
         ["127.0.0.1"],
         description="Proxies whose X-Forwarded-* headers are trusted (Caddy, a tunnel). Nothing else is trusted.",
@@ -703,6 +709,11 @@ class Settings(BaseSettings):
         if not value:
             raise ValueError('DATAREGIUM_APIS must name at least one of "bcf-3.0", "bcf-2.1" and "documents"')
         return list(dict.fromkeys(value))
+
+    @field_validator("backup_dir", mode="before")
+    @classmethod
+    def _no_folder(cls, value: Any) -> Any:
+        return value or None  # an empty line in .env is no folder, not the current one
 
     @field_validator("backup_age_recipients")
     @classmethod

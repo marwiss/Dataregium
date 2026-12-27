@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import csv
 import io
 import json
@@ -14,7 +15,7 @@ from fastapi.responses import Response
 from dataregium import audit, processes
 from dataregium.admin import queries
 from dataregium.admin.access import AdminDep, AdminForm, admin_context, redirect_with_notice, text
-from dataregium.admin.doctor import run_checks
+from dataregium.admin.doctor import backup_check, run_checks
 from dataregium.admin.queries import FiguresDep
 from dataregium.auth.dependencies import TokensDep
 from dataregium.deps import AuditLogDep, GraphDep, ModelGraphDep, PostgresDep, SettingsDep, StorageDep, UsersDep
@@ -43,6 +44,7 @@ SAFE_SETTINGS = (
     "dataspatium_url",
     "admin_api_enabled",
     "data_dir",
+    "backup_dir",
     "max_upload_bytes",
     "upload_part_bytes",
     "max_image_bytes",
@@ -106,6 +108,7 @@ async def overview(
             names=await _names(users) if recent else {},
             processes=running,
             registry=postgres is not None,
+            backup=await asyncio.to_thread(backup_check, settings),
             graph_ok=reachable,
             dialect="postgres" if postgres is not None else graph.dialect.name.value,  # the store's
             tier=settings.tier.value,

@@ -2,6 +2,7 @@
 """`dataregium doctor`: the clock (SNTP parsing, no network needed), the headers, and the command itself."""
 
 import struct
+from datetime import timedelta
 from pathlib import Path
 
 import httpx
@@ -12,6 +13,7 @@ from dataregium.admin import doctor
 from dataregium.admin.doctor import (
     NTP_EPOCH_OFFSET,
     Check,
+    backup_check,
     clock_check,
     headers_check,
     listen_check,
@@ -19,6 +21,7 @@ from dataregium.admin.doctor import (
     ntp_offset_seconds,
 )
 from dataregium.cli import app
+from dataregium.timeutil import now
 from tests.conftest import test_settings as settings_for_tests
 
 
@@ -159,3 +162,26 @@ def test_the_command_checks_only_what_its_process_serves(monkeypatch: pytest.Mon
     every = CliRunner().invoke(app, ["doctor"])
     for row in ("APIs offered", "Repositories of the projects", "Geodata module", f"{tmp_path} is writable"):
         assert row in every.output, every.output
+
+
+def test_the_last_whole_backup_is_named_and_a_late_one_warned_of(tmp_path: Path) -> None:
+    """F341 a: by the name a whole backup has; one that is being written, or was interrupted, does not count."""
+    assert backup_check(settings_for_tests(tmp_path)).detail_key == "backup_unwatched"
+    assert settings_for_tests(tmp_path, backup_dir="").backup_dir is None, "an empty line is not the current folder"
+    settings = settings_for_tests(tmp_path, backup_dir=tmp_path / "backups")
+    assert backup_check(settings).detail_key == "backup_unread"
+    (tmp_path / "backups").mkdir()
+
+    def make(days: float, before: str = "", after: str = "") -> None:
+        name = f"dataregium-backup-{now() - timedelta(days=days):%Y%m%dT%H%M%SZ}"
+        (tmp_path / "backups" / f"{before}{name}{after}").mkdir()
+
+    make(0, before=".")
+    none = backup_check(settings)
+    assert none.detail_key == "backup_none" and none.warning and none.word == "WARN" and none.ok
+    make(3)
+    late = backup_check(settings)
+    assert late.detail_key == "backup_late" and late.warning and "more than two days" in late.detail
+    make(1, after=".tar.age")
+    fine = backup_check(settings)
+    assert fine.word == "OK" and fine.params["count"] == 2

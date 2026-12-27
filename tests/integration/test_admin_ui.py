@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
@@ -463,6 +464,13 @@ def test_sessions_audit_and_settings_pages(client: TestClient, world: World) -> 
 
     overview = client.get("/admin").text
     assert "Recent audit events" in overview and "admin.session.revoke_family" in overview
+    assert "Last whole backup" in overview and "DATAREGIUM_BACKUP_DIR" in overview, "nobody named the folder here"
+    client.app.state.settings.backup_dir = Path(__file__).parent  # type: ignore[attr-defined]  # holds no backup
+    try:
+        warned = client.get("/admin").text
+    finally:
+        client.app.state.settings.backup_dir = None  # type: ignore[attr-defined]
+    assert 'class="alert alert--warning"' in warned and "none in " in warned
 
 
 def test_account_page_apps_and_sessions(client: TestClient, world: World) -> None:
