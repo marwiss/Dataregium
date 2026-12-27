@@ -24,6 +24,7 @@
   {% if one %}<h1 class="card__title">{{ heading }}</h1>{% else %}<h2><a href="/projects/{{ row.project.project_id }}">{{ row.project.name }}</a></h2>{% endif %}
   <p class="card__lead">{{ t("projects.role", role=t("role." ~ row.role)) }}. {{ t("role." ~ row.role ~ ".may") }}</p>
   {% if one and added %}{{ notice_box(added, "success") }}{% endif %}
+  {% if one and row.upload_url %}<div class="cluster"><a class="btn btn--primary" href="{{ row.upload_url }}">{{ t("projects.upload") }}</a></div>{% endif %}
   {% if one and (q or row.listed.count > 10) %}
   <form method="get" class="toolbar" role="search">
     <label class="sr-only" for="q">{{ t("projects.search") }}</label>
@@ -72,7 +73,6 @@
   <p class="muted">{{ t("projects.empty") }}</p>
   {% endif %}
   <div class="cluster">
-    {% if one and row.upload_url %}<a class="btn btn--primary" href="{{ row.upload_url }}">{{ t("projects.upload") }}</a>{% endif %}
     {% if row.dataspatium_link %}<a class="btn btn--secondary" href="{{ row.dataspatium_link }}" rel="noopener">{{ t("common.open_in_dataspatium") }}</a>{% endif %}
     {% if one %}<a class="btn btn--secondary" href="/projects">{{ t("projects.back") }}</a>{% endif %}
   </div>
