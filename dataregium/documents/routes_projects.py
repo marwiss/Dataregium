@@ -259,6 +259,41 @@ async def my_project_members(
     return redirect_with_notice(PAGE if own else page, "member_removed" if given is None else "member_saved")
 
 
+@router.post("/projects/{project_id}/approval", summary="A manager's choice of who approves the project's changes")
+async def my_project_approval(
+    request: Request,
+    project_id: str,
+    web_user: WebUserDep,
+    projects: ProjectsDep,
+    users: UsersDep,
+    audit_log: AuditLogDep,
+) -> Response:
+    """Whether another person than the proposer approves a change set (F337 b)."""
+    if web_user is None:
+        return signin_redirect(request)
+    if (first := await first_on_account(request, web_user)) is not None:
+        return first
+    held = await users.project_role(web_user.user.id, project_id) if is_uuid(project_id) else None
+    if held is None:
+        raise HTTPException(404, "Project not found")
+    if held is not Role.MANAGER:
+        raise HTTPException(403, "Only a manager of the project decides who approves its changes")
+    page = f"{PAGE}/{project_id}"
+    data = await request.form()
+    if not AdminForm(request, web_user, MEMBERS_PURPOSE, project_id).check(data.get("form_token")):
+        return redirect_with_notice(page, "form_expired")
+    another = data.get("approval_by_another") == "on"
+    await projects.set_approval_by_another(project_id, another)
+    await audit.record(
+        audit_log,
+        "manage.project.approval",
+        actor=web_user.user.id,
+        ip=client_ip(request),
+        details={"project_id": project_id, "approval_by_another": another},
+    )
+    return redirect_with_notice(page, "saved")
+
+
 @router.post("/projects/{project_id}/trash", summary="A manager's trash: put a document there or take it back")
 async def my_project_trash(
     request: Request,

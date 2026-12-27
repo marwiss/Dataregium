@@ -60,7 +60,7 @@ of probing:
     "ifc_validation": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-validation", "bsdd": false, "rooms": false},
     "ifc_precheck": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ifc-precheck"},
     "ifc_runs": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ifc-runs", "run_url": "/documents/1.0/projects/{project_id}/ifc-runs/{run_id}", "kinds": ["change", "check"]},
-    "ifc_changes": {"enabled": true, "schema": "/documents/1.0/ifc-changes/schema", "snippet_type": "DataregiumIfcChangeSet", "max_changes": 10000, "max_copies": 500, "tried": true, "proposal_url": "/bcf/3.0/projects/{project_id}/topics/{topic_guid}/ifc-proposal", "approve_url": "/bcf/3.0/projects/{project_id}/topics/{topic_guid}/ifc-proposal/approve", "reject_url": "/bcf/3.0/projects/{project_id}/topics/{topic_guid}/ifc-proposal/reject", "reject_reasons": ["wrong_solution", "incomplete", "conflicts", "out_of_scope", "other"], "max_reject_comment": 2000, "ifc_proposals_url": "/documents/1.0/documents/{document_id}/ifc-proposals"},
+    "ifc_changes": {"enabled": true, "schema": "/documents/1.0/ifc-changes/schema", "snippet_type": "DataregiumIfcChangeSet", "max_changes": 10000, "max_copies": 500, "tried": true, "proposal_url": "/bcf/3.0/projects/{project_id}/topics/{topic_guid}/ifc-proposal", "approve_url": "/bcf/3.0/projects/{project_id}/topics/{topic_guid}/ifc-proposal/approve", "approval_by_another": true, "reject_url": "/bcf/3.0/projects/{project_id}/topics/{topic_guid}/ifc-proposal/reject", "reject_reasons": ["wrong_solution", "incomplete", "conflicts", "out_of_scope", "other"], "max_reject_comment": 2000, "ifc_proposals_url": "/documents/1.0/documents/{document_id}/ifc-proposals"},
     "model_ops": {"enabled": true, "url": "/model-ops/1.0", "change_sets_url": "/model-ops/1.0/change-sets", "catalogue": "1.140.0", "ops_tools": ["create_wall", "…"], "max_open": 10, "max_steps": 200, "modes": ["propose"]},
     "ifc_merge": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ifc-merge", "report_url": "/documents/1.0/projects/{project_id}/ifc-merge/report", "prepare_url": "/documents/1.0/projects/{project_id}/ifc-merge/prepare", "choices": ["a", "b", "new"], "roles": ["manager"]},
     "graph_query": {"enabled": true, "url": "/admin/api/graph/query", "max_rows": 1000, "timeout_seconds": 10.0},
@@ -973,6 +973,7 @@ server cannot read, as the server answers, where FastAPI itself would say `422`.
 | `invalid_token` | 401 | The token is unknown, expired or revoked, or bound to the MCP endpoint (`WWW-Authenticate: Bearer error="invalid_token"`) | Refresh, then sign in again |
 | `insufficient_scope` | 403 | The token lacks the scope the route needs, such as `admin` | Authorize again with that scope |
 | `forbidden` | 403 | The user's role in the project does not allow the action (Foundation API 1.5), or the user is not an administrator on the administration API | Show the message |
+| `own_proposal` | 403 | The caller proposed the change set, and in this project another person approves it (`approval_by_another`) | Say that someone else approves; hide the button when `may_approve` is false |
 | `reauthentication_required` | 403 | A dangerous administration action and the sign-in is older than ten minutes | Authorize again, then repeat the call |
 | `two_step_required` | 403 | An administration call by an administrator who has not turned two-step sign-in on, where the server asks it (`DATAREGIUM_TWO_STEP_FOR_ADMINS`, on by default except on the local engine) | Turn it on under `/account`, then repeat the call |
 | `not_found` | 404 | No such resource, a resource outside the user's projects, or a feature that is off (registration, request log, administration API) | Show the message, refresh lists |
@@ -1023,7 +1024,7 @@ The capabilities document says whether the API is on
 | `GET /admin/api/overview` | `version`, `uptime_s`, `dialect` (where the server's own data is: `postgres`, `neo4j` or `memgraph`), `graph_ok` (whether it answers), the counts `users`, `projects`, `clients`, `sessions`, `topics`, `documents`, `models`, and `request_log` (`enabled`, `rows`) |
 | `GET /admin/api/users?q=&limit=` | users (`id`, `username`, `name`, `email`, `is_admin`, `disabled`, `must_change_password`, `created_at`, `last_sign_in_at`, `projects` as `[{project_id, role}]`); `q` searches user name, name and e-mail |
 | `GET /admin/api/users/{id}` | one user; `projects` also carries the project `name` |
-| `GET /admin/api/projects?q=` | projects with `members` (`user_id`, `username`, `role`), the counts `topics`, `documents`, `models`, and `ai_policy` |
+| `GET /admin/api/projects?q=` | projects with `members` (`user_id`, `username`, `role`), the counts `topics`, `documents`, `models`, and `ai_policy` and `approval_by_another` |
 | `GET /admin/api/projects/{id}` | one project with its `extensions` as well |
 | `GET /admin/api/clients` | clients (`client_id`, `name`, `description`, `url`, `public`, `dynamic`, `redirect_uris`, `disabled`, `created_at`, `expires_at`, `last_used_at`, `software_id`, `software_version`), never a secret |
 | `GET /admin/api/clients/{id}` | one client |
@@ -1042,7 +1043,7 @@ alike; `name` is the full name, `full_name` works as well):
 | `PUT /admin/api/users/{id}` `{name?, email?, disabled?, is_admin?}` | changes a user; disabling revokes the tokens; not for your own account |
 | `DELETE /admin/api/users/{id}` | deletes a user with sessions and tokens (dangerous) |
 | `POST /admin/api/users/{id}/reset-password` | sets a new password returned once, which the user must change (dangerous) |
-| `POST /admin/api/projects` `{name, extensions?}` · `PUT /admin/api/projects/{id}` `{name?, extensions?, block_on_validation_errors?, ai_policy?}` | creates or changes a project |
+| `POST /admin/api/projects` `{name, extensions?}` · `PUT /admin/api/projects/{id}` `{name?, extensions?, block_on_validation_errors?, ai_policy?, approval_by_another?}` | creates or changes a project |
 | `DELETE /admin/api/projects/{id}` | deletes a project with everything in it (dangerous) |
 | `GET /admin/api/projects/{id}/trash` · `DELETE …/trash/{document_id}` | the documents a manager has put in the trash, by name and size; removes one for good (dangerous): its versions, files, models and its part of the project's git history, so that later commits get new ids. The audit log keeps that it was there. 409 while the project has work under way. Backups and copies already taken still hold it |
 | `PUT /admin/api/projects/{id}/members/{user_id}` `{role}` · `DELETE …/members/{user_id}` | sets or removes a member's role (viewer, commenter, performer, contributor, editor, manager) |
@@ -1122,8 +1123,8 @@ project stays with the administrators. Every write leaves an audit event
 | Call | What it does |
 |---|---|
 | `GET /manage/1.0/projects` | the projects the caller manages |
-| `GET /manage/1.0/projects/{project_id}` | the project with `project_id`, `name` and `ai_policy` |
-| `PUT /manage/1.0/projects/{project_id}` | sets `{"ai_policy"}`: `local` or `cloud` |
+| `GET /manage/1.0/projects/{project_id}` | the project with `project_id`, `name`, `ai_policy` and `approval_by_another` |
+| `PUT /manage/1.0/projects/{project_id}` | sets one or both of `{"ai_policy", "approval_by_another"}`: `local` or `cloud`; and whether another person than the proposer approves a change set |
 | `GET /manage/1.0/projects/{project_id}/members` | the members with `user_id`, `username`, `name` and `role` |
 | `POST /manage/1.0/projects/{project_id}/members` | adds `{"username", "role"}` (`201`), or sets the role of a member (`200`); `404` for no such user |
 | `PUT /manage/1.0/projects/{project_id}/members/{user_id}` | sets `{"role"}`: `viewer`, `commenter`, `performer`, `contributor`, `editor` or `manager`; a `commenter` reads the project and comments, and a `performer`, who is no member, reaches only the BCF topics assigned to it, comments on them and sets their status (F228 a) |

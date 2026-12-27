@@ -701,7 +701,7 @@ an AI made, beside `steps`:
 once the trial is over, the server's own line about each operation, with the values it gives (a long one cut
 with a mark) and the number of elements, and then about each edit in `changes`, of the very bytes that were applied; the first 200, and then how many
 are not listed. Show them as text: they quote the client. A snippet replaced after it was proposed is neither tried
-nor approved (409 `conflict`). Send the `proposal_id` that was read with the approval (`…/approve?proposal_id=…`):
+nor approved (409 `conflict`). An approval names the trial that was read (`…/approve?proposal_id=…`): without it, and
 when the change has been proposed again since, the answer is 409 with `field` `proposal_id`. It is the client's word, which the server cannot check: it never reaches the operations, and bears on
 neither the trial nor the approval.
 
@@ -790,7 +790,8 @@ report; a change that could not be applied is a finding of kind `proposal`
 that says why, without quoting the file. Once the trial is over, `may_approve`
 says whether the caller approves, and `approvers` who does: `role` is
 `manager`, or `team_responsible` with the team's name in `team`, and `username`
-for a manager and the responsible. A new snippet replaces the trial, and
+for a manager and the responsible. `may_approve_reason` is `own_proposal` when
+the caller proposed it and another person approves it (below). A new snippet replaces the trial, and
 the trial goes with the topic. `ifc_changes` in the capabilities document says
 whether change sets are tried (`tried`) and where the trial is (`proposal_url`).
 
@@ -902,6 +903,16 @@ status `Closed` where the project has that value.
 two could not be merged (below); `409` that the trial is not clean, was
 approved or rejected already, or has a new finding once merged. An AI only
 proposes: approval is a person's.
+
+In a project with `approval_by_another`, another person than the one who
+proposed a change set approves it, also when an AI proposed it in the person's
+name: the proposer's own approval is `403 own_proposal`. When a team's
+responsible has proposed the change to its part, a `manager` approves it. The
+proposer may still reject what they would otherwise have approved, to take it
+back. A new project has the setting on, a project made before 0.5.8 has it off,
+and a `manager` changes it on the project's page or with
+`PUT /manage/1.0/projects/{id}`; each change is in the audit log. A project
+that `dataregium user create --project` makes for one person has it off.
 
 Those who approve a change set may also reject it, once its trial is over and
 whatever the trial found (`may_reject`): `POST …/ifc-proposal/reject` with

@@ -56,7 +56,7 @@ from dataregium.documents.routes_clash import camera_looking_at
 from dataregium.documents.schemas import DocumentMetadataEntry, DocumentVersion
 from dataregium.documents.step import MAX_LISTED, is_step, protect_stored, stored_history
 from dataregium.documents.validation import IfcRooms, IfcValidationCheck, IfcValidationIssue, rooms_of
-from dataregium.errors import CODE_CONFLICT, CODE_VALIDATION, CODE_VERSION_CONFLICT, ApiError
+from dataregium.errors import CODE_CONFLICT, CODE_OWN_PROPOSAL, CODE_VALIDATION, CODE_VERSION_CONFLICT, ApiError
 from dataregium.ids import new_id
 from dataregium.ifcgraph.service import (
     KIND_FILE,
@@ -78,7 +78,7 @@ from dataregium.store.accounts.teams import TeamsDep
 from dataregium.store.bcf.comments import CommentsDep
 from dataregium.store.bcf.viewpoints import ViewpointsDep
 from dataregium.store.documents.versions import DocumentsDep, VersionRecord, default_metadata
-from dataregium.store.protocols import TeamStore
+from dataregium.store.protocols import ProjectStore, TeamStore
 from dataregium.timeutil import now_iso
 
 TAG = "IFC change sets (extension)"
@@ -104,7 +104,8 @@ class IfcProposalTeam(BaseModel):
 class IfcProposalApprovers(BaseModel):
     role: Literal["manager", "team_responsible"] = Field(
         description="`manager` when a manager of the project approves, `team_responsible` when the change set touches "
-        "the part of one team, whose responsible alone approves it."
+        "the part of one team, whose responsible alone approves it. In a project with `approval_by_another` a manager "
+        "approves what the responsible proposed, and never the one who proposed it."
     )
     team: str | None = Field(None, description="The team's name, for `team_responsible`.")
     username: str | None = Field(
@@ -261,6 +262,11 @@ class IfcProposalReport(BaseModel):
         description="In the topic's `GET …/ifc-proposal`, once the trial is over: whether the caller is one who approves "
         "this change set, as the teams are set up now. Whether it can be approved, `state` says.",
     )
+    may_approve_reason: Literal["own_proposal"] | None = Field(
+        None,
+        description="Why `may_approve` is false for one who proposed the change set: `own_proposal` in a project where "
+        "another person approves it (`approval_by_another`).",
+    )
     may_reject: bool | None = Field(
         None, description="Whether the caller may reject it now: those who approve it, also when it cannot be approved."
     )
@@ -334,36 +340,71 @@ async def _touched(topic: TopicCtx, teams: TeamStore, node: dict[str, Any]) -> l
     return [current[team["team_id"]] for team in node.get("teams") or [] if team.get("team_id") in current]
 
 
-async def _approvers(topic: TopicCtx, teams: TeamStore, node: dict[str, Any]) -> tuple[bool, IfcProposalApprovers]:
-    """Whether the caller may approve the change set, and who does, by the rules of :func:`_may_approve`. Who is
+async def _decides(topic: TopicCtx, teams: TeamStore, node: dict[str, Any], another: bool) -> dict[str, Any] | None:
+    """The one team whose responsible decides on the change set, or None when a ``manager`` does (F20 a, F21 b): it
+    touches the parts of several teams, or of none, its parts are unknown, or, when ``another`` person than the
+    proposer approves (F337 b), the responsible proposed it."""
+    touched = await _touched(topic, teams, node)
+    if len(touched) != 1 or node.get("teams_error") or (another and touched[0]["responsible"] == node["author"]):
+        return None
+    return touched[0]
+
+
+def _is_decider(topic: TopicCtx, team: dict[str, Any] | None) -> bool:
+    return at_least(topic.role, Role.MANAGER) if team is None else topic.user_id == team["responsible_user_id"]
+
+
+async def _tell(topic: TopicCtx, teams: TeamStore, projects: ProjectStore, node: dict[str, Any]) -> dict[str, Any]:
+    """What the trial says of the caller and of who approves, by the rules of :func:`_may_approve`. Who is
     responsible is told a manager, who reads the teams' members, and the responsible (F289 a)."""
-    touched = await _touched(topic, teams, node)
-    manager = at_least(topic.role, Role.MANAGER)
-    if len(touched) != 1 or node.get("teams_error"):
-        return manager, IfcProposalApprovers(role="manager")
-    (team,) = touched
-    mine = topic.user_id == team["responsible_user_id"]
-    return mine, IfcProposalApprovers(
-        role="team_responsible", team=str(team["name"]), username=team["responsible"] if mine or manager else None
-    )
-
-
-async def _may_approve(topic: TopicCtx, teams: TeamStore, node: dict[str, Any]) -> None:
-    """F20 a and F21 b: the responsible of the one team whose part the change set touches approves it, as that team
-    has it set up now; a change set that touches the parts of several teams, or of none, or whose parts are unknown,
-    a ``manager``."""
-    touched = await _touched(topic, teams, node)
-    if len(touched) == 1 and not node.get("teams_error"):
-        if topic.user_id != touched[0]["responsible_user_id"]:
-            raise HTTPException(
-                403, f"Only the responsible of the team {touched[0]['name']} approves a change to its part"
-            )
-        return
-    if not at_least(topic.role, Role.MANAGER):
-        raise HTTPException(
-            403,
-            "Only a manager approves a change set" + (" that touches the parts of several teams" if touched else ""),
+    another = await _by_another(topic, projects)
+    team = await _decides(topic, teams, node, another)
+    mine = _is_decider(topic, team)
+    own = another and node["author"] == topic.username
+    told: dict[str, Any] = {
+        "may_approve": mine and not own,
+        "may_reject": mine or _is_decider(topic, await _decides(topic, teams, node, False)),
+        "approvers": IfcProposalApprovers(role="manager"),
+    }
+    if own:
+        told["may_approve_reason"] = CODE_OWN_PROPOSAL
+    if team is not None:
+        seen = mine or at_least(topic.role, Role.MANAGER)
+        told["approvers"] = IfcProposalApprovers(
+            role="team_responsible", team=str(team["name"]), username=team["responsible"] if seen else None
         )
+    return told
+
+
+async def _by_another(topic: TopicCtx, projects: ProjectStore) -> bool:
+    project = await projects.get(topic.project_id)
+    return project is not None and project.approval_by_another
+
+
+async def _may_approve(topic: TopicCtx, teams: TeamStore, projects: ProjectStore, node: dict[str, Any]) -> None:
+    """The responsible of the one team whose part the change set touches approves it, as that team has it set up now;
+    any other change set a ``manager``. In a project where another person approves, never the proposer, also when an
+    AI made the proposal in the person's name."""
+    another = await _by_another(topic, projects)
+    if another and node["author"] == topic.username:
+        raise ApiError(
+            403,
+            "Another person than the one who proposed the change approves it in this project",
+            code=CODE_OWN_PROPOSAL,
+        )
+    await _decider(topic, teams, node, another)
+
+
+async def _decider(topic: TopicCtx, teams: TeamStore, node: dict[str, Any], another: bool) -> None:
+    team = await _decides(topic, teams, node, another)
+    if _is_decider(topic, team):
+        return
+    if team is not None:
+        raise HTTPException(403, f"Only the responsible of the team {team['name']} approves a change to its part")
+    several = len(await _touched(topic, teams, node)) > 1
+    raise HTTPException(
+        403, "Only a manager approves a change set" + (" that touches the parts of several teams" if several else "")
+    )
 
 
 @router.get(
@@ -372,7 +413,9 @@ async def _may_approve(topic: TopicCtx, teams: TeamStore, node: dict[str, Any]) 
     response_model=IfcProposalReport,
     response_model_exclude_none=True,
 )
-async def proposal_get(topic: TopicCtx, ifcgraph: IfcGraphDep, teams: TeamsDep) -> IfcProposalReport:
+async def proposal_get(
+    topic: TopicCtx, ifcgraph: IfcGraphDep, teams: TeamsDep, projects: ProjectsDep
+) -> IfcProposalReport:
     """The state of the trial and its findings. 404 when the topic's snippet is not a change set that was tried, or
     the BIM functions are off."""
     if ifcgraph is None:
@@ -382,10 +425,9 @@ async def proposal_get(topic: TopicCtx, ifcgraph: IfcGraphDep, teams: TeamsDep) 
         raise HTTPException(404, "This topic has no change set that was tried")
     report = proposal_report(node)
     if report.state in ("clean", "issues"):  # the parts it touches are known once the trial is over
-        report.may_approve, report.approvers = await _approvers(topic, teams, node)
-        report.may_reject = report.may_approve
-    elif report.state == STATE_FAILED:
-        report.may_reject, _ = await _approvers(topic, teams, node)
+        return report.model_copy(update=await _tell(topic, teams, projects, node))
+    if report.state == STATE_FAILED:
+        report.may_reject = (await _tell(topic, teams, projects, node))["may_reject"]
     return report
 
 
@@ -471,7 +513,9 @@ async def proposal_approve(
     proposal_id: Annotated[
         str | None,
         Query(
-            max_length=64, description="The `proposal_id` that was read: 409 when another trial has taken its place."
+            max_length=64,
+            description="The `proposal_id` that was read, required: 409 without it, and when another trial has taken "
+            "its place.",
         ),
     ] = None,
 ) -> DocumentVersion:
@@ -484,15 +528,24 @@ async def proposal_approve(
     the ids the merge moved in `ifc_renumbered`. 412 `version_conflict` with `conflicts`, `conflict_details` and `merge`
     when the two collide, or with `["*"]` when the files cannot be merged or the server does not merge; 409 when the
     trial is not clean, was approved or rejected already (`reason` `already_approved` or `already_rejected`), or has a
-    new finding once merged. 403 for other roles; 423 while someone else holds the container's lock."""
+    new finding once merged, and when `proposal_id` is missing or not the trial there is. 403 for other roles, and
+    `own_proposal` for the one who proposed it in a project with `approval_by_another`; 423 while someone else holds the
+    container's lock."""
     if ifcgraph is None:
         raise HTTPException(404, "Change sets are not tried on this server: the BIM functions are off")
     node = await ifcgraph.proposal(user_id=topic.user_id, project_id=topic.project_id, topic_guid=topic.guid)
     if node is None:
         raise HTTPException(404, "This topic has no change set that was tried")
-    if proposal_id is not None and proposal_id != node["id"]:
+    if proposal_id is None:  # F338 a: what is approved is what the person has read
+        raise ApiError(
+            409,
+            "Name the trial that was read: proposal_id, from the topic's ifc-proposal",
+            code=CODE_CONFLICT,
+            details={"field": "proposal_id"},
+        )
+    if proposal_id != node["id"]:
         raise _another_trial()
-    await _may_approve(topic, teams, node)
+    await _may_approve(topic, teams, projects, node)
     _decided(node)
     if node["state"] != STATE_CLEAN:
         raise HTTPException(409, f"The trial is {node['state']}; only a clean one is approved")
@@ -534,7 +587,7 @@ async def proposal_approve(
                 raise HTTPException(404, "This topic has no change set that was tried")
             if node["id"] != read:  # proposed again while the files were merged
                 raise _another_trial()
-            await _may_approve(topic, teams, node)  # merged with the latest, it may touch other parts
+            await _may_approve(topic, teams, projects, node)  # merged with the latest, it may touch other parts
         else:
             size, sha256 = await anyio.to_thread.run_sync(
                 _copy_hashed, storage, storage.path(str(node["storage_key"])), key
@@ -650,14 +703,20 @@ async def proposal_approve(
     response_model_exclude_none=True,
 )
 async def proposal_reject(
-    topic: TopicCtx, body: IfcProposalRejection, ifcgraph: IfcGraphDep, teams: TeamsDep, comments: CommentsDep
+    topic: TopicCtx,
+    body: IfcProposalRejection,
+    ifcgraph: IfcGraphDep,
+    teams: TeamsDep,
+    projects: ProjectsDep,
+    comments: CommentsDep,
 ) -> IfcProposalReport:
     """Those who approve a change set may reject it once its trial is over, whether it is `clean`, `issues` or
     `failed`: the answer is the trial, now `rejected` with `rejected_by`, `rejected_at`, `reason` and `comment`, and
     the topic gets the reason and the comment as a comment. The topic stays open: a new snippet is a new proposal, tried
     from the start. 400 with `field` `reason` and the `reasons` there are for another one; 409 when the trial is not
     over (`reason` `not_ready`), was approved or rejected already (`already_approved`, `already_rejected`) or has been
-    replaced since it was read (`field` `proposal_id`); 403 for others."""
+    replaced since it was read (`field` `proposal_id`); 403 for others. The one who proposed it may take it back this way
+    where they would have approved it, also in a project with `approval_by_another`."""
     if ifcgraph is None:
         raise HTTPException(404, "Change sets are not tried on this server: the BIM functions are off")
     node = await ifcgraph.proposal(user_id=topic.user_id, project_id=topic.project_id, topic_guid=topic.guid)
@@ -672,7 +731,8 @@ async def proposal_reject(
         )
     if body.proposal_id != node["id"]:
         raise _another_trial()
-    await _may_approve(topic, teams, node)
+    if not (await _tell(topic, teams, projects, node))["may_reject"]:
+        await _decider(topic, teams, node, False)
     _decided(node)
     if node["state"] not in (STATE_CLEAN, STATE_ISSUES, STATE_FAILED):
         raise ApiError(409, "The trial is not over yet", code=CODE_CONFLICT, details={"reason": "not_ready"})

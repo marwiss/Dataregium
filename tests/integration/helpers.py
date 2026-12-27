@@ -171,3 +171,10 @@ def audited(settings: Settings, prefix: str) -> list[dict[str, Any]]:
         "RETURN e.type AS type, e.actor_user_id AS actor, e.details AS details",
         f"SELECT type, actor_user_id AS actor, details FROM audit_events WHERE type LIKE '{prefix}%'",  # noqa: S608
     )
+
+
+def approve(client: TestClient, trial_url: str, headers: dict[str, str], **query: str) -> Any:
+    """Approve the trial at ``…/ifc-proposal`` as an app does: read it first, and name what was read (F338 a)."""
+    read = client.get(trial_url, headers=headers)
+    named = {"proposal_id": read.json()["proposal_id"]} if read.status_code == 200 else {}
+    return client.post(trial_url + "/approve", params={**named, **query}, headers=headers)

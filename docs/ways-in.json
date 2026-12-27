@@ -537,7 +537,7 @@
     {"method": "PUT", "path": "/kpl/1.0/projects/{project_id}/topics/{topic_id}/properties", "summary": "Control plans (extension): replace a control point's fields", "group": "Control plans (extension)"},
     {"method": "GET", "path": "/manage/1.0/projects", "summary": "Project administration (extension): the projects you manage", "group": "Project administration (extension)"},
     {"method": "GET", "path": "/manage/1.0/projects/{project_id}", "summary": "Project administration (extension): a project you manage", "group": "Project administration (extension)"},
-    {"method": "PUT", "path": "/manage/1.0/projects/{project_id}", "summary": "Project administration (extension): set the project's AI policy", "group": "Project administration (extension)"},
+    {"method": "PUT", "path": "/manage/1.0/projects/{project_id}", "summary": "Project administration (extension): set the project's AI policy and approvals", "group": "Project administration (extension)"},
     {"method": "GET", "path": "/manage/1.0/projects/{project_id}/members", "summary": "Project administration (extension): the members and roles", "group": "Project administration (extension)"},
     {"method": "POST", "path": "/manage/1.0/projects/{project_id}/members", "summary": "Project administration (extension): add a member by user name, or set their role", "group": "Project administration (extension)"},
     {"method": "DELETE", "path": "/manage/1.0/projects/{project_id}/members/{user_id}", "summary": "Project administration (extension): remove a member", "group": "Project administration (extension)"},

@@ -60,7 +60,7 @@ anpassar sig i stället för att prova sig fram:
     "ifc_validation": {"enabled": true, "url": "/documents/1.0/documents/{document_id}/versions/{version_index}/ifc-validation", "bsdd": false, "rooms": false},
     "ifc_precheck": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ifc-precheck"},
     "ifc_runs": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ifc-runs", "run_url": "/documents/1.0/projects/{project_id}/ifc-runs/{run_id}", "kinds": ["change", "check"]},
-    "ifc_changes": {"enabled": true, "schema": "/documents/1.0/ifc-changes/schema", "snippet_type": "DataregiumIfcChangeSet", "max_changes": 10000, "max_copies": 500, "tried": true, "proposal_url": "/bcf/3.0/projects/{project_id}/topics/{topic_guid}/ifc-proposal", "approve_url": "/bcf/3.0/projects/{project_id}/topics/{topic_guid}/ifc-proposal/approve", "reject_url": "/bcf/3.0/projects/{project_id}/topics/{topic_guid}/ifc-proposal/reject", "reject_reasons": ["wrong_solution", "incomplete", "conflicts", "out_of_scope", "other"], "max_reject_comment": 2000, "ifc_proposals_url": "/documents/1.0/documents/{document_id}/ifc-proposals"},
+    "ifc_changes": {"enabled": true, "schema": "/documents/1.0/ifc-changes/schema", "snippet_type": "DataregiumIfcChangeSet", "max_changes": 10000, "max_copies": 500, "tried": true, "proposal_url": "/bcf/3.0/projects/{project_id}/topics/{topic_guid}/ifc-proposal", "approve_url": "/bcf/3.0/projects/{project_id}/topics/{topic_guid}/ifc-proposal/approve", "approval_by_another": true, "reject_url": "/bcf/3.0/projects/{project_id}/topics/{topic_guid}/ifc-proposal/reject", "reject_reasons": ["wrong_solution", "incomplete", "conflicts", "out_of_scope", "other"], "max_reject_comment": 2000, "ifc_proposals_url": "/documents/1.0/documents/{document_id}/ifc-proposals"},
     "model_ops": {"enabled": true, "url": "/model-ops/1.0", "change_sets_url": "/model-ops/1.0/change-sets", "catalogue": "1.140.0", "ops_tools": ["create_wall", "…"], "max_open": 10, "max_steps": 200, "modes": ["propose"]},
     "ifc_merge": {"enabled": true, "url": "/documents/1.0/projects/{project_id}/ifc-merge", "report_url": "/documents/1.0/projects/{project_id}/ifc-merge/report", "prepare_url": "/documents/1.0/projects/{project_id}/ifc-merge/prepare", "choices": ["a", "b", "new"], "roles": ["manager"]},
     "graph_query": {"enabled": true, "url": "/admin/api/graph/query", "max_rows": 1000, "timeout_seconds": 10.0},
@@ -985,6 +985,7 @@ servern inte kan läsa, som servern svarar, där FastAPI själv skulle ange `422
 | `invalid_token` | 401 | Tokenen är okänd, utgången eller återkallad, eller bunden till MCP-ändpunkten (`WWW-Authenticate: Bearer error="invalid_token"`) | Förnya, logga sedan in igen |
 | `insufficient_scope` | 403 | Tokenen saknar det scope som rutten kräver, till exempel `admin` | Auktorisera igen med det scopet |
 | `forbidden` | 403 | Användarens roll i projektet tillåter inte handlingen (Foundation API 1.5), eller användaren är inte administratör på administrations-API:t | Visa meddelandet |
+| `own_proposal` | 403 | Den som anropar har själv föreslagit ändringssetet, och i projektet godkänner en annan person (`approval_by_another`) | Säg att någon annan godkänner; dölj knappen när `may_approve` är falskt |
 | `reauthentication_required` | 403 | En farlig administrationshandling och inloggningen är äldre än tio minuter | Auktorisera igen, upprepa sedan anropet |
 | `two_step_required` | 403 | Ett administrationsanrop av en administratör som inte slagit på tvåstegsinloggning, där servern kräver det (`DATAREGIUM_TWO_STEP_FOR_ADMINS`, på som standard utom på den lokala motorn) | Slå på den under `/account`, upprepa sedan anropet |
 | `not_found` | 404 | Ingen sådan resurs, en resurs utanför användarens projekt, eller en funktion som är avstängd (registrering, begärandelogg, administrations-API) | Visa meddelandet, läs om listorna |
@@ -1034,7 +1035,7 @@ fel använder kroppen i §6.
 | `GET /admin/api/overview` | `version`, `uptime_s`, `dialect` (var serverns egna data finns: `postgres`, `neo4j` eller `memgraph`), `graph_ok` (om den svarar), antalen `users`, `projects`, `clients`, `sessions`, `topics`, `documents`, `models`, och `request_log` (`enabled`, `rows`) |
 | `GET /admin/api/users?q=&limit=` | användare (`id`, `username`, `name`, `email`, `is_admin`, `disabled`, `must_change_password`, `created_at`, `last_sign_in_at`, `projects` som `[{project_id, role}]`); `q` söker i användarnamn, namn och e-post |
 | `GET /admin/api/users/{id}` | en användare; `projects` bär också projektets `name` |
-| `GET /admin/api/projects?q=` | projekt med `members` (`user_id`, `username`, `role`), antalen `topics`, `documents`, `models` och `ai_policy` |
+| `GET /admin/api/projects?q=` | projekt med `members` (`user_id`, `username`, `role`), antalen `topics`, `documents`, `models`, `ai_policy` och `approval_by_another` |
 | `GET /admin/api/projects/{id}` | ett projekt, även med dess `extensions` |
 | `GET /admin/api/clients` | klienter (`client_id`, `name`, `description`, `url`, `public`, `dynamic`, `redirect_uris`, `disabled`, `created_at`, `expires_at`, `last_used_at`, `software_id`, `software_version`), aldrig någon hemlighet |
 | `GET /admin/api/clients/{id}` | en klient |
@@ -1054,7 +1055,7 @@ också):
 | `PUT /admin/api/users/{id}` `{name?, email?, disabled?, is_admin?}` | ändrar en användare; inaktivering återkallar tokens; inte för ditt eget konto |
 | `DELETE /admin/api/users/{id}` | tar bort en användare med sessioner och tokens (farlig) |
 | `POST /admin/api/users/{id}/reset-password` | sätter ett nytt lösenord som returneras en gång och som användaren måste byta (farlig) |
-| `POST /admin/api/projects` `{name, extensions?}` · `PUT /admin/api/projects/{id}` `{name?, extensions?, block_on_validation_errors?, ai_policy?}` | skapar eller ändrar ett projekt |
+| `POST /admin/api/projects` `{name, extensions?}` · `PUT /admin/api/projects/{id}` `{name?, extensions?, block_on_validation_errors?, ai_policy?, approval_by_another?}` | skapar eller ändrar ett projekt |
 | `DELETE /admin/api/projects/{id}` | tar bort ett projekt med allt i det (farlig) |
 | `GET /admin/api/projects/{id}/trash` · `DELETE …/trash/{document_id}` | dokumenten en projektansvarig har lagt i papperskorgen, med namn och storlek; tar bort ett för gott (farlig): dess versioner, filer, modeller och del av projektets git-historik, så att senare commits får nya id:n. Granskningsloggen har kvar att det har funnits. 409 medan projektet har arbete på gång. Säkerhetskopior och redan tagna kopior har det kvar |
 | `PUT /admin/api/projects/{id}/members/{user_id}` `{role}` · `DELETE …/members/{user_id}` | sätter eller tar bort en medlems roll (viewer, commenter, performer, contributor, editor, manager) |
@@ -1133,8 +1134,8 @@ revisionshändelse (`manage.*`). Kapabilitetsdokumentet annonserar det som
 | Call | What it does |
 |---|---|
 | `GET /manage/1.0/projects` | projekten anroparen är projektansvarig för |
-| `GET /manage/1.0/projects/{project_id}` | projektet med `project_id`, `name` och `ai_policy` |
-| `PUT /manage/1.0/projects/{project_id}` | sätter `{"ai_policy"}`: `local` eller `cloud` |
+| `GET /manage/1.0/projects/{project_id}` | projektet med `project_id`, `name`, `ai_policy` och `approval_by_another` |
+| `PUT /manage/1.0/projects/{project_id}` | sätter ett eller båda av `{"ai_policy", "approval_by_another"}`: `local` eller `cloud`; och om en annan person än den som föreslog ett ändringsset godkänner det |
 | `GET /manage/1.0/projects/{project_id}/members` | medlemmarna med `user_id`, `username`, `name` och `role` |
 | `POST /manage/1.0/projects/{project_id}/members` | lägger till `{"username", "role"}` (`201`), eller sätter en medlems roll (`200`); `404` när användaren inte finns |
 | `PUT /manage/1.0/projects/{project_id}/members/{user_id}` | sätter `{"role"}`: `viewer`, `commenter`, `performer`, `contributor`, `editor` eller `manager`; en `commenter` läser projektet och kommenterar, och en `performer`, som inte är medlem, når bara de BCF-ärenden den tilldelats, kommenterar dem och sätter deras status (F228 a) |

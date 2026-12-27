@@ -38,7 +38,7 @@ from dataregium.settings import Settings
 from dataregium.store.accounts.projects import MAX_NAME
 from tests.integration.conftest import bim_settings
 from tests.integration.conftest_accounts import World, build_world, login_as, login_with_scope
-from tests.integration.helpers import Session, audited, set_policy
+from tests.integration.helpers import Session, approve, audited, set_policy
 from tests.integration.test_bcf_comments_viewpoints import PERSPECTIVE
 from tests.integration.test_bcf_links_documents import make_topic
 from tests.integration.test_bcf_links_documents import upload as bcf_upload
@@ -240,7 +240,7 @@ def test_a_change_set_with_the_text_changes_only_what_it_names(injected: tuple[T
     assert len(told) == 6 and all(line.startswith("edit: set ") and line.isprintable() for line in told), told
     never_quoted(json.dumps(report))
 
-    approved = client.post(proposal + "/approve", headers=manager.headers)
+    approved = approve(client, proposal, manager.headers)
     assert approved.status_code == 201, approved.text
     new = approved.json()
     assert new["version_index"] == 2

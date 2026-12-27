@@ -107,6 +107,16 @@
   </form>
 </details>
 
+<details class="card card--fold">
+  <summary><h2>{{ t("project.approval") }}</h2> <span class="muted">{{ t("project.approval.another" if project.approval_by_another else "project.approval.anyone") }}</span></summary>
+  <form method="post" data-inline action="/admin/projects/{{ project.project_id }}" class="stack">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <input type="hidden" name="action" value="approval">
+    {{ checkbox("approval_by_another", t("project.approval.setting"), checked=project.approval_by_another, hint=t("project.approval.hint")) }}
+    <div class="cluster">{{ button(t("common.save")) }}</div>
+  </form>
+</details>
+
 {% if organisations_available %}
 <details class="card card--fold">
   <summary><h2>{{ t("admin.project.organisation") }}</h2> <span class="muted">{% for id, name in organisation_links if id == organisation_linked %}{{ name }}{% else %}{{ t("admin.project.no_organisation") }}{% endfor %}</span></summary>

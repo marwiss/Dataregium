@@ -115,6 +115,11 @@ async def projects_and_their_members(accounts: Accounts) -> None:
 
     assert (await projects.rename(first.project_id, "Permit")).name == "Permit"
     assert (await projects.set_ai_policy(first.project_id, "cloud")).ai_policy == "cloud"
+    assert (
+        first.approval_by_another
+        and not (await projects.create("Alone", approval_by_another=False)).approval_by_another
+    )
+    assert not (await projects.set_approval_by_another(first.project_id, False)).approval_by_another
     assert (await projects.set_block_on_validation_errors(first.project_id, True)).block_on_validation_errors
     extensions = await projects.set_extensions(first.project_id, {"topic_status": ["Open", " Closed ", "Open"]})
     assert extensions["topic_status"] == ["Open", "Closed"] and extensions["users"] == ["editor", "viewer"]

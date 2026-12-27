@@ -338,6 +338,7 @@ def capabilities(settings: Settings) -> dict[str, Any]:
                     "proposal_url": "/bcf/3.0/projects/{project_id}/topics/{topic_guid}/ifc-proposal",
                     "approve_url": "/bcf/3.0/projects/{project_id}/topics/{topic_guid}/ifc-proposal/approve",
                     "reject_url": "/bcf/3.0/projects/{project_id}/topics/{topic_guid}/ifc-proposal/reject",
+                    "approval_by_another": True,
                     "reject_reasons": list(REJECT_REASONS),
                     "max_reject_comment": MAX_REJECT_COMMENT,
                     "proposal_file_url": "/bcf/3.0/projects/{project_id}/topics/{topic_guid}/ifc-proposal/file",

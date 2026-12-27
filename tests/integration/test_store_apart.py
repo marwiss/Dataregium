@@ -24,6 +24,7 @@ from dataregium.main import create_app
 from dataregium.settings import Settings
 from tests.integration.conftest import MEMGRAPH_IMAGE, GraphTarget
 from tests.integration.conftest_accounts import World, build_world, login_as
+from tests.integration.helpers import approve
 from tests.integration.test_bcf_links_documents import make_topic
 from tests.integration.test_ifc_proposal import change_set, tried
 from tests.integration.test_ifc_queries import ask, converted, rows_of
@@ -116,7 +117,7 @@ def test_an_upload_is_checked_converted_proposed_and_approved_with_the_store_apa
     assert put.status_code == 200, put.text
     assert tried(client, editor, proposal)["state"] == "clean"
 
-    approved = client.post(proposal + "/approve", headers=manager.headers)
+    approved = approve(client, proposal, manager.headers)
     assert approved.status_code == 201, approved.text
     new = approved.json()
     assert new["version_index"] == 2

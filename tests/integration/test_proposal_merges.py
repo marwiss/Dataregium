@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from dataregium.settings import Settings
 from tests.integration.conftest_accounts import World, login_as
-from tests.integration.helpers import Session
+from tests.integration.helpers import Session, approve
 from tests.integration.test_bcf_links_documents import make_topic
 from tests.integration.test_git_repos import _git
 from tests.integration.test_ifc_proposal import (
@@ -79,10 +79,10 @@ def test_a_trial_is_a_branch_and_its_approval_merges_it(merging: tuple[TestClien
 
     lock = f"/documents/1.0/projects/{world.project_id}/containers/{first['document_id']}/lock"
     assert client.put(lock, json={}, headers=editor.headers).status_code == 200
-    held = client.post(proposal + "/approve", headers=manager.headers)
+    held = approve(client, proposal, manager.headers)
     assert held.status_code == 423 and held.json()["held_by"] == "editor", held.text
     assert client.delete(lock, headers=manager.headers).status_code == 200, "a manager releases anyone's"
-    approved = client.post(proposal + "/approve", headers=manager.headers)
+    approved = approve(client, proposal, manager.headers)
     assert approved.status_code == 201, approved.text
     commit = _metadata(client, editor, approved.json())["git_commit"][0]
     assert _parents(settings, world.project_id, commit) == [on_first, branch], "main, and the proposal's branch"
@@ -111,10 +111,10 @@ def test_the_approval_merges_a_change_set_on_an_older_base(merging: tuple[TestCl
     c = _propose(
         client, world, editor, change_set(document_id, {"guid": WALLS[0], "attribute": "Name", "op": "set", "new": "C"})
     )
-    second = client.post(a + "/approve", headers=manager.headers).json()
+    second = approve(client, a, manager.headers).json()
     assert second["version_index"] == 2
 
-    merged = client.post(b + "/approve", headers=manager.headers)
+    merged = approve(client, b, manager.headers)
     assert merged.status_code == 201, merged.text
     third = merged.json()
     assert third["version_index"] == 3
@@ -128,7 +128,7 @@ def test_the_approval_merges_a_change_set_on_an_older_base(merging: tuple[TestCl
     parents = _parents(settings, world.project_id, meta["git_commit"][0])
     assert parents[0] == _metadata(client, editor, second)["git_commit"][0] and len(parents) == 2
 
-    refused = client.post(c + "/approve", headers=manager.headers)
+    refused = approve(client, c, manager.headers)
     assert refused.status_code == 412, refused.text
     body = refused.json()
     wall = ifcopenshell.open(str(MODEL)).by_guid(WALLS[0])
@@ -169,9 +169,9 @@ def test_new_elements_merged_past_mains_are_renumbered(
     one = _propose(client, world, editor, with_ops(document_id, 1, [NEW_WALL]))
     other = {**NEW_WALL, "start": [0, 5], "end": [4, 5], "name": "Other wall"}
     two = _propose(client, world, editor, with_ops(document_id, 1, [other]))
-    assert client.post(one + "/approve", headers=manager.headers).status_code == 201
+    assert approve(client, one, manager.headers).status_code == 201
 
-    merged = client.post(two + "/approve", headers=manager.headers)
+    merged = approve(client, two, manager.headers)
     assert merged.status_code == 201, client.get(two, headers=editor.headers).json()["issues"]
     trial = client.get(two, headers=editor.headers).json()
     renumbered = {int(old): new for old, new in trial["renumbered"].items()}
@@ -202,13 +202,13 @@ def test_a_proposal_that_gives_up_a_conflict_keeps_theirs_once_merged(
     # Theirs: the first wall moved to the origin, approved as version 2.
     origin = {"guid": WALLS[0], "path": LOCATION, "attribute": "Coordinates", "op": "set", "new": [0.0, 0.0, 0.0]}
     theirs = _propose(client, world, editor, change_set(document_id, origin))
-    assert client.post(theirs + "/approve", headers=manager.headers).status_code == 201
+    assert approve(client, theirs, manager.headers).status_code == 201
 
     # Ours, on version 1: the wall moved a metre and a new wall.
     move = {"tool": "transform_elements", "ids": [WALLS[0]], "dx": 1, "dy": 0, "dz": 0}
     moved = {**origin, "old": [x, y, z], "new": [x + 1000, y, z]}
     ours = _propose(client, world, editor, with_ops(document_id, 1, [move, NEW_WALL], moved))
-    refused = client.post(ours + "/approve", headers=manager.headers)
+    refused = approve(client, ours, manager.headers)
     assert refused.status_code == 412, refused.text
     (key,) = refused.json()["conflicts"]
     assert key == f"#{point.id()}.Coordinates"
@@ -222,7 +222,7 @@ def test_a_proposal_that_gives_up_a_conflict_keeps_theirs_once_merged(
     report = tried(client, editor, ours)
     assert report["state"] == "clean", report
     assert report["base"]["version_index"] == 2, "tried on the latest version"
-    approved = client.post(ours + "/approve", headers=manager.headers)
+    approved = approve(client, ours, manager.headers)
     assert approved.status_code == 201, approved.text
     assert approved.json()["version_index"] == 3
     model = opened(client, editor, approved.json(), tmp_path)
@@ -276,8 +276,8 @@ def test_two_change_sets_that_give_two_walls_one_globalid_collide(merging: tuple
         editor,
         change_set(document_id, {"guid": WALLS[1], "attribute": "GlobalId", "op": "set", "new": shared}),
     )
-    assert client.post(one + "/approve", headers=manager.headers).status_code == 201
-    refused = client.post(two + "/approve", headers=manager.headers)
+    assert approve(client, one, manager.headers).status_code == 201
+    refused = approve(client, two, manager.headers)
     assert refused.status_code == 412 and refused.json()["code"] == "version_conflict", refused.text
     assert {detail["guid"] for detail in refused.json()["conflict_details"]} >= {shared}
     assert {detail["op"] for detail in refused.json()["conflict_details"]} == {"class"}, "a GlobalId changed"
@@ -318,8 +318,8 @@ def test_a_whole_file_on_an_older_base_is_merged_and_compared_by_its_commit(
     assert compared.status_code == 200, compared.text
     assert [element["guid"] for element in compared.json()["changed"]] == [WALLS[1]]
 
-    assert client.post(one + "/approve", headers=manager.headers).status_code == 201
-    merged = client.post(two + "/approve", headers=manager.headers)
+    assert approve(client, one, manager.headers).status_code == 201
+    merged = approve(client, two, manager.headers)
     assert merged.status_code == 201, merged.text
     download = client.get(merged.json()["links"]["document_version_download"]["url"], headers=editor.headers).content
     assert b"'One'" in download and b"'Two'" in download, "both whole files are in version 3"

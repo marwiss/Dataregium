@@ -12,7 +12,7 @@ from dataregium.settings import Settings
 from tests.conformance.schemas import validate
 from tests.integration.conftest_accounts import World, build_world, login_as, login_with_scope
 from tests.integration.test_admin_ui import notice_of, post
-from tests.integration.test_web_signin import web_sign_in
+from tests.integration.test_web_signin import form_token, web_sign_in
 
 pytestmark = [pytest.mark.integration, pytest.mark.conformance, pytest.mark.security, pytest.mark.both_stores]
 
@@ -38,7 +38,12 @@ def test_a_manager_sets_the_policy_and_every_member_reads_it(client: TestClient,
     manager = login_with_scope(client, world, "manager", "profile bcf documents project")
     shown = client.get(project, headers=manager.headers)
     assert shown.status_code == 200, shown.text
-    assert shown.json() == {"project_id": world.project_id, "name": "Building permit", "ai_policy": "local"}
+    assert shown.json() == {
+        "project_id": world.project_id,
+        "name": "Building permit",
+        "ai_policy": "local",
+        "approval_by_another": True,
+    }
     assert client.get("/manage/1.0/projects", headers=manager.headers).json()["items"] == [shown.json()]
     changed = client.put(project, json={"ai_policy": "cloud"}, headers=manager.headers)
     assert changed.status_code == 200 and changed.json() == {**shown.json(), "ai_policy": "cloud"}
@@ -100,3 +105,45 @@ def test_an_administrator_sets_the_policy_in_the_api_and_on_the_page(client: Tes
     assert policy["ai_policy"] == "local", "the page's choice, and nothing from the refused one"
     expected = {"project_id": world.project_id, "ai_policy": "local"}
     assert audited(client, world, "admin.project.ai_policy") == [(world.users["admin"], expected)]
+
+
+def test_who_may_approve_is_the_managers_choice_and_every_change_is_logged(client: TestClient, world: World) -> None:
+    """F337 b: on in a new project, changed by a manager of the project or an administrator, and by nobody else."""
+    project, page = f"/manage/1.0/projects/{world.project_id}", f"/projects/{world.project_id}"
+    manager = login_with_scope(client, world, "manager", "profile project")
+    off = client.put(project, json={"approval_by_another": False}, headers=manager.headers)
+    assert off.status_code == 200 and off.json()["approval_by_another"] is False and off.json()["ai_policy"] == "local"
+    for wrong in ({}, {"approval_by_another": "yes"}, {"approval_by_another": None}):
+        assert client.put(project, json=wrong, headers=manager.headers).status_code == 400, wrong
+    editor = login_with_scope(client, world, "editor", "profile project")
+    assert client.put(project, json={"approval_by_another": True}, headers=editor.headers).status_code == 403
+    admin = login_with_scope(client, world, "admin", "profile admin")
+    url = f"/admin/api/projects/{world.project_id}"
+    assert client.get(url, headers=admin.headers).json()["approval_by_another"] is False
+    on = client.patch(url, json={"approval_by_another": True}, headers=admin.headers)
+    assert on.status_code == 200 and on.json()["approval_by_another"] is True
+
+    web_sign_in(client, world, "manager")
+    data = {"form_token": form_token(client.get(page).text)}  # an unticked box is not sent
+    saved = client.post(f"{page}/approval", data=data, follow_redirects=False)
+    assert saved.headers["location"] == f"{page}?notice=saved"
+    assert client.get(project, headers=manager.headers).json()["approval_by_another"] is False
+    stale = client.post(f"{page}/approval", data={"approval_by_another": "on"}, follow_redirects=False)
+    assert stale.headers["location"] == f"{page}?notice=form_expired"
+    other = client.post(f"/projects/{world.other_project_id}/approval", data=data, follow_redirects=False)
+    assert other.status_code == 404
+    client.cookies.clear()
+    web_sign_in(client, world, "editor")
+    assert f"{page}/approval" not in client.get(page).text
+    assert client.post(f"{page}/approval", data=data, follow_redirects=False).status_code == 403
+    client.cookies.clear()
+    web_sign_in(client, world, "admin")
+    path = f"/admin/projects/{world.project_id}"
+    sent = post(client, path, client.get(path).text, action="approval", approval_by_another="on")
+    assert notice_of(sent) == "saved"
+    assert client.get(project, headers=manager.headers).json()["approval_by_another"] is True
+
+    chosen = [details["approval_by_another"] for _, details in audited(client, world, "manage.project.approval")]
+    assert chosen == [False, False]
+    [(actor, details)] = audited(client, world, "admin.project.approval")
+    assert actor == world.users["admin"] and details["approval_by_another"] is True

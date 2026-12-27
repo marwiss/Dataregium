@@ -17,7 +17,7 @@ from dataregium.main import create_app
 from dataregium.settings import Settings
 from tests.integration.conftest import bim_settings
 from tests.integration.conftest_accounts import World, build_world, login_as
-from tests.integration.helpers import Session
+from tests.integration.helpers import Session, approve
 from tests.integration.test_bcf_links_documents import make_topic
 from tests.integration.test_ifc_validation import MODEL, WALLS, checked, upload
 from tests.integration.test_web_signin import web_sign_in
@@ -160,7 +160,7 @@ def test_a_quick_word_on_the_change_is_there_before_the_whole_check(
     report = tried(client, editor, f"{url}/ifc-proposal")
     assert report["state"] == "failed" and report["quick"]["ok"] is True and report["quick"]["findings"] == []
     assert 0 < report["quick"]["checked"] < report["quick"]["instances"]
-    refused = client.post(f"{url}/ifc-proposal/approve", headers=manager.headers)
+    refused = approve(client, f"{url}/ifc-proposal", manager.headers)
     assert refused.status_code == 409, "not checked is not approved"
 
 
@@ -182,14 +182,16 @@ def test_a_manager_approves_a_clean_trial_and_it_becomes_the_next_version(ifc_cl
     topic = make_topic(client, world, editor, bim_snippet=snippet_fields)
     snippet = f"{topics}/{topic['guid']}/snippet"
     proposal = f"{topics}/{topic['guid']}/ifc-proposal"
-    approve = proposal + "/approve"
-    assert client.post(approve, headers=manager.headers).status_code == 404, "nothing to approve yet"
+    approve_url = proposal + "/approve"
+    assert client.post(approve_url, headers=manager.headers).status_code == 404, "nothing to approve yet"
     rename = {"guid": WALLS[0], "attribute": "Name", "op": "set", "old": "YVT-A", "new": "YVT-A2"}
     assert client.put(snippet, content=change_set(document_id, rename), headers=editor.headers).status_code == 200
     assert tried(client, editor, proposal)["state"] == "clean"
 
-    assert client.post(approve, headers=editor.headers).status_code == 403, "an editor proposes, a manager approves"
-    approved = client.post(approve, headers=manager.headers)
+    unread = client.post(approve_url, headers=manager.headers)
+    assert (unread.status_code, unread.json()["code"], unread.json()["field"]) == (409, "conflict", "proposal_id")
+    assert approve(client, proposal, editor.headers).status_code == 403, "an editor proposes, a manager approves"
+    approved = approve(client, proposal, manager.headers)
     assert approved.status_code == 201, approved.text
     new = approved.json()
     assert new["version_index"] == 2 and new["version_number"] == "2" and new["title"] == version["title"]
@@ -210,7 +212,7 @@ def test_a_manager_approves_a_clean_trial_and_it_becomes_the_next_version(ifc_cl
     assert download.status_code == 200 and b"YVT-A2" in download.content and b"'YVT-A'" not in download.content
     report = client.get(proposal, headers=editor.headers).json()
     assert report["state"] == "approved" and report["approved_by"] == "manager" and report["version_index"] == 2
-    assert client.post(approve, headers=manager.headers).status_code == 409, "approved once"
+    assert approve(client, proposal, manager.headers).json()["reason"] == "already_approved", "approved once"
     since = client.get(
         new["links"]["document_version"]["url"] + "/ifc-queries/changed-since?since=1", headers=editor.headers
     )
@@ -245,7 +247,7 @@ def test_a_manager_approves_a_clean_trial_and_it_becomes_the_next_version(ifc_cl
         == 200
     )
     assert tried(client, editor, f"{topics}/{stale['guid']}/ifc-proposal")["state"] == "clean"
-    refused = client.post(f"{topics}/{stale['guid']}/ifc-proposal/approve", headers=manager.headers)
+    refused = approve(client, f"{topics}/{stale['guid']}/ifc-proposal", manager.headers)
     assert refused.status_code == 412 and refused.json()["code"] == "version_conflict"
     assert refused.json()["conflicts"] == ["*"] and "does not merge" in refused.json()["message"]
     assert refused.json()["merge"] == {"base_version_index": 1, "latest_version_index": 2}
@@ -262,7 +264,7 @@ def test_a_manager_approves_a_clean_trial_and_it_becomes_the_next_version(ifc_cl
         == 200
     )
     assert tried(client, editor, f"{topics}/{broken['guid']}/ifc-proposal")["state"] == "issues"
-    assert client.post(f"{topics}/{broken['guid']}/ifc-proposal/approve", headers=manager.headers).status_code == 409
+    assert approve(client, f"{topics}/{broken['guid']}/ifc-proposal", manager.headers).status_code == 409
 
 
 def test_the_proposals_against_a_document_are_listed_for_its_members(ifc_client: tuple[TestClient, World]) -> None:
@@ -332,7 +334,8 @@ def test_the_proposals_against_a_document_are_listed_for_its_members(ifc_client:
     assert refused.status_code == 400, "nothing to filter on"
 
     # Approved through the row's own address, the row names the version it became.
-    approved = client.post(oldest["approve_url"], headers=manager.headers)
+    read = client.get(oldest["proposal_url"], headers=manager.headers).json()["proposal_id"]
+    approved = client.post(oldest["approve_url"], params={"proposal_id": read}, headers=manager.headers)
     assert approved.status_code == 201, approved.text
     rows = {entry["topic_guid"]: entry for entry in client.get(listing, headers=viewer.headers).json()}
     assert rows[first["guid"]]["state"] == "approved" and rows[first["guid"]]["version_index"] == 2
@@ -431,7 +434,7 @@ def test_a_change_set_with_operations_builds_a_wall_that_the_approval_keeps(
     ], "the new wall stands alone, so the topology tells no outside"
     assert list(report["created"]) == ["new-1", "new-2"], "the wall and the door, by their refs"
 
-    approved = client.post(proposal + "/approve", headers=manager.headers)
+    approved = approve(client, proposal, manager.headers)
     assert approved.status_code == 201, approved.text
     new = approved.json()
     assert new["version_index"] == 2
@@ -461,7 +464,7 @@ def test_a_change_set_with_operations_builds_a_wall_that_the_approval_keeps(
     assert report["state"] == "issues" and report["applied"] == 1 and report["change_count"] == 2
     (issue,) = [issue for issue in report["issues"] if issue["kind"] == "op"]
     assert (issue["op"], issue["tool"]) == (1, "create_wall") and issue["message"].startswith("op 1 (create_wall): ")
-    assert client.post(f"{topics}/{failing['guid']}/ifc-proposal/approve", headers=manager.headers).status_code == 409
+    assert approve(client, f"{topics}/{failing['guid']}/ifc-proposal", manager.headers).status_code == 409
 
 
 def test_an_approval_is_of_the_trial_that_was_read(ifc_client: tuple[TestClient, World]) -> None:
@@ -482,8 +485,8 @@ def test_an_approval_is_of_the_trial_that_was_read(ifc_client: tuple[TestClient,
     assert client.put(f"{url}/snippet", content=second, headers=editor.headers).status_code == 200
     now = tried(client, editor, f"{url}/ifc-proposal")
     assert now["state"] == "clean" and now["proposal_id"] != read
-    approve = f"{url}/ifc-proposal/approve"
-    refused = client.post(approve, params={"proposal_id": read}, headers=manager.headers)
+    approve_url = f"{url}/ifc-proposal/approve"
+    refused = client.post(approve_url, params={"proposal_id": read}, headers=manager.headers)
     assert (refused.status_code, refused.json()["field"]) == (409, "proposal_id"), refused.text
 
     service = client.app.state.ifcgraph  # type: ignore[attr-defined]
@@ -501,7 +504,7 @@ def test_an_approval_is_of_the_trial_that_was_read(ifc_client: tuple[TestClient,
     assert failed["state"] == "failed" and "was replaced after it was proposed" in failed["error"], failed
     assert client.put(f"{url}/snippet", content=first, headers=editor.headers).status_code == 200
     latest = tried(client, editor, f"{url}/ifc-proposal")["proposal_id"]
-    done = client.post(approve, params={"proposal_id": latest}, headers=manager.headers)
+    done = client.post(approve_url, params={"proposal_id": latest}, headers=manager.headers)
     assert done.status_code == 201, done.text
 
 
@@ -544,7 +547,7 @@ def test_a_change_set_is_rejected_with_a_reason_and_proposed_anew(ifc_client: tu
     assert [row["state"] for row in listed.json()] == ["rejected"]
     for again in (
         client.post(reject, json=said, headers=manager.headers),
-        client.post(f"{url}/ifc-proposal/approve", headers=manager.headers),
+        approve(client, f"{url}/ifc-proposal", manager.headers),
     ):
         assert (again.status_code, again.json()["reason"]) == (409, "already_rejected"), again.text
 
@@ -552,7 +555,7 @@ def test_a_change_set_is_rejected_with_a_reason_and_proposed_anew(ifc_client: tu
     assert client.put(f"{url}/snippet", content=second, headers=editor.headers).status_code == 200
     anew = tried(client, manager, f"{url}/ifc-proposal")
     assert anew["state"] == "clean" and "reason" not in anew and "rejected_by" not in anew
-    assert client.post(f"{url}/ifc-proposal/approve", headers=manager.headers).status_code == 201
+    assert approve(client, f"{url}/ifc-proposal", manager.headers).status_code == 201
     late = client.post(reject, json={**said, "proposal_id": anew["proposal_id"]}, headers=manager.headers)
     assert (late.status_code, late.json()["reason"]) == (409, "already_approved")
 
@@ -579,7 +582,7 @@ def test_what_is_approved_is_what_was_checked_and_tried(ifc_client: tuple[TestCl
     assert renamed.status_code == 200, renamed.text
     other = with_ops(version["document_id"], 1, [{**NEW_WALL, "height": 9}])
     assert client.put(f"{url}/snippet", content=other, headers=editor.headers).status_code == 200
-    refused = client.post(f"{url}/ifc-proposal/approve", headers=manager.headers)
+    refused = approve(client, f"{url}/ifc-proposal", manager.headers)
     assert (refused.status_code, refused.json()["code"]) == (409, "conflict"), refused.text
     latest = client.get(f"/documents/1.0/documents/{version['document_id']}/versions", headers=editor.headers).json()
     assert [v["version_index"] for v in latest["documents"]] == [1], "nothing became a version"
@@ -637,7 +640,7 @@ def test_a_whole_file_proposed_on_its_base_is_tried_and_approved(
         "DataregiumIfcFile"
     )
 
-    approved = client.post(proposal + "/approve", headers=manager.headers)
+    approved = approve(client, proposal, manager.headers)
     assert approved.status_code == 201, approved.text
     new = approved.json()
     entries = {
@@ -737,7 +740,7 @@ def test_a_step_patch_on_its_base_is_applied_tried_and_approved(ifc_client: tupl
     again = client.put(snippet, content=good, headers=editor.headers)  # a new trial takes the place of the first
     assert again.status_code == 200, again.text
     assert tried(client, editor, proposal)["state"] == "clean"
-    approved = client.post(proposal + "/approve", headers=manager.headers)
+    approved = approve(client, proposal, manager.headers)
     assert approved.status_code == 201, approved.text
     new = approved.json()
     entries = {

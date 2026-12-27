@@ -537,6 +537,8 @@ async def load(
             await tx.execute(DROP)
             await migrate_in(tx, until=version)
             count = await _put(tx, rows(), version)
+            # The foreign keys that wait for the end are checked now: PostgreSQL alters no table with a check waiting.
+            await tx.execute("SET CONSTRAINTS ALL IMMEDIATE")
             await migrate_in(tx)
             await tx.execute(AGAIN)
             return count

@@ -248,6 +248,7 @@ def test_the_migrations_are_numbered_from_one_without_gaps(tmp_path: Path) -> No
         (45, "0045_open_files"),
         (46, "0046_version_stale_values"),
         (47, "0047_open_addresses"),
+        (48, "0048_approval_by_another"),
     ], "every area's, in order"
     for names, words in ((["0001_a.sql", "0003_c.sql"], "without gaps"), (["1_a.sql"], "NNNN_name.sql")):
         folder = tmp_path / names[0]
@@ -1402,3 +1403,9 @@ def test_the_graph_holds_the_bcf_area_unless_postgresql_is_named(tmp_path: Path)
     assert isinstance(bcf.link_store(graph, postgres, topics), PostgresTopicLinkRepository)
     assert isinstance(bcf.bcf_document_store(graph, postgres), PostgresBcfDocumentRepository)
     assert isinstance(bcf.event_store(graph, postgres), PostgresBcfEventRepository)
+
+
+def test_the_projects_there_are_keep_their_way_of_approving() -> None:
+    """F354 a: a project made before the setting has it off; the server creates the new ones with it on."""
+    text = (schema.MIGRATIONS_DIR / "0048_approval_by_another.sql").read_text(encoding="utf-8")
+    assert "ADD COLUMN IF NOT EXISTS approval_by_another boolean NOT NULL DEFAULT false" in text

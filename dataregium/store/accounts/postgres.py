@@ -228,13 +228,13 @@ class PostgresUserRepository:
 # -- projects ----------------------------------------------------------------------------------------------------
 
 PROJECT_INSERT = """
-INSERT INTO projects AS p (project_id, name, created_at, extensions) VALUES ($1, $2, $3, $4::jsonb)
-RETURNING p.project_id, p.name, p.created_at, p.block_on_validation_errors, p.ai_policy
+INSERT INTO projects AS p (project_id, name, created_at, extensions, approval_by_another) VALUES ($1, $2, $3, $4::jsonb, $5)
+RETURNING p.project_id, p.name, p.created_at, p.block_on_validation_errors, p.ai_policy, p.approval_by_another
 """
-PROJECT_BY_ID = "SELECT p.project_id, p.name, p.created_at, p.block_on_validation_errors, p.ai_policy FROM projects p WHERE p.project_id = $1"
-PROJECT_ALL = 'SELECT p.project_id, p.name, p.created_at, p.block_on_validation_errors, p.ai_policy FROM projects p ORDER BY p.name COLLATE "C"'
+PROJECT_BY_ID = "SELECT p.project_id, p.name, p.created_at, p.block_on_validation_errors, p.ai_policy, p.approval_by_another FROM projects p WHERE p.project_id = $1"
+PROJECT_ALL = 'SELECT p.project_id, p.name, p.created_at, p.block_on_validation_errors, p.ai_policy, p.approval_by_another FROM projects p ORDER BY p.name COLLATE "C"'
 PROJECTS_OF_USER = """
-SELECT p.project_id, p.name, p.created_at, p.block_on_validation_errors, p.ai_policy,
+SELECT p.project_id, p.name, p.created_at, p.block_on_validation_errors, p.ai_policy, p.approval_by_another,
        member_role(m.project_id, m.role) AS role
 FROM memberships m JOIN projects p ON p.project_id = m.project_id
 WHERE m.user_id = $1
@@ -243,22 +243,26 @@ ORDER BY p.name COLLATE "C"
 #: The projects whose control plan the user performs topics of (F228 a): no memberships, the BCF API alone; none
 #: that is closed (K17), since a performer's work ends with the project.
 PROJECTS_PERFORMED = """
-SELECT p.project_id, p.name, p.created_at, p.block_on_validation_errors, p.ai_policy
+SELECT p.project_id, p.name, p.created_at, p.block_on_validation_errors, p.ai_policy, p.approval_by_another
 FROM project_performers f JOIN projects p ON p.project_id = f.project_id
 WHERE f.user_id = $1 AND NOT project_closed(p.project_id)
 ORDER BY p.name COLLATE "C"
 """
 PROJECT_RENAME = """
 UPDATE projects p SET name = $2 WHERE p.project_id = $1
-RETURNING p.project_id, p.name, p.created_at, p.block_on_validation_errors, p.ai_policy
+RETURNING p.project_id, p.name, p.created_at, p.block_on_validation_errors, p.ai_policy, p.approval_by_another
 """
 PROJECT_BLOCK = """
 UPDATE projects p SET block_on_validation_errors = $2 WHERE p.project_id = $1
-RETURNING p.project_id, p.name, p.created_at, p.block_on_validation_errors, p.ai_policy
+RETURNING p.project_id, p.name, p.created_at, p.block_on_validation_errors, p.ai_policy, p.approval_by_another
 """
 PROJECT_AI_POLICY = """
 UPDATE projects p SET ai_policy = $2 WHERE p.project_id = $1
-RETURNING p.project_id, p.name, p.created_at, p.block_on_validation_errors, p.ai_policy
+RETURNING p.project_id, p.name, p.created_at, p.block_on_validation_errors, p.ai_policy, p.approval_by_another
+"""
+PROJECT_APPROVAL = """
+UPDATE projects p SET approval_by_another = $2 WHERE p.project_id = $1
+RETURNING p.project_id, p.name, p.created_at, p.block_on_validation_errors, p.ai_policy, p.approval_by_another
 """
 MEMBER_SET = """
 INSERT INTO memberships (user_id, project_id, role, since)
@@ -303,7 +307,12 @@ class PostgresProjectRepository:
         self.postgres = postgres
 
     async def create(
-        self, name: str, *, project_id: str | None = None, extensions: dict[str, list[str]] | None = None
+        self,
+        name: str,
+        *,
+        project_id: str | None = None,
+        extensions: dict[str, list[str]] | None = None,
+        approval_by_another: bool = True,
     ) -> Project:
         name = _project_name(name)
         if project_id is not None:
@@ -315,7 +324,9 @@ class PostgresProjectRepository:
         values = {
             key: _clean_list(key, (extensions or {}).get(key, DEFAULT_EXTENSIONS[key])) for key in EXTENSION_LISTS
         }
-        row = await self.postgres.one(PROJECT_INSERT, project_id or new_id(), name, now_iso(), values)
+        row = await self.postgres.one(
+            PROJECT_INSERT, project_id or new_id(), name, now_iso(), values, approval_by_another
+        )
         if row is None:  # INSERT ... RETURNING always returns a row; this guards the type checker
             raise AccountError("project was not created", key="error.project.not_created")
         return _project(row)
@@ -351,6 +362,12 @@ class PostgresProjectRepository:
         if value not in AI_POLICIES:
             raise AccountError("ai_policy: local or cloud", key="error.project.ai_policy")
         row = await self.postgres.one(PROJECT_AI_POLICY, project_id, value)
+        if row is None:
+            raise _no_project()
+        return _project(row)
+
+    async def set_approval_by_another(self, project_id: str, value: bool) -> Project:
+        row = await self.postgres.one(PROJECT_APPROVAL, project_id, bool(value))
         if row is None:
             raise _no_project()
         return _project(row)

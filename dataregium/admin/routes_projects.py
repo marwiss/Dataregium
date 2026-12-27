@@ -258,6 +258,12 @@ async def project_action(
             await form.record(audit_log, "project.ai_policy", project_id=project.project_id, ai_policy=policy)
             return redirect_with_notice(page, "saved")
 
+        if action == "approval":
+            another = data.get("approval_by_another") == "on"
+            await projects.set_approval_by_another(project.project_id, another)
+            await form.record(audit_log, "project.approval", project_id=project.project_id, approval_by_another=another)
+            return redirect_with_notice(page, "saved")
+
         if action == "reopen":  # a closed project open again, with the reason in each container's journal (F253 a)
             postgres = get_postgres(request)
             reason = text(data, "reopen_reason", max_length=handovers.REASON).strip()

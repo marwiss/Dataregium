@@ -724,8 +724,8 @@ prövningen är klar, serverns egen rad om varje operation, med värdena den ger
 märke) och antalet element, och sedan om
 varje ändring i `changes`, ur just de byte som tillämpades; de första 200, och sedan hur många som inte listas. Visa
 dem som text: de citerar klienten. En snippet som bytts ut efter att den föreslogs varken prövas eller godkänns (409
-`conflict`). Skicka det `proposal_id` som lästes med godkännandet (`…/approve?proposal_id=…`): har ändringen
-föreslagits på nytt sedan dess blir svaret 409 med `field` `proposal_id`. Det är klientens uppgift, som servern inte kan kontrollera: den når aldrig operationerna och
+`conflict`). Ett godkännande namnger prövningen som lästes (`…/approve?proposal_id=…`): utan den, och när ändringen
+har föreslagits på nytt sedan dess, blir svaret 409 med `field` `proposal_id`. Det är klientens uppgift, som servern inte kan kontrollera: den når aldrig operationerna och
 påverkar varken prövningen eller godkännandet.
 
 ```json
@@ -812,7 +812,9 @@ och en som i en versions rapport; en ändring som inte kunde tillämpas är en
 anmärkning av slaget `proposal` som säger varför, utan att citera filen. När
 prövningen är klar säger `may_approve` om den som frågar får godkänna, och
 `approvers` vem som får det: `role` är `manager`, eller `team_responsible` med
-gruppens namn i `team`, och `username` för en manager och den ansvarige. En ny
+gruppens namn i `team`, och `username` för en manager och den ansvarige.
+`may_approve_reason` är `own_proposal` när den som frågar själv har föreslagit
+ändringen och en annan person godkänner den (nedan). En ny
 snippet ersätter prövningen, och prövningen följer med ärendet när det tas
 bort. `ifc_changes` i kapabilitetsdokumentet säger om ändringsset prövas
 (`tried`) och var prövningen finns (`proposal_url`).
@@ -923,6 +925,16 @@ statusen `Closed` där projektet har det värdet.
 de två inte kunde sammanfogas (nedan); `409` att prövningen inte är ren, redan är
 godkänd eller avslagen, eller har ett nytt fynd efter sammanfogningen. En AI
 föreslår bara: godkännandet är en människas.
+
+I ett projekt med `approval_by_another` godkänns ett ändringsset av en annan
+person än den som föreslog det, också när en AI föreslog det i personens namn:
+förslagsställarens eget godkännande får `403 own_proposal`. När ett teams
+ansvarige har föreslagit ändringen av teamets del godkänner en `manager` den.
+Förslagsställaren får fortfarande avslå det som hen annars hade fått godkänna,
+för att ta tillbaka det. Ett nytt projekt har inställningen på, ett projekt som
+gjordes före 0.5.8 har den av, och en `manager` ändrar den på projektets sida
+eller med `PUT /manage/1.0/projects/{id}`; varje ändring står i granskningsloggen.
+Ett projekt som `dataregium user create --project` gör åt en person har den av.
 
 De som godkänner ett ändringsset kan också avslå det, när prövningen är klar och
 vad den än fann (`may_reject`): `POST …/ifc-proposal/reject` med `proposal_id`,

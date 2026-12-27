@@ -7,6 +7,11 @@ Dataspatium first. Every release lists what a client can see.
 
 ## Unreleased
 
+- **A project can ask that another person approves a change than the one who proposed it**, also when an AI made the proposal in
+  the person's name. New projects have it on and the projects there are keep their way of working; whoever manages the project
+  chooses, on the project's page. The answers are `403 own_proposal`, and `may_approve_reason` in the trial.
+- **An approval names the trial that was read.** `POST …/ifc-proposal/approve` without `proposal_id` is `409 conflict` with
+  `field`, so that nobody approves something other than what they looked at. Dataspatium has always sent it.
 - **A project's page has a button that uploads a file**, for those who may add documents. The file becomes a new document;
   a new version of one that is already there still comes from the app.
 - **Long lists of documents come 50 at a time, the latest changed first, with a search** in titles and file names, on the
@@ -20,6 +25,8 @@ Dataspatium first. Every release lists what a client can see.
   each row, and the CSV follows the search.
 - The request log shows 50 requests a page, the latest first.
 - **On the administration's page of a project, the parts that are seldom used are folded together**, each with what is chosen now.
+- **A backup from an earlier release can be put back over a running server's database** also when a later release has changed
+  the projects' table. PostgreSQL refused, and left the database as it was.
 
 ## 0.5.7 — 2026-12-27
 

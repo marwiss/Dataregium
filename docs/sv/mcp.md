@@ -246,8 +246,9 @@ Flödet:
 3. `propose_changes` gör förslaget, och `get_proposal` svarar `clean`, `issues`
    med fynden eller `failed`. Vid fynd rättar AI:n ändringssetet och föreslår det
    igen.
-4. Vid `clean` säger AI:n till personen, som godkänner det i Dataspatium: en
-   manager i projektet, eller den ansvarige för det enda team vars del det rör.
+4. Vid `clean` säger AI:n till personen. En manager i projektet godkänner det i
+   Dataspatium, eller den ansvarige för det enda team vars del det rör; i ett
+   projekt med `approval_by_another` aldrig personen som AI:n arbetade åt.
 
 ```json
 {"ok": true, "step": 1, "ref": "new-1",

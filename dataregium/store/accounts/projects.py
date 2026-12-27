@@ -97,6 +97,8 @@ class Project:
     # Uploads with errors against the IFC schema or the project's rules are refused (ADR 0021).
     block_on_validation_errors: bool = False
     ai_policy: AiPolicy = DEFAULT_AI_POLICY
+    # A change set is approved by another person than the one who proposed it (F337 b); on in new projects (F354 a).
+    approval_by_another: bool = False
 
 
 def _project(row: dict[str, Any]) -> Project:
@@ -106,6 +108,7 @@ def _project(row: dict[str, Any]) -> Project:
         created_at=row["created_at"],
         block_on_validation_errors=bool(row.get("block_on_validation_errors")),
         ai_policy="cloud" if row.get("ai_policy") == "cloud" else DEFAULT_AI_POLICY,
+        approval_by_another=bool(row.get("approval_by_another")),
     )
 
 
@@ -139,7 +142,12 @@ class ProjectRepository:
         self.graph = graph
 
     async def create(
-        self, name: str, *, project_id: str | None = None, extensions: dict[str, list[str]] | None = None
+        self,
+        name: str,
+        *,
+        project_id: str | None = None,
+        extensions: dict[str, list[str]] | None = None,
+        approval_by_another: bool = True,
     ) -> Project:
         name = name.strip()
         if not name or len(name) > MAX_NAME:
@@ -155,7 +163,8 @@ class ProjectRepository:
         }
         row = await self.graph.one(
             """
-            CREATE (p:Project {project_id: $project_id, name: $name, created_at: $now, topic_counter: 0})
+            CREATE (p:Project {project_id: $project_id, name: $name, created_at: $now, topic_counter: 0,
+                               approval_by_another: $approval_by_another})
             CREATE (p)-[:HAS_EXTENSIONS]->(e:Extensions {
                 id: $ext_id, topic_type: $topic_type, topic_status: $topic_status, topic_label: $topic_label,
                 snippet_type: $snippet_type, priority: $priority, stage: $stage, custom_information: $custom_information
@@ -166,6 +175,7 @@ class ProjectRepository:
             name=name,
             now=now_iso(),
             ext_id=new_id(),
+            approval_by_another=approval_by_another,
             **values,
         )
         if row is None:  # CREATE always returns a row; this guards the type checker and a broken driver
@@ -225,6 +235,16 @@ class ProjectRepository:
             "MATCH (p:Project {project_id: $id}) SET p.ai_policy = $value RETURN properties(p) AS project",
             id=project_id,
             value=value,
+        )
+        if row is None:
+            raise AccountError("no such project", key="error.project.not_found")
+        return _project(row["project"])
+
+    async def set_approval_by_another(self, project_id: str, value: bool) -> Project:
+        row = await self.graph.one(
+            "MATCH (p:Project {project_id: $id}) SET p.approval_by_another = $value RETURN properties(p) AS project",
+            id=project_id,
+            value=bool(value),
         )
         if row is None:
             raise AccountError("no such project", key="error.project.not_found")

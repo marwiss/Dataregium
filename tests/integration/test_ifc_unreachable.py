@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 from dataregium.main import create_app
 from tests.integration.conftest import GraphTarget
 from tests.integration.conftest_accounts import World, build_world, login_as
-from tests.integration.helpers import Session
+from tests.integration.helpers import Session, approve
 from tests.integration.test_ifc_proposal import tried
 from tests.integration.test_ifc_validation import MODEL, checked, settings_for, upload
 from tests.integration.test_web_signin import web_sign_in
@@ -81,7 +81,7 @@ def test_the_server_proposes_removing_what_no_global_id_reaches(ifc_client: tupl
     trial = f"{topics}/{proposal['topic_guid']}/ifc-proposal"
     assert proposal["proposal_url"].endswith(trial)
     assert tried(client, editor, trial)["state"] == "clean"
-    approved = client.post(trial + "/approve", headers=manager.headers)
+    approved = approve(client, trial, manager.headers)
     assert approved.status_code == 201, approved.text
     new = approved.json()
     assert new["version_index"] == 2

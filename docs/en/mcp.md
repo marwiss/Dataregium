@@ -247,8 +247,9 @@ The flow:
 3. `propose_changes` makes the proposal, and `get_proposal` answers `clean`,
    `issues` with the findings, or `failed`. With findings the AI mends the change
    set and proposes it again.
-4. At `clean` the AI tells the person, who approves it in Dataspatium: a manager
-   of the project, or the responsible of the one team whose part it touches.
+4. At `clean` the AI tells the person. A manager of the project approves it in
+   Dataspatium, or the responsible of the one team whose part it touches; in a
+   project with `approval_by_another`, never the person the AI worked for.
 
 ```json
 {"ok": true, "step": 1, "ref": "new-1",

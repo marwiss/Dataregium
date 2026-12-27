@@ -43,6 +43,7 @@ CODE_LOCALHOST_REDIRECT = "localhost_redirect"  # 400: a client asked to come ba
 CODE_UNAUTHENTICATED = "unauthenticated"  # 401: no bearer token at all
 CODE_INVALID_TOKEN = "invalid_token"  # 401: a label for a stale token, not a secret  # noqa: S105  # nosec B105
 CODE_INSUFFICIENT_SCOPE = "insufficient_scope"  # 403: token lacks the scope the route needs
+CODE_OWN_PROPOSAL = "own_proposal"  # 403: another person than the proposer approves in this project
 CODE_FORBIDDEN = "forbidden"  # 403: the role does not allow the action
 CODE_REAUTHENTICATION_REQUIRED = "reauthentication_required"  # 403: a fresh sign-in is needed (administration)
 CODE_TWO_STEP_REQUIRED = "two_step_required"  # 403: an administrator without the second step (administration)

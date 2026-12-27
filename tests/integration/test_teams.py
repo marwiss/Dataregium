@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from dataregium.documents.changes import SCHEMA_PATH, SNIPPET_TYPE
 from tests.conftest import FIXTURES_DIR
 from tests.integration.conftest_accounts import World, login_as, login_with_scope
+from tests.integration.helpers import approve
 from tests.integration.test_bcf_links_documents import make_topic
 from tests.integration.test_ifc_proposal import change_set, ifc_client, tried
 from tests.integration.test_ifc_validation import MODEL, WALLS, checked, upload
@@ -67,6 +68,18 @@ def test_a_change_to_a_teams_part_is_approved_by_its_responsible(ifc_client: tup
     assert report["state"] == "clean", report
     assert report["teams"] == [{"team_id": made.json()["team_id"], "name": "Walls"}]
     who = {"role": "team_responsible", "team": "Walls"}
+    # A new project has another person approve (F337 b): the responsible's own proposal goes to a manager.
+    assert (report["may_approve"], report["may_approve_reason"]) == (False, "own_proposal")
+    assert report["approvers"] == {"role": "manager"} and report["may_reject"] is True, "one's own is taken back"
+    assert client.get(wall, headers=manager.headers).json()["may_approve"] is True
+    own = approve(client, wall, editor.headers)
+    assert (own.status_code, own.json()["code"]) == (403, "own_proposal"), own.text
+    settings = f"/manage/1.0/projects/{world.project_id}"
+    off = client.put(settings, json={"approval_by_another": False}, headers=administrator.headers)
+    assert off.status_code == 200 and off.json()["approval_by_another"] is False, off.text
+
+    report = client.get(wall, headers=editor.headers).json()
+    assert "may_approve_reason" not in report
     assert report["may_approve"] is True and report["approvers"] == {**who, "username": "editor"}
     seen = client.get(wall, headers=manager.headers).json()
     assert seen["may_approve"] is False and seen["approvers"] == {**who, "username": "editor"}, "who reads the members"
@@ -74,16 +87,16 @@ def test_a_change_to_a_teams_part_is_approved_by_its_responsible(ifc_client: tup
     assert other["may_approve"] is False and other["approvers"] == who, (
         "a member never learns who is in a team (F289 a)"
     )
-    refused = client.post(wall + "/approve", headers=manager.headers)
+    refused = approve(client, wall, manager.headers)
     assert refused.status_code == 403 and "Walls" in refused.json()["message"], "a manager does not go past the team"
-    approved = client.post(wall + "/approve", headers=editor.headers)
+    approved = approve(client, wall, editor.headers)
     assert approved.status_code == 201, approved.text
 
     building = proposed({"guid": BUILDING, "attribute": "Description", "op": "set", "new": "No team's part"})
     outside = tried(client, editor, building)
     assert outside["teams"] == [] and outside["may_approve"] is False and outside["approvers"] == {"role": "manager"}
     assert client.get(building, headers=manager.headers).json()["may_approve"] is True
-    assert client.post(building + "/approve", headers=editor.headers).status_code == 403, "outside every part"
+    assert approve(client, building, editor.headers).status_code == 403, "outside every part"
 
     team_id = made.json()["team_id"]
     moved = client.put(f"{teams}/{team_id}", json={**team, "responsible": "manager"}, headers=administrator.headers)

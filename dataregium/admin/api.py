@@ -104,6 +104,7 @@ def _project(project: Project, stats: dict[str, int], members: list[dict[str, st
         "models": models,
         "block_on_validation_errors": project.block_on_validation_errors,
         "ai_policy": project.ai_policy,
+        "approval_by_another": project.approval_by_another,
     }
 
 
@@ -577,6 +578,9 @@ class ProjectUpdate(BaseModel):
     ai_policy: AiPolicy | None = Field(
         None, description="Where AI tools may take the project's data: `local` or `cloud` (ADR 0028)."
     )
+    approval_by_another: bool | None = Field(
+        None, description="Whether a change set is approved by another person than the one who proposed it."
+    )
     ifc_runs: bool | None = Field(
         None, description="Whether heavy work on models may be ordered, where the server offers it (ADR 0043)."
     )
@@ -631,6 +635,8 @@ async def update_project(
             project = await projects.set_block_on_validation_errors(project.project_id, body.block_on_validation_errors)
         if body.ai_policy is not None:
             project = await projects.set_ai_policy(project.project_id, body.ai_policy)
+        if body.approval_by_another is not None:
+            project = await projects.set_approval_by_another(project.project_id, body.approval_by_another)
         if body.ifc_runs is not None and postgres is not None:
             await set_ifc_runs_off(postgres, project.project_id, not body.ifc_runs)
     except AccountError as exc:
@@ -645,6 +651,7 @@ async def update_project(
         extensions=sorted(body.extensions) if body.extensions else None,
         block_on_validation_errors=body.block_on_validation_errors,
         ai_policy=body.ai_policy,
+        approval_by_another=body.approval_by_another,
         ifc_runs=body.ifc_runs,
     )
     return await _project_detail(project, projects, figures, postgres)

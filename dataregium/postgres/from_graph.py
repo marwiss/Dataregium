@@ -111,7 +111,13 @@ RELATED_TO = ("RELATED_TO", "Topic", "Topic")
 #: What a row takes where the node has nothing, as the graph's readers take it.
 DEFAULTS: dict[str, dict[str, Any]] = {
     "users": {"is_admin": False, "disabled": False, "must_change_password": False},  # nosec B105  # a flag
-    "projects": {"topic_counter": 0, "block_on_validation_errors": False, "ai_policy": "local", "extensions": {}},
+    "projects": {
+        "topic_counter": 0,
+        "block_on_validation_errors": False,
+        "ai_policy": "local",
+        "approval_by_another": False,
+        "extensions": {},
+    },
     "oauth_clients": {
         "disabled": False,
         "pending_approval": False,

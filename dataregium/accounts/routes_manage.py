@@ -15,7 +15,7 @@ from __future__ import annotations
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from dataregium import audit
 from dataregium.accounts.roles import Role
@@ -50,12 +50,24 @@ class MemberRole(BaseModel):
 
 
 class ProjectSettings(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", strict=True)
 
-    ai_policy: AiPolicy = Field(
+    ai_policy: AiPolicy | None = Field(
+        None,
         description="Where AI tools may take the project's data: `local` only to the user's own computer, `cloud` to "
-        "AI services in the cloud as well (ADR 0028)."
+        "AI services in the cloud as well (ADR 0028).",
     )
+    approval_by_another: bool | None = Field(
+        None,
+        description="Whether a change set is approved by another person than the one who proposed it, also when an AI "
+        "made the proposal in the person's name. On in a new project.",
+    )
+
+    @model_validator(mode="after")
+    def _something(self) -> ProjectSettings:
+        if self.ai_policy is None and self.approval_by_another is None:
+            raise ValueError("give ai_policy, approval_by_another or both")
+        return self
 
 
 async def _managed(users: UserStore, principal: Principal, project_id: str) -> None:
@@ -93,7 +105,12 @@ async def _record(
 
 
 def _project(project: Project) -> dict[str, Any]:
-    return {"project_id": project.project_id, "name": project.name, "ai_policy": project.ai_policy}
+    return {
+        "project_id": project.project_id,
+        "name": project.name,
+        "ai_policy": project.ai_policy,
+        "approval_by_another": project.approval_by_another,
+    }
 
 
 @router.get("/projects", summary="Project administration (extension): the projects you manage")
@@ -115,7 +132,9 @@ async def managed_project(
     return _project(project)
 
 
-@router.put("/projects/{project_id}", summary="Project administration (extension): set the project's AI policy")
+@router.put(
+    "/projects/{project_id}", summary="Project administration (extension): set the project's AI policy and approvals"
+)
 async def set_project(
     request: Request,
     principal: ProjectPrincipal,
@@ -126,11 +145,27 @@ async def set_project(
     audit_log: AuditLogDep,
 ) -> dict[str, Any]:
     await _managed(users, principal, project_id)
+    project = await projects.get(project_id)
     try:
-        project = await projects.set_ai_policy(project_id, body.ai_policy)
+        if body.ai_policy is not None:
+            project = await projects.set_ai_policy(project_id, body.ai_policy)
+            await _record(
+                request, audit_log, principal, "project.ai_policy", project_id=project_id, ai_policy=body.ai_policy
+            )
+        if body.approval_by_another is not None:
+            project = await projects.set_approval_by_another(project_id, body.approval_by_another)
+            await _record(
+                request,
+                audit_log,
+                principal,
+                "project.approval",
+                project_id=project_id,
+                approval_by_another=body.approval_by_another,
+            )
     except AccountError:
-        raise HTTPException(404, "No such project") from None
-    await _record(request, audit_log, principal, "project.ai_policy", project_id=project_id, ai_policy=body.ai_policy)
+        project = None
+    if project is None:
+        raise HTTPException(404, "No such project")
     return _project(project)
 
 

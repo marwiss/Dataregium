@@ -778,9 +778,9 @@ def user_create(
         try:
             made = await store.users.create(username, pw, email=email, full_name=full_name, is_admin=admin)
             if project is not None:
-                await store.projects.set_member(
-                    (await store.projects.create(project)).project_id, made.id, Role.MANAGER
-                )
+                # The project's only member approves their own changes; the setting is theirs when others join.
+                own = await store.projects.create(project, approval_by_another=False)
+                await store.projects.set_member(own.project_id, made.id, Role.MANAGER)
             return made
         except AccountError as exc:
             raise _fail(str(exc)) from None
