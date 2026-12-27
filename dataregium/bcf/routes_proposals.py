@@ -58,7 +58,6 @@ from dataregium.documents.step import MAX_LISTED, is_step, protect_stored, store
 from dataregium.documents.validation import IfcRooms, IfcValidationCheck, IfcValidationIssue, rooms_of
 from dataregium.errors import CODE_CONFLICT, CODE_VALIDATION, CODE_VERSION_CONFLICT, ApiError
 from dataregium.ids import new_id
-from dataregium.ifcgraph.parts import owning_objects
 from dataregium.ifcgraph.service import (
     KIND_FILE,
     STATE_APPROVED,
@@ -69,6 +68,7 @@ from dataregium.ifcgraph.service import (
     IfcGraphDep,
     IfcGraphService,
 )
+from dataregium.ifcgraph.worker_errors import logged
 from dataregium.logging import get_logger
 from dataregium.repos.deps import GitDep
 from dataregium.repos.git import Git, GitError, proposal_ref
@@ -617,9 +617,11 @@ async def proposal_approve(
         ),
     )
     touched = [*(change_set.get("changes") or []), *({"guid": guid} for guid in node.get("ops_objects") or [])]
-    guids, centre, extent = await anyio.to_thread.run_sync(
-        _changed_guids, storage.path(str(node["storage_key"])), touched
-    )
+    try:
+        guids, centre, extent = await ifcgraph.selection(storage.path(str(node["storage_key"])), touched)
+    except RuntimeError as exc:  # the version is made: it only lacks the viewpoint
+        log.warning("ifc_proposal_viewpoint_failed", proposal_id=str(node["id"]), error=logged(exc))
+        guids, centre, extent = [], [0.0, 0.0, 0.0], None
     if guids:
         await viewpoints.create(
             project_id=topic.project_id,
@@ -812,47 +814,6 @@ async def _drop_branch(git: Git | None, project_id: str, proposal_id: str, commi
         await git.delete_ref(git.repository(project_id), proposal_ref(proposal_id), commit)
     except (GitError, ValueError) as exc:
         log.warning("ifc_proposal_branch_left", proposal_id=proposal_id, error=str(exc)[:200])
-
-
-MAX_SELECTED = 1_000
-
-
-def _changed_guids(applied: Path, changes: list[dict[str, Any]]) -> tuple[list[str], list[float], float | None]:
-    """The objects the changes touched, for the viewpoint: their GlobalIds, where they are (the middle of their
-    placements, in metres) and how far they spread. A change named by GlobalId gives its object; one named by
-    STEP id gives the nearest object that refers to the instance, a few steps back."""
-    import ifcopenshell
-    import ifcopenshell.util.placement
-    import ifcopenshell.util.unit
-
-    model = ifcopenshell.open(str(applied))
-    guids: set[str] = set()
-    for change in changes:
-        if change.get("guid"):
-            guids.add(str(change["guid"]))
-        elif change.get("step_id") is not None:
-            try:
-                guids.update(owning_objects(model, model.by_id(int(change["step_id"]))))
-            except RuntimeError:
-                continue
-        if len(guids) >= MAX_SELECTED:
-            break
-    selected = sorted(guids)[:MAX_SELECTED]
-    scale = float(ifcopenshell.util.unit.calculate_unit_scale(model))
-    points: list[list[float]] = []
-    for guid in selected:
-        try:
-            placement = getattr(model.by_guid(guid), "ObjectPlacement", None)
-        except RuntimeError:
-            continue
-        if placement is not None and placement.is_a("IfcLocalPlacement"):
-            matrix = ifcopenshell.util.placement.get_local_placement(placement)
-            points.append([float(matrix[i][3]) * scale for i in range(3)])
-    if not points:
-        return selected, [0.0, 0.0, 0.0], None
-    centre = [sum(point[i] for point in points) / len(points) for i in range(3)]
-    extent = max((max(abs(point[i] - centre[i]) for point in points) for i in range(3)), default=0.0) * 2
-    return selected, centre, extent or None
 
 
 async def _schedule(ifcgraph: IfcGraphService, project_id: str, key: str, file_name: str, record: Any) -> None:

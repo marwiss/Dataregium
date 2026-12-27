@@ -1846,6 +1846,26 @@ class IfcGraphService:
                 answer = await self._in_a_process(command, "reading the values")
         return list(json.loads(answer.strip().splitlines()[-1])["values"])
 
+    async def selection(
+        self, applied: Path, changes: list[dict[str, Any]]
+    ) -> tuple[list[str], list[float], float | None]:
+        """The objects ``changes`` touched in a stored file, the middle of them and how far they spread (``selection.py``)."""
+        async with self._saving:
+            with tempfile.TemporaryDirectory(prefix="ifcselection-") as tmp:
+                listed = Path(tmp) / "changes.json"
+                listed.write_text(json.dumps(changes), encoding="utf-8")
+                command = [
+                    sys.executable,
+                    "-m",
+                    "dataregium.ifcgraph.selection",
+                    File(applied),
+                    File(listed),
+                    "--memory-mb",
+                    str(self.settings.ifcgraph_memory_mb),
+                ]
+                answer = json.loads((await self._in_a_process(command, "the selection")).strip().splitlines()[-1])
+        return answer["guids"], answer["centre"], answer["extent"]
+
     async def ties(self, merged: Path, latest: Path, ours: Path) -> list[dict[str, Any]]:
         """The rules over several instances that a merged file breaks and neither side did (F288 a, SA-284), by the
         ties worker, as the 412's conflicts. It does not stand in the queue of the heavy work: it takes a second where
