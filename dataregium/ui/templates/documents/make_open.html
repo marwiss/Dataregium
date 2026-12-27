@@ -52,6 +52,21 @@
   </form>
   {% endif %}
 </section>
+{% if earlier %}
+<section class="card">
+  <h2 class="card__title">{{ t("open.earlier") }}</h2>
+  <p>{{ t("open.withdraw_hint") }}</p>
+  {% for file in earlier %}
+  <form method="post" action="{{ action }}" class="cluster">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    <input type="hidden" name="action" value="withdraw">
+    <input type="hidden" name="version" value="{{ file.version_index }}">
+    <span>{{ t("common.version") }} {{ file.version_index }}: <a href="{{ file.url }}">{{ file.url }}</a></span>
+    <button class="btn btn--danger" type="submit">{{ t("open.withdraw") }}</button>
+  </form>
+  {% endfor %}
+</section>
+{% endif %}
 {% if fixed %}
 <section class="card">
   <h2 class="card__title">{{ t("open.fixed") }}</h2>
@@ -63,6 +78,7 @@
     <dt>{{ t("open.fixed_new") }}</dt><dd>{{ t("open.fixed_every") if address.every_version else t("open.fixed_each") }}</dd>
   </dl>
   {% endif %}
+  {% if fits or address.every_version %}
   <form method="post" action="{{ action }}" class="stack">
     <input type="hidden" name="form_token" value="{{ form_token }}">
     <input type="hidden" name="action" value="address">
@@ -77,6 +93,7 @@
     <div class="cluster"><button class="btn btn--primary" type="submit">{{ t("open.fixed_make") }}</button></div>
     {% endif %}
   </form>
+  {% endif %}
   {% if address %}
   <form method="post" action="{{ action }}" class="cluster">
     <input type="hidden" name="form_token" value="{{ form_token }}">

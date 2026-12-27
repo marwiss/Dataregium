@@ -101,7 +101,10 @@ async def latest(database: Postgres, address_id: str) -> dict[str, Any] | None:
 
 
 async def follow_document(tx: Tx, document_id: str, version_id: str) -> str | None:
-    """Open a document's new version where every one is opened; the username that decided it, or None."""
+    """Open a document's new version where every one is opened, for as long as the document is one an address is for;
+    the username that decided it, or None."""
+    if await tx.one(SUITS, document_id) is None:
+        return None
     row = await tx.one(FOLLOW_DOCUMENT, new_id(), document_id, version_id, now_iso())
     return str(row["opened_by"]) if row else None
 
@@ -110,11 +113,16 @@ async def follow_library(tx: Tx, library_id: str, version_index: int) -> bool:
     return await tx.one(FOLLOW_LIBRARY, new_id(), library_id, version_index, now_iso()) is not None
 
 
-async def address_form(database: Postgres, data: Any, username: str, **which: str) -> tuple[str, dict[str, Any]] | None:
-    """What the page's form does with the fixed address: the event and its details, or None when nothing changed."""
+async def address_form(
+    database: Postgres, data: Any, username: str, *, fits: bool = True, **which: str
+) -> tuple[str, dict[str, Any]] | None:
+    """What the page's form does with the fixed address: the event and its details, or None when nothing changed. One
+    of a document it does not fit any more (``fits``) can be stopped and removed, not made or begun again."""
     if data.get("action") == "address":
         every = data.get("every_version") == "yes"
         if every and data.get("confirm_every") != "yes":
+            return None
+        if not fits and (every or await find(database, **which) is None):
             return None
         await put(database, every_version=every, username=username, **which)
         return "open_address", {"every_version": every}
@@ -154,6 +162,9 @@ LIBRARY_OPEN = "SELECT * FROM opened_files WHERE library_id = $1 AND version_ind
 OPEN_LIBRARY = """
 INSERT INTO open_files (id, library_id, library_version, title, licence, opened_at, opened_by)
 VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (library_id, library_version) DO NOTHING RETURNING id
+"""
+OPEN_OF_LIBRARY = """
+SELECT * FROM opened_files WHERE library_id = $1 AND version_index <> $2 ORDER BY version_index DESC
 """
 WITHDRAW_LIBRARY = "DELETE FROM open_files WHERE library_id = $1 AND library_version = $2 RETURNING id"
 

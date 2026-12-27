@@ -888,6 +888,7 @@
   "open.lead": "Projektet har gjort den här filen öppet tillgänglig. Du kan hämta den utan att logga in.",
   "event.documents.open": "Gjorde en version öppet tillgänglig",
   "event.documents.withdraw": "Avslutade en versions öppna tillgång",
+  "open.earlier": "Tidigare versioner som är öppna",
   "open.fixed": "Fast adress",
   "open.fixed_lead": "Den fasta adressen ger alltid den version som öppnades senast. Skriv in den i filen, så hittar den som har en äldre kopia den nya. Adressen ger ingenting förrän en version är öppet tillgänglig.",
   "open.fixed_address": "Adress",

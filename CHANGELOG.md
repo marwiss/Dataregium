@@ -15,6 +15,12 @@ Dataspatium first. Every release lists what a client can see.
   list of versions could name the day before.
 - **A save that is merged no longer waits for the checks in the background.** A second's merge of a 14 MB model took 41 s when
   the version before it was being checked.
+- **The server reads the text of an IFC file in time that follows its length**, whatever stands in it.
+- **A document that is no longer an IDS or a type library stops opening its new versions by itself.** Its fixed address can
+  always be stopped and removed, and the administration's page shows and withdraws each open version of a server library. An
+  open file's `Last-Modified` is when it was opened, and the server keeps the file of an open version.
+- **One user's calls to the MCP model tools stand behind each other**, so that another's waits for one of them at the most; a
+  user may have eight waiting.
 
 ## 0.5.4 — 2026-12-27
 

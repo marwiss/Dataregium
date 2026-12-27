@@ -888,6 +888,7 @@
   "open.lead": "Das Projekt hat diese Datei offen zugänglich gemacht. Sie können sie ohne Anmeldung herunterladen.",
   "event.documents.open": "Hat eine Version offen zugänglich gemacht",
   "event.documents.withdraw": "Hat den offenen Zugang einer Version beendet",
+  "open.earlier": "Frühere Versionen, die offen sind",
   "open.fixed": "Feste Adresse",
   "open.fixed_lead": "Die feste Adresse liefert immer die zuletzt geöffnete Version. Tragen Sie sie in die Datei ein, damit jemand mit einer älteren Kopie die neue findet. Die Adresse liefert nichts, bis eine Version offen zugänglich ist.",
   "open.fixed_address": "Adresse",

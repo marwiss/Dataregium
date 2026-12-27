@@ -1012,7 +1012,7 @@ async def test_a_version_is_made_in_one_transaction_with_the_next_index_and_its_
         documents.VERSION_INSERT,
         documents.DOCUMENT_MAX_STEP_ID,
         *FIRST_REVISION,
-        open_latest.FOLLOW_DOCUMENT,
+        open_latest.SUITS,  # neither an IDS nor a library: nothing is opened
     ]
     assert fake.statements[0][1] == ("p-1", "d-9", "Plan") and record.version_index == 4
     assert fake.statements[1][1][13:] == (3, "manager", "t-1", "x", None)

@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from dataregium.repos.reading import prune
 from dataregium.settings import Settings
 from dataregium.store.documents.postgres import prunable_versions
+from dataregium.timeutil import now_iso
 from tests.conftest import FIXTURES_DIR
 from tests.integration.conftest_accounts import World, login_as
 from tests.integration.test_git_repos import _upload
@@ -69,6 +70,17 @@ def test_an_old_versions_file_is_read_back_out_of_git(
     assert client.portal.call(prune, state.git, state.storage, 1, candidates).removed == 1  # type: ignore[union-attr]
     third = _upload(client, world, editor, on_first, DATA.replace(b"'YVT-B'", b"'Mine'"), "3")
     assert _metadata(client, editor, third)["merged_with_version_index"] == ["2"], "merged on a base out of git"
+
+    os.utime(path, (old, old))
+    opened = (
+        "INSERT INTO open_files (id, project_id, version_id, title, licence, opened_at, opened_by) "
+        "SELECT 'o', $1, v.id, 't', 'CC0-1.0', $3, 'u' FROM document_versions v "
+        "WHERE v.document_id = $2 AND v.version_index = 1"
+    )
+    named = (world.project_id, first["document_id"], now_iso())
+    client.portal.call(state.postgres.execute, opened, *named)  # type: ignore[union-attr]
+    client.portal.call(prune, state.git, state.storage, 1, candidates)  # type: ignore[union-attr]
+    assert path.exists(), "a version anyone may fetch is not read out of git for each of them"
 
 
 def _key(client: TestClient, version: dict) -> str:

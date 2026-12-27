@@ -6,6 +6,7 @@ page. Everything here answers 404 until the operator allows it (``DATAREGIUM_OPE
 
 from __future__ import annotations
 
+from email.utils import format_datetime
 from typing import Annotated, Any, Literal
 
 import anyio
@@ -30,6 +31,7 @@ from dataregium.repos.reading import restore, restore_record
 from dataregium.settings import Settings
 from dataregium.storage import LocalStorage
 from dataregium.store.documents.versions import DocumentsDep, VersionRecord
+from dataregium.timeutil import parse_iso
 from dataregium.ui.templating import render
 from dataregium.web.dependencies import WebUserDep, first_on_account, page_context, signin_redirect
 
@@ -304,6 +306,8 @@ async def open_form(
         return first
     database = database_of(settings, postgres)
     record = await managed(users, documents, web_user.user.id, document_id, version_index)
+    fits = await open_latest.suits(database, record.document_id)
+    address = await open_latest.find(database, document_id=record.document_id)
     context = page_context(
         request,
         web_user,
@@ -311,10 +315,9 @@ async def open_form(
         state=await _state(database, settings, git, storage, record),
         action=request.url.path,
         back=request.url.path.removesuffix("/open"),
-        fixed=await open_latest.suits(database, record.document_id),
-        address=open_latest.described(
-            settings.public_url, await open_latest.find(database, document_id=record.document_id)
-        ),
+        fixed=fits or address is not None,
+        fits=fits,
+        address=open_latest.described(settings.public_url, address),
         form_token=AdminForm(request, web_user, PURPOSE, record.version_id).token(),
     )
     return render(request, "documents/make_open.html", context, headers=NO_STORE)
@@ -358,8 +361,11 @@ async def open_submit(
             and await open_files.put(database, *named, title=title or record.title, licence=licence, username=username)
         ):
             await recorded(audit_log, request, "documents.open", web_user.user.id, record)
-        elif await open_latest.suits(database, record.document_id):
-            changed = await open_latest.address_form(database, data, username, document_id=record.document_id)
+        else:
+            fits = await open_latest.suits(database, record.document_id)
+            changed = await open_latest.address_form(
+                database, data, username, fits=fits, document_id=record.document_id
+            )
             if changed is not None:
                 await recorded(audit_log, request, f"documents.{changed[0]}", web_user.user.id, record, **changed[1])
     return RedirectResponse(request.url.path, status_code=303, headers=NO_STORE)
@@ -405,6 +411,7 @@ def sent(row: dict[str, Any]) -> dict[str, str]:
     return {
         **ANYWHERE,
         "ETag": f'"{row["sha256"]}"',
+        "Last-Modified": format_datetime(parse_iso(row["opened_at"]), usegmt=True),  # the file's own is the upload's
         "Link": f'<{open_files.LICENCES[row["licence"]]}>; rel="license"',
     }
 

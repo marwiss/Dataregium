@@ -6,12 +6,14 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
+from email.utils import parsedate_to_datetime
 
 import pytest
 from fastapi.testclient import TestClient
 
 from dataregium.main import create_app
 from dataregium.settings import Settings
+from dataregium.timeutil import parse_iso
 from tests.integration.conftest_accounts import World, build_world, login_as
 from tests.integration.test_containers import _document
 from tests.integration.test_web_signin import web_sign_in
@@ -73,6 +75,8 @@ def test_a_version_is_open_from_the_decision_to_the_withdrawal(client: TestClien
         assert document not in told and world.project_id not in told and "manager" not in told
     file = client.get(f"/open/{open_id}/file", headers={"Origin": "null"})
     assert file.status_code == 200 and len(file.content) == about.json()["size_in_bytes"]
+    changed = parsedate_to_datetime(file.headers["last-modified"])
+    assert changed == parse_iso(about.json()["opened_at"]).replace(microsecond=0), "not when it was uploaded"
     assert file.headers["access-control-allow-origin"] == "*"
     assert file.headers["etag"] == f'"{about.json()["sha256"]}"'
     assert file.headers["content-disposition"].startswith("attachment")

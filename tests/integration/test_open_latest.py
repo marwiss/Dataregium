@@ -112,6 +112,50 @@ def test_only_an_ids_or_a_library_has_an_address_and_only_a_person_makes_it(clie
     assert not [tool.name for tool in TOOLS if "open_address" in tool.name or "open_file" in tool.name]
 
 
+def test_every_version_ends_with_what_the_address_is_for_and_can_always_be_stopped(
+    client: TestClient, world: World
+) -> None:
+    editor, manager = login_as(client, world, "editor"), login_as(client, world, "manager").headers
+    model = _ifc(client, world, editor, "Typer")
+    here = f"{BASE}/documents/{model}"
+    libraries = f"{BASE}/projects/{world.project_id}/type-libraries"
+    added = client.post(libraries, json={"level": "project", "document_id": model}, headers=manager).json()
+    assert client.put(f"{here}/open-address", json=EVERY, headers=manager).status_code == 200
+    body = {**OPEN, "title": "Typer", "people": True}
+    assert client.put(f"{here}/versions/1/open", json=body, headers=manager).status_code == 201
+    gone = client.delete(f"{libraries}/{added['id']}", headers=manager)
+    assert gone.status_code == 204, gone.text
+
+    web_sign_in(client, world, "editor")
+    named = {"file_name": "typer.ifc", "document_id": model, "base_version_index": 1}
+    second = _upload(client, world, editor, named, b"ISO-10303-21;2", "2")
+    assert "open_url" not in _metadata(client, editor, second), "a document that is a library no more is not published"
+    assert client.put(f"{here}/open-address", json=EVERY, headers=manager).status_code == 409
+    client.cookies.clear()
+    web_sign_in(client, world, "manager")
+    page = client.get(f"{here}/versions/2/details/open").text
+    assert 'value="no_address"' in page and 'name="confirm_every"' not in page
+    stopped = client.put(f"{here}/open-address", json={}, headers=manager)
+    assert stopped.status_code == 200 and not stopped.json()["every_version"], stopped.text
+    assert 'name="confirm_every"' not in client.get(f"{here}/versions/2/details/open").text, "and is not begun again"
+    assert "/open/latest/" not in _posted(client, f"{here}/versions/2/details/open", action="no_address")
+
+
+def test_the_page_withdraws_an_earlier_version_of_the_servers_library(client: TestClient, world: World) -> None:
+    admin = login_with_scope(client, world, "admin", "profile admin").headers
+    kept = "/admin/api/type-libraries"
+    library = _send(client, kept, admin, b"ISO-10303-21;1", "Server").json()["id"]
+    page = f"/admin/cde/type-libraries/{library}/open"
+    web_sign_in(client, world, "admin")
+    _posted(client, page, action="open", licence="CC0-1.0", title="Server", confirm="yes", version="1")
+    opened = re.search(r"/open/[0-9a-f-]{32,36}", client.get(page).text)
+    assert opened is not None
+    _send(client, f"{kept}/{library}/versions", admin, b"ISO-10303-21;2")
+    assert opened.group(0) in client.get(page).text, "the page tells what is still open"
+    assert opened.group(0) not in _posted(client, page, action="withdraw", version="1")
+    assert client.get(f"{opened.group(0)}/file").status_code == 404
+
+
 def test_an_organisations_library_is_opened_by_its_managers(client: TestClient, world: World) -> None:
     admin = login_with_scope(client, world, "admin", "profile admin").headers
     owner, viewer = login_as(client, world, "outsider").headers, login_as(client, world, "viewer").headers

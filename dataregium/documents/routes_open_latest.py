@@ -163,12 +163,15 @@ async def document_address_put(
     settings: SettingsDep,
     audit_log: AuditLogDep,
 ) -> Address:
-    """A manager's, for an IDS or one of the project's type libraries (409 for another document). Again, it keeps its
-    id. It opens nothing by itself."""
+    """A manager's, for an IDS or one of the project's type libraries (409 for another document, but one that
+    was such keeps its address, whose ``every_version`` ends by itself and can be stopped). Again, it keeps its id. It
+    opens nothing by itself."""
     database = database_of(settings, postgres)
     record = await _document(users, documents, principal.user_id, document_id)
     _said(body)
-    if not await open_latest.suits(database, record.document_id):
+    if not await open_latest.suits(database, record.document_id) and (
+        body.every_version or await open_latest.find(database, document_id=record.document_id) is None
+    ):
         raise ApiError(409, "Only an IDS or a type library has a fixed address", code=CODE_CONFLICT)
     await open_latest.put(
         database, document_id=record.document_id, every_version=body.every_version, username=principal.username
@@ -389,7 +392,8 @@ async def server_open_form(
     settings: SettingsDep,
     storage: StorageDep,
 ) -> Response:
-    """The decision to make the library's latest version openly available, its withdrawal, and the fixed address."""
+    """The decision to make the library's latest version openly available, the withdrawal of each that is, and the fixed
+    address."""
     database = database_of(settings, postgres)
     row = await _servers(database, library_id)
     context = page_context(
@@ -401,6 +405,11 @@ async def server_open_form(
             settings.public_url, await open_latest.find(database, library_id=row["library_id"])
         ),
         fixed=True,
+        fits=True,
+        earlier=[
+            described(settings, dict(found))
+            for found in await database.run(open_latest.OPEN_OF_LIBRARY, row["library_id"], row["version_index"])
+        ],
         action=request.url.path,
         back="/admin/cde/type-libraries",
         form_token=AdminForm(request, admin, PURPOSE, row["library_id"]).token(),
@@ -428,8 +437,10 @@ async def server_open_submit(
         action = data.get("action")
         licence, title = text(data, "licence", max_length=32), text(data, "title", max_length=open_files.TITLE)
         if action == "withdraw":
-            if await open_latest.withdraw_library(database, lid, version):
-                await form.record(audit_log, "type_library_withdraw", library_id=lid, version=version)
+            asked = text(data, "version", max_length=9)  # an earlier one, or the latest
+            withdrawn = int(asked) if asked.isdecimal() else version
+            if await open_latest.withdraw_library(database, lid, withdrawn):
+                await form.record(audit_log, "type_library_withdraw", library_id=lid, version=withdrawn)
         elif action == "open" and str(version) == data.get("version"):  # and not one uploaded meanwhile
             if (
                 data.get("confirm") == "yes"

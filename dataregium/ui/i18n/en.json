@@ -888,6 +888,7 @@
   "open.lead": "The project has made this file openly available. You can fetch it without signing in.",
   "event.documents.open": "Made a version openly available",
   "event.documents.withdraw": "Ended a version's open access",
+  "open.earlier": "Earlier versions that are open",
   "open.fixed": "Fixed address",
   "open.fixed_lead": "The fixed address always gives the version that was opened last. Write it in the file, so that whoever has an older copy finds the new one. The address gives nothing until a version is openly available.",
   "open.fixed_address": "Address",
