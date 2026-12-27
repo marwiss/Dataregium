@@ -62,8 +62,8 @@ claude mcp add --transport http dataregium https://cde.example.org/mcp
 ```
 
 Det första anropet öppnar serverns inloggningssida i webbläsaren; efter
-medgivandet listar programmet verktygen. En bra början är `list_models` och
-sedan `server_query` med `name` null för de frågor en modell svarar på. För att
+medgivandet listar programmet verktygen. En bra början är `list_models` och,
+i nivå 3, sedan `server_query` med `name` null för de frågor en modell svarar på. För att
 föreslå ber programmet om `mcp:propose` vid det första verktyget för
 ändringsset, och personen är editor eller manager i projektet. Där servern inte
 registrerar klienter av sig själv registrerar en administratör programmet med
@@ -137,7 +137,7 @@ namnen på alla verktyg och REST-ändpunkter, för program som jämför dem.
  "truncated": false}
 ```
 
-- `server_query` (scopet `mcp`): de [namngivna frågorna](ifc-db.md#namngivna-frågor)
+- `server_query` (scopet `mcp`; bara i nivå 3, där IFC-DB är på): de [namngivna frågorna](ifc-db.md#namngivna-frågor)
   om en versions modell, med `document_id` och `version_index` (`null` för den
   senaste), som Documents API ställer dem. `name` är en av frågorna i serverns
   katalog, och var och en av deras parametrar är ett eget fält (`class`,
@@ -161,7 +161,7 @@ namnen på alla verktyg och REST-ändpunkter, för program som jämför dem.
   eller körs: dess `state`, begäran, `count`, `set_a`, `set_b`, `missing`,
   `demolished`, `seconds`, `empty` och `note` när en sida saknade element, och högst 200 `clashes`, med `truncated` när det fanns fler. Båda
   krockverktygen vägrar om inte `DATAREGIUM_IFC_DB_CLASH_ENABLED=true`.
-  De tre listas bara när IFC-DB-modulen är på. En användare har högst två
+  De tre listas bara när BIM-funktionerna är på. En användare har högst två
   krocktester som väntar eller körs, i alla sina projekt tillsammans; ett tredje
   vägras, och granskningsloggen antecknar `mcp.denied` med skälet `limit`.
 - `list_type_libraries` (scopet `mcp`): de [typbibliotek](client-guide.md) som
@@ -182,7 +182,7 @@ namnen på alla verktyg och REST-ändpunkter, för program som jämför dem.
 
 ## Ändringsseten
 
-Medan IFC-DB-modulen är på (`DATAREGIUM_IFC_DB_ENABLED`), som prövar
+Medan BIM-funktionerna är på (`DATAREGIUM_BIM_ENABLED`, eller IFC-DB), som prövar
 ändringsseten, har listan också verktygen som föreslår ändringar i en modell, i
 Dataspatiums ordning. De kräver scopet `mcp:propose`, rollen `editor` eller
 `manager` i projektet, prövad vid varje anrop som REST-API:t prövar den, och

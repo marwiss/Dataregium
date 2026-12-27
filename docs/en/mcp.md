@@ -62,8 +62,8 @@ claude mcp add --transport http dataregium https://cde.example.org/mcp
 ```
 
 The first call opens the server's sign-in page in the browser; after the
-consent the program lists the tools. A good start is `list_models`, then
-`server_query` with `name` null for the queries a model answers. To propose,
+consent the program lists the tools. A good start is `list_models`, then,
+in tier 3, `server_query` with `name` null for the queries a model answers. To propose,
 the program asks for `mcp:propose` at the first change-set tool, and the person
 is an editor or a manager of the project. Where the server registers no client
 by itself, an administrator registers the program with the redirect URI it
@@ -137,7 +137,7 @@ the names of all tools and REST endpoints, for programs that compare them.
  "truncated": false}
 ```
 
-- `server_query` (scope `mcp`): the [named queries](ifc-db.md#named-queries)
+- `server_query` (scope `mcp`; tier 3 alone, where IFC-DB is on): the [named queries](ifc-db.md#named-queries)
   of a version's model, by `document_id` and `version_index` (`null` for the
   latest), as the Documents API asks them. `name` is one of the queries in the
   server's catalogue, and each of their parameters is a field of its own
@@ -161,7 +161,7 @@ the names of all tools and REST endpoints, for programs that compare them.
   queued or running: its `state`, the request, `count`, `set_a`, `set_b`,
   `missing`, `demolished`, `seconds`, `empty` and `note` when a side had no elements, and at most 200 `clashes`, with `truncated` when there
   were more. Both clash tools refuse unless `DATAREGIUM_IFC_DB_CLASH_ENABLED=true`.
-  The three are listed only while the IFC-DB module is on. A user has at most
+  The three are listed only while the BIM functions are on. A user has at most
   two checks waiting or running, in all their projects together; a third is
   refused, and the audit log records `mcp.denied` with the reason `limit`.
 - `list_type_libraries` (scope `mcp`): the [type libraries](client-guide.md)
@@ -183,7 +183,7 @@ the names of all tools and REST endpoints, for programs that compare them.
 
 ## The change sets
 
-While the IFC-DB module is on (`DATAREGIUM_IFC_DB_ENABLED`), which tries the
+While the BIM functions are on (`DATAREGIUM_BIM_ENABLED`, or IFC-DB), which try the
 change sets, the list also holds the tools that propose changes to a model, in
 Dataspatium's order. They need the scope `mcp:propose`, the role `editor` or
 `manager` in the project, checked at every call as the REST API checks it, and

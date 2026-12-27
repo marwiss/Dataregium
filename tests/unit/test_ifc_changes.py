@@ -199,8 +199,9 @@ def test_each_operation_is_one_its_write_tool_makes_within_its_limits() -> None:
 
     assert refused({"tool": "create_wall"}) == [
         "change set: Value error, ops: step 2 (create_wall) is not one the write tool makes: a value outside its "
-        "limits or form"
+        "limits or form: `start`"
     ]
+    assert refused({**wall, "height": -3})[0].endswith(": `height`"), "the tool's own name of what is wrong"
     assert refused({**wall, "end": [0, 0.001]}), "a wall at least 0.01 m long"
     assert refused({**wall, "height": -3}), "a positive height"
     assert refused({**wall, "start": [0, float("inf")]}), "finite coordinates"

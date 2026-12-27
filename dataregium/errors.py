@@ -55,6 +55,7 @@ CODE_NO_PATCH = "no_patch"  # 409: no STEP patch gives the one version of the ot
 CODE_INVALID_PATCH = "invalid_patch"  # 422: a STEP patch not in its form, or not one its base takes
 CODE_PATCH_MISMATCH = "patch_mismatch"  # 422: a STEP patch makes another file than the one it names
 CODE_LOCKED = "locked"  # 423: someone else holds the container's lock
+CODE_PRECONDITION_REQUIRED = "precondition_required"  # 428: the change needs If-Match with the ETag that was read
 CODE_PAYLOAD_TOO_LARGE = "payload_too_large"  # 413: the request body is over the server's limit
 CODE_UPLOAD_TOO_LARGE = "upload_too_large"  # 413: a chosen file or part is over the upload limit
 CODE_RATE_LIMITED = "rate_limited"  # 429
@@ -70,6 +71,7 @@ CODES_BY_STATUS = {
     412: CODE_VERSION_CONFLICT,
     413: CODE_PAYLOAD_TOO_LARGE,
     423: CODE_LOCKED,
+    428: CODE_PRECONDITION_REQUIRED,
     429: CODE_RATE_LIMITED,
     500: CODE_INTERNAL_ERROR,
     503: CODE_UNAVAILABLE,

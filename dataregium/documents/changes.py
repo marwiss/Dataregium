@@ -21,6 +21,8 @@ that value, or null. ``keep_theirs`` lists the keys of conflicts the proposer ga
 from __future__ import annotations
 
 import copy
+import re
+from collections.abc import Iterable
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
@@ -281,6 +283,12 @@ class OpRefused(ValueError):
         self.index = index
 
 
+def _named(name: str, fields: Iterable[str]) -> str:
+    """The first of ``fields`` the tool has, for a refusal to name: the tool's own name of it, never the caller's word."""
+    known = write_tools.fields_of(name) - {"tool"}
+    return next((f": `{field}`" for field in fields if field in known), "")
+
+
 def take_ops(cs: dict[str, Any], ops: list[Any]) -> None:
     """The operations appended to the change set ``cs`` (``{"ops": [...], "refs": n}``, the write tools' form) in
     their order, each built again from its own fields with the refs counted on from those ``cs`` has given, as
@@ -298,19 +306,21 @@ def take_ops(cs: dict[str, Any], ops: list[Any]) -> None:
             arguments["properties"] = [{"name": k, "value": v} for k, v in arguments["properties"].items()]
         try:
             built = write_tools.build(cs, name, copy.deepcopy(arguments))
-        except _REFUSED:
+        except _REFUSED as exc:
+            said = _named(name, re.findall(r"\w+", str(exc)) if isinstance(exc, write_tools.WriteToolError) else ())
             raise OpRefused(
-                index, f"step {step} ({name}) is not one the write tool makes: a value outside its limits or form"
+                index, f"step {step} ({name}) is not one the write tool makes: a value outside its limits or form{said}"
             ) from None
         # One the operation does not have is refused also when it is null, as the core does (ifc-model-ops 1.57.0).
         if set(given) - write_tools.fields_of(name):
             raise OpRefused(index, f"step {step} ({name}) holds a field or a value the write tool would not give it")
         # A field left null is one not given: the wheel reads it as the tool's default.
-        if any(
-            value is not None and (key not in built or _bare(built[key]) != _bare(value))
-            for key, value in given.items()
-        ):
-            raise OpRefused(index, f"step {step} ({name}) holds a field or a value the write tool would not give it")
+        other = [k for k, v in given.items() if v is not None and (k not in built or _bare(built[k]) != _bare(v))]
+        if other:
+            said = _named(name, other)
+            raise OpRefused(
+                index, f"step {step} ({name}) holds a field or a value the write tool would not give it{said}"
+            )
         write_tools.give_refs(cs, built)
         cs["ops"].append(built)
 
