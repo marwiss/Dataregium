@@ -21,7 +21,8 @@ from typing import IO, Any
 _WRITTEN_STRAIGHT = re.compile(rb"[\x80-\xff]+")
 _BOM = b"\xef\xbb\xbf"
 #: A run of ``\\X2\\`` with a first half of UTF-16 in it, for a character beyond the first plane.
-_HALVES = re.compile(rb"\\X2\\((?:[0-9A-F]{4})*?D[89AB][0-9A-F]{2}(?:[0-9A-F]{4})*)\\X0\\")
+#: Each run is read once, up to its first half and then to its end, however long it is.
+_HALVES = re.compile(rb"\\X2\\((?:(?!D[89AB])[0-9A-F]{4})*+D[89AB][0-9A-F]{2}(?:[0-9A-F]{4})*+)\\X0\\")
 #: How much of a file is searched for a letter at a time, so that a large file in ASCII is not held whole.
 _CHUNK = 1 << 22
 #: The workers that read the text themselves (the merge), open no file (the writer) or judge the file as it was

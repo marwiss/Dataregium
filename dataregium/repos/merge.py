@@ -189,14 +189,19 @@ def _is_application(body: bytes) -> bool:
 
 _HEADER_MAX = 1 << 20
 #: The places of ``FILE_NAME(name, time_stamp, author, organization, preprocessor_version, …)`` the server names.
-TIME_STAMP, PREPROCESSOR = 1, 4
-_IN_HEADER = re.compile(rb"'(?:[^']|'')*'|/\*.*?\*/|;|FILE_NAME\s*\(|ENDSEC", re.DOTALL)
+TIME_STAMP, AUTHOR, PREPROCESSOR = 1, 2, 4
+#: Each kind of token is read once whatever it holds, and one without an end goes on to where the text ends: a file
+#: may be written to make a search start over at every character of it, which stops the whole process.
+_IN_HEADER = re.compile(rb"'(?:[^']|'')*+'?|/\*(?:[^*]|\*(?!/))*+(?:\*/)?|;|FILE_NAME\s*+\(|ENDSEC")
 
 
 def _file_name(path: Path) -> tuple[bytes, int, int] | None:
     """The start of a file with where its header's ``FILE_NAME(…)`` begins and ends; None when it has none whole."""
     with path.open("rb") as stream:
-        head = stream.read(_HEADER_MAX)
+        return _file_name_in(stream.read(_HEADER_MAX))
+
+
+def _file_name_in(head: bytes) -> tuple[bytes, int, int] | None:
     start = -1
     for found in _IN_HEADER.finditer(head):
         token = found[0]
@@ -212,8 +217,14 @@ def _file_name(path: Path) -> tuple[bytes, int, int] | None:
 
 def file_name(path: Path) -> list[bytes] | None:
     """The seven attributes of the header's ``FILE_NAME``, as written; None when it has none whole."""
-    found = _file_name(path)
-    return split_attributes(found[0][found[1] : found[2]].rstrip()) if found else None
+    with path.open("rb") as stream:
+        return file_name_in(stream.read(_HEADER_MAX))
+
+
+def file_name_in(head: bytes) -> list[bytes] | None:
+    """As :func:`file_name`, of a file's start."""
+    found = _file_name_in(head)
+    return split_attributes(head[found[1] : found[2]].rstrip()) if found else None
 
 
 def write_file_name(source: Path, target: Path, values: dict[int, bytes]) -> bool:

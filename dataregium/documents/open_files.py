@@ -17,6 +17,7 @@ from dataregium.documents.step import MAX_LINE
 from dataregium.documents.trash import LOCK
 from dataregium.ids import new_id
 from dataregium.postgres.database import Postgres, Tx
+from dataregium.repos.merge import AUTHOR, file_name_in
 from dataregium.settings import Settings
 from dataregium.timeutil import now_iso
 
@@ -124,9 +125,6 @@ async def metadata(database: Postgres | None, settings: Settings, version_id: st
 MOST_NAMED = 50
 _HEADER = 1 << 16  # the most of a file's start searched for its FILE_NAME
 _TEXT = rb"'(?:[^']|'')*'"
-_FILE_NAME = re.compile(
-    rb"FILE_NAME\s*\(\s*" + _TEXT + rb"\s*,\s*" + _TEXT + rb"\s*,\s*\(((?:[^')]|" + _TEXT + rb")*)\)", re.IGNORECASE
-)
 _PERSON = re.compile(rb"^\s*#[0-9]+\s*=\s*IFC(?:PERSON|TELECOMADDRESS)\s*\((.*)", re.IGNORECASE | re.DOTALL)
 _STRING = re.compile(_TEXT)
 _WIDE = re.compile(r"\\X([24])\\([0-9A-Fa-f]*)\\X0\\")
@@ -160,8 +158,8 @@ def people(stream: IO[bytes]) -> list[str]:
         if text := " ".join(word for word in words if word.lower() not in _NOBODY)[:200]:
             found[text] = None
 
-    if header := _FILE_NAME.search(stream.read(_HEADER)):
-        take(header.group(1))
+    if header := file_name_in(stream.read(_HEADER)):
+        take(header[AUTHOR])
     stream.seek(0)
     while len(found) < MOST_NAMED and (line := stream.readline(MAX_LINE)):
         if match := _PERSON.match(line):
