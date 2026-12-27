@@ -811,8 +811,10 @@ def user_list() -> None:
 def user_set_password(
     username: str, password: Annotated[str | None, typer.Option(help="Omit to generate one.")] = None
 ) -> None:
-    """Set a user's password (shown once when generated)."""
+    """Set a user's password (shown once when generated), and sign the user out in every browser and application (F356)."""
+    from dataregium import audit
     from dataregium.store.accounts.users import AccountError
+    from dataregium.store.logbook.postgres import audit_log_store
 
     pw = password or secrets.token_urlsafe(12)
 
@@ -825,9 +827,18 @@ def user_set_password(
             await repo.set_password(user.id, pw, must_change=password is None)
         except AccountError as exc:
             raise _fail(str(exc)) from None
+        await store.tokens.revoke_all_for_user(user.id)
+        await audit.record(
+            audit_log_store(store.graph, store.postgres),
+            "admin.user.reset_password",
+            details={"user_id": user.id, "way": "command line"},
+        )
 
     _run(work)
-    print(f"OK      password set for {username}" + (f"  password {pw}  (shown once)" if password is None else ""))
+    print(
+        f"OK      password set for {username}, who is signed out everywhere"
+        + (f"  password {pw}  (shown once)" if password is None else "")
+    )
 
 
 @user_app.command("reset-two-step")

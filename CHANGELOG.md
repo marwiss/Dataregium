@@ -25,6 +25,8 @@ Dataspatium first. Every release lists what a client can see.
   each row, and the CSV follows the search. A value in it that a spreadsheet would run as a formula is text.
 - The request log shows 50 requests a page, the latest first.
 - **On the administration's page of a project, the parts that are seldom used are folded together**, each with what is chosen now.
+- **`dataregium user set-password` signs the user out in every browser and application**, as the administration's own reset does,
+  and is written in the audit log. Before, only the password changed.
 - **A backup from an earlier release can be put back over a running server's database** also when a later release has changed
   the projects' table. PostgreSQL refused, and left the database as it was.
 

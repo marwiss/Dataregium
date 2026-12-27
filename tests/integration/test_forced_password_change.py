@@ -3,16 +3,19 @@
 
 from __future__ import annotations
 
+import json
 import re
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from fastapi.testclient import TestClient
+from typer.testing import CliRunner
 
 from dataregium.auth import pkce
+from dataregium.cli import app
 from dataregium.settings import Settings
 from tests.integration.conftest_accounts import World, build_world, login_with_scope
-from tests.integration.helpers import must_change_password
+from tests.integration.helpers import audited, must_change_password
 from tests.integration.test_web_signin import form_token, web_sign_in
 
 pytestmark = [pytest.mark.integration, pytest.mark.security, pytest.mark.both_stores]
@@ -205,3 +208,22 @@ def test_a_new_password_signs_the_other_browsers_out(client: TestClient, world: 
     client.cookies.clear()
     client.cookies.update(other)
     assert client.get("/account", follow_redirects=False).status_code == 302, "the other browser is signed out"
+
+
+def test_a_password_set_on_the_command_line_signs_out_everywhere(
+    client: TestClient, world: World, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """F356 a: as the administration's own reset, and the audit log says that it was done."""
+    session = login_with_scope(client, world, "viewer", "bcf")
+    web_sign_in(client, world, "viewer")
+    bearer = {"Authorization": f"Bearer {session.access_token}"}
+    assert client.get("/bcf/3.0/projects", headers=bearer).status_code == 200
+    monkeypatch.setattr("dataregium.cli._settings", lambda: settings)
+    done = CliRunner().invoke(app, ["user", "set-password", "viewer", "--password", CHOSEN])
+    assert done.exit_code == 0 and "signed out everywhere" in done.output, done.output
+    assert client.get("/bcf/3.0/projects", headers=bearer).status_code == 401
+    assert client.get("/account", follow_redirects=False).status_code == 302
+    client.cookies.clear()
+    [event] = audited(settings, "admin.user.reset_password")
+    details = json.loads(event["details"])
+    assert details == {"user_id": world.users["viewer"], "way": "command line"} and CHOSEN not in str(event)
