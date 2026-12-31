@@ -27,6 +27,7 @@ from dataregium.modules import delete_project
 from dataregium.storage import LocalStorage, delete_geometry, make_key
 from dataregium.store.accounts.postgres import PostgresProjectRepository
 from dataregium.store.accounts.projects import ProjectRepository
+from dataregium.timeutil import later_iso
 from tests.conftest import test_settings as make_settings
 
 LIBRARY_LABELS = {label for label, _ in LIBRARY_UNIQUE}  # Model, Entity, StepBlock, Object
@@ -393,7 +394,7 @@ async def test_a_merge_runs_its_job_on_the_store_and_its_model_on_the_ifc_graph(
     await merging.report(service, request)
     await merging.schedule(service, project_id="p1", author="anna", request=request)
     await service.wait_idle()
-    await merging.resume(service)
+    await merging.resume(service, later_iso(-60))
     assert await merging.job(service, user_id="u", project_id="p1", merge_id="merge-1") is not None
 
     assert given == [

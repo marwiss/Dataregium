@@ -62,8 +62,9 @@ extrapaketet `ifc-db` lägger till de arbetsprocesser som gör det.
 4. Posterna importeras i batchar av `UNWIND … CREATE` (portabel Cypher,
    ingen APOC). `Conversion` hamnar i tillståndet `done` med antal och
    `IfcProject`-guid, eller `failed` med ett fel.
-5. En konvertering som en stoppad server lämnat efter sig börjar om: en köad så snart servern är tillbaka, en
-   pågående när dubbla tidsgränsen har passerat, eftersom den kan pågå i en annan serverprocess.
+5. En konvertering, en kontroll eller en provning som en stoppad server lämnat efter sig börjar om så snart servern
+   är tillbaka. Medan en annan av serverns processer är igång väntar en som pågick tills dubbla tidsgränsen har
+   passerat, eftersom den kan pågå där.
 
 `dataregium seed` konverterar exempelmodellen på samma sätt när modulen är på.
 
@@ -178,7 +179,8 @@ saknar utslag och listas under `rules_not_run` i sin kontroll. Om reglerna inte
 går att köra alls blir deras kontroll `failed`, och schemats kontroll står för
 sig själv. Reglerna prövas upp till fyra åt gången när datorn har processorerna och
 dubbelt så mycket minne ledigt som de behöver, annars en åt gången, med samma
-fynd.
+fynd. Schemat och dess egna regler, rummen och en provnings snabba besked prövas
+sida vid sida på samma sätt.
 
 Ett fynd som pekar ut en instans har också dess klass i `ifc_class` och, i
 `root_global_id`, GlobalId för den närmaste rotade entitet som når den: dess

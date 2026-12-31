@@ -60,8 +60,9 @@ the `ifc-db` extra adds the worker processes that do.
 4. The records are imported in batches of `UNWIND … CREATE` (portable Cypher,
    no APOC). The `Conversion` ends in state `done` with counts and the
    `IfcProject` guid, or `failed` with an error.
-5. A conversion a stopped server left behind starts over: a queued one as soon as the server is back, a
-   running one once twice the time limit has passed, since it could be running in another server process.
+5. A conversion, a check or a trial that a stopped server left behind starts over as soon as the server is back.
+   While another process of the server is running, one that was under way waits until twice the time limit has
+   passed, since it could be running there.
 
 `dataregium seed` converts the sample model the same way when the module is on.
 
@@ -177,6 +178,8 @@ is listed under `rules_not_run` of its check. If the rules cannot run at all,
 their check is `failed` and the schema's check stands alone. The rules are
 tried up to four at a time when the computer has the processors and twice the
 memory they need free, and one at a time otherwise, with the same findings.
+The schema and its own rules, the rooms and a trial's quick word are tried side
+by side in the same way.
 
 A finding that names an instance also has its class in `ifc_class` and, in
 `root_global_id`, the GlobalId of the nearest rooted entity that reaches it:

@@ -34,6 +34,8 @@ APPLICATION_NAME = "dataregium"
 MAX_CONNECTIONS = 10
 WRITE_ATTEMPTS = 5  # a transaction PostgreSQL rolled back (SQLSTATE class 40) is run again, at growing intervals
 WRITE_RETRY_SECONDS = 0.05
+#: The advisory lock every process of a server that runs jobs shares for as long as it lives.
+ALIVE_KEY = 0x0DA7A2E7
 
 
 class NotText(Exception):
@@ -143,6 +145,31 @@ class Postgres:
         self._pool: Any = None
         self.refusal = ""  # why it refused the last ping's connection, when it answered and did
         self._lock = asyncio.Lock()
+        self._alive: Any = None  # the connection that says this process is here, once `alone` was asked
+
+    async def alone(self) -> bool:
+        """Whether no other process of the server that has asked is here now. PostgreSQL knows: each holds a shared
+        lock on a connection of its own, which goes with the process however it ended. False when it cannot be told."""
+        import asyncpg
+
+        try:
+            async with self._lock:
+                if self._alive is None or self._alive.is_closed():
+                    self._alive = await asyncpg.connect(
+                        self.url,
+                        password=self._password or None,
+                        timeout=self._timeout,
+                        command_timeout=self._timeout,
+                        server_settings={"application_name": APPLICATION_NAME},
+                    )
+                    await self._alive.execute("SELECT pg_advisory_lock_shared($1)", ALIVE_KEY)
+                if not await self._alive.fetchval("SELECT pg_try_advisory_lock($1)", ALIVE_KEY):
+                    return False
+                await self._alive.execute("SELECT pg_advisory_unlock($1)", ALIVE_KEY)
+                return True
+        except (OSError, TimeoutError, asyncpg.PostgresError, asyncpg.InterfaceError) as exc:
+            log.warning("postgres_alone_unknown", error=type(exc).__name__)
+            return False
 
     async def _connections(self) -> Any:
         if self._pool is None:
@@ -223,6 +250,9 @@ class Postgres:
             return False
 
     async def close(self) -> None:
+        if self._alive is not None:
+            await self._alive.close()
+            self._alive = None
         if self._pool is not None:
             await self._pool.close()
             self._pool = None

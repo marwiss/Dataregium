@@ -328,10 +328,9 @@ async def job(service: IfcGraphService, *, user_id: str, project_id: str, merge_
     }
 
 
-async def resume(service: IfcGraphService) -> None:
+async def resume(service: IfcGraphService, given_up: str) -> None:
     """After a stop: a job that was running is failed and its model taken out, and a queued one starts. Each round,
     a prepared model whose day is over is taken out too."""
-    given_up = later_iso(-2 * float(service.settings.ifcgraph_timeout_seconds))
     for row in await service.merges.expired_preparations():
         await _drop(service, str(row["model_id"]))
         await _set(service, str(row["id"]), STATE_EXPIRED)

@@ -14,6 +14,8 @@ Dataspatium first. Every release lists what a client can see.
   still free; on a smaller machine the steps follow one another as before. The findings are the same.
 - **Others wait less while a large file comes in and is checked.** The server's own answers go before the reading of the file,
   and the workers that check it give way to the server and the database.
+- **A check that a hard stop cut off starts again with the server**, not after half an hour, when no other process of the server
+  is running.
 
 ## 0.5.8 — 2026-12-31
 
