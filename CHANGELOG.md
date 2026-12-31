@@ -5,7 +5,7 @@ series from main, in beta from 0.1.0: a client and a server of the same tier
 work together, not the same number, and the two are released the same day,
 Dataspatium first. Every release lists what a client can see.
 
-## Unreleased
+## 0.5.10 — 2027-01-01
 
 - **ifc-model-ops 1.173.0**, catalogue 1.141.0. **Slabs, openings, doors and windows that other programs drew, such as Revit
   and Archicad, can be changed**: `edit_element`, `split_slab`, `mirror_elements`, `change_type` and `extend_walls` take them. A
