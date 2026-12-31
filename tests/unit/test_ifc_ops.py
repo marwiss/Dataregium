@@ -1917,6 +1917,36 @@ def test_a_door_made_a_window_keeps_its_globalid_and_its_opening_is_reached() ->
     assert where == ["U", "U", "V", "V"]
 
 
+def test_a_window_of_a_shared_type_gets_its_own_size_and_its_type_is_reached() -> None:
+    """ifc-model-ops 1.173.0: a window that is given another size gets a copy of its type, with the same GlobalId in the
+    preview and on the server, and the last of its type changes the type itself, whose team is asked."""
+    kind = {"tool": "define_type", "name": "F1", "kind": "window", "width": 1.2, "height": 1.2,
+            "predefined_type": None, "layers": None}  # fmt: skip
+    window = {"tool": "create_opening", "wall_id": "new-1", "offset": 0.3, "width": None, "height": None, "sill": 0.9,
+              "fill": "window", "name": None, "type": "new-2"}  # fmt: skip
+    base = new_model()
+    first = run(base, [STOREYS, {**WALL, "start": [0, 0], "end": [6, 0]}, kind, window, {**window, "offset": 3}],
+                proposer="anna")  # fmt: skip
+    assert first["failed"] is None, first
+    shared = base.by_type("IfcWindowType")[0].GlobalId
+    narrowed, other = (one.GlobalId for one in base.by_type("IfcWindow"))
+    copies = []
+    for _ in ("preview", "server"):
+        model = ifcopenshell.file.from_string(base.to_string())
+        step = {"tool": "edit_element", "id": narrowed, "width": 1.0}
+        answer = run(model, [step], proposer="anna", changeset_id="c1")
+        assert answer["failed"] is None, answer
+        own = ifcopenshell.util.element.get_type(model.by_guid(narrowed)).GlobalId
+        told = {*answer["objects"], *answer["reached"]}
+        assert own != shared and {own, narrowed} <= told and other not in told, answer
+        assert ifcopenshell.util.element.get_type(model.by_guid(other)).GlobalId == shared
+        assert (model.by_guid(narrowed).OverallWidth, model.by_guid(other).OverallWidth) == (1.0, 1.2)
+        copies.append(own)
+    assert copies[0] == copies[1]
+    alone = run(model, [{"tool": "edit_element", "id": other, "height": 1.0}], proposer="anna")
+    assert alone["failed"] is None and shared in {*alone["objects"], *alone["reached"]}, alone
+
+
 def test_the_lines_of_a_grid_axis_on_a_drawing_follow_the_axis_and_are_reached() -> None:
     """Catalogue 1.59.0: create_drawing draws the axes of a grid, by its ref too, and edit_grid renames a line with its
     axis without naming it."""

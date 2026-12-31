@@ -5,6 +5,14 @@ series from main, in beta from 0.1.0: a client and a server of the same tier
 work together, not the same number, and the two are released the same day,
 Dataspatium first. Every release lists what a client can see.
 
+## Unreleased
+
+- **ifc-model-ops 1.173.0**, catalogue 1.141.0. **Slabs, openings, doors and windows that other programs drew, such as Revit
+  and Archicad, can be changed**: `edit_element`, `split_slab`, `mirror_elements`, `change_type` and `extend_walls` take them. A
+  door or window that is given another size gets a copy of its type, with a GlobalId of its own and a note, and the others of
+  the type stay as they are. `edit_fill_type` now refuses a type drawn about its middle or for several sizes, whose doors and
+  windows it moved out of their openings or gave one size. No tool's name or arguments change.
+
 ## 0.5.9 — 2026-12-31
 
 - **ifc-model-ops 1.172.0**, catalogue 1.140.0. A wall that gets another height is as external as it was, and a change of the
