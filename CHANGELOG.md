@@ -5,6 +5,11 @@ series from main, in beta from 0.1.0: a client and a server of the same tier
 work together, not the same number, and the two are released the same day,
 Dataspatium first. Every release lists what a client can see.
 
+## Unreleased
+
+- **ifc-model-ops 1.172.0**, catalogue 1.140.0. A wall that gets another height is as external as it was, and a change of the
+  height is made without reading the storey's topology, which was most of the time such a step took in a large model.
+
 ## 0.5.8 — 2026-12-31
 
 - **ifc-model-ops 1.171.0**, catalogue 1.140.0. **A step that does not change an element's shape writes only what it says**: a new
