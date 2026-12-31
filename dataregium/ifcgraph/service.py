@@ -25,6 +25,7 @@ import contextlib
 import hashlib
 import importlib.metadata
 import json
+import os
 import re
 import shutil
 import sys
@@ -59,9 +60,10 @@ from dataregium.ifcgraph.bsdd import check as check_bsdd
 from dataregium.ifcgraph.bsdd import ruleset as bsdd_ruleset
 from dataregium.ifcgraph.confined import File, Tree, wrap
 from dataregium.ifcgraph.gltf import LODS, build_glb
+from dataregium.ifcgraph.halves import SHARES, joined
 from dataregium.ifcgraph.maintenance import drop_partial
 from dataregium.ifcgraph.residents import Residents, replace_with
-from dataregium.ifcgraph.room import rules_at_once
+from dataregium.ifcgraph.room import at_once
 from dataregium.ifcgraph.soon import Soon
 from dataregium.ifcgraph.turns import FairTurns, Turns
 from dataregium.ifcgraph.worker_errors import Refused, TimedOut, WorkerFailed, error_class, from_stderr, logged, said
@@ -123,10 +125,32 @@ IFC_SUFFIXES = (".ifc", ".ifczip", ".ifcxml")
 IDS_SUFFIX = ".ids"
 # The IDS documents of one project an upload is checked against, and the specifications its report keeps (ADR 0015).
 MAX_IDS_DOCUMENTS = 50
+#: The workers give way to the server's answers and to the database when the processors are all taken.
+WORKER_NICENESS = 5
+BELOW_NORMAL = 0x4000 if sys.platform == "win32" else 0  # subprocess.BELOW_NORMAL_PRIORITY_CLASS
+SHARED_FROM_BYTES = 1_000_000  # a smaller file is checked by one worker at a time
 MAX_SPECIFICATIONS = 1_000
 MCP_READING_SECONDS = 300  # a reading tool of an AI, since one runs at a time and the others wait for it (F343 a)
 ROOMS_SECONDS = 120  # the rooms only inform, so they never hold an upload or the jobs behind it longer
 MAX_IDS_READ = 1_000  # IDS versions whose bSDD URIs a server process keeps, each read once (OB-42)
+
+
+def _beside(source: Path, most: int) -> int:
+    """How many workers may read the file at once: one for a small file, whose check costs less than another start."""
+    try:
+        return at_once(source, most) if source.stat().st_size >= SHARED_FROM_BYTES else 1
+    except OSError:
+        return 1
+
+
+async def _together(*work: Coroutine[Any, Any, Any]) -> list[Any]:
+    """What each of them returns, all at once. Every one has ended when this does, also when one fails, whose own
+    exception is raised then: none writes to a trial that is over."""
+    done = await asyncio.gather(*work, return_exceptions=True)
+    for one in done:
+        if isinstance(one, BaseException):
+            raise one
+    return done
 
 
 def _failure(exc: Exception) -> dict[str, Any]:
@@ -982,19 +1006,15 @@ class IfcGraphService:
             kept = await check_results.find(self.postgres, project_id, key)
             if kept is not None:
                 return kept
-        command = [
-            sys.executable,
-            "-m",
-            "ifc_db.validation",
-            File(source),
-            "--report",
-            "--memory-mb",
-            str(self.settings.ifcgraph_memory_mb),
-        ]
-        report = json.loads(await self._in_a_process(command, "the validation", answers=(0, 1)))
+        beside = rooms and await asyncio.to_thread(_beside, source, 3) >= 3
+        if beside:
+            report, found = await _together(self._validation(source), self._rooms(source))
+        else:
+            report = await self._validation(source)
         gherkin = await self._gherkin(source)
         dictionary = await self._bsdd(source)
-        found = await self._rooms(source) if rooms else None
+        if not beside:
+            found = await self._rooms(source) if rooms else None
         checks: list[dict[str, Any]] = [
             {
                 "name": "schema",
@@ -1043,6 +1063,20 @@ class IfcGraphService:
                 seconds = min(seconds, RUN_SECONDS)
             await check_results.keep(self.postgres, project_id, key, fields, seconds)
         return fields
+
+    async def _validation(self, source: Path) -> dict[str, Any]:
+        """The schema and its rules: the two shares side by side where there is room, or else in one process."""
+        memory = ("--memory-mb", str(self.settings.ifcgraph_memory_mb))
+
+        async def answer(*command: str) -> dict[str, Any]:
+            return json.loads(
+                await self._in_a_process([sys.executable, "-m", *command, *memory], "the validation", answers=(0, 1))
+            )
+
+        if await asyncio.to_thread(_beside, source, 2) >= 2:
+            module = "dataregium.ifcgraph.halves"
+            return joined(*await _together(*(answer(module, File(source), share) for share in SHARES)))
+        return await answer("ifc_db.validation", File(source), "--report")
 
     async def _check_key(self, project_id: str, source: Path) -> str | None:
         """What the result of ``_ifc_checks`` on ``source`` depends on: its bytes, and what checks it. None when it
@@ -1353,24 +1387,17 @@ class IfcGraphService:
             answer = await self._in_a_process(command, "applying the change set")
             summary = json.loads(answer.strip().splitlines()[-1])
             await asyncio.to_thread(self.storage.copy_in, out, key)
-            if branch:
+
+            async def told_and_kept() -> str | None:
+                """The quick word and the proposal's branch, which nothing of the whole check waits for."""
+                if not branch:
+                    return None
                 await self._say_quickly(proposal_id, source, out)
-            commit = (
-                await self._branch(
-                    proposal_id,
-                    project_id,
-                    str(base["document_id"]),
-                    int(base["version_index"]),
-                    version,
-                    head,
-                    key,
-                    author,
-                    topic,
-                    words,
+                document_id, index = str(base["document_id"]), int(base["version_index"])
+                return await self._branch(
+                    proposal_id, project_id, document_id, index, version, head, key, author, topic, words
                 )
-                if branch
-                else None
-            )
+
             made = summary.get("ops")
             touching = changes
             if made is not None:  # what the operations touched is in a team's part as a change's instance is
@@ -1385,8 +1412,12 @@ class IfcGraphService:
                     ]
                 ]
                 touching.write_text(json.dumps({"changes": [*change_set["changes"], *named]}), encoding="utf-8")
-            teams, teams_error = await self._parts_touched(project_id, source, out, touching)
-            checked, new = await self._new_findings(project_id, version, source, key)
+
+            async def checks() -> tuple[Any, ...]:
+                parts = await self._parts_touched(project_id, source, out, touching)
+                return *parts, *await self._new_findings(project_id, version, source, key)
+
+            commit, (teams, teams_error, checked, new) = await self._one_or_both(source, told_and_kept(), checks())
         problems = [_problem_issue(problem) for problem in summary["problems"]]
         if made is not None and made["failed"] is not None:
             problems.insert(0, _op_issue(made["failed"]))
@@ -1501,12 +1532,17 @@ class IfcGraphService:
             source = await asyncio.to_thread(
                 self._prepare_input, str(version["storage_key"]), str(version["file_name"]), workdir
             )
-            await self._say_quickly(proposal_id, source, self.storage.path(key))
-            touched = await self._differing(source, self.storage.path(key))
-            listed = workdir / "touching.json"
-            listed.write_text(json.dumps({"changes": [{"guid": guid} for guid in touched]}), encoding="utf-8")
-            teams, teams_error = await self._parts_touched(project_id, source, self.storage.path(key), listed)
-            checked, new = await self._new_findings(project_id, version, source, key)
+
+            async def checks() -> tuple[Any, ...]:
+                touched = await self._differing(source, self.storage.path(key))
+                listed = workdir / "touching.json"
+                listed.write_text(json.dumps({"changes": [{"guid": guid} for guid in touched]}), encoding="utf-8")
+                parts = await self._parts_touched(project_id, source, self.storage.path(key), listed)
+                return touched, *parts, *await self._new_findings(project_id, version, source, key)
+
+            _said, (touched, teams, teams_error, checked, new) = await self._one_or_both(
+                source, self._say_quickly(proposal_id, source, self.storage.path(key)), checks()
+            )
             commit = await self._branch(
                 proposal_id,
                 project_id,
@@ -1529,6 +1565,18 @@ class IfcGraphService:
             "commit": commit,
             "ops_objects": json.dumps(touched[:MAX_OPS_OBJECTS], separators=(",", ":")),
         }
+
+    @staticmethod
+    async def _one_or_both(source: Path, first: Coroutine[Any, Any, Any], then: Coroutine[Any, Any, Any]) -> list[Any]:
+        """Both at once where the computer has room for the workers of both, or else the one after the other."""
+        if await asyncio.to_thread(_beside, source, 4) >= 4:
+            return await _together(first, then)
+        try:
+            done = await first
+        except BaseException:
+            then.close()
+            raise
+        return [done, await then]
 
     async def _say_quickly(self, proposal_id: str, base: Path, changed: Path) -> None:
         """What the change itself did, by the quick worker (F802 a), kept with the running trial for those who wait
@@ -2081,7 +2129,7 @@ class IfcGraphService:
             "--timeout-seconds",
             str(max(timeout - 30, timeout // 2)),  # the rules' own limit comes first, so behave is stopped too
             "--parts",
-            str(rules_at_once(source)),
+            str(at_once(source)),
         ]
         try:
             report = json.loads(await self._in_a_process(command, "the gherkin rules", answers=(0, 1)))
@@ -2386,8 +2434,15 @@ class IfcGraphService:
         """The worker's process, as it is given; :meth:`_in_a_process` gives it confined."""
         limit = self.settings.ifcgraph_timeout_seconds if seconds is None else seconds
         process = await asyncio.create_subprocess_exec(
-            *command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, env=worker_environment()
+            *command,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            env=worker_environment(),
+            creationflags=BELOW_NORMAL,
         )
+        if sys.platform != "win32":
+            with contextlib.suppress(OSError):  # it may have ended already
+                os.setpriority(os.PRIO_PROCESS, process.pid, WORKER_NICENESS)
         try:
             stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=limit)
         except TimeoutError:

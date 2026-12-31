@@ -16,7 +16,7 @@ from ifc_db.validation import pack_report, unpack_report
 
 from dataregium.ids import new_id
 from dataregium.ifcgraph import service as service_module
-from dataregium.ifcgraph.service import IfcGraphService, _ids_asked, guard_steps
+from dataregium.ifcgraph.service import WORKER_NICENESS, IfcGraphService, _ids_asked, guard_steps
 from dataregium.storage import LocalStorage, make_key
 from tests.conftest import test_settings as make_settings  # aliased so pytest does not collect it as a test
 
@@ -586,6 +586,17 @@ async def test_the_servers_workers_start_as_ifc_dbs_own_do(tmp_path: Path, monke
     shown = "import os; print(os.environ['OPENBLAS_NUM_THREADS'], os.environ['MALLOC_ARENA_MAX'])"
     printed = await service._run_worker([sys.executable, "-c", shown], "the environment")
     assert printed.split() == ["1", "4"], "a value already set stays"
+
+
+async def test_a_worker_gives_way_to_the_server(tmp_path: Path) -> None:
+    service = IfcGraphService(Graph(), LocalStorage(tmp_path), make_settings(tmp_path, ifcgraph_enabled=True))
+    if sys.platform == "win32":
+        shown = "import ctypes as c; k=c.windll.kernel32; print(k.GetPriorityClass(c.c_void_p(-1)))"
+        lower = str(subprocess.BELOW_NORMAL_PRIORITY_CLASS)
+    else:
+        shown = "import os, time; time.sleep(0.3); print(os.nice(0))"
+        lower = str(min(max(os.nice(0), WORKER_NICENESS), 19))
+    assert (await service._run_worker([sys.executable, "-c", shown], "the priority")).strip() == lower
 
 
 async def test_an_answer_code_with_nothing_on_stdout_is_the_workers_error(tmp_path: Path) -> None:

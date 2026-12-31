@@ -9,6 +9,11 @@ Dataspatium first. Every release lists what a client can see.
 
 - **ifc-model-ops 1.172.0**, catalogue 1.140.0. A wall that gets another height is as external as it was, and a change of the
   height is made without reading the storey's topology, which was most of the time such a step took in a large model.
+- **The check of a large IFC file is made in less time**, on an upload, a precheck and a trial. The schema and its rules are tried
+  side by side, and a trial's quick word and its branch no longer hold the check up, where a processor and half of the memory are
+  still free; on a smaller machine the steps follow one another as before. The findings are the same.
+- **Others wait less while a large file comes in and is checked.** The server's own answers go before the reading of the file,
+  and the workers that check it give way to the server and the database.
 
 ## 0.5.8 — 2026-12-31
 

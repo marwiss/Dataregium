@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
+import ctypes
 import os
+import sys
 from pathlib import Path
 
 MOST_AT_ONCE = 4
@@ -12,10 +14,13 @@ PROCESS_BYTES = 200 * 1024 * 1024
 TIMES_THE_FILE = 20
 _CGROUP = Path("/sys/fs/cgroup")
 _MEMINFO = Path("/proc/meminfo")
+_WINDOWS = sys.platform == "win32"
 
 
 def free_memory() -> int | None:
-    """The bytes that are free, by the machine and by the container's own limit; None where Linux does not say."""
+    """The bytes that are free, by the machine and by the container's own limit; None where the system does not say."""
+    if _WINDOWS:
+        return _free_on_windows()
     try:
         line = next(line for line in _MEMINFO.read_text("ascii").splitlines() if line.startswith("MemAvailable:"))
         free = int(line.split()[1]) * 1024
@@ -30,14 +35,30 @@ def free_memory() -> int | None:
     return max(free, 0)
 
 
+def _free_on_windows() -> int | None:
+    if sys.platform != "win32":
+        return None
+
+    class Status(ctypes.Structure):
+        _fields_ = [
+            ("length", ctypes.c_ulong),
+            ("load", ctypes.c_ulong),
+            *((name, ctypes.c_ulonglong) for name in ("total", "free", "a", "b", "c", "d", "e")),
+        ]
+
+    status = Status()
+    status.length = ctypes.sizeof(Status)
+    return int(status.free) if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)) else None
+
+
 def _processors() -> int:
     if hasattr(os, "sched_getaffinity"):
         return len(os.sched_getaffinity(0))
     return os.cpu_count() or 1
 
 
-def rules_at_once(source: Path) -> int:
-    """How many shares of the rules to try at once on the file: a processor is left for the server, and
+def at_once(source: Path, most: int = MOST_AT_ONCE) -> int:
+    """How many processes may read the file at once, at most ``most``: a processor is left for the server, and
     half of the free memory. One at a time where the memory is not known."""
     free = free_memory()
     try:
@@ -47,4 +68,4 @@ def rules_at_once(source: Path) -> int:
     if free is None:
         return 1
     fits = free // 2 // (PROCESS_BYTES + TIMES_THE_FILE * size)
-    return max(1, min(MOST_AT_ONCE, _processors() - 1, fits))
+    return max(1, min(most, _processors() - 1, fits))
