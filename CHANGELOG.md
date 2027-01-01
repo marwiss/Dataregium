@@ -5,6 +5,10 @@ series from main, in beta from 0.1.0: a client and a server of the same tier
 work together, not the same number, and the two are released the same day,
 Dataspatium first. Every release lists what a client can see.
 
+## Unreleased
+
+- **ifc-model-ops 1.178.0**, catalogue 1.144.0 as before. Nothing changes in the tools or the REST API.
+
 ## 0.5.12 — 2027-01-01
 
 - **ifc-model-ops 1.177.0**, catalogue 1.144.0. **A wall, floor or roof that is built up in studs, insulation and sheets can be
