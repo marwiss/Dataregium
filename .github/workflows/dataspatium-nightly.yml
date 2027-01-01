@@ -18,9 +18,9 @@ env:
   UV_FROZEN: "1"
   # The Dataspatium release that pairs with this Dataregium: one series, released the same day, where the same tier
   # works together (F50 b; README, "Dataregium and Dataspatium"). By commit, so that the pair stays as it was tested.
-  DATASPATIUM_REF: 6cf88a0e2e0a8b94e06db870445c1327b6088a73 # v0.9.0, 2027-01-01
+  DATASPATIUM_REF: c6b0bc17a7ee09887c6f5bbeab0b4ba25849455d # v0.9.1, 2027-01-01
   # Part IX, the geodata module (F222 a, SA-192), from the same release.
-  DATASPATIUM_GEO_REF: 6cf88a0e2e0a8b94e06db870445c1327b6088a73 # v0.9.0, 2027-01-01
+  DATASPATIUM_GEO_REF: c6b0bc17a7ee09887c6f5bbeab0b4ba25849455d # v0.9.1, 2027-01-01
   # Demo data only; the database lives for this job.
   SEED_PASSWORD: demo-password-for-ci-only
 
