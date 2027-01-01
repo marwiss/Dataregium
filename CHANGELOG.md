@@ -5,6 +5,13 @@ series from main, in beta from 0.1.0: a client and a server of the same tier
 work together, not the same number, and the two are released the same day,
 Dataspatium first. Every release lists what a client can see.
 
+## Unreleased
+
+- **An AI's edit that fails no longer takes the edits before it with it.** In a working copy of a large model, whose edits are
+  written to the file when the calls pause, an edit that failed within half a minute of one that was made lost that one as
+  well, and nothing said so. What the failed edit did is now undone alone, and if that cannot be done the answer says that the
+  edits are lost.
+
 ## 0.5.10 — 2027-01-01
 
 - **ifc-model-ops 1.173.0**, catalogue 1.141.0. **Slabs, openings, doors and windows that other programs drew, such as Revit

@@ -16,7 +16,7 @@ request a line on stdin, ``{"tool", "arguments", "write", "max_step_id", "propos
 and answers each with a line on stdout. The model is opened on the first call and kept. An edit stays in memory
 until a ping (which the server sends when the calls pause and before a proposal reads the file) or stdin closes,
 which ends the worker; writing a large model takes as long as reading it, so a run of edits is written once. An edit
-that fails leaves the model to be opened again from the file.
+that fails is taken back, and the edits before it are kept.
 
 Nothing the caller gives reaches a path: the server names the file, ``ifc_load``, ``ifc_save``, ``ifc_new``,
 ``ifc_reset``, the drawing tools and ``ifc_clash`` are not here, ``ifc_edit``, ``ifc_list`` and ``ifc_docs`` see only
@@ -204,6 +204,10 @@ def _listed(result: Any, allowed: list[str], module: str) -> Any:
     return kept
 
 
+class EditsLost(RuntimeError):
+    """An edit failed and could not be taken back, so the edits before it that were not on the file are gone too."""
+
+
 class Held:
     """A working copy's model, held between the calls of the ``--serve`` mode (F210 c)."""
 
@@ -212,6 +216,7 @@ class Held:
         self.written = written  # where the edits go, in the worker's own folder; the server moves the file in
         self.model: Any = None
         self.unwritten = False
+        self.names: set[int] = set()  # the STEP ids before an edit
 
     def opened(self) -> Any:
         if self.model is None:
@@ -229,6 +234,33 @@ class Held:
             _ifc_ids.pop(id(self.model), None)
         self.model, self.unwritten = None, False
 
+    def before_edit(self) -> None:
+        """IfcOpenShell records what the edit does, when a failure would otherwise lose the edits not yet written."""
+        if self.unwritten:
+            self.names = set(self.model.entity_names())
+            self.model.begin_transaction()
+
+    def take_back(self) -> None:
+        """After an edit that failed or was refused: what it did is undone, so that the edits before it, which the AI
+        was told are made, are kept. With none of them the file is as good, and is opened again."""
+        model = self.model
+        if model is None or not self.unwritten:
+            self.forget()
+            return
+        done, model.transaction = model.transaction, None
+        try:
+            if done.is_batched:
+                done.unbatch()
+            done.rollback()
+            back = _as_before(model, done) and set(model.entity_names()) == self.names
+        except Exception:
+            back = False
+        if not back:
+            self.forget()
+            raise EditsLost(
+                "the edit failed, and the edits made since the copy was last written are lost with it; read it again"
+            )
+
     def write_back(self) -> bool:
         """Write the edits not yet written; whether there were any."""
         if not self.unwritten:
@@ -236,6 +268,25 @@ class Held:
         _write(self.model, self.written or self.path)
         self.unwritten = False
         return True
+
+
+def _as_before(model: Any, done: Any) -> bool:
+    """Whether every value a transaction changed or removed is back: its rollback passes over one it cannot set."""
+    made: set[int] = set()
+    seen: set[tuple[int, int]] = set()
+    for step in done.operations:
+        if step["action"] == "create":
+            made.add(step["value"]["id"])
+        elif step["action"] == "edit" and step["id"] not in made and (step["id"], step["index"]) not in seen:
+            seen.add((step["id"], step["index"]))
+            element = model.by_id(step["id"])
+            if done.serialise_value(element, element[step["index"]]) != step["old"]:
+                return False
+        elif step["action"] == "delete" and step["value"]["id"] not in made:
+            element = model.by_id(step["value"]["id"])
+            if element.is_a() != step["value"]["type"]:
+                return False
+    return True
 
 
 def run(
@@ -320,21 +371,27 @@ def _change(
     previous = owning.owner_settings()
     session.model = model
     standing = approvals(model)
+    if held is not None:
+        held.before_edit()
     try:
-        result = getattr(session, tool)(**arguments)
-    finally:
-        if previous is not None:
-            import ifcopenshell.api.owner.settings as settings
+        try:
+            result = getattr(session, tool)(**arguments)
+        finally:
+            if previous is not None:
+                import ifcopenshell.api.owner.settings as settings
 
-            settings.get_user, settings.get_application = previous
-    if approval_written(standing, model):
+                settings.get_user, settings.get_application = previous
+        if approval_written(standing, model):
+            raise Refused("only a person approves: the edit makes or changes an approval (IfcApproval)")
+    except Exception:
         if held is not None:
-            held.forget()  # what the edit did is in the model, and not in the file
-        raise Refused("only a person approves: the edit makes or changes an approval (IfcApproval)")
+            held.take_back()  # the edit may have changed part of the model
+        raise
     if isinstance(result, dict) and result.get("ok") is False:
         if held is not None:
-            held.forget()  # the edit may have changed part of the model
+            held.take_back()
     elif held is not None:
+        model.transaction = None
         held.unwritten = True
     else:
         _write(model, path)
@@ -379,9 +436,9 @@ def serve(path: Path, written: Path | None = None) -> int:
                 answer = _cut(result, int(asked.get("budget") or 200_000))
         except Refused as exc:
             answer = {"error": str(exc), "refused": True}
+        except EditsLost as exc:
+            answer = {"error": str(exc)}
         except Exception as exc:  # as main's: data for the AI, cut
-            if asked.get("tool") in CHANGING:
-                held.forget()
             answer = {"error": f"{type(exc).__name__}: {exc}"[:MAX_ERROR]}
         sys.stdout.write(json.dumps(answer, separators=(",", ":"), default=str) + "\n")
         sys.stdout.flush()

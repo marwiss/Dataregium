@@ -60,6 +60,81 @@ def test_the_held_model_writes_an_edit_after_its_answer_and_forgets_one_that_fai
     assert held.model is None and not held.unwritten, "the next call opens the file again"
 
 
+def _held_with_an_edit(copy: Path) -> tuple[mcp_worker.Held, str]:
+    """A held copy with an edit the AI has been told is made, not yet on the file, and the model as text."""
+    held = mcp_worker.Held(copy)
+    mcp_worker.run(copy, "ifc_edit", _rename("Kept"), write=True, max_step_id=5000, proposer="anna", held=held)
+    assert held.unwritten
+    return held, held.model.to_string()
+
+
+def _without_the_header(text: str) -> str:
+    return text.split("DATA;", 1)[1]
+
+
+def test_an_edit_that_fails_leaves_the_edits_before_it(tmp_path: Path) -> None:
+    copy = _copy(tmp_path)
+    held, before = _held_with_an_edit(copy)
+    failed = mcp_worker.run(copy, "ifc_edit", _rename("Lost", 999_999), write=True, max_step_id=5000,
+                            proposer="anna", held=held)  # fmt: skip
+    assert isinstance(failed, dict) and failed.get("ok") is False, failed
+    assert held.model is not None and _without_the_header(held.model.to_string()) == _without_the_header(before)
+    held.write_back()
+    assert _name(copy) == "Kept", "the edit the AI was told is made"
+
+
+def test_an_edit_that_fails_half_way_is_taken_back(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import ifcopenshell.api.root
+    from ifcmcp.core import IfcSession
+
+    copy = _copy(tmp_path)
+    held, before = _held_with_an_edit(copy)
+
+    def half(self: Any, **_: Any) -> dict[str, Any]:
+        wall = self.model.by_type("IfcWall")[0]
+        wall.Name = "Half"
+        self.model.by_type("IfcProject")[0].Description = "Half"
+        ifcopenshell.api.root.create_entity(self.model, ifc_class="IfcDoor", name="Half")
+        ifcopenshell.api.root.remove_product(self.model, product=self.model.by_type("IfcWall")[1])
+        return {"ok": False, "error": "half way"}
+
+    monkeypatch.setattr(IfcSession, "ifc_edit", half)
+    mcp_worker.run(copy, "ifc_edit", _rename("Half"), write=True, max_step_id=5000, proposer="anna", held=held)
+    assert _without_the_header(held.model.to_string()) == _without_the_header(before)
+    held.write_back()
+    assert _name(copy) == "Kept"
+
+
+async def test_a_worker_keeps_the_edit_before_one_that_fails(tmp_path: Path) -> None:
+    copy, starting = _copy(tmp_path), FairTurns(1)
+    held = Residents(most=1, least_bytes=0, memory_mb=4096, timeout=60)
+    try:
+        for name, product in (("Kept", WALL), ("Lost", 999_999)):
+            assert await held.call(copy, _asked("ifc_edit", _rename(name, product), write=True), starting) is not None
+        async with held.settled(copy):
+            assert _name(copy) == "Kept", "what a proposal of the copy reads"
+    finally:
+        await held.close()
+
+
+def test_edits_that_cannot_be_kept_are_said_to_be_lost(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from ifcmcp.core import IfcSession
+
+    copy = _copy(tmp_path)
+    held, _ = _held_with_an_edit(copy)
+
+    def past_the_record(self: Any, **_: Any) -> dict[str, Any]:
+        transaction, self.model.transaction = self.model.transaction, None  # below what is recorded
+        self.model.create_entity("IfcCartesianPoint", (0.0, 0.0, 0.0))
+        self.model.transaction = transaction
+        return {"ok": False, "error": "half way"}
+
+    monkeypatch.setattr(IfcSession, "ifc_edit", past_the_record)
+    with pytest.raises(mcp_worker.EditsLost, match="read it again"):
+        mcp_worker.run(copy, "ifc_edit", _rename("Half"), write=True, max_step_id=5000, proposer="anna", held=held)
+    assert held.model is None and not held.unwritten and _name(copy) != "Kept"
+
+
 def test_only_a_large_copy_is_held_and_none_when_off(tmp_path: Path) -> None:
     copy = _copy(tmp_path)
     assert Residents(most=1, least_bytes=0, memory_mb=4096, timeout=60).wants(copy)
