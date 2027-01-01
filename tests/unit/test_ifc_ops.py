@@ -1947,6 +1947,37 @@ def test_a_window_of_a_shared_type_gets_its_own_size_and_its_type_is_reached() -
     assert alone["failed"] is None and shared in {*alone["objects"], *alone["reached"]}, alone
 
 
+def test_a_wall_built_up_in_parts_is_changed_and_built_up_again_by_the_rules_it_had() -> None:
+    """Catalogue 1.142.0: taken back, made longer and built up again with ``layers`` null in one change set, and the
+    parts are the same in the preview and on the server. Null is said, never supplied, and is refused alone."""
+    kind = {"tool": "define_type", "name": "YV1", "kind": "wall", "width": None, "height": None,
+            "predefined_type": None, "layers": [{"material": "Wood", "thickness": 0.145},
+                                                {"material": "Gypsum", "thickness": 0.013}]}  # fmt: skip
+    rules = [{"layer": 1, "as": "frame", "spacing": 0.6}, {"layer": 2, "as": "sheet", "width": 0.9}]
+    wall = {**WALL, "start": [0, 0], "end": [6, 0], "thickness": None, "type": "new-1"}
+    base = new_model()
+    first = run(base, [STOREYS, kind, wall, {"tool": "layers_to_parts", "ids": ["new-2"], "layers": rules}],
+                proposer="anna")  # fmt: skip
+    assert first["failed"] is None, first
+    guid = first["created"]["new-2"]
+    again = {"tool": "layers_to_parts", "ids": [guid], "layers": None}
+    steps = [{"tool": "parts_to_layers", "ids": [guid]}, {"tool": "edit_element", "id": guid, "end": [9, 0]}, again]
+    assert ops_problem(steps) is None
+    assert ops_problem([{"tool": "layers_to_parts", "ids": [guid]}]) is not None
+    answers = []
+    for _ in ("preview", "server"):
+        model = ifcopenshell.file.from_string(base.to_string())
+        answer = run(model, steps, proposer="anna", changeset_id="c1")
+        assert answer["failed"] is None, answer
+        parts = ifcopenshell.util.element.get_parts(model.by_guid(guid))
+        assert len(parts) > len(ifcopenshell.util.element.get_parts(base.by_guid(guid))) > 0
+        assert {part.GlobalId for part in parts} <= {*answer["objects"], *answer["reached"]}, answer
+        answers.append((answer["objects"], answer["removed"]))
+    assert answers[0] == answers[1]
+    alone = run(ifcopenshell.file.from_string(base.to_string()), [again], proposer="anna")
+    assert alone["failed"] is not None, alone
+
+
 def test_the_lines_of_a_grid_axis_on_a_drawing_follow_the_axis_and_are_reached() -> None:
     """Catalogue 1.59.0: create_drawing draws the axes of a grid, by its ref too, and edit_grid renames a line with its
     axis without naming it."""

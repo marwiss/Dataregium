@@ -226,3 +226,4 @@ def test_what_the_steps_on_a_run_of_pipes_lead_to_is_said() -> None:
     assert "keeps the first stretch" in step_lines.operation({"tool": "split_along", "id": GUID, "at": [4]})
     assert "the outlet stays" in step_lines.operation({"tool": "set_run_fall", "per_mille": 10})
     assert "taken off" in step_lines.operation({"tool": "set_clearance", "id": GUID, "box": None})
+    assert "the rules they had" in step_lines.operation({"tool": "layers_to_parts", "ids": [GUID], "layers": None})

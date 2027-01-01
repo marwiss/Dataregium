@@ -80,6 +80,7 @@ _TAKES_OUT = {
     "clip_elements": ("by", "null: their clipping is taken off"),
     "set_true_north": ("angle", "null: true north is taken off"),
     "set_clearance": ("box", "null: the free space it needs is taken off"),
+    "layers_to_parts": ("layers", "null: built up again by the rules they had"),
     "assign_layer": ("name", "no name: taken off every layer"),
     "create_objective": ("ids", "no objects: it holds for the whole project"),
     "compute_space_boundaries": ("spaces", "null: every space of the model"),

@@ -5,6 +5,13 @@ series from main, in beta from 0.1.0: a client and a server of the same tier
 work together, not the same number, and the two are released the same day,
 Dataspatium first. Every release lists what a client can see.
 
+## Unreleased
+
+- **ifc-model-ops 1.177.0**, catalogue 1.144.0. **A wall, floor or roof that is built up in studs, insulation and sheets can be
+  changed and built up again by the rules it had**: `parts_to_layers`, the change and `layers_to_parts` with `layers` null, in
+  one change set. Slabs cut by a plane or another element can be built up in parts and taken back, as can those with a curved
+  edge and those that fall towards drains. No tool is added, removed or renamed.
+
 ## 0.5.11 — 2027-01-01
 
 - **An AI's edit that fails no longer takes the edits before it with it.** In a working copy of a large model, whose edits are

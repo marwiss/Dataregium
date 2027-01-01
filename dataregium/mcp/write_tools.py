@@ -903,7 +903,7 @@ _DOOR_PARTS = (
     "casing_thickness",
 )
 #: The fields the catalogue added to the copy's tools since the copy was made (catalogue 1.17.0, ifc-model-ops
-#: 1.21.0) up to ifc-model-ops 1.174.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
+#: 1.21.0) up to ifc-model-ops 1.177.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
 SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
     "create_storeys_and_grid": ("building",),
     "define_type": (
@@ -3367,7 +3367,8 @@ def _nulls_taken(schema: Any, value: Any) -> Any:
     return value
 
 
-#: Fields where null is no default but says something: that what is named is taken out of what holds it.
+#: Fields where null is no default but says something: that what is named is taken out of what holds it, or that an
+#: element is built up by the rules it had (catalogue 1.142.0).
 SAID_NULL = {
     "set_group_parent": "parent",
     "nest_elements": "host",
@@ -3376,6 +3377,7 @@ SAID_NULL = {
     "set_service_life": "years",
     "set_true_north": "angle",
     "set_clearance": "box",
+    "layers_to_parts": "layers",
 }
 _GUIDS_FROM_LIBRARY = (
     "library: this server opens no earlier version of a model for adopt_guids; give pairs of an element and the "
