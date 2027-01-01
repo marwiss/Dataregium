@@ -11,6 +11,8 @@ Dataspatium first. Every release lists what a client can see.
   written to the file when the calls pause, an edit that failed within half a minute of one that was made lost that one as
   well, and nothing said so. What the failed edit did is now undone alone, and if that cannot be done the answer says that the
   edits are lost.
+- **ifc-model-ops 1.174.0**, catalogue 1.141.0. A door or window smaller than its hole is refused in its own sizes, as they were
+  given, when it cannot be made that small.
 
 ## 0.5.10 — 2027-01-01
 
