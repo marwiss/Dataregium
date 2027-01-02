@@ -173,7 +173,7 @@ the names of all tools and REST endpoints, for programs that compare them.
   `name`, `version` and `types` (`guid`, `name`, `ifc_class`,
   `predefined_type`), or `types` null while the server has not read the file;
   `truncated` when there was no room for more. The write tools `append_type`,
-  `update_type`, `lift_type` and `append_element` take that `id` as `library`; a library the
+  `update_type`, `lift_type`, `append_element` and `append_flat` take that `id` as `library`; a library the
   change set's document does not reach is refused when the step is added, in
   the same words for every cause (ADR 0038). Listed only while the BIM
   functions are on.

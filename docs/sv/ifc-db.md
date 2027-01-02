@@ -683,8 +683,8 @@ krets, som modellens schema har dem), `create_port` (en anslutning på ett distr
 (två anslutningar kopplas ihop, flödet från källan) och `normalize_georeference` (platsens vridning och förskjutning
 flyttas in i kartomvandlingen, som buildingSMART råder, eller en omvandling görs ur origos kartkoordinater):
 operationerna i
-katalogen i [ifc-model-ops](https://github.com/marwiss/IFC-Model-Ops) (1.144.0, ifc-model-ops 1.178.0), som kapabiliteterna listar som
-`ifc_changes.ops_tools`. Katalogens operationer på ett typbibliotek (`append_type`, `update_type`, `lift_type` och `append_element`)
+katalogen i [ifc-model-ops](https://github.com/marwiss/IFC-Model-Ops) (1.145.0, ifc-model-ops 1.179.0), som kapabiliteterna listar som
+`ifc_changes.ops_tools`. Katalogens operationer på ett typbibliotek (`append_type`, `update_type`, `lift_type`, `append_element` och `append_flat`)
 namnger biblioteket med dess `id` ur `GET …/type-libraries`; servern öppnar bara de som den som föreslår når
 från ändringssetets container, och vägrar alla andra med 400 på `library`, sagt likadant för varje orsak (ADR
 0038). De är också MCP-skrivverktyg, bredvid `list_type_libraries`. Servern
@@ -700,7 +700,8 @@ på servern, i filens enhet. Där filen har ägare får det som operationerna g�
 med servern som applikation och kärnans neutrala användare, aldrig en person; den som föreslog står i serverns
 journal. Det som typ-,
 vägg-, bjälklags-, tak-, öppnings- och elementoperationerna skapar heter `new-1`, `new-2` … i deras ordning, och så
-gör varje rum som `create_spaces` eller `split_space` listar och varje kopia som `copy_elements` gör. En operation anger ett element eller en typ med dess GlobalId, med dess
+gör varje rum som `create_spaces` eller `split_space` listar och varje kopia som `copy_elements` gör. `append_flat`, som hämtar en hel lägenhet ur ett bibliotek, också ett av äldre schema, ger så många som
+lägenheten har rum i den filen: ett utkast säger lägenhetens egen ref och ingen efter den, och prövningens `created` säger alla. En operation anger ett element eller en typ med dess GlobalId, med dess
 STEP-id bara där inget GlobalId når det, eller med en sådan ref, och en våning med dess namn. Ett ändringsset med
 `changeset_id` (högst 200 tecken) får de GlobalId som dess operationer gör härledda ur det, så som ifc-model-ops
 `derived_global_id` ger dem, så att appens förhandsvisning och serverns prövning ger ett element samma GlobalId; ett

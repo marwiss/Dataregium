@@ -1815,6 +1815,82 @@ def test_an_element_is_copied_out_of_a_library_with_its_type() -> None:
     assert refused["failed"]["tool"] == "append_element", "a library the server did not open"
 
 
+def _flat(schema: str) -> ifcopenshell.file:
+    """A file with a flat of two rooms in a zone, a door between them and a window in its west wall."""
+    corners = [([0, 0], [6, 0]), ([6, 0], [6, 4]), ([6, 4], [0, 4]), ([0, 4], [0, 0]), ([3, 0], [3, 4])]
+    hole = {"tool": "create_opening", "offset": 1, "width": 0.9, "name": None}
+    rooms = [
+        {"name": "101", "long_name": "Kitchen", "at": [1.5, 2]},
+        {"name": "102", "long_name": "Bed", "at": [4.5, 2]},
+    ]
+    library = new_model(schema)
+    answer = run(
+        library,
+        [
+            STOREYS,
+            *({**WALL, "start": start, "end": end} for start, end in corners),
+            {**hole, "wall_id": "new-5", "height": 2.1, "sill": 0, "fill": "door"},
+            {**hole, "wall_id": "new-4", "height": 1.2, "sill": 0.9, "fill": "window"},
+            {"tool": "create_spaces", "storey": "Level 1", "rooms": rooms},
+            {"tool": "set_group", "kind": "zone", "name": "Lgh 1101", "ids": ["new-8", "new-9"]},
+        ],
+        proposer="anna",
+    )
+    assert answer["failed"] is None, answer
+    return library
+
+
+@pytest.mark.parametrize("schema", ["IFC2X3", "IFC4"])
+def test_a_flat_is_fetched_out_of_a_library_beside_a_wall_that_stands(schema: str) -> None:
+    """Catalogue 1.145.0: by its zone, out of a file of an earlier schema too, with its window moved into the wall that
+    stands here, whose team is asked. How many refs it gives is in the file, so a later step may name any of them."""
+    library, base = _flat(schema), new_model()
+    source = library.to_string()
+    first = run(base, [STOREYS, {**WALL, "start": [20, -5], "end": [20, 9]}], proposer="anna")
+    shared = first["created"]["new-1"]
+    ops = [
+        {"tool": "append_flat", "library": "lib", "rooms": ["Lgh 1101"], "storey": "Level 1", "at": [20.1, 0.1]},
+        {"tool": "set_properties", "ids": ["new-3"], "pset": "Own", "properties": {"Checked": "yes"}},
+    ]
+    assert ops_problem(ops) is None
+    opened = {"lib": {"file": library, "uri": None, "name": "House B", "version": "1", "date": None}}
+    given = []
+    for _ in ("preview", "server"):
+        model = ifcopenshell.file.from_string(base.to_string())
+        answer = run(model, ops, proposer="anna", changeset_id="c1", libraries=opened)
+        assert answer["failed"] is None, answer
+        told = {*answer["objects"], *answer["reached"]}
+        (window,) = model.by_type("IfcWindow")
+        host = window.FillsVoids[0].RelatingOpeningElement.VoidsElements[0].RelatingBuildingElement
+        assert host.GlobalId == shared and {shared, window.GlobalId} <= told, answer
+        assert {space.GlobalId for space in model.by_type("IfcSpace")} <= told and len(model.by_type("IfcSpace")) == 2
+        assert ifcopenshell.util.element.get_psets(model.by_guid(answer["created"]["new-3"]))["Own"]["Checked"] == "yes"
+        given.append(answer["created"])
+    assert given[0] == given[1]
+    assert library.to_string() == source, "the library is never changed"
+    refused = run(new_model(), [STOREYS, *ops], proposer="anna", libraries={})
+    assert refused["failed"]["tool"] == "append_flat", "a library the server did not open"
+
+
+def test_the_refs_after_a_flat_are_not_told_since_the_file_says_how_many_there_are() -> None:
+    wall = {key: value for key, value in WALL.items() if key != "tool"}
+    cs: dict[str, Any] = {"ops": [], "refs": 0}
+    assert write_tools.call(cs, "create_wall", wall)["ref"] == "new-1"
+    flat = {"library": "lib", "rooms": ["Lgh 1101"], "storey": "Level 1", "at": None, "anchor": None, "rotation": None,
+            "name": None}  # fmt: skip
+    answer = write_tools.call(cs, "append_flat", flat)
+    assert answer["ref"] == "new-2" and "trial" in answer["note"], answer
+    later = write_tools.call(cs, "create_wall", wall)
+    assert later["ok"] and "ref" not in later, "the rooms take the numbers after the flat's"
+    assert "trial" in later["note"]
+    named = {"ids": ["new-9"], "pset": "Own", "properties": [{"name": "A", "value": "b"}]}
+    assert write_tools.call(cs, "set_properties", named).get("ok"), "the core says whether there is one"
+    for _step in range(3):
+        write_tools.call(cs, "manage_changeset", {"action": "remove_last"})
+    assert "error" in write_tools.call(cs, "set_properties", named), "without the flat the refs are known again"
+    assert write_tools.call(cs, "create_wall", wall)["ref"] == "new-2"
+
+
 def test_what_an_objective_holds_for_is_reached_when_it_changes() -> None:
     """Catalogue 1.54.0: edit_objective names the objective alone, and the core names no object it holds for."""
     model = new_model()

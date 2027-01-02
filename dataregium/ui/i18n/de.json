@@ -661,7 +661,7 @@
   "tier.experimental": "Experimentell",
   "nav.type_libraries": "Typbibliotheken",
   "notice.file_refused": "Die Datei wurde abgelehnt: Es muss eine nicht leere .ifc- oder .ifczip-Datei innerhalb der Grenzen sein.",
-  "help.admin.type_libraries": "Die Typbibliotheken des Servers, die jede Datei jedes Projekts in einem Änderungssatz erreicht (append_type, update_type, lift_type, append_element). Jedes Hochladen einer Bibliothek ist eine Version; verwendet wird die neueste. Wird eine Bibliothek entfernt, gehen ihre Versionen und Dateien mit; die Typen, die Modelle daraus übernommen haben, bleiben in ihnen.",
+  "help.admin.type_libraries": "Die Typbibliotheken des Servers, die jede Datei jedes Projekts in einem Änderungssatz erreicht (append_type, update_type, lift_type, append_element, append_flat). Jedes Hochladen einer Bibliothek ist eine Version; verwendet wird die neueste. Wird eine Bibliothek entfernt, gehen ihre Versionen und Dateien mit; die Typen, die Modelle daraus übernommen haben, bleiben in ihnen.",
   "admin.type_libraries.unavailable": "Typbibliotheken brauchen die eigenen Daten des Servers in PostgreSQL.",
   "admin.type_libraries.none": "Der Server hat noch keine Typbibliotheken.",
   "admin.type_libraries.file": "Datei",

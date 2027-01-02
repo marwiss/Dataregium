@@ -417,7 +417,8 @@ def run(
     app's preview, a replay and the server give an element the same GlobalId; one the model holds already fails the
     give an element the same GlobalId; one the model holds already fails the
     change set, and ``failed`` then names it as ``global_id``. ``libraries`` are the type libraries the server opened
-    for ``append_type``, ``update_type``, ``lift_type`` and ``append_element`` (ADR 0038), by the id the operations name them by.
+    for ``append_type``, ``update_type``, ``lift_type``, ``append_element`` and ``append_flat`` (ADR 0038), by the id the
+    operations name them by.
 
     What the operations make and change gets the core's own owner history, with this server as the application and
     the core's neutral user (:data:`HISTORY`), where the file records owners; ``proposer`` is in the journal, not in

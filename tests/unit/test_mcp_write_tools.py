@@ -977,7 +977,7 @@ def test_the_tools_and_their_parameters_are_the_apps_in_its_order() -> None:
         ),
         "manage_changeset",
     ], "the copy's tools, then those the catalogue alone builds (F280 a), in its order"
-    assert len(write_tools.FROM_CATALOGUE) == 171, "with fit_spaces of 1.140.0"
+    assert len(write_tools.FROM_CATALOGUE) == 172, "with append_flat of 1.145.0"
     assert {"create_wall", "create_slab", "create_roof", "create_line", "array_elements"} <= {*write_tools.CREATES}
     assert list(write_tools.tool("create_wall")["properties"]) == [
         "storey", "start", "end", "thickness", "height", "name", "type", "partition", "load_bearing", "status", "base",

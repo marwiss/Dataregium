@@ -173,7 +173,7 @@ namnen på alla verktyg och REST-ändpunkter, för program som jämför dem.
   `name`, `version` och `types` (`guid`, `name`, `ifc_class`,
   `predefined_type`), eller `types` null medan servern inte har läst filen;
   `truncated` när det inte fanns plats för fler. Skrivverktygen `append_type`,
-  `update_type`, `lift_type` och `append_element` tar det `id`:t som `library`; ett bibliotek som
+  `update_type`, `lift_type`, `append_element` och `append_flat` tar det `id`:t som `library`; ett bibliotek som
   ändringssetets dokument inte når vägras när steget läggs till, med samma ord
   för varje orsak (ADR 0038). Listas bara när BIM-funktionerna är på.
 

@@ -55,6 +55,8 @@ async def test_a_library_is_an_id_among_those_reached_and_a_refusal_quotes_nothi
         await type_libraries.check(None, "u", "p", "c", [{"tool": "append_type", "library": "x", "type": "t"}])
     with pytest.raises(type_libraries.LibraryRefused):  # catalogue 1.53.0: an element out of a library too
         await type_libraries.check(None, "u", "p", "c", [{"tool": "append_element", "library": "x", "element": "e"}])
+    with pytest.raises(type_libraries.LibraryRefused):
+        await type_libraries.check(None, "u", "p", "c", [{"tool": "append_flat", "library": "x", "rooms": ["r"]}])
     await type_libraries.check(None, "u", "p", "c", [{"tool": "create_wall"}])  # no library, nothing to check
 
 

@@ -5,6 +5,14 @@ series from main, in beta from 0.1.0: a client and a server of the same tier
 work together, not the same number, and the two are released the same day,
 Dataspatium first. Every release lists what a client can see.
 
+## Unreleased
+
+- **ifc-model-ops 1.179.0**, catalogue 1.145.0. **A whole flat can be fetched out of another file**: `append_flat` copies its
+  rooms, walls, doors, windows and fittings into a storey, also from a file of an earlier schema. The file is one of the
+  libraries the project, the team, the file, the organisation or the user has on the server, as for `append_element`, and any
+  other is refused. How many rooms the flat has is in that file, so a draft tells the flat's own ref and no number after it;
+  the trial's `created` tells them all.
+
 ## 0.5.13 — 2027-01-01
 
 - **ifc-model-ops 1.178.0**, catalogue 1.144.0 as before. Nothing changes in the tools or the REST API.

@@ -22,7 +22,8 @@ def _run(tool: str, **arguments: Any) -> Any:
 
 
 def test_every_reading_function_of_the_catalogue_is_a_tool_with_its_arguments() -> None:
-    assert {tool.name for tool in CORE_READ_TOOLS} == {*READS}
+    #: read_flat_sources reads the file a flat came from where it is open, which is in the app.
+    assert {tool.name for tool in CORE_READ_TOOLS} == {*READS} - {"read_flat_sources"}
     for tool in CORE_READ_TOOLS:
         taken = input_schema(tool.arguments)["properties"]
         given = READS[tool.name]["tool"]["properties"]

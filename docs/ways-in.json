@@ -145,6 +145,7 @@
     {"name": "set_run_fall", "title": "Give pipes a fall toward an outlet", "read_only": false, "arguments": ["changeset_id", "outlet", "per_mille", "ids"]},
     {"name": "set_port_sizes", "title": "Give the ports of pipes, ducts and fittings the sizes they lack, as they are drawn", "read_only": false, "arguments": ["changeset_id", "ids"]},
     {"name": "append_element", "title": "Copy an element of another open file into the model, with its own body", "read_only": false, "arguments": ["changeset_id", "library", "element", "storey", "at", "z", "rotation", "name"]},
+    {"name": "append_flat", "title": "Fetch a whole flat with its rooms, walls, doors, windows and fittings from another open file", "read_only": false, "arguments": ["changeset_id", "library", "rooms", "storey", "at", "anchor", "rotation", "name"]},
     {"name": "create_wall_framing", "title": "The studs, plates, headers and trimmers of a wall, as an assembly", "read_only": false, "arguments": ["changeset_id", "id", "spacing", "thickness", "layer", "top_plates", "header", "name", "material", "material_category"]},
     {"name": "layers_to_parts", "title": "Walls, floors and roofs of layers built up in studs or joists, insulation, sheets and what else each layer is", "read_only": false, "arguments": ["changeset_id", "ids", "layers"]},
     {"name": "parts_to_layers", "title": "Walls and slabs built up in parts taken back to one body of layers", "read_only": false, "arguments": ["changeset_id", "ids", "lose"]},

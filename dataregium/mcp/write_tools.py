@@ -56,7 +56,14 @@ MAX_IDS = 500
 CREATES: tuple[str, ...] = tuple(ifc_model_ops._ChangeSet.CREATES)
 #: Catalogue 1.6.0's operations on a library of types, which the core takes from the type libraries the server opens
 #: (ADR 0038, F260): their library is an id that list_type_libraries gives, checked when the step is added.
-LIBRARY_OPS = ("append_type", "update_type", "lift_type", "append_element")
+LIBRARY_OPS = ("append_type", "update_type", "lift_type", "append_element", "append_flat")
+#: Fetches a flat with as many rooms as its zone has in the library's file (catalogue 1.145.0), which only the core opens:
+#: the flat's own ref is known here, and no number after it.
+FLAT = "append_flat"
+_FLAT_NOTE = (
+    "how many rooms the flat has is in the library's file, so the refs after the flat's own are not known yet: the "
+    "trial of the change set gives each by its number (created)"
+)
 _LIBRARY_TEXT = (
     " On this server library is the id of a type library that list_type_libraries gives for the project and the "
     "document; a library the change set's document does not reach is refused."
@@ -903,7 +910,7 @@ _DOOR_PARTS = (
     "casing_thickness",
 )
 #: The fields the catalogue added to the copy's tools since the copy was made (catalogue 1.17.0, ifc-model-ops
-#: 1.21.0) up to ifc-model-ops 1.178.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
+#: 1.21.0) up to ifc-model-ops 1.179.0, as dotted paths: a call that gives one is taken as the catalogue takes it.
 SINCE_THE_COPY: dict[str, tuple[str, ...]] = {
     "create_storeys_and_grid": ("building",),
     "define_type": (
@@ -1327,7 +1334,8 @@ def _id_list(cs: dict[str, Any], v: Any) -> list[Any]:
 def _id_or_ref(cs: dict[str, Any], x: Any, key: str) -> Any:
     refs = cs["refs"]
     if isinstance(x, str) and _REF.fullmatch(x):
-        if int(x[4:]) < 1 or int(x[4:]) > refs:
+        # After a flat the core says whether there is one.
+        if int(x[4:]) < 1 or (int(x[4:]) > refs and not _after_flat(cs)):
             within = f"new-1 to new-{refs}" if refs else "none yet"
             raise WriteToolError(f"{x} is not a ref of this change set ({within})")
         return x
@@ -1337,6 +1345,11 @@ def _id_or_ref(cs: dict[str, Any], x: Any, key: str) -> Any:
     if not _integer(n) or n < 1:
         raise WriteToolError(f"{key} must hold element ids (integers), GlobalIds or refs (new-1, …)")
     return int(n)
+
+
+def _after_flat(cs: dict[str, Any]) -> bool:
+    """Whether a step of the change set fetches a flat, after which the refs are numbered by what its file holds."""
+    return any(op["tool"] == FLAT for op in cs["ops"])
 
 
 def _corners(points: list[list[Any]]) -> list[list[Any]]:
@@ -3451,9 +3464,12 @@ def give_refs(cs: dict[str, Any], op: dict[str, Any]) -> None:
     create_spaces and split_space one per listed room, array_elements one per copy (the first copies of all the
     elements given first),
     create_elements one per item, split_along one per distance, array_along one per copy, create_run one per part of the run, copy_elements one per element in every storey named, and the rest one per element
-    given (create_footings, create_coverings)."""
+    given (create_footings, create_coverings). append_flat is given the flat's own ref alone, and the steps after it
+    none, since the number of its rooms is in the library's file (:data:`FLAT`)."""
+    if _after_flat(cs):
+        return
     kind = _OPERATIONS[op["tool"]]["ref"] if op["tool"] in _OPERATIONS else "none"
-    if kind == "per_item":
+    if kind == "per_item" and op["tool"] != FLAT:
         if op["tool"] in ("create_spaces", "split_space"):
             items = len(op.get("rooms") or [])
         elif op["tool"] == MANY:
@@ -3472,7 +3488,7 @@ def give_refs(cs: dict[str, Any], op: dict[str, Any]) -> None:
         for _item in range(items):
             cs["refs"] += 1
             op["refs"].append(f"new-{cs['refs']}")
-    elif kind == "one":
+    elif kind != "none":
         cs["refs"] += 1
         op["ref"] = f"new-{cs['refs']}"
 
@@ -3521,6 +3537,8 @@ def call(cs: dict[str, Any], name: str, args: dict[str, Any] | None) -> dict[str
         out["ref"] = op["ref"]
     if op.get("refs"):
         out["refs"] = op["refs"]
+    if _after_flat(cs) and _OPERATIONS.get(op["tool"], {}).get("ref", "none") != "none":
+        out["note"] = _FLAT_NOTE
     if op["tool"] == "create_roof" and op["outline"] and not _rectangular(op["outline"]):
         b = _bounds(op["outline"])
         out["note"] = (
