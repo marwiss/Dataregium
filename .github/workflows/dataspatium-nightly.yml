@@ -135,6 +135,7 @@ jobs:
           echo "== helper (user)"; tail -n 50 helper-user.log || true
           echo "== helper (administrator)"; tail -n 50 helper-admin.log || true
           echo "== server"; docker compose logs api | tail -n 200
+          echo "== graph"; docker compose logs graph | tail -n 60 || true
 
   geo:
     name: Dataspatium's geodata part (cdegeo=${{ matrix.cdegeo }})
